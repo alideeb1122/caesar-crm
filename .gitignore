@@ -1,0 +1,41 @@
+# Local secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+config.local.php
+
+# Dependencies and build output (when Laravel is introduced later)
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/public/storage
+/.phpunit.cache/
+/.phpunit.result.cache
+
+# Runtime and user data
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/app/private/*
+/storage/app/public/*
+!/storage/logs/.gitignore
+!/storage/framework/cache/.gitignore
+!/storage/framework/sessions/.gitignore
+!/storage/framework/views/.gitignore
+
+# Local tooling, OS files, and backups
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+*.bak
+*.backup
+*.dump
+*.sql.gz
+*.zip

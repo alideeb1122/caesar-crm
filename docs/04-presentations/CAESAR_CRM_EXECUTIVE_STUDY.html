@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="دراسة تنفيذية لمشروع Caesar CRM الداخلي لشركة طريق القيصر">
+  <title>Caesar CRM | الدراسة التنفيذية للمشروع</title>
+  <style>
+    :root {
+      --ink: oklch(24% 0.035 252);
+      --navy: oklch(31% 0.078 252);
+      --blue: oklch(50% 0.15 251);
+      --teal: oklch(62% 0.11 181);
+      --orange: oklch(70% 0.16 52);
+      --sand: oklch(96% 0.025 84);
+      --paper: oklch(98.5% 0.008 92);
+      --muted: oklch(54% 0.025 249);
+      --line: oklch(88% 0.018 245);
+      --success: oklch(58% 0.13 151);
+      --warning: oklch(70% 0.15 74);
+      --radius: 22px;
+      --shadow: 0 22px 65px color-mix(in oklch, var(--navy) 13%, transparent);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      line-height: 1.65;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; }
+    button { font: inherit; }
+
+    .print-bar {
+      position: fixed;
+      z-index: 20;
+      inset-inline-end: 22px;
+      bottom: 22px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 8px;
+      color: var(--paper);
+      background: var(--ink);
+      border: 1px solid color-mix(in oklch, var(--paper) 18%, transparent);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .print-bar span { padding-inline: 10px 4px; font-size: .8rem; }
+    .print-bar button {
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 16px;
+      color: var(--ink);
+      background: var(--orange);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .print-bar button:focus-visible,
+    a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+
+    .hero {
+      min-height: 78vh;
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      align-items: center;
+      color: var(--paper);
+      background: var(--navy);
+      isolation: isolate;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      z-index: -2;
+      inset: 0;
+      opacity: .1;
+      background-image:
+        linear-gradient(to left, var(--paper) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--paper) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: linear-gradient(to bottom, black, transparent 92%);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      width: 48vw;
+      height: 48vw;
+      min-width: 460px;
+      min-height: 460px;
+      inset-inline-start: -16vw;
+      top: -22vw;
+      border: 74px solid color-mix(in oklch, var(--teal) 64%, transparent);
+      border-radius: 50%;
+      opacity: .45;
+    }
+    .hero-inner {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: clamp(64px, 8vw, 108px) 0 58px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(310px, .88fr);
+      gap: clamp(30px, 5vw, 68px);
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--orange);
+      font-weight: 800;
+      letter-spacing: .03em;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 28px;
+      height: 3px;
+      border-radius: 99px;
+      background: currentColor;
+    }
+    h1 {
+      max-width: 14ch;
+      margin: 18px 0 22px;
+      font-size: clamp(2.55rem, 5vw, 5.25rem);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+    .hero-lead {
+      max-width: 62ch;
+      margin: 0;
+      color: color-mix(in oklch, var(--paper) 83%, var(--navy));
+      font-size: clamp(.98rem, 1.25vw, 1.16rem);
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 34px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 6px 13px;
+      border: 1px solid color-mix(in oklch, var(--paper) 24%, transparent);
+      border-radius: 99px;
+      color: var(--paper);
+      background: color-mix(in oklch, var(--navy) 82%, transparent);
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .hero-visual { position: relative; min-height: 400px; }
+    .route-map { width: 100%; height: auto; filter: drop-shadow(0 22px 28px rgb(7 20 37 / .24)); }
+    .status-note {
+      position: absolute;
+      inset-inline-start: 3%;
+      bottom: 2%;
+      width: min(290px, 78%);
+      padding: 18px 20px;
+      color: var(--ink);
+      background: var(--sand);
+      border-radius: 18px;
+      transform: rotate(1.5deg);
+      box-shadow: var(--shadow);
+    }
+    .status-note strong { display: block; font-size: 1.04rem; }
+    .status-note span { color: var(--muted); font-size: .86rem; }
+
+    .toc {
+      width: min(1180px, calc(100% - 40px));
+      margin: -38px auto 0;
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 18px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 16px 45px rgb(22 44 70 / .11);
+    }
+    .toc a {
+      text-decoration: none;
+      padding: 8px 12px;
+      color: var(--navy);
+      background: color-mix(in oklch, var(--blue) 7%, var(--paper));
+      border-radius: 10px;
+      font-size: .82rem;
+      font-weight: 750;
+    }
+    .toc a:hover { color: var(--paper); background: var(--blue); }
+
+    main { overflow: hidden; }
+    .section {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: clamp(56px, 7vw, 88px) 0;
+    }
+    .section-wide { width: 100%; background: var(--sand); }
+    .section-wide > .section { padding-block: clamp(56px, 7vw, 88px); }
+    .section-dark { width: 100%; color: var(--paper); background: var(--ink); }
+    .section-dark > .section { padding-block: clamp(58px, 7vw, 92px); }
+    .section-heading {
+      display: grid;
+      grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+      gap: clamp(28px, 7vw, 90px);
+      align-items: start;
+      margin-bottom: 36px;
+    }
+    .section-number {
+      color: var(--orange);
+      font-size: .85rem;
+      font-weight: 900;
+      letter-spacing: .12em;
+    }
+    h2 {
+      max-width: 17ch;
+      margin: 10px 0 0;
+      color: var(--navy);
+      font-size: clamp(1.75rem, 3.3vw, 3.25rem);
+      line-height: 1.18;
+      letter-spacing: -.035em;
+    }
+    .section-dark h2 { color: var(--paper); }
+    .section-intro {
+      max-width: 70ch;
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: .98rem;
+    }
+    .section-dark .section-intro { color: color-mix(in oklch, var(--paper) 70%, var(--ink)); }
+    h3 { margin: 0 0 10px; color: var(--navy); font-size: 1.28rem; line-height: 1.35; }
+    .section-dark h3 { color: var(--paper); }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+
+    .executive-grid {
+      display: grid;
+      grid-template-columns: 1.18fr .82fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+    .statement {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 300px;
+      padding: clamp(28px, 4vw, 48px);
+      color: var(--paper);
+      background: var(--blue);
+      border-radius: var(--radius);
+    }
+    .statement blockquote {
+      margin: 0;
+      font-size: clamp(1.28rem, 2.2vw, 2rem);
+      font-weight: 820;
+      line-height: 1.45;
+      letter-spacing: -.03em;
+    }
+    .statement footer { margin-top: 32px; color: color-mix(in oklch, var(--paper) 80%, var(--blue)); }
+    .outcome-list {
+      display: grid;
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .outcome {
+      padding: 19px 22px;
+      background: var(--paper);
+    }
+    .outcome b { color: var(--blue); font-size: 1.7rem; }
+    .outcome span { display: block; color: var(--muted); }
+
+    .scope-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-block: 1px solid var(--line);
+    }
+    .scope-item { padding: 24px 20px; border-inline-end: 1px solid var(--line); }
+    .scope-item:first-child { border-inline-end: 0; }
+    .scope-icon {
+      width: 50px;
+      height: 50px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 22px;
+      color: var(--paper);
+      background: var(--navy);
+      border-radius: 15px;
+      font-size: 1.25rem;
+      font-weight: 900;
+    }
+    .scope-item:nth-child(2) .scope-icon { background: var(--blue); }
+    .scope-item:nth-child(3) .scope-icon { color: var(--ink); background: var(--teal); }
+    .scope-item:nth-child(4) .scope-icon { color: var(--ink); background: var(--orange); }
+    .scope-item p { color: var(--muted); font-size: .93rem; }
+
+    .workflow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .flow-panel {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+    }
+    .flow-panel .index {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      margin-bottom: 22px;
+      border-radius: 50%;
+      color: var(--paper);
+      background: var(--blue);
+      font-weight: 900;
+    }
+    .flow-panel ol { margin: 20px 0 0; padding: 0 20px 0 0; color: var(--muted); }
+    .flow-panel li + li { margin-top: 10px; }
+    .flow-panel strong { color: var(--ink); }
+
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+    }
+    .role {
+      padding: 22px 20px;
+      border-top: 5px solid var(--teal);
+      background: color-mix(in oklch, var(--paper) 93%, var(--teal));
+      border-radius: 16px;
+    }
+    .role:nth-child(2) { border-color: var(--blue); background: color-mix(in oklch, var(--paper) 93%, var(--blue)); }
+    .role:nth-child(3) { border-color: var(--orange); background: color-mix(in oklch, var(--paper) 91%, var(--orange)); }
+    .role:nth-child(4) { border-color: var(--navy); background: color-mix(in oklch, var(--paper) 94%, var(--navy)); }
+    .role small { display: block; margin-bottom: 9px; color: var(--muted); font-weight: 800; }
+    .role p { color: var(--muted); font-size: .92rem; }
+
+    .levels-flow {
+      position: relative;
+      display: grid;
+      gap: 0;
+      margin-top: 30px;
+      padding: 26px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .levels-flow::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: .34;
+      background-image: linear-gradient(to left, var(--line) 1px, transparent 1px);
+      background-size: 72px 100%;
+      pointer-events: none;
+    }
+    .level-row {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+      padding: 20px;
+      border-radius: 16px;
+    }
+    .level-row.owner-level { color: var(--paper); background: var(--navy); }
+    .level-row.head-level { color: var(--ink); background: color-mix(in oklch, var(--blue) 12%, var(--paper)); }
+    .level-row.employee-level { color: var(--ink); background: color-mix(in oklch, var(--teal) 14%, var(--paper)); }
+    .level-name { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 1.08rem; }
+    .level-name span {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 34px;
+      border-radius: 50%;
+      color: var(--paper);
+      background: var(--blue);
+      font-size: .78rem;
+    }
+    .owner-level .level-name span { color: var(--ink); background: var(--orange); }
+    .employee-level .level-name span { color: var(--ink); background: var(--teal); }
+    .level-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .level-action {
+      padding: 11px 13px;
+      border: 1px solid color-mix(in oklch, currentColor 12%, transparent);
+      border-radius: 11px;
+      background: color-mix(in oklch, currentColor 5%, transparent);
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .flow-bridge {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      gap: 24px;
+      min-height: 58px;
+      align-items: center;
+    }
+    .flow-bridge div {
+      grid-column: 2;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: .78rem;
+      font-weight: 750;
+      text-align: center;
+    }
+    .flow-bridge div::before,
+    .flow-bridge div::after { content: "↑"; color: var(--orange); font-size: 1.28rem; font-weight: 900; }
+    .level-note {
+      margin-top: 16px;
+      padding: 14px 17px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      background: var(--sand);
+      font-size: .83rem;
+    }
+
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0 44px;
+    }
+    .feature {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: 17px;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .feature-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--blue);
+      font-weight: 900;
+    }
+    .feature p { color: var(--muted); font-size: .93rem; }
+
+    .owner-board {
+      display: grid;
+      grid-template-columns: minmax(280px, .75fr) minmax(0, 1.25fr);
+      gap: clamp(30px, 6vw, 80px);
+      align-items: center;
+    }
+    .owner-points { display: grid; gap: 14px; margin-top: 30px; }
+    .owner-point {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .owner-point i {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      background: var(--orange);
+      border-radius: 50%;
+      font-style: normal;
+      font-weight: 900;
+    }
+    .dashboard-mock {
+      padding: 24px;
+      color: var(--ink);
+      background: var(--paper);
+      border-radius: 26px;
+      box-shadow: 0 30px 80px rgb(0 0 0 / .2);
+      transform: rotate(-1deg);
+    }
+    .mock-top { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; }
+    .mock-top b { color: var(--navy); }
+    .mock-top span { color: var(--muted); font-size: .78rem; }
+    .mock-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .mock-kpi { padding: 17px 15px; background: var(--sand); border-radius: 13px; }
+    .mock-kpi b { display: block; color: var(--navy); font-size: 1.65rem; }
+    .mock-kpi small { color: var(--muted); }
+    .mock-chart { display: flex; align-items: end; gap: 8px; height: 150px; margin-top: 20px; padding: 20px; background: color-mix(in oklch, var(--blue) 6%, var(--paper)); border-radius: 14px; }
+    .mock-chart span { flex: 1; min-width: 12px; background: var(--blue); border-radius: 8px 8px 3px 3px; }
+    .mock-chart span:nth-child(2n) { background: var(--teal); }
+    .mock-chart span:last-child { background: var(--orange); }
+
+    .security-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .security-item {
+      padding: 23px;
+      border: 1px solid color-mix(in oklch, var(--paper) 14%, transparent);
+      border-radius: 18px;
+      background: color-mix(in oklch, var(--paper) 5%, var(--ink));
+    }
+    .security-item b { display: block; margin-bottom: 8px; color: var(--orange); font-size: 1.08rem; }
+    .security-item p { color: color-mix(in oklch, var(--paper) 70%, var(--ink)); font-size: .92rem; }
+
+    .architecture {
+      display: grid;
+      grid-template-columns: minmax(280px, .78fr) minmax(0, 1.22fr);
+      gap: 30px;
+    }
+    .tech-stack { display: grid; gap: 12px; }
+    .tech {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 18px;
+      align-items: center;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+    }
+    .tech code { color: var(--blue); font-family: Consolas, monospace; font-weight: 800; direction: ltr; }
+    .tech span { color: var(--muted); font-size: .9rem; }
+    .architecture-map {
+      padding: 34px;
+      color: var(--paper);
+      background: var(--navy);
+      border-radius: var(--radius);
+    }
+    .layers { display: grid; gap: 12px; margin-top: 24px; }
+    .layer {
+      padding: 18px;
+      border: 1px solid color-mix(in oklch, var(--paper) 20%, transparent);
+      border-radius: 13px;
+      background: color-mix(in oklch, var(--paper) 7%, var(--navy));
+    }
+    .layer b { color: var(--orange); }
+    .layer span { display: block; color: color-mix(in oklch, var(--paper) 72%, var(--navy)); font-size: .88rem; }
+
+    .numbers {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--line);
+    }
+    .number { padding: 23px; background: var(--paper); }
+    .number strong { display: block; color: var(--blue); font-size: clamp(1.7rem, 3vw, 2.55rem); line-height: 1.2; }
+    .number span { color: var(--muted); font-size: .87rem; }
+    .capacity-note { margin-top: 24px; padding: 22px 26px; border: 1px solid var(--warning); border-radius: 16px; background: color-mix(in oklch, var(--warning) 10%, var(--paper)); }
+
+    .continuity-track {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      counter-reset: continuity;
+    }
+    .continuity-step {
+      position: relative;
+      min-height: 190px;
+      padding: 26px 22px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      counter-increment: continuity;
+    }
+    .continuity-step::before {
+      content: counter(continuity, decimal-leading-zero);
+      display: block;
+      margin-bottom: 25px;
+      color: var(--orange);
+      font-size: .84rem;
+      font-weight: 900;
+      letter-spacing: .1em;
+    }
+    .continuity-step p { color: var(--muted); font-size: .89rem; }
+
+    .roadmap { display: grid; gap: 0; }
+    .roadmap-row {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) 120px;
+      gap: 24px;
+      align-items: start;
+      padding: 25px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .roadmap-row:first-child { border-top: 1px solid var(--line); }
+    .roadmap-phase { color: var(--blue); font-weight: 900; }
+    .roadmap-row p { color: var(--muted); }
+    .status {
+      justify-self: end;
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-size: .75rem;
+      font-weight: 850;
+      text-align: center;
+    }
+    .status.current { color: var(--navy); background: color-mix(in oklch, var(--orange) 35%, var(--paper)); }
+    .status.next { color: var(--navy); background: color-mix(in oklch, var(--blue) 13%, var(--paper)); }
+    .status.future { color: var(--muted); background: color-mix(in oklch, var(--line) 65%, var(--paper)); }
+
+    .footer {
+      margin-top: 100px;
+      padding: 54px 20px;
+      color: color-mix(in oklch, var(--paper) 70%, var(--navy));
+      background: var(--navy);
+    }
+    .footer-inner { width: min(1180px, 100%); margin: 0 auto; display: flex; justify-content: space-between; gap: 28px; }
+    .footer b { color: var(--paper); }
+    .footer small { max-width: 72ch; }
+
+    @media (max-width: 900px) {
+      .hero-inner, .section-heading, .executive-grid, .owner-board, .architecture { grid-template-columns: 1fr; }
+      .hero-visual { min-height: 380px; max-width: 560px; margin-inline: auto; }
+      h1 { max-width: 12ch; }
+      .scope-strip, .roles, .security-grid, .numbers, .continuity-track { grid-template-columns: repeat(2, 1fr); }
+      .workflow { grid-template-columns: 1fr; }
+      .section-heading { gap: 4px; }
+      .section-intro { margin-top: 18px; }
+      .level-row, .flow-bridge { grid-template-columns: 150px minmax(0, 1fr); }
+    }
+    @media (max-width: 620px) {
+      .hero-inner { width: min(100% - 28px, 1180px); padding-top: 70px; }
+      .section, .toc { width: min(100% - 28px, 1180px); }
+      .hero { min-height: auto; }
+      .hero-visual { min-height: 300px; }
+      .scope-strip, .roles, .feature-list, .security-grid, .numbers, .continuity-track { grid-template-columns: 1fr; }
+      .levels-flow { padding: 14px; }
+      .level-row { grid-template-columns: 1fr; gap: 14px; }
+      .level-actions { grid-template-columns: 1fr; }
+      .flow-bridge { display: flex; min-height: 52px; justify-content: center; }
+      .flow-bridge div { display: flex; }
+      .scope-item { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+      .scope-item:last-child { border-bottom: 0; }
+      .roadmap-row { grid-template-columns: 1fr; gap: 6px; }
+      .status { justify-self: start; }
+      .mock-kpis { grid-template-columns: 1fr; }
+      .print-bar span { display: none; }
+      .footer-inner { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { animation: none !important; transition: none !important; }
+    }
+    @media print {
+      :root { --paper: oklch(99% 0.003 90); }
+      @page { size: A4; margin: 13mm; }
+      body { background: var(--paper); font-size: 10.5pt; }
+      .print-bar, .toc { display: none; }
+      .hero { min-height: 220mm; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .hero-inner { width: 100%; padding: 24mm 0 12mm; }
+      .section { width: 100%; padding: 14mm 0; }
+      .section-wide, .section-dark { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .section-wide > .section, .section-dark > .section { padding-block: 14mm; }
+      .flow-panel, .role, .level-row, .security-item, .continuity-step, .tech, .number { break-inside: avoid; }
+      .footer { margin-top: 12mm; }
+      h2 { font-size: 25pt; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="print-bar" aria-label="أدوات العرض">
+    <span>نسخة جاهزة للعرض والطباعة</span>
+    <button type="button" onclick="window.print()">طباعة أو حفظ PDF</button>
+  </aside>
+
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <div>
+        <div class="eyebrow">شركة طريق القيصر</div>
+        <h1>منصة واحدة ترى العمل كاملاً</h1>
+        <p class="hero-lead">دراسة تنفيذية لمشروع Caesar CRM، نظام داخلي مستقل يوحّد طلبات الفيزا والحجوزات والنقل البري والدوام، ويمنح الإدارة رؤية واضحة من دون تعطيل الأنظمة الحالية أثناء البناء.</p>
+        <div class="hero-meta">
+          <span class="chip">دراسة للإدارة</span>
+          <span class="chip">النسخة الأولى قيد التخطيط</span>
+          <span class="chip">13 سبتمبر 2026</span>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <svg class="route-map" viewBox="0 0 640 560" role="img">
+          <title>خريطة ترابط وحدات النظام</title>
+          <path d="M94 105 C220 45 254 176 357 143 C470 106 495 221 548 252 C601 285 552 401 447 397 C340 392 315 498 195 461 C72 424 53 294 130 244 C209 193 188 107 94 105Z" fill="none" stroke="oklch(98.5% 0.008 92)" stroke-opacity=".24" stroke-width="2" stroke-dasharray="8 11"/>
+          <path d="M153 156 C233 174 276 246 322 278 C377 316 439 303 503 354" fill="none" stroke="oklch(70% 0.16 52)" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="151" cy="155" r="33" fill="oklch(62% 0.11 181)"/>
+          <circle cx="322" cy="278" r="47" fill="oklch(70% 0.16 52)"/>
+          <circle cx="503" cy="354" r="33" fill="oklch(50% 0.15 251)" stroke="oklch(98.5% 0.008 92)" stroke-width="3"/>
+          <circle cx="392" cy="110" r="21" fill="oklch(98.5% 0.008 92)"/>
+          <path d="M392 131 C389 170 367 212 339 248" fill="none" stroke="oklch(98.5% 0.008 92)" stroke-opacity=".65" stroke-width="3"/>
+          <text x="151" y="161" text-anchor="middle" font-size="21" font-weight="800" fill="oklch(24% 0.035 252)">V</text>
+          <text x="322" y="286" text-anchor="middle" font-size="25" font-weight="900" fill="oklch(24% 0.035 252)">CRM</text>
+          <text x="503" y="361" text-anchor="middle" font-size="21" font-weight="800" fill="oklch(98.5% 0.008 92)">R</text>
+          <text x="392" y="116" text-anchor="middle" font-size="13" font-weight="900" fill="oklch(31% 0.078 252)">HR</text>
+          <text x="151" y="214" text-anchor="middle" font-size="16" fill="oklch(98.5% 0.008 92)">طلبات الفيزا</text>
+          <text x="505" y="410" text-anchor="middle" font-size="16" fill="oklch(98.5% 0.008 92)">الحجوزات والنقل</text>
+          <text x="393" y="74" text-anchor="middle" font-size="16" fill="oklch(98.5% 0.008 92)">الدوام والموارد</text>
+        </svg>
+        <div class="status-note">
+          <strong>منفصل أثناء البناء</strong>
+          <span>الأنظمة الحالية تبقى عاملة حتى قرار انتقال مستقل واختبارات قبول.</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="فهرس الدراسة">
+    <a href="#summary">الخلاصة</a>
+    <a href="#scope">نطاق المشروع</a>
+    <a href="#workflows">تدفقات العمل</a>
+    <a href="#roles">الصلاحيات</a>
+    <a href="#levels">خريطة المستويات</a>
+    <a href="#experience">تجربة الاستخدام</a>
+    <a href="#owner">لوحة الإدارة</a>
+    <a href="#security">الأمان</a>
+    <a href="#technology">التقنيات</a>
+    <a href="#hosting">الاستضافة</a>
+    <a href="#continuity">النسخ والنقل</a>
+    <a href="#roadmap">خارطة الطريق</a>
+  </nav>
+
+  <main>
+    <section class="section" id="summary">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">01 / الخلاصة التنفيذية</div>
+          <h2>نقلة تشغيلية لا مجرد برنامج جديد</h2>
+        </div>
+        <p class="section-intro">المشروع المقترح هو مركز عمل داخلي موحد لشركة طريق القيصر. يجمع العمليات اليومية والرؤية الإدارية في نظام واحد، ويحافظ في الوقت نفسه على خصوصية كل قسم وقواعد عمله.</p>
+      </div>
+      <div class="executive-grid">
+        <div class="statement">
+          <blockquote>الهدف هو أن يعرف كل مستخدم ما عليه فعله الآن، وأن ترى الإدارة ما حدث اليوم، من دون فقدان سجل أو تكرار عملية أو البحث بين أنظمة منفصلة.</blockquote>
+          <footer>Caesar CRM مصمم كنظام مستقل وقابل للتوسع والنقل.</footer>
+        </div>
+        <div class="outcome-list">
+          <div class="outcome"><b>01</b><span>توحيد الوصول إلى الفيزا والحجوزات والدوام ضمن حساب موظف واحد.</span></div>
+          <div class="outcome"><b>02</b><span>إظهار المسؤولية والحالة والنتيجة المالية والتاريخ بوضوح.</span></div>
+          <div class="outcome"><b>03</b><span>منح رؤساء الأقسام والـOwner لوحات وتقارير قابلة للمتابعة والتصدير.</span></div>
+          <div class="outcome"><b>04</b><span>تأسيس نواة تسمح بإضافة أقسام وتكاملات لاحقاً من دون إعادة البناء.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-wide" id="scope">
+      <section class="section">
+        <div class="section-heading">
+          <div>
+            <div class="section-number">02 / نطاق النسخة الأولى</div>
+            <h2>أربع مساحات في نواة مشتركة</h2>
+          </div>
+          <p class="section-intro">لا يوجد سجل عميل مركزي أو بوابة عملاء في النسخة الأولى. بيانات العميل تحفظ داخل الطلب أو التذكرة اللازمة لتنفيذ العمل. المالية تستقبل الإشعارات حالياً، مع إبقاء باب إضافة دور مالي داخل النظام لاحقاً.</p>
+        </div>
+        <div class="scope-strip">
+          <article class="scope-item">
+            <div class="scope-icon">01</div>
+            <h3>طلبات الفيزا</h3>
+            <p>إنشاء الطلب، المراجعة، الإرجاع للتصحيح، طلبات التعديل، الحالات، المرفقات، الأرقام المالية، وإشعار المالية.</p>
+          </article>
+          <article class="scope-item">
+            <div class="scope-icon">02</div>
+            <h3>تذاكر الحجوزات</h3>
+            <p>إصدار وتعديل وتقسيم واسترداد كامل أو جزئي، مع بيانات المسافرين والمورد والنتيجة المالية.</p>
+          </article>
+          <article class="scope-item">
+            <div class="scope-icon">03</div>
+            <h3>النقل البري</h3>
+            <p>حجز نقل مستقل داخل قسم الحجوزات، مع نقاط الانطلاق والوصول والتذكير والإرسال المالي.</p>
+          </article>
+          <article class="scope-item">
+            <div class="scope-icon">04</div>
+            <h3>الدوام وHR</h3>
+            <p>حضور وانصراف وإجازات وملفات موظفين وإعلانات. الدوام خدمة مشتركة لكل الأقسام الحالية والمستقبلية.</p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section class="section" id="workflows">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">03 / تدفقات العمل</div>
+          <h2>الحفاظ على العمل الصحيح وتحسين تنفيذه</h2>
+        </div>
+        <p class="section-intro">يستفيد CRM من خبرة الأنظمة الحالية كمرجع وظيفي فقط. نحافظ على خطوات الموظف ومعاني العمليات، لكننا لا ننسخ فوضى الكود القديمة أو ثغراتها أو مشاكلها التقنية.</p>
+      </div>
+      <div class="workflow">
+        <article class="flow-panel">
+          <span class="index">1</span>
+          <h3>رحلة طلب الفيزا</h3>
+          <ol>
+            <li><strong>الموظف ينشئ الطلب</strong> فيظهر مباشرة لرئيس قسم الفيزا.</li>
+            <li>عند وجود خطأ، يعيده الرئيس للموظف بسبب واضح وحقول محددة للتصحيح.</li>
+            <li>أي تعديل لاحق يقدمه الموظف كطلب تعديل مستقل، ولا يغير الأصل قبل اعتماد الرئيس.</li>
+            <li>الحالات التشغيلية والمالية تبقى منفصلة، مع عرض خاص لحالة الرفض القابل للاسترداد.</li>
+          </ol>
+        </article>
+        <article class="flow-panel">
+          <span class="index">2</span>
+          <h3>رحلة تذكرة الحجز</h3>
+          <ol>
+            <li><strong>الموظف يسجل التذكرة</strong> كإصدار أو تعديل أو تقسيم أو استرداد.</li>
+            <li>تحفظ أولاً، ثم يبدأ إرسال بيانها إلى المالية مباشرة من دون موافقة مسبقة.</li>
+            <li>التصحيح التشغيلي بيد رئيس قسم الحجوزات مع تاريخ قبل وبعد وإشعار مالي مصحح.</li>
+            <li>كل عملية تذكرة مستقلة، ويمكن البحث والتجميع بصرياً عبر رقم PNR.</li>
+          </ol>
+        </article>
+        <article class="flow-panel">
+          <span class="index">3</span>
+          <h3>رحلة الإجازة والدوام</h3>
+          <ol>
+            <li><strong>الموظف يسجل دوامه</strong> من المتصفح على الموبايل أو الكمبيوتر.</li>
+            <li>طلب الإجازة يذهب لرئيس القسم، الذي يوافق ويحيله إلى HR أو يرفضه بسبب واضح.</li>
+            <li>HR يصدر القرار النهائي بعد موافقة الرئيس، ولا توجد حالة إرجاع للتعديل.</li>
+            <li>الـOwner يملك تدخلاً استثنائياً مسبباً ومدققاً، ولا يسجل دواماً.</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <div class="section-wide" id="roles">
+      <section class="section">
+        <div class="section-heading">
+          <div>
+            <div class="section-number">04 / الأدوار والصلاحيات</div>
+            <h2>كل شخص يرى ما يحتاجه فقط</h2>
+          </div>
+          <p class="section-intro">العزل لا يعتمد على إخفاء الأزرار. كل صلاحية تفحص على الخادم حسب الدور والقسم وملكية السجل. الموظف ينتمي إلى قسم واحد ويمكن نقله مع بقاء حسابه وسجلاته التاريخية.</p>
+        </div>
+        <div class="roles">
+          <article class="role">
+            <small>المستوى التشغيلي</small>
+            <h3>الموظف</h3>
+            <p>يرى سجلاته فقط، يدخل بياناتها وماليتها، يستخدم الدوام، ويتواصل مع رئيس قسمه الحالي. لا يعدل الطلب أو التذكرة مباشرة بعد الحفظ.</p>
+          </article>
+          <article class="role">
+            <small>المستوى الإداري للقسم</small>
+            <h3>رئيس القسم</h3>
+            <p>يرى كامل قسمه، يدير المستخدمين والقوائم التشغيلية، يصحح السجلات، يتابع التقارير، ويصدر التكليفات ضمن قسمه.</p>
+          </article>
+          <article class="role">
+            <small>المستوى التنفيذي</small>
+            <h3>الـOwner</h3>
+            <p>يرى ملخص الشركة والأقسام والتقارير والتصدير والاستثناءات. تدخله في العمليات اليومية استثنائي ومسبب ومسجل.</p>
+          </article>
+          <article class="role">
+            <small>صلاحية متخصصة</small>
+            <h3>HR</h3>
+            <p>يدير الموظفين والدوام والإجازات والإعلانات وملفات الموارد البشرية. يمكن لاحقاً إضافة دور المالية من دون تغيير النواة.</p>
+          </article>
+        </div>
+        <div class="levels-flow" id="levels" aria-label="مخطط تدفق المعلومات بين مستويات النظام الثلاثة">
+          <div class="level-row owner-level">
+            <div class="level-name"><span>03</span>الـOwner</div>
+            <div class="level-actions">
+              <div class="level-action">ملخص الشركة والأقسام</div>
+              <div class="level-action">تقارير وتصدير ومؤشرات</div>
+              <div class="level-action">متابعة الاستثناءات والتدخل المسبب</div>
+            </div>
+          </div>
+          <div class="flow-bridge"><div>تصعد مؤشرات مجمعة وتنبيهات، ويعود منها تكليف أو قرار إداري استثنائي</div></div>
+          <div class="level-row head-level">
+            <div class="level-name"><span>02</span>رئيس القسم</div>
+            <div class="level-actions">
+              <div class="level-action">رؤية كامل عمل القسم</div>
+              <div class="level-action">مراجعة وتصحيح واعتماد حسب الوحدة</div>
+              <div class="level-action">إدارة الفريق والقوائم والتقارير</div>
+            </div>
+          </div>
+          <div class="flow-bridge"><div>يصعد عمل القسم وطلبات المراجعة، وتعود الحالات والتصحيحات والتكليفات</div></div>
+          <div class="level-row employee-level">
+            <div class="level-name"><span>01</span>الموظف</div>
+            <div class="level-actions">
+              <div class="level-action">إدخال طلباته أو تذاكره</div>
+              <div class="level-action">متابعة سجلاته وإشعاراته</div>
+              <div class="level-action">الدوام والمحادثة مع رئيسه</div>
+            </div>
+          </div>
+          <p class="level-note"><strong>قاعدة المخطط:</strong> الـOwner لا يشكل محطة موافقة يومية لكل طلب. تصله الصورة المجمعة والاستثناءات، بينما يدير رئيس القسم مسار قسمه. HR صلاحية متخصصة موازية للدوام والإجازات وملفات الموظفين.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="section" id="experience">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">05 / تجربة الاستخدام</div>
+          <h2>واجهة لا تترك المستخدم محتاراً</h2>
+        </div>
+        <p class="section-intro">الوضوح جزء من النظام وليس طبقة تجميلية. كل عملية يجب أن تخبر المستخدم ماذا حدث وما الخطوة التالية، وتحافظ على بياناته إذا تعثر الاتصال.</p>
+      </div>
+      <div class="feature-list">
+        <article class="feature"><div class="feature-mark">AR</div><div><h3>عربي وإنجليزي</h3><p>تجربة متكافئة في RTL وLTR، مع إعداد حساب لتغيير اللغة وتنبيه للمستخدم إلى مكان هذا الخيار.</p></div></article>
+        <article class="feature"><div class="feature-mark">M</div><div><h3>الموبايل سطح عمل أساسي</h3><p>النماذج والجداول والتنقل والأفعال يعاد ترتيبها فعلياً للشاشات الصغيرة، وليست مجرد نسخة سطح مكتب مصغرة.</p></div></article>
+        <article class="feature"><div class="feature-mark">N</div><div><h3>مركز إشعارات موحد</h3><p>إشعارات الدوام والطلبات والتذاكر والتعاميم والتكليفات في مكان واحد، مع Web Push وصوت حيث يسمح الجهاز.</p></div></article>
+        <article class="feature"><div class="feature-mark">C</div><div><h3>محادثة داخلية</h3><p>تواصل مباشر بين الموظف ورئيس قسمه، مع حالة اتصال تقريبية ومرفقات آمنة وأرشفة، واطلاع Owner إداري مسبب ومدقق.</p></div></article>
+        <article class="feature"><div class="feature-mark">↻</div><div><h3>مقاومة التكرار والانقطاع</h3><p>الضغط المتكرر أو ضياع رد الخادم لا ينشئ طلبين أو إرسالين ماليين. النظام يتحقق من المحاولة الأصلية ويعرض نتيجتها.</p></div></article>
+        <article class="feature"><div class="feature-mark">!</div><div><h3>أخطاء قابلة للفهم</h3><p>تحميل ونجاح وفراغ ومنع صلاحية ورسالة خطأ واضحة. Skeleton للمحتوى وتقدم للرفع ورقم مرجعي للأخطاء غير المتوقعة.</p></div></article>
+        <article class="feature"><div class="feature-mark">F</div><div><h3>مرفقات منظمة</h3><p>حتى 10 مرفقات و10MB للملف في الطلب أو التذكرة، مع تخزين خاص وفحص محتوى وبرمجيات خبيثة قبل الإتاحة.</p></div></article>
+        <article class="feature"><div class="feature-mark">A</div><div><h3>تاريخ تدقيق صريح</h3><p>يسجل من غيّر ماذا، من القيمة القديمة إلى الجديدة، مع التاريخ والوقت والسبب عند الإجراءات الحساسة.</p></div></article>
+      </div>
+    </section>
+
+    <div class="section-dark" id="owner">
+      <section class="section owner-board">
+        <div>
+          <div class="section-number">06 / لوحة الـOwner</div>
+          <h2>ملخص اليوم أولاً، ثم التفاصيل عند الحاجة</h2>
+          <p class="section-intro">تبدأ اللوحة بصورة تنفيذية لكل قسم، ثم تسمح بفتح المؤشر أو الحدث للوصول إلى تفاصيل مفلترة. المؤشرات وترتيبها وحدود التنبيه قابلة للتهيئة وليست مثبتة داخل الكود.</p>
+          <div class="owner-points">
+            <div class="owner-point"><i>✓</i><span>حركة الطلبات والتذاكر والحضور والاستثناءات التي تحتاج تدخلاً.</span></div>
+            <div class="owner-point"><i>✓</i><span>الأرقام المالية مجمعة لكل عملة على حدة، من دون جمع عملات مختلفة.</span></div>
+            <div class="owner-point"><i>✓</i><span>حالة الإرسال إلى المالية، المتعثر منها، والإجراء التالي الممكن.</span></div>
+            <div class="owner-point"><i>✓</i><span>تقارير قابلة للتصفية والتصدير وفق الصلاحية، وليست نسخة خاماً من قاعدة البيانات.</span></div>
+          </div>
+        </div>
+        <div class="dashboard-mock" aria-label="تصور توضيحي للوحة الإدارة">
+          <div class="mock-top"><b>ملخص اليوم التنفيذي</b><span>توقيت دمشق</span></div>
+          <div class="mock-kpis">
+            <div class="mock-kpi"><b>24</b><small>حدث عمل اليوم</small></div>
+            <div class="mock-kpi"><b>3</b><small>تحتاج متابعة</small></div>
+            <div class="mock-kpi"><b>4/4</b><small>وحدات نشطة</small></div>
+          </div>
+          <div class="mock-chart" aria-hidden="true">
+            <span style="height:38%"></span><span style="height:72%"></span><span style="height:52%"></span><span style="height:89%"></span><span style="height:63%"></span><span style="height:96%"></span><span style="height:78%"></span>
+          </div>
+          <p class="muted" style="margin-top:14px;font-size:.76rem">الأرقام في هذا الرسم توضيحية للتصميم وليست بيانات تشغيلية أو مؤشرات معتمدة.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="section" id="security">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">07 / الأمان والثقة</div>
+          <h2>الحماية تبدأ من التصميم</h2>
+        </div>
+        <p class="section-intro">لا تخزن كلمات المرور أو مفاتيح التكامل بصيغة مقروءة، ولا تكشف الأخطاء التقنية للمستخدم. الأمان يشمل الهوية والملفات والصلاحيات والجلسات وسلامة العمليات والنسخ.</p>
+      </div>
+      <div class="security-grid">
+        <article class="security-item"><b>هوية واضحة</b><p>رمز موظف دائم وكلمة مرور قوية مخزنة كتجزئة أحادية الاتجاه، مع كلمة مؤقتة لمرة واحدة عند الإنشاء أو الاستعادة.</p></article>
+        <article class="security-item"><b>جلسات مضبوطة</b><p>جهازان نشطان كحد أقصى، خمول 60 دقيقة، حد مطلق 12 ساعة، وعرض الأجهزة والجلسات وإمكانية إبطالها.</p></article>
+        <article class="security-item"><b>صلاحيات على الخادم</b><p>كل وصول يفحص الدور والقسم وملكية السجل. تغيير الدور أو القسم أو كلمة المرور يبطل الجلسات.</p></article>
+        <article class="security-item"><b>ملفات خاصة</b><p>المرفقات خارج قاعدة البيانات وخارج الويب العام، مع تحقق من النوع والحجم والمحتوى وحجر حتى نجاح فحص البرمجيات الخبيثة.</p></article>
+        <article class="security-item"><b>سجل لا يختفي</b><p>لا حذف نهائي للطلبات والتذاكر. الإبطال والتصحيح مسببان ويحفظان التاريخ والقيم السابقة والفاعل والوقت.</p></article>
+        <article class="security-item"><b>أسرار خارج المشروع</b><p>بيانات البيئة ومفاتيح API خارج Git والجداول والواجهة، والتفاصيل التقنية في سجلات محمية فقط.</p></article>
+      </div>
+    </section>
+
+    <div class="section-wide" id="technology">
+      <section class="section">
+        <div class="section-heading">
+          <div>
+            <div class="section-number">08 / التقنية والمعمارية</div>
+            <h2>اختيارات تناسب الحجم وتبقى قابلة للنمو</h2>
+          </div>
+          <p class="section-intro">المعمارية المعتمدة هي تطبيق Laravel مخصص من نوع Modular Monolith. النواة تجمع الهوية والصلاحيات والإشعارات والتدقيق والمرفقات، بينما تبقى وحدات الأقسام مفصولة منطقياً.</p>
+        </div>
+        <div class="architecture">
+          <div class="tech-stack">
+            <div class="tech"><code>Laravel</code><span>إطار التطبيق المعتمد. لن يستخدم PHP خام. رقم الإصدار النهائي يحسم بعد فحص PHP 8.4 والامتدادات.</span></div>
+            <div class="tech"><code>MariaDB</code><span>إصدار 10.11.18 على الخادم الحالي، بقاعدة مستقلة ومحرك InnoDB وترميز utf8mb4.</span></div>
+            <div class="tech"><code>GitHub</code><span>مستودع خاص، فروع ومراجعة واختبارات، ثم Staging تلقائي وإنتاج بعد موافقة بشرية.</span></div>
+            <div class="tech"><code>Cloudflare</code><span>الخطة المجانية كطبقة DNS وProxy وSSL وحماية أولية، مع منع كاش الصفحات والمرفقات الخاصة.</span></div>
+            <div class="tech"><code>ONLYOFFICE</code><span>Document Server موجود على VPS لدى Hostinger، ويربط بملفات HR بعد تحقق التكامل والأمان.</span></div>
+          </div>
+          <div class="architecture-map">
+            <h3>طبقات النظام المقترحة</h3>
+            <div class="layers">
+              <div class="layer"><b>تجربة المستخدم</b><span>واجهة عربية وإنجليزية متجاوبة، إشعارات، محادثة، لوحات وتقارير.</span></div>
+              <div class="layer"><b>النواة المشتركة</b><span>حسابات وأقسام وصلاحيات وجلسات وتدقيق ومرفقات وQueue/Outbox.</span></div>
+              <div class="layer"><b>وحدات العمل</b><span>الفيزا، الحجوزات والنقل، الدوام وHR، مع حدود تمنع تشابك الوحدات.</span></div>
+              <div class="layer"><b>البيانات والخدمات</b><span>MariaDB، تخزين ملفات خاص، بريد وWeb Push، نسخ احتياطي وتكاملات محكومة.</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="section" id="hosting">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">09 / الاستضافة والأداء</div>
+          <h2>الاستضافة الحالية مناسبة بقيود</h2>
+        </div>
+        <p class="section-intro">الموارد المرصودة مناسبة مبدئياً لحجم النسخة الأولى إذا بقي التطبيق خفيفاً، وأُخرج إرسال البريد والتقارير من طلب المستخدم، واختُبر الحمل قبل الإطلاق. ما تزال بعض فحوص التشغيل مطلوبة قبل تثبيت Laravel.</p>
+      </div>
+      <div class="numbers">
+        <div class="number"><strong>25</strong><span>موظفاً تقريباً في البداية</span></div>
+        <div class="number"><strong>4–10</strong><span>مستخدمين متزامنين متوقعين</span></div>
+        <div class="number"><strong>20–50</strong><span>تذكرة حجز يومياً</span></div>
+        <div class="number"><strong>2 GB</strong><span>حد الذاكرة في الحساب الحالي</span></div>
+        <div class="number"><strong>20</strong><span>Entry Processes في الاستضافة</span></div>
+        <div class="number"><strong>&lt; 1s</strong><span>هدف أولي للعمليات اليومية تحت حمل القبول</span></div>
+        <div class="number"><strong>30–60s</strong><span>كاش قصير لملخصات الإدارة فقط</span></div>
+        <div class="number"><strong>200k</strong><span>حد الملفات، المستخدم منه حالياً قرابة 56%</span></div>
+      </div>
+      <div class="capacity-note"><strong>قبل التثبيت:</strong> يلزم التحقق من PHP 8.4 وامتداداته، تشغيل Artisan، Cron وQueue، mysqldump، سياسة JetBackup، رفع حدود المرفقات على نطاق CRM وحده، وطريقة استدعاء ماسح الملفات.</div>
+    </section>
+
+    <div class="section-wide" id="continuity">
+      <section class="section">
+        <div class="section-heading">
+          <div>
+            <div class="section-number">10 / استمرارية العمل</div>
+            <h2>النقل والتحديث من دون خسارة البيانات</h2>
+          </div>
+          <p class="section-intro">ملفات التطبيق ليست البيانات. قاعدة البيانات والمرفقات والأسرار وإعدادات التشغيل تعامل كمكونات مستقلة، لذلك يمكن تطوير الاستضافة أو الانتقال إلى VPS لاحقاً من دون إعادة بناء المشروع.</p>
+        </div>
+        <div class="continuity-track">
+          <article class="continuity-step"><h3>نسخ متعدد الطبقات</h3><p>نسخ قاعدة ومرفقات كل ساعة حيث تسمح الاستضافة، نسخة يومية خارج خادم الإنتاج، ونسخة قبل التغييرات عالية المخاطر.</p></article>
+          <article class="continuity-step"><h3>استعادة مجرّبة</h3><p>اختبار دوري في بيئة منفصلة، مع فحص عدد السجلات وتسجيل الدخول وعينات الطلبات والمرفقات وChecksums.</p></article>
+          <article class="continuity-step"><h3>نشر ذري</h3><p>إصدار جديد مستقل، Health Check، تحويل سريع، وإمكانية رجوع من دون نشر مباشر وعشوائي فوق ملفات الإنتاج.</p></article>
+          <article class="continuity-step"><h3>نقل مخطّط</h3><p>تجهيز الوجهة والمزامنة ثم نافذة كتابة قصيرة. الهدف عدم فقدان معاملة محفوظة، مع منع وجود مصدرَي كتابة.</p></article>
+        </div>
+        <div class="numbers" style="margin-top:28px">
+          <div class="number"><strong>RPO 1h</strong><span>هدف النسخ في العطل الاعتيادي</span></div>
+          <div class="number"><strong>RTO 4h</strong><span>هدف إعادة الخدمة بعد عطل</span></div>
+          <div class="number"><strong>RPO 0</strong><span>هدف البيانات في النقل المخطط</span></div>
+          <div class="number"><strong>≤ 5m</strong><span>نافذة منع الكتابة المستهدفة عند التحويل</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="section" id="roadmap">
+      <div class="section-heading">
+        <div>
+          <div class="section-number">11 / خارطة الطريق</div>
+          <h2>القرار قبل الكود</h2>
+        </div>
+        <p class="section-intro">المشروع لا يزال في التخطيط. هذه ليست إطالة، بل حماية للاستثمار من إعادة العمل ومن نقل أخطاء الأنظمة القديمة إلى منتج جديد. يبدأ التنفيذ فقط بعد إغلاق بوابة ما قبل البرمجة.</p>
+      </div>
+      <div class="roadmap">
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 0</div><div><h3>الاستكشاف</h3><p>قراءة الأنظمة الحالية وتثبيت الهدف والنطاق والمصطلحات وقواعد العمل التي يجب الحفاظ عليها.</p></div><span class="status current">جارية ومتقدمة</span></div>
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 1</div><div><h3>التصميم الوظيفي</h3><p>إكمال تدفقات الحجوزات والدوام، مصفوفة الصلاحيات، مؤشرات التقارير، Wireframes، نموذج البيانات، وخطط القبول والتشغيل.</p></div><span class="status current">المرحلة الحالية</span></div>
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 2</div><div><h3>الأساس التقني</h3><p>إنشاء Laravel والقاعدة المستقلة، الحسابات والأقسام والصلاحيات والتدقيق والنشر والنسخ.</p></div><span class="status next">بعد الاعتماد</span></div>
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 3</div><div><h3>الوحدات التشغيلية</h3><p>الفيزا والحجوزات والنقل والدوام والإجازات والإشعارات والمحادثة والمرفقات.</p></div><span class="status next">تنفيذ مرحلي</span></div>
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 4</div><div><h3>الإدارة والتقارير</h3><p>لوحات رؤساء الأقسام وملخص الـOwner والتصدير ومؤشرات الأداء والاستثناءات.</p></div><span class="status next">ضمن النسخة الأولى</span></div>
+        <div class="roadmap-row"><div class="roadmap-phase">المرحلة 5</div><div><h3>التوسع الذكي</h3><p>تكامل API منصة الطيران، تحليل التقارير بالذكاء الاصطناعي، مخططات، أتمتة، وتقارير دورية للموظفين بعد تثبيت النواة.</p></div><span class="status future">مستقبلي</span></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <b>Caesar CRM</b>
+      <small>أُعدت هذه الدراسة من وثائق المشروع المعتمدة حتى 13 سبتمبر 2026. الرسوم والأرقام داخل نموذج لوحة الإدارة توضيحية فقط، أما الأهداف التشغيلية والتقنية فمذكورة بصفتها أهدافاً تحتاج إلى إثبات بالاختبار قبل الإطلاق.</small>
+    </div>
+  </footer>
+</body>
+</html>

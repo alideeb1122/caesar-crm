@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="شجرة بيانات الهوية والتنظيم والوصول في Caesar CRM">
+  <title>Caesar CRM | شجرة بيانات الهوية والتنظيم</title>
+  <style>
+    :root {
+      --ink: #18253a;
+      --navy: #173a69;
+      --blue: #2468b4;
+      --blue-soft: #eaf3ff;
+      --teal: #138a7e;
+      --teal-soft: #e7f8f4;
+      --orange: #c56a18;
+      --orange-soft: #fff2e5;
+      --violet: #7756b5;
+      --violet-soft: #f1ecfb;
+      --gold: #cfae57;
+      --paper: #f7f9fc;
+      --surface: #ffffff;
+      --muted: #64748b;
+      --line: #dce4ee;
+      --shadow: 0 18px 50px rgba(25, 49, 83, .10);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      line-height: 1.65;
+    }
+    button, input { font: inherit; }
+    a { color: var(--blue); }
+
+    .page { width: min(1500px, calc(100% - 32px)); margin: 24px auto 56px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 30px 32px;
+      color: #fff;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #102c50, #205d9e 70%, #178f84);
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 50%;
+      inset: -100px -70px auto auto;
+    }
+    .eyebrow { margin: 0 0 6px; color: #f5d782; font-weight: 700; }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 40px); line-height: 1.25; }
+    .hero p { max-width: 870px; margin: 12px 0 0; color: #e8f1fb; }
+    .status {
+      display: inline-flex;
+      margin-top: 18px;
+      padding: 7px 12px;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 999px;
+      background: rgba(255,255,255,.10);
+      font-size: 14px;
+    }
+
+    .panel {
+      margin-top: 20px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-head h2 { margin: 0; font-size: 20px; }
+    .panel-head p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+    .tools { display: flex; flex-wrap: wrap; gap: 8px; direction: ltr; }
+    .tools button {
+      min-width: 42px;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+      cursor: pointer;
+    }
+    .tools button:hover { border-color: var(--blue); color: var(--blue); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 11px; height: 11px; border-radius: 3px; }
+    .core-dot { background: var(--blue); }
+    .history-dot { background: var(--orange); }
+    .security-dot { background: var(--teal); }
+    .audit-dot { background: var(--violet); }
+
+    .diagram-viewport {
+      position: relative;
+      direction: ltr;
+      overflow: auto;
+      min-height: 670px;
+      background:
+        linear-gradient(#edf2f7 1px, transparent 1px),
+        linear-gradient(90deg, #edf2f7 1px, transparent 1px),
+        #fbfcfe;
+      background-size: 28px 28px;
+    }
+    #schema {
+      display: block;
+      width: 100%;
+      min-width: 1050px;
+      height: auto;
+      transform-origin: top left;
+      transition: transform .18s ease;
+    }
+    .edge { fill: none; stroke: #9aacbf; stroke-width: 3; marker-end: url(#arrow); transition: .2s ease; }
+    .edge.secondary { stroke-dasharray: 8 7; stroke-width: 2.4; }
+    .edge-label { fill: #5f7288; font-size: 19px; font-family: "Segoe UI", Arial, sans-serif; }
+    .node { cursor: pointer; transition: opacity .18s ease; outline: none; }
+    .node rect { stroke-width: 2.5; filter: url(#nodeShadow); transition: .18s ease; }
+    .node:hover rect, .node:focus rect, .node.active rect { stroke-width: 5; }
+    .node.dim { opacity: .20; }
+    .edge.dim { opacity: .12; }
+    .edge.active { stroke: var(--gold); stroke-width: 5; opacity: 1; }
+    .node.core rect { fill: var(--blue-soft); stroke: var(--blue); }
+    .node.history rect { fill: var(--orange-soft); stroke: var(--orange); }
+    .node.security rect { fill: var(--teal-soft); stroke: var(--teal); }
+    .node.audit rect { fill: var(--violet-soft); stroke: var(--violet); }
+    .node.primary rect { fill: #153f72; stroke: #0d2d52; }
+    .foreign-node {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 13px 16px;
+      direction: rtl;
+      text-align: right;
+      color: var(--ink);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    .primary .foreign-node { color: #fff; }
+    .table-name { direction: ltr; text-align: left; font: 700 18px Consolas, monospace; overflow-wrap: anywhere; }
+    .table-desc { margin-top: 6px; font-size: 15px; color: #52657a; }
+    .primary .table-desc { color: #dbeafe; }
+    .table-meta { margin-top: 8px; font-size: 12px; color: #718197; }
+    .primary .table-meta { color: #bfdbfe; }
+
+    .detail {
+      min-height: 115px;
+      padding: 18px 22px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+    .detail h3 { margin: 0 0 6px; direction: ltr; text-align: right; font: 700 17px Consolas, monospace; }
+    .detail p { margin: 0; color: var(--muted); }
+    .detail strong { color: var(--ink); }
+
+    .rules {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .rule {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+    }
+    .rule b { display: block; margin-bottom: 6px; color: var(--navy); }
+    .rule p { margin: 0; color: var(--muted); font-size: 14px; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 18px;
+      padding: 16px 4px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .page { width: min(100% - 18px, 1500px); margin-top: 10px; }
+      .hero { padding: 24px 20px; border-radius: 18px; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      .rules { grid-template-columns: 1fr; }
+      .diagram-viewport { min-height: 530px; }
+      .footer { flex-direction: column; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; margin: 0; }
+      .hero, .panel { box-shadow: none; }
+      .tools { display: none; }
+      .diagram-viewport { overflow: visible; min-height: 0; }
+      #schema { min-width: 0; transform: none !important; }
+      .rules { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">CAESAR CRM · DATA MODEL T-007</p>
+      <h1>شجرة بيانات الهوية والتنظيم والوصول</h1>
+      <p>عرض بصري للدفعة الأولى من مخطط قاعدة البيانات: الأقسام، المستخدمون، الأدوار، النقل، الجلسات، الاسترداد، التحقق بخطوتين وسجل التدقيق.</p>
+      <span class="status">مسودة تخطيطية — لا توجد قاعدة بيانات أو Migrations منفذة</span>
+    </header>
+
+    <section class="panel" aria-labelledby="diagram-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="diagram-title">العلاقات بين الجداول</h2>
+          <p>اضغط على أي جدول لإبراز علاقاته وقراءة وظيفته.</p>
+        </div>
+        <div class="tools" aria-label="أدوات المخطط">
+          <button type="button" id="zoomOut" aria-label="تصغير">−</button>
+          <button type="button" id="reset" aria-label="إعادة الحجم">100%</button>
+          <button type="button" id="zoomIn" aria-label="تكبير">+</button>
+          <button type="button" id="print" aria-label="طباعة المخطط">طباعة</button>
+        </div>
+      </div>
+
+      <div class="legend" aria-label="دليل الألوان">
+        <span><i class="dot core-dot"></i> جداول النواة</span>
+        <span><i class="dot history-dot"></i> السجل والتاريخ</span>
+        <span><i class="dot security-dot"></i> الأمان والوصول</span>
+        <span><i class="dot audit-dot"></i> التدقيق</span>
+        <span>الخط المتقطع = علاقة مساندة</span>
+      </div>
+
+      <div class="diagram-viewport" id="viewport">
+        <svg id="schema" viewBox="0 0 1680 1040" role="img" aria-labelledby="schemaTitle schemaDesc">
+          <title id="schemaTitle">مخطط علاقات جداول الهوية والتنظيم والوصول</title>
+          <desc id="schemaDesc">جدول المستخدمين في المركز، مرتبط بالأقسام والأدوار وتسلسل الرموز، ثم جداول التاريخ والنقل والجلسات والاسترداد والتحقق والتدقيق.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#9aacbf"></path>
+            </marker>
+            <filter id="nodeShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#173a69" flood-opacity=".10"></feDropShadow>
+            </filter>
+          </defs>
+
+          <g aria-hidden="true">
+            <path class="edge" data-a="departments" data-b="users" d="M 330 145 C 405 145, 405 320, 500 320"></path>
+            <path class="edge" data-a="roles" data-b="users" d="M 330 305 C 405 305, 420 330, 500 330"></path>
+            <path class="edge" data-a="account_code_sequences" data-b="users" d="M 330 465 C 415 465, 420 350, 500 350"></path>
+            <path class="edge" data-a="users" data-b="user_status_changes" d="M 830 300 C 900 300, 870 90, 950 90"></path>
+            <path class="edge" data-a="users" data-b="user_role_changes" d="M 830 320 C 890 320, 885 220, 950 220"></path>
+            <path class="edge" data-a="users" data-b="user_department_transfer_requests" d="M 830 340 C 880 340, 890 350, 950 350"></path>
+            <path class="edge" data-a="user_department_transfer_requests" data-b="user_department_transfers" d="M 1230 350 C 1275 350, 1280 350, 1325 350"></path>
+            <path class="edge secondary" data-a="departments" data-b="user_department_transfer_requests" d="M 190 200 C 190 620, 830 530, 1030 410"></path>
+            <path class="edge" data-a="users" data-b="user_sessions" d="M 680 410 C 680 510, 875 500, 950 500"></path>
+            <path class="edge" data-a="users" data-b="password_reset_tokens" d="M 690 410 C 690 600, 860 630, 950 630"></path>
+            <path class="edge" data-a="users" data-b="recovery_codes" d="M 700 410 C 700 720, 850 760, 950 760"></path>
+            <path class="edge" data-a="users" data-b="user_totp_credentials" d="M 710 410 C 720 645, 1210 630, 1325 630"></path>
+            <path class="edge" data-a="users" data-b="recovery_email_changes" d="M 720 410 C 745 790, 1205 760, 1325 760"></path>
+            <path class="edge" data-a="users" data-b="audit_events" d="M 650 410 C 650 835, 820 915, 950 915"></path>
+          </g>
+
+          <g class="node core" data-table="departments" tabindex="0" transform="translate(50 90)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">departments</div><div class="table-desc">الأقسام الحالية والمستقبلية</div><div class="table-meta">1 ← عدة مستخدمين</div></div></foreignObject>
+          </g>
+          <g class="node core" data-table="roles" tabindex="0" transform="translate(50 250)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">roles</div><div class="table-desc">Employee · Head · HR · Owner</div><div class="table-meta">دور نشط واحد للحساب</div></div></foreignObject>
+          </g>
+          <g class="node core" data-table="account_code_sequences" tabindex="0" transform="translate(50 410)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">account_code_sequences</div><div class="table-desc">توليد CR / HR / OWN بأمان</div><div class="table-meta">حجز ذري بلا إعادة استخدام</div></div></foreignObject>
+          </g>
+
+          <g class="node core primary" data-table="users" tabindex="0" transform="translate(500 245)">
+            <rect width="330" height="165" rx="22"></rect>
+            <foreignObject width="330" height="165"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">users</div><div class="table-desc">المصدر الموحد لهوية كل مستخدم</div><div class="table-meta">الرمز الدائم · الاسمان · القسم · الدور · الحالة · بريد الاسترداد</div></div></foreignObject>
+          </g>
+
+          <g class="node history" data-table="user_status_changes" tabindex="0" transform="translate(950 35)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_status_changes</div><div class="table-desc">تاريخ حالة الحساب</div><div class="table-meta">إضافة فقط</div></div></foreignObject>
+          </g>
+          <g class="node history" data-table="user_role_changes" tabindex="0" transform="translate(950 165)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_role_changes</div><div class="table-desc">تاريخ الترقية وتغيير الدور</div><div class="table-meta">الرمز لا يتغير</div></div></foreignObject>
+          </g>
+          <g class="node history" data-table="user_department_transfer_requests" tabindex="0" transform="translate(950 295)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_department_transfer_requests</div><div class="table-desc">طلب نقل موظف</div><div class="table-meta">رئيس القسم يطلب · HR/Owner يقرر</div></div></foreignObject>
+          </g>
+          <g class="node history" data-table="user_department_transfers" tabindex="0" transform="translate(1325 295)">
+            <rect width="300" height="110" rx="18"></rect>
+            <foreignObject width="300" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_department_transfers</div><div class="table-desc">سجل النقل المنفذ</div><div class="table-meta">يحفظ السابق والجديد والمنفذ</div></div></foreignObject>
+          </g>
+
+          <g class="node security" data-table="user_sessions" tabindex="0" transform="translate(950 445)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_sessions</div><div class="table-desc">الجلسات والأجهزة</div><div class="table-meta">جهازان · 60 دقيقة · 12 ساعة</div></div></foreignObject>
+          </g>
+          <g class="node security" data-table="password_reset_tokens" tabindex="0" transform="translate(950 575)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">password_reset_tokens</div><div class="table-desc">روابط استعادة كلمة المرور</div><div class="table-meta">بصمة · 15 دقيقة · مرة واحدة</div></div></foreignObject>
+          </g>
+          <g class="node security" data-table="recovery_codes" tabindex="0" transform="translate(950 705)">
+            <rect width="280" height="110" rx="18"></rect>
+            <foreignObject width="280" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">recovery_codes</div><div class="table-desc">الرموز الاحتياطية</div><div class="table-meta">10 رموز مجزأة</div></div></foreignObject>
+          </g>
+          <g class="node security" data-table="user_totp_credentials" tabindex="0" transform="translate(1325 575)">
+            <rect width="300" height="110" rx="18"></rect>
+            <foreignObject width="300" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">user_totp_credentials</div><div class="table-desc">التحقق بخطوتين</div><div class="table-meta">إلزامي لـ HR وOwner</div></div></foreignObject>
+          </g>
+          <g class="node security" data-table="recovery_email_changes" tabindex="0" transform="translate(1325 705)">
+            <rect width="300" height="110" rx="18"></rect>
+            <foreignObject width="300" height="110"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">recovery_email_changes</div><div class="table-desc">تغيير بريد الاسترداد</div><div class="table-meta">لا يعتمد قبل التحقق</div></div></foreignObject>
+          </g>
+
+          <g class="node audit" data-table="audit_events" tabindex="0" transform="translate(950 860)">
+            <rect width="675" height="120" rx="18"></rect>
+            <foreignObject width="675" height="120"><div xmlns="http://www.w3.org/1999/xhtml" class="foreign-node"><div class="table-name">audit_events</div><div class="table-desc">من غيّر ماذا، من أي قيمة إلى أي قيمة، ومتى ولماذا وبأي نتيجة</div><div class="table-meta">إضافة فقط · بلا كلمات مرور أو رموز أو أسرار</div></div></foreignObject>
+          </g>
+        </svg>
+      </div>
+
+      <div class="detail" id="detail" aria-live="polite">
+        <h3>users</h3>
+        <p><strong>الجدول المركزي:</strong> هوية موحدة لكل الحسابات البشرية، ويرتبط بقسم حالي ودور حالي مع إبقاء التاريخ في جداول مستقلة.</p>
+      </div>
+    </section>
+
+    <section class="rules" aria-label="قواعد المخطط الأساسية">
+      <article class="rule"><b>هوية ثابتة</b><p>رمز الحساب لا يتغير عند نقل الموظف أو ترقيته، ولا يعاد استخدام أي رقم محجوز.</p></article>
+      <article class="rule"><b>صلاحية خادمية</b><p>الصلاحية تأتي من الدور والقسم وسياسة العملية، ولا تُستنتج من بادئة الرمز أو اسم القسم.</p></article>
+      <article class="rule"><b>تاريخ لا يضيع</b><p>تغيير الدور أو القسم أو الحالة يضيف حدثاً تاريخياً ولا يكتب فوق الماضي.</p></article>
+      <article class="rule"><b>منع رفع الصلاحية</b><p>رئيس القسم لا يمنح HR أو Owner، ولا يغير دوره أو يعمل خارج قسمه.</p></article>
+      <article class="rule"><b>جلسات مضبوطة</b><p>جهازان كحد أقصى، خمول 60 دقيقة، وحد مطلق 12 ساعة مع إبطال شامل عند التغيير الحساس.</p></article>
+      <article class="rule"><b>أسرار محمية</b><p>لا كلمات مرور أو رموز خام في القاعدة أو سجل التدقيق، وTOTP مشفر بمفتاح خارج قاعدة البيانات.</p></article>
+    </section>
+
+    <footer class="footer">
+      <span>المصدر التفصيلي: <a href="01-identity-organization-access.md">01-identity-organization-access.md</a></span>
+      <span>آخر تحديث: 2026-09-20 · Caesar CRM</span>
+    </footer>
+  </main>
+
+  <script>
+    const info = {
+      departments: ['departments', 'الأقسام', 'يحفظ الرمز الداخلي الثابت والاسمين العربي والإنجليزي والحالة والترتيب. لا يحذف القسم نهائياً.'],
+      roles: ['roles', 'الأدوار', 'يبدأ بالأدوار الأربعة المعتمدة. الدور النشط واحد، والصلاحيات لا تستنتج من اسم الدور في الواجهة.'],
+      account_code_sequences: ['account_code_sequences', 'تسلسل الرموز', 'يحجز CR وHR وOWN بمعاملة قصيرة مستقلة، ويقبل وجود فجوات حتى لا يعاد استخدام أي رقم.'],
+      users: ['users', 'الجدول المركزي', 'هوية موحدة لكل الحسابات البشرية: الرمز الدائم، الاسمان، البريد الموثق، كلمة المرور المجزأة، القسم والدور والحالة.'],
+      user_status_changes: ['user_status_changes', 'تاريخ الحالة', 'يحفظ الانتقال بين pending_first_login وactive وsuspended وterminated مع السبب والمنفذ والوقت.'],
+      user_role_changes: ['user_role_changes', 'تاريخ الدور', 'يحفظ الدور السابق والجديد. الترقية لا تغير رمز الحساب وتبطل الجلسات السابقة.'],
+      user_department_transfer_requests: ['user_department_transfer_requests', 'طلب النقل', 'رئيس القسم يقدم الطلب، وHR أو Owner يوافق أو يرفض. يلغي مقدمه الطلب المعلق، أو تلغيه الإدارة بسبب مدقق، بينما الموظف يرى حالته فقط.'],
+      user_department_transfers: ['user_department_transfers', 'النقل المنفذ', 'سجل إضافة فقط يحفظ القسم السابق والجديد والمنفذ ووقت السريان، ولا يغير أقسام السجلات التاريخية.'],
+      user_sessions: ['user_sessions', 'الجلسات', 'جلسة مستقلة لكل جهاز من دون حفظ رمز الجلسة الخام، مع عرض الجهاز وIP وآخر نشاط وإمكان الإبطال.'],
+      password_reset_tokens: ['password_reset_tokens', 'استعادة كلمة المرور', 'رمز مجزأ أحادي الاستخدام لمدة 15 دقيقة. نجاح الاستعادة يبطل الجلسات والروابط السابقة.'],
+      recovery_codes: ['recovery_codes', 'الرموز الاحتياطية', 'عشرة رموز تظهر مرة واحدة وتخزن كبصمات، ولا يستطيع الإداري أو قاعدة البيانات استرجاع قيمتها الأصلية.'],
+      user_totp_credentials: ['user_totp_credentials', 'التحقق بخطوتين', 'يحفظ سر TOTP مشفراً بمفتاح تطبيق خارج قاعدة البيانات، وهو إلزامي لحسابات HR وOwner.'],
+      recovery_email_changes: ['recovery_email_changes', 'تغيير بريد الاسترداد', 'يبقى البريد الجديد معلقاً حتى التحقق، وتبطل الطلبات القديمة ويُسجل السبب والجهة المنفذة.'],
+      audit_events: ['audit_events', 'سجل التدقيق', 'يسجل الفاعل والنطاق والقيمة قبل وبعد والسبب والنتيجة، ولا يحفظ كلمات المرور أو رموز المصادقة.']
+    };
+
+    const nodes = [...document.querySelectorAll('.node')];
+    const edges = [...document.querySelectorAll('.edge')];
+    const detail = document.getElementById('detail');
+    const schema = document.getElementById('schema');
+    const resetButton = document.getElementById('reset');
+    let scale = 1;
+
+    function selectTable(name) {
+      nodes.forEach(node => {
+        const current = node.dataset.table;
+        const connected = edges.some(edge =>
+          (edge.dataset.a === name && edge.dataset.b === current) ||
+          (edge.dataset.b === name && edge.dataset.a === current)
+        );
+        node.classList.toggle('active', current === name);
+        node.classList.toggle('dim', current !== name && !connected);
+      });
+      edges.forEach(edge => {
+        const active = edge.dataset.a === name || edge.dataset.b === name;
+        edge.classList.toggle('active', active);
+        edge.classList.toggle('dim', !active);
+      });
+      const [table, label, description] = info[name];
+      detail.innerHTML = `<h3>${table}</h3><p><strong>${label}:</strong> ${description}</p>`;
+    }
+
+    function clearSelection() {
+      nodes.forEach(node => node.classList.remove('active', 'dim'));
+      edges.forEach(edge => edge.classList.remove('active', 'dim'));
+    }
+
+    function setScale(next) {
+      scale = Math.min(1.45, Math.max(.65, next));
+      schema.style.transform = `scale(${scale})`;
+      schema.style.marginBottom = `${(scale - 1) * 1040}px`;
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    nodes.forEach(node => {
+      node.addEventListener('click', () => selectTable(node.dataset.table));
+      node.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectTable(node.dataset.table);
+        }
+      });
+    });
+    document.getElementById('zoomIn').addEventListener('click', () => setScale(scale + .1));
+    document.getElementById('zoomOut').addEventListener('click', () => setScale(scale - .1));
+    resetButton.addEventListener('click', () => setScale(1));
+    document.getElementById('print').addEventListener('click', () => window.print());
+    clearSelection();
+  </script>
+</body>
+</html>

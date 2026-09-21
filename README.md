@@ -39,19 +39,33 @@
 | مراجعة خلاصة جلسة التأسيس وقراراتها | `docs/00-context/SESSION_SUMMARY_2026-09-09.md` |
 | معرفة لغة المجال ومعنى المصطلحات | `CONTEXT.md` |
 | مراجعة القرارات المعتمدة | `docs/00-context/DECISIONS.md` |
+| عرض الدراسة التنفيذية على الإدارة | `docs/04-presentations/CAESAR_CRM_EXECUTIVE_STUDY.html` |
 | معرفة قواعد التعاون بين Codex وClaude | `docs/00-context/COLLABORATION.md` |
 | معرفة مالك كل مهمة ومساراتها وحالتها | `docs/00-context/TASK_BOARD.md` |
 | تعليمات Claude الخاصة بالمشروع | `CLAUDE.md` |
 | تحديد نطاق ومتطلبات النظام | `docs/01-planning/REQUIREMENTS.md` |
+| مراجعة اتجاه تجربة وواجهة المستخدم ومسودة الـWireframes | `docs/01-planning/UX_DESIGN_BRIEF.md` |
+| مراجعة مخططات الشاشات منخفضة الدقة حسب الدفعات | `docs/01-planning/UX_WIREFRAMES.md` |
 | معرفة ما يجب إغلاقه قبل أول سطر كود | `docs/01-planning/PRE_IMPLEMENTATION_GATE.md` |
 | نقاش الأمان والكاش والاختبارات والذكاء الصناعي والتكامل والنشر | `docs/01-planning/CROSS_CUTTING_DISCUSSIONS.md` |
 | مراجعة تدفقات الأنظمة الحالية كمراجع | `docs/01-planning/EXISTING_WORKFLOW_DISCOVERY.md` |
+| معرفة خط أساس حالات الفيزا وحقول التعديل وأنواع التذاكر وإعادة الإرسال | `docs/01-planning/CORE_WORKFLOW_PARITY_BASELINE.md` |
+| معرفة كل حقول الفيزا وحالاتها ودورة الإرجاع والرفض والتصحيح ومشاكل المصدر | `docs/01-planning/VISA_WORKFLOW_SPEC.md` |
+| معرفة كل حقول الحجوزات والنقل والحسابات والمالية والتصحيح ومشاكل المصدر | `docs/01-planning/RESERVATIONS_WORKFLOW_SPEC.md` |
 | جمع معلومات الاستضافة واتخاذ قرار النشر | `docs/01-planning/HOSTING_DISCOVERY.md` |
 | تحديد الموظف ورئيس القسم والـOwner | `docs/01-planning/ROLES_PERMISSIONS.md` |
 | ترتيب مراحل التنفيذ | `docs/01-planning/ROADMAP.md` |
 | متابعة الأفكار والمهام المؤجلة | `docs/01-planning/BACKLOG.md` |
 | تصميم مكونات النظام وحدوده | `docs/02-architecture/ARCHITECTURE.md` |
 | تصميم الجداول والعلاقات | `docs/02-architecture/DATA_MODEL.md` |
+| مراجعة مخطط الهوية والأقسام والمصادقة التنفيذي | `docs/02-architecture/data-model/01-identity-organization-access.md` |
+| فتح شجرة مخطط الهوية والأقسام بصرياً | `docs/02-architecture/data-model/01-identity-organization-access.html` |
+| مراجعة مخطط الحجوزات والنقل البري التقني | `docs/02-architecture/data-model/02-reservations-ground-transport.md` |
+| فتح شجرة الحجوزات والنقل البري بصرياً | `docs/02-architecture/data-model/02-reservations-ground-transport.html` |
+| مراجعة مخطط طلبات الفيزا التقني | `docs/02-architecture/data-model/03-visa-requests.md` |
+| فتح شجرة طلبات الفيزا بصرياً | `docs/02-architecture/data-model/03-visa-requests.html` |
+| مراجعة مخطط الدوام التقني | `docs/02-architecture/data-model/04-attendance.md` |
+| فتح شجرة الدوام بصرياً | `docs/02-architecture/data-model/04-attendance.html` |
 | قرار المحرك والسرعة والأمان والنسخ | `docs/02-architecture/DATABASE_STRATEGY.md` |
 | توثيق قرار معماري مهم وسببه | `docs/02-architecture/adr/` |
 | معرفة ما تغيّر فعلياً | `docs/03-delivery/CHANGELOG.md` |
