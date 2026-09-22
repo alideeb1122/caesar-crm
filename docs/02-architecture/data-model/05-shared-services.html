@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="المخطط المرئي للجداول المشتركة في Caesar CRM — مسودة تخطيطية">
+  <title>Caesar CRM | الجداول المشتركة</title>
+  <style>
+    :root { --ink:#18253a; --muted:#5c6d83; --navy:#102c50; --blue:#2468b4; --teal:#0b8377; --gold:#b99037; --red:#aa4249; --paper:#f5f8fc; --line:#dce4ee; --surface:#fff; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.65 "Segoe UI",Tahoma,Arial,sans-serif; }
+    .page { width:min(1440px,calc(100% - 32px)); margin:24px auto 56px; }
+    header { padding:32px; border-radius:24px; background:linear-gradient(135deg,#102c50,#205d9e 72%,#138a7e); color:#fff; box-shadow:0 18px 42px #1931531a; }
+    header h1 { margin:4px 0 8px; font-size:clamp(26px,3vw,38px); line-height:1.3; }
+    header p { margin:0; max-width:900px; color:#e7f2ff; }
+    .eyebrow { color:#f1cf80; font-weight:700; letter-spacing:.03em; }
+    .status { display:inline-block; margin-top:18px; padding:5px 12px; border:1px solid #ffffff70; border-radius:999px; font-size:13px; }
+    main { display:grid; gap:18px; margin-top:20px; }
+    section { padding:24px; border:1px solid var(--line); background:var(--surface); border-radius:18px; box-shadow:0 7px 22px #1931530a; }
+    section h2 { margin:0 0 10px; font-size:22px; }
+    section p { margin:0 0 15px; color:var(--muted); }
+    .legend { display:flex; flex-wrap:wrap; gap:10px; }
+    .pill { padding:5px 11px; border-radius:999px; font-size:13px; background:#eaf3ff; color:#17457d; }
+    .pill.green { background:#e5f8f3; color:#086b60; }
+    .pill.amber { background:#fff2db; color:#825e17; }
+    .pill.red { background:#fff0f1; color:#962d39; }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .card { padding:17px; border:1px solid var(--line); border-top:4px solid var(--blue); border-radius:14px; background:#fff; min-width:0; }
+    .card.teal { border-top-color:var(--teal); }
+    .card.gold { border-top-color:var(--gold); }
+    .card.red { border-top-color:var(--red); }
+    .card h3 { margin:0 0 5px; font-size:17px; }
+    .card p { margin:0 0 12px; font-size:14px; }
+    .card code { display:block; padding:8px; border-radius:8px; background:#f1f5fa; color:#214e7f; font:12px/1.5 Consolas,monospace; direction:ltr; text-align:left; overflow-wrap:anywhere; }
+    .flow { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; align-items:center; }
+    .node { min-height:92px; display:flex; align-items:center; justify-content:center; flex-direction:column; padding:10px; border:1px solid var(--line); border-radius:13px; text-align:center; background:#f7faff; font-weight:700; }
+    .node small { display:block; margin-top:4px; color:var(--muted); font-weight:400; font-size:12px; }
+    .node.hot { border-color:#e9bdc0; background:#fff2f2; }
+    .arrow { color:var(--blue); text-align:center; font-size:22px; font-weight:700; }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .callout { padding:16px 18px; border-radius:12px; background:#ecf7f5; border-right:4px solid var(--teal); }
+    .callout.warning { background:#fff6e8; border-right-color:var(--gold); }
+    .callout p { margin:4px 0 0; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top; text-align:right; }
+    th { color:#21436d; background:#f3f7fc; }
+    td code { font:12px Consolas,monospace; direction:ltr; unicode-bidi:isolate; color:#18598f; }
+    .scroll { overflow:auto; }
+    .note { font-size:13px; color:var(--muted); }
+    footer { padding:18px 3px; color:var(--muted); font-size:13px; }
+    a { color:#1765a7; }
+    @media (max-width:1100px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .flow { grid-template-columns:repeat(3,minmax(0,1fr)); } .flow .arrow { display:none; } }
+    @media (max-width:680px) { .page { width:min(100% - 20px,600px); margin-top:10px; } header,section { padding:18px; border-radius:16px; } .grid,.split,.flow { grid-template-columns:1fr; } .node { min-height:64px; } }
+    @media print { body { background:#fff; } .page { width:100%; margin:0; } header,section { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="eyebrow">CAESAR CRM · T-007</div>
+      <h1>شجرة الجداول المشتركة</h1>
+      <p>كيف ينتقل العمل من حفظ الطلب إلى بريد المالية والتنبيه الداخلي، من دون تكرار الطلب أو ضياع الفشل. هذه طبقة تخدم الأقسام، ولا تدمج طلبات الفيزا والتذاكر والدوام في جدول واحد.</p>
+      <span class="status">مسودة للمراجعة · لا قاعدة فعلية ولا كود</span>
+    </header>
+    <main>
+      <section>
+        <h2>الصورة الكبيرة</h2>
+        <div class="legend">
+          <span class="pill">الأزرق: حماية الحفظ</span>
+          <span class="pill green">الأخضر: إخراج العمل والتسليم</span>
+          <span class="pill red">الأحمر: فشل يحتاج تدخلاً</span>
+          <span class="pill amber">الذهبي: تاريخ قابل للمراجعة</span>
+        </div>
+      </section>
+      <section>
+        <h2>مسار الطلب من الموظف إلى المالية</h2>
+        <p>كل مرحلة تحفظ هويتها وحالتها. نجاح حفظ السجل لا يعني أن البريد وصل.</p>
+        <div class="flow" aria-label="تسلسل عملية الحفظ والإرسال">
+          <div class="node">أمر المستخدم<small>طلب أو تذكرة أو تصحيح</small></div><div class="arrow">←</div>
+          <div class="node">هوية المحاولة<small>منع الضغط المكرر</small></div><div class="arrow">←</div>
+          <div class="node">السجل + Outbox<small>في معاملة واحدة</small></div><div class="arrow">←</div>
+          <div class="node">إشعار المالية<small>حدث ثابت ونسخة ثابتة</small></div>
+        </div>
+        <div class="flow" style="margin-top:10px" aria-label="تسلسل التسليم والتنبيه">
+          <div class="node">مستلمو المالية<small>لقطة وقت الحدث</small></div><div class="arrow">←</div>
+          <div class="node">محاولات التسليم<small>نتيجة لكل مستلم</small></div><div class="arrow">←</div>
+          <div class="node hot">إنذار عند التعثر<small>رؤساء القسم + المنشئ</small></div><div class="arrow">←</div>
+          <div class="node">تمت المعالجة<small>بعد وصول الجميع فقط</small></div>
+        </div>
+      </section>
+      <section>
+        <h2>الجداول الأساسية المقترحة</h2>
+        <div class="grid">
+          <div class="card"><h3>منع التكرار</h3><p>يحفظ نية المستخدم ونتيجتها، حتى لو ضغط مرتين أو انقطع الإنترنت.</p><code>command_attempts</code></div>
+          <div class="card teal"><h3>طابور الإخراج</h3><p>يثبت نية إرسال حدث بعد حفظ العمل، ويستأنف إذا توقف العامل.</p><code>outbox_events</code></div>
+          <div class="card teal"><h3>بريد المالية</h3><p>إشعار واحد لكل حدث، مع مستلمين ومحاولات مستقلة.</p><code>finance_routes<br>finance_notifications<br>finance_recipients<br>finance_delivery_attempts</code></div>
+          <div class="card red"><h3>تنبيهات المستخدمين</h3><p>حدث فشل واحد، وصف منفصل لكل شخص، وقراءة مستقلة.</p><code>notification_events<br>user_notifications<br>push_subscriptions</code></div>
+          <div class="card gold"><h3>التدقيق</h3><p>من فعل ماذا ومتى ولماذا، من دون أسرار؛ الجدول معرّف في مخطط الهوية.</p><code>audit_events</code></div>
+          <div class="card gold"><h3>إعدادات مؤرخة</h3><p>القاعدة السارية وقت الحدث محفوظة؛ تغيير اليوم لا يعدّل الماضي.</p><code>operational_settings</code></div>
+        </div>
+      </section>
+      <section>
+        <h2>فشل إرسال المالية: من يرى ماذا؟</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>الشخص</th><th>التنبيه</th><th>إعادة الإرسال</th><th>المتابعة</th></tr></thead>
+          <tbody>
+            <tr><td>رؤساء قسم السجل الأصلي</td><td>نعم، لكل رئيس نشط</td><td>نعم ضمن القسم</td><td>فشل ← قيد إعادة المحاولة ← تمت المعالجة</td></tr>
+            <tr><td>الموظف المنشئ بحساب فعال</td><td>نعم، حتى لو انتقل لقسم آخر</td><td>لا، حتى بالنقل البري</td><td>يرى الحالة ليبلّغ رئيسه، بلا خطأ تقني أو أسرار</td></tr>
+            <tr><td>الـOwner</td><td>لا تنبيه شخصي أو صوت لهذا الفشل</td><td>تدخل استثنائي مسبب ومدقق</td><td>يراها في اللوحة والقوائم والتقارير</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">إذا كان المنشئ رئيساً، يحصل على صف تنبيه واحد فقط. إذا انتهى حسابه أو أوقف، لا يُرسل له إنذار جديد وتبقى مسؤولية رؤساء قسم السجل.</p>
+      </section>
+      <section>
+        <h2>ما الذي لا نخلطه؟</h2>
+        <div class="split">
+          <div class="callout"><strong>بريد المالية ≠ التنبيه داخل CRM</strong><p>الأول هو ما تستلمه المالية. الثاني يراه الرئيس والموظف. قراءة التنبيه لا تجعل البريد ناجحاً، ونجاح البريد لا يمحو تاريخ الفشل.</p></div>
+          <div class="callout warning"><strong>حارس مسؤول القسم</strong><p>لا يُفعّل قسم يرسل للمالية من دون رئيس فعّال، ولا يُوقف أو يُنقل آخر رئيس قبل تعيين بديل. قسم الموارد البشرية يقوده صاحب دور HR نفسه؛ لا يحتاج دور رئيس قسم ثانياً. المقصود حساب نشط، لا أن الشخص فاتح الشاشة الآن.</p></div>
+        </div>
+      </section>
+    </main>
+    <footer>المخطط التفصيلي والقيود واختبارات القبول: <a href="05-shared-services.md">05-shared-services.md</a>. يحتاج مراجعة شاملة مع مخططات الهوية والحجوزات والفيزا والدوام قبل أي migrations.</footer>
+  </div>
+</body>
+</html>

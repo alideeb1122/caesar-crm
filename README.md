@@ -55,9 +55,12 @@
 | جمع معلومات الاستضافة واتخاذ قرار النشر | `docs/01-planning/HOSTING_DISCOVERY.md` |
 | تحديد الموظف ورئيس القسم والـOwner | `docs/01-planning/ROLES_PERMISSIONS.md` |
 | ترتيب مراحل التنفيذ | `docs/01-planning/ROADMAP.md` |
+| تقسيم العمل المستقبلي إلى مهام صغيرة ومعايير قبول واختبارات | `docs/01-planning/INCREMENTAL_DELIVERY_TASKS.md` |
 | متابعة الأفكار والمهام المؤجلة | `docs/01-planning/BACKLOG.md` |
 | تصميم مكونات النظام وحدوده | `docs/02-architecture/ARCHITECTURE.md` |
 | تصميم الجداول والعلاقات | `docs/02-architecture/DATA_MODEL.md` |
+| مراجعة الشجرة الجامعة الاعتيادية للمخططات الخمسة | `docs/02-architecture/data-model/00-unified-data-model.md` |
+| فتح مخطط النظام التفاعلي بالصناديق والأسهم والتنقل بين الوحدات، مع البحث والعرض الاعتيادي | `docs/02-architecture/data-model/00-unified-data-model.html` |
 | مراجعة مخطط الهوية والأقسام والمصادقة التنفيذي | `docs/02-architecture/data-model/01-identity-organization-access.md` |
 | فتح شجرة مخطط الهوية والأقسام بصرياً | `docs/02-architecture/data-model/01-identity-organization-access.html` |
 | مراجعة مخطط الحجوزات والنقل البري التقني | `docs/02-architecture/data-model/02-reservations-ground-transport.md` |
@@ -66,6 +69,8 @@
 | فتح شجرة طلبات الفيزا بصرياً | `docs/02-architecture/data-model/03-visa-requests.html` |
 | مراجعة مخطط الدوام التقني | `docs/02-architecture/data-model/04-attendance.md` |
 | فتح شجرة الدوام بصرياً | `docs/02-architecture/data-model/04-attendance.html` |
+| مراجعة مخطط الجداول المشتركة ومنع التكرار والمالية والإشعارات | `docs/02-architecture/data-model/05-shared-services.md` |
+| فتح شجرة الجداول المشتركة بصرياً | `docs/02-architecture/data-model/05-shared-services.html` |
 | قرار المحرك والسرعة والأمان والنسخ | `docs/02-architecture/DATABASE_STRATEGY.md` |
 | توثيق قرار معماري مهم وسببه | `docs/02-architecture/adr/` |
 | معرفة ما تغيّر فعلياً | `docs/03-delivery/CHANGELOG.md` |

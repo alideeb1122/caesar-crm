@@ -93,7 +93,7 @@ erDiagram
 | الجدول | الحقول المحورية | القاعدة |
 |---|---|---|
 | `visa_attachments` | `id`, `visa_request_id`, `version_context`, `context_id`, `storage_key`, `original_name`, `safe_name`, `mime_type`, `size_bytes`, `sha256`, `scan_status`, `uploaded_by_user_id`, `scanned_at`, `available_at`, `removed_at/by` | محتوى الملف في تخزين خاص خارج Web Root والقاعدة؛ الصف وصف فقط. `version_context` يحدد الطلب المعتمد أو جولة/مقترح، مع تحقق مرجعي خادمي قبل النقل بينهما. `pending_scan/available/quarantined/removed` فقط. |
-| `finance_notification_attachments` | `finance_notification_id`, `visa_attachment_id`, `sha256_snapshot`, `filename_snapshot` | لقطة ثابتة لما رافق **الإشعار المالي المحدد**. لا تتغير لو أزيل/استبدل المرفق لاحقاً؛ لا يدخلها ملف غير `available`. |
+| `finance_notification_attachments` | تعريفه الوحيد في [الجداول المشتركة](05-shared-services.md)، ويرتبط هنا بـ`visa_attachment_id`. | لقطة ثابتة لما رافق **الإشعار المالي المحدد** وفق D-194. لا تتغير لو أزيل/استبدل المرفق لاحقاً؛ لا يدخلها ملف غير `available`. |
 
 الحد عشرة ملفات **فعالة** لكل نسخة، و10MB لكل ملف، وأنواع JPG/JPEG/PNG/WEBP/PDF. الإزالة أو الاستبدال منطقيان ولا يحذفان التاريخ أو يستهلكان خانة فعالة. تحفظ النسخة أولاً في حالة تجهيز واضحة؛ لا تصبح جاهزة لقرار الرئيس أو المالية قبل انتهاء **فحوص جميع ملفاتها** ووجود ملف سليم واحد على الأقل. الملف المرفوض يعزل، ويبقى الطلب محفوظاً مع رسالة تشرح الاستبدال. التحديث الدوري يعرض حالة الفحص بلا نسبة تقدم مختلقة. فحص أسبوعي يقارن بصمة المحتوى؛ الاختلاف أو الفقد يعزل الوصول وينبه ولا يمحو السجل.
 
@@ -101,7 +101,7 @@ erDiagram
 
 ## إشعارات المالية ومنع التكرار
 
-تستعمل الفيزا الجداول المشتركة `finance_notifications` و`finance_recipients` و`finance_delivery_attempts` المذكورة في [مخطط الحجوزات](02-reservations-ground-transport.md)، بشرط أن يحمل الإشعار **مرجع سجل واحداً فقط** من `visa_request_id` أو تذكرة أو نقل، وأن يدعم النوعين `standard`, `approved_change`, `administrative_correction`, `void` مع `event_key` فريد و`record_version` وحمولة ثابتة. إضافة مرجع الفيزا إلى المخطط المشترك قبل migrations جزء من مراجعة التكامل، ولا يلزم نسخ محرك بريد مستقل للوحدة.
+تستعمل الفيزا الجداول المشتركة `finance_notifications` و`finance_recipients` و`finance_delivery_attempts` المعرفة في [مخطط الجداول المشتركة](05-shared-services.md)، بشرط أن يحمل الإشعار **مرجع سجل واحداً فقط** من `visa_request_id` أو تذكرة أو نقل، وأن يدعم الأنواع `standard`, `approved_change`, `administrative_correction`, `void` مع `event_key` فريد و`record_version` وحمولة ثابتة. مرجع الفيزا موجود في المسودة المشتركة، لكن إثبات قيوده وFK على MariaDB قبل migrations ما زال مفتوحاً؛ لا يلزم نسخ محرك بريد مستقل للوحدة.
 
 - الطلب العادي أو التعديل المعتمد أو التصحيح الإداري أو الإبطال يسجل حدث Outbox حين تنطبق قواعده؛ إعادة الإرسال تنشئ **محاولة** جديدة للحدث نفسه، ويكتب في العنوان أنها إعادة إرسال وليست طلباً جديداً.
 - لقطة مستلمين مستقلة لكل حدث؛ حالة `partial` عند نجاح بعضهم، ولا يعاد البريد لمن ثبت نجاحه. السياسة الافتراضية: فوراً، ثم بعد دقيقتين، ثم بعد عشر دقائق من الفشل السابق. الاستنفاد `failed_attention` مع تنبيه طارئ، من دون إلغاء الطلب.

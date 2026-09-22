@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>شجرة نموذج البيانات | Caesar CRM</title>
+  <style>
+    :root{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:#192b37;background:#f3f7f7;line-height:1.65}
+    *{box-sizing:border-box}body{margin:0}a{color:#176c78}button,input{font:inherit}button{cursor:pointer}
+    header{background:#12323d;color:#fff;padding:24px max(20px,calc((100vw - 1360px)/2));border-bottom:5px solid #c8a954}
+    header h1{margin:0;font-size:clamp(1.4rem,3vw,2rem)}header p{margin:8px 0 0;color:#d6e4e6}
+    .wrap{max-width:1360px;margin:auto;padding:24px 20px 60px}.notice{background:#fff5db;border:1px solid #ecd399;border-radius:12px;padding:12px 16px;margin-bottom:18px}
+    .toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0}.toolbar input{flex:1;min-width:240px;padding:12px 14px;border:1px solid #b9cbd0;border-radius:10px;background:white}
+    .toolbar button,.tabs button{border:1px solid #a9c2c7;background:white;color:#164652;border-radius:9px;padding:10px 14px}
+    .toolbar button:hover,.tabs button:hover,.tabs button[aria-selected=true]{background:#176c78;color:white}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.layout{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(290px,.85fr);gap:18px}
+    .card{background:#fff;border:1px solid #d6e1e4;border-radius:14px;padding:18px;box-shadow:0 5px 18px #12323d0b}.card h2{margin:0 0 14px;font-size:1.2rem}
+    details{border:1px solid #d9e5e6;border-radius:10px;margin:9px 0;background:#fbfdfd}details[open]{border-color:#8ab9c0}summary{cursor:pointer;padding:11px 13px;font-weight:700;list-style:none}summary::-webkit-details-marker{display:none}summary:before{content:'▸';display:inline-block;margin-left:9px;color:#16808b}details[open]>summary:before{transform:rotate(-90deg)}
+    .module-body{padding:0 12px 12px}.module-desc{color:#506875;margin:0 0 8px}.group{padding:8px 0;border-top:1px solid #e8eff0}.group strong{display:block;color:#36515c;font-size:.88rem;margin-bottom:5px}
+    .nodes{display:flex;flex-wrap:wrap;gap:6px}.node{border:1px solid #c9dbdf;background:#f1f8f9;border-radius:7px;padding:5px 8px;font-family:Consolas,monospace;font-size:.82rem;color:#164652;direction:ltr}.node:hover,.node.active{background:#176c78;color:#fff;border-color:#176c78}
+    .detail{position:sticky;top:16px;align-self:start}.detail .name{direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:1.25rem;color:#176c78;overflow-wrap:anywhere}.tag{display:inline-block;background:#e6f2f3;padding:3px 8px;border-radius:40px;font-size:.8rem;margin:0 0 10px}.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.links a{border:1px solid #b7d0d4;border-radius:8px;padding:6px 9px;text-decoration:none}.links a:hover{background:#e6f2f3}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;color:#516975;font-size:.85rem}.legend span{background:#e9f2f3;border-radius:6px;padding:3px 7px}table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:9px;border-bottom:1px solid #e2eaec;vertical-align:top}th{background:#edf5f6}td code{direction:ltr;display:inline-block}#ordinary[hidden],#tree[hidden]{display:none}.empty{color:#8a4e30}
+    #diagram[hidden]{display:none}.diagram-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}.diagram-tools button{border:1px solid #a9c2c7;background:#fff;color:#164652;border-radius:9px;padding:9px 13px}.diagram-tools button:hover,.diagram-tools button.current{background:#176c78;color:#fff}.diagram-scroll{overflow:auto;max-height:72vh;border:1px solid #d6e1e4;border-radius:14px;background-color:#fff;background-image:linear-gradient(#eaf0f8 1px,transparent 1px),linear-gradient(90deg,#eaf0f8 1px,transparent 1px);background-size:32px 32px}.diagram-canvas{position:relative;min-width:1050px;min-height:600px}.diagram-canvas svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.diagram-canvas svg > path{fill:none;stroke:#91a5ba;stroke-width:2.2;marker-end:url(#arrow)}.diagram-canvas svg > path.dim{opacity:.1}.graph-node{position:absolute;width:240px;min-height:78px;text-align:right;background:#eff6ff;border:2px solid #3770bb;border-radius:16px;padding:10px 13px;color:#173a69;box-shadow:0 5px 12px #12323d13}.graph-node strong{display:block;font:700 .91rem Consolas,monospace;direction:ltr;text-align:left;overflow-wrap:anywhere}.graph-node span{display:block;font-size:.82rem;line-height:1.4;margin-top:5px}.graph-node small{display:block;font-size:.7rem;color:#61788b;margin-top:5px}.graph-node.root{background:#1c416e;color:white;border-color:#173a69}.graph-node.root small{color:#d5e4fa}.graph-node.cross{background:#fff2e6;border-color:#bf751f;color:#77420d}.graph-node.shared{background:#e9f8f5;border-color:#138a7e;color:#12665f}.graph-node:hover,.graph-node.selected{outline:4px solid #d2ae57;z-index:2}.graph-node.dim{opacity:.35}.diagram-explain{margin-top:16px}.diagram-explain h3{margin:0 0 7px}.diagram-explain code{direction:ltr;display:inline-block}.diagram-explain ul{margin:8px 0}.diagram-note{color:#52697a;font-size:.86rem;margin:9px 0}.diagram-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.83rem;color:#52697a}.diagram-legend span:before{content:'■';padding-left:5px;color:#3770bb}.diagram-legend span:nth-child(2):before{color:#138a7e}.diagram-legend span:nth-child(3):before{color:#bf751f}
+    .diagram-canvas svg > path{opacity:.3;stroke-width:1.8}.diagram-canvas svg > path.active{opacity:1;stroke:#176c78;stroke-width:3}.diagram-canvas svg > path.dim{display:none}.diagram-tools button:focus-visible,.graph-node:focus-visible{outline:3px solid #c8a954;outline-offset:3px}.graph-node.dim{opacity:.55}.diagram-scroll{max-height:76vh}
+    @media(max-width:800px){.layout{grid-template-columns:1fr}.detail{position:static}header{padding:20px}.wrap{padding:18px 12px 45px}}
+  </style>
+</head>
+<body>
+<header><h1>شجرة نموذج البيانات الكاملة — Caesar CRM</h1><p>خريطة تفاعلية تجمع مخططات الهوية، الحجوزات والنقل، الفيزا، الدوام، والخدمات المشتركة في مكان واحد.</p></header>
+<main class="wrap">
+  <div class="notice">مسودة T-007 للتخطيط والمراجعة فقط. لا تعني إنشاء قاعدة بيانات أو اعتماد migrations. افتح ملف Markdown لكل وحدة لرؤية الحقول والقيود والفهارس والمعاملات واختبارات القبول.</div>
+  <nav class="tabs" aria-label="طريقة العرض"><button id="diagramTab" aria-selected="true" type="button">مخطط الصناديق والعلاقات</button><button id="treeTab" aria-selected="false" type="button">فهرس الجداول</button><button id="ordinaryTab" aria-selected="false" type="button">العرض الاعتيادي</button><a href="00-unified-data-model.md">فهرس Markdown الجامع</a></nav>
+  <section id="diagram" aria-label="المخطط التفاعلي المترابط">
+    <div class="card"><h2 id="diagramTitle">خريطة النظام الكاملة</h2><p class="diagram-note">الأسهم تبين علاقة أو تدفقاً مفاهيمياً، وليست بديلاً عن تعريف المفاتيح الأجنبية التفصيلي. اضغط على أي صندوق لتظهر علاقاته وشرحه، وعلى الوحدة للانتقال إلى جداولها.</p><div class="diagram-legend"><span>نواة وهوية</span><span>خدمة مشتركة</span><span>ارتباط بوحدة أخرى</span></div><div class="diagram-tools" id="diagramTools"></div><div class="diagram-scroll"><div class="diagram-canvas" id="diagramCanvas"><svg id="diagramLines" aria-hidden="true"></svg><div id="diagramNodes"></div></div></div><div class="diagram-explain card" id="diagramExplain" aria-live="polite"></div></div>
+  </section>
+  <section id="tree" hidden aria-label="فهرس الجداول">
+    <div class="toolbar"><input id="search" type="search" placeholder="ابحث عن وحدة أو جدول، مثلاً users أو finance..." aria-label="بحث في الشجرة"><button type="button" id="expand">فتح الكل</button><button type="button" id="collapse">طي الكل</button></div>
+    <div class="layout"><div class="card"><h2>Caesar CRM <small id="count"></small></h2><div class="legend"><span>اضغط الوحدة لفتحها</span><span>اضغط الجدول لشرح دوره</span><span>ابحث بالعربية أو بالاسم التقني</span></div><div id="modules"></div><p id="empty" class="empty" hidden>لا توجد نتيجة مطابقة. جرّب جزءاً من الاسم.</p></div>
+    <aside class="card detail" id="detail" aria-live="polite"><h2>تفاصيل العنصر</h2><p>اختر جدولاً من الشجرة. هذا العرض للفهم السريع؛ المواصفات التفصيلية موجودة بملفات Markdown.</p></aside></div>
+  </section>
+  <section id="ordinary" hidden aria-label="العرض الاعتيادي"><div class="card"><h2>الفهرس الاعتيادي للمخططات الخمسة</h2><p>هذا الفهرس يحافظ على طريقة العمل المعتادة: ملف Markdown للمواصفات وملف HTML مستقل لكل وحدة. الشجرة الجامعة لا تستبدلها.</p><div style="overflow:auto"><table><thead><tr><th>الوحدة</th><th>المحتوى</th><th>Markdown</th><th>مخطط مستقل</th></tr></thead><tbody id="ordinaryRows"></tbody></table></div><h2>علاقات عابرة للوحدات</h2><ul><li>المستخدمون والأقسام أصل للمنشئ والقسم التاريخي في سجلات الفيزا والحجوزات والنقل والدوام.</li><li>الفيزا والتذكرة والنقل ترتبط بإشعارات المالية المشتركة، ثم بالمستلمين ومحاولات التسليم لكل مستلم.</li><li>الأوامر وOutbox يمنعان تكرار العملية وضياع نية الإرسال عند انقطاع الاتصال.</li><li>التنبيه الداخلي مستقل عن بريد المالية وعن حالة القراءة الخاصة بكل مستخدم.</li><li>سجل التدقيق مشترك. المرفقات تُحفظ خارج قاعدة البيانات؛ الجداول تحفظ وصف الملف فقط.</li></ul></div></section>
+</main>
+<script>
+const modules=[
+ {key:'identity',title:'الهوية والتنظيم والوصول',desc:'من هو المستخدم؟ ما قسمه ودوره وجلساته وتاريخ تغيير صلاحياته؟',md:'01-identity-organization-access.md',html:'01-identity-organization-access.html',groups:[
+  ['الهيكل والحسابات','departments','roles','account_code_sequences','users'],
+  ['تاريخ الحساب والصلاحيات','user_status_changes','user_role_changes','user_department_transfer_requests','user_department_transfers'],
+  ['الوصول والاسترداد','user_sessions','password_reset_tokens','recovery_codes','user_totp_credentials','recovery_email_changes'],
+  ['التدقيق المشترك','audit_events']]},
+ {key:'reservations',title:'الحجوزات والنقل البري',desc:'تذاكر الطيران والنقل كسجلين منفصلين مع مراجعات ومرفقات وتذكير الرحلة.',md:'02-reservations-ground-transport.md',html:'02-reservations-ground-transport.html',groups:[
+  ['الموردون والتذاكر','reservation_suppliers','air_tickets','ticket_fare_lines'],
+  ['النقل البري','ground_transport_orders','ground_trip_reminders'],
+  ['التعديلات والملفات','reservation_revisions','reservation_attachments']]},
+ {key:'visa',title:'طلبات الفيزا',desc:'الطلب ومسافروه وأدلته وحالاته وتصحيحاته ومراجعاته ومرفقاته.',md:'03-visa-requests.md',html:'03-visa-requests.html',groups:[
+  ['الطلب والمسافرون والنسخ','visa_requests','visa_travelers','visa_request_versions'],
+  ['الأدلة','visa_countries','visa_types','visa_services','visa_suppliers'],
+  ['الحالة والمراجعات والتصحيح','visa_state_transitions','visa_active_review_guards','visa_entry_correction_rounds','visa_change_requests','visa_change_proposals','visa_review_fields'],
+  ['الملفات','visa_attachments','finance_notification_attachments']]},
+ {key:'attendance',title:'الدوام',desc:'حركات الموظف وجلسات العمل والتسويات والاستثناءات والتذكيرات.',md:'04-attendance.md',html:'04-attendance.html',groups:[
+  ['الحركات والجلسات','attendance_events','attendance_adjustments','attendance_sessions'],
+  ['التقويم والاستثناءات','attendance_calendar_exceptions','attendance_exception_departments','attendance_exception_users'],
+  ['التذكيرات','attendance_reminder_settings','attendance_missing_checkin_alerts']]},
+ {key:'shared',title:'الخدمات المشتركة',desc:'منع التكرار، إرسال المالية، مركز الإشعارات، والتكامل بين الوحدات.',md:'05-shared-services.md',html:'05-shared-services.html',groups:[
+  ['أوامر موثوقة','command_attempts','outbox_events'],
+  ['بريد المالية','finance_routes','finance_notifications','finance_recipients','finance_delivery_attempts'],
+  ['الإشعارات والأجهزة','notification_events','user_notifications','push_subscriptions']]}
+];
+const descriptions={
+ departments:'الأقسام الفعلية وحالتها. لا يعمل قسم تشغيلي بلا رئيس فعّال.',roles:'الأدوار الأساسية؛ الدور الحالي منفصل عن كود الحساب الدائم.',users:'حسابات الموظفين والرؤساء وHR والـOwner، مع القسم والدور الحاليين.',audit_events:'تسلسل مدقق للتغييرات الحساسة عبر المشروع.',
+ air_tickets:'تذكرة الطيران ومعرفها الفريد وقسمها ومنشئها وبياناتها التجارية.',ticket_fare_lines:'أسطر أجور المسافرين عند إدخال أجور فردية؛ لا تشتق من الإجمالي.',ground_transport_orders:'طلب نقل بري مستقل عن تذكرة الطيران.',ground_trip_reminders:'تذكير موعد الرحلة؛ مستقل عن إرسال المالية.',reservation_attachments:'وصف مرفقات التذكرة أو النقل؛ الملف نفسه خارج قاعدة البيانات.',
+ visa_requests:'جذر طلب الفيزا بحالته ومعرفه الثابت ومنشئه وقسمه.',visa_travelers:'المسافرون المرتبطون بالطلب.',visa_change_requests:'طلب تعديل يمر بمراجعة رئيس القسم.',visa_entry_correction_rounds:'جولات إعادة إدخال الطلب المصحح بعد رفض إدخال.',visa_attachments:'وصف مرفقات الفيزا، لا بياناتها الثنائية.',
+ attendance_events:'حركات تسجيل الدوام الأصلية؛ لا تمسح بالتسويات.',attendance_adjustments:'تصحيحات HR المؤرخة مع سبب وفاعل.',attendance_sessions:'ربط حركة بداية ونهاية العمل؛ المدة تشتق من المصادر الفعالة.',attendance_calendar_exceptions:'عطل رسمية أو استثنائية بنطاق مؤرخ.',
+ command_attempts:'مفتاح منع التكرار يحفظ نتيجة الأمر عند إعادة المحاولة.',outbox_events:'نية الإرسال تحفظ في معاملة العمل نفسها ثم تعالج لاحقاً.',finance_routes:'عناوين المالية المعتمدة مع فترة سريانها.',finance_notifications:'حدث مالي واحد مرتبط بالفيزا أو التذكرة أو النقل؛ التصحيح حدث جديد.',finance_recipients:'لقطة المستلمين وحالة التسليم المستقلة لكل عنوان.',finance_delivery_attempts:'محاولات تسليم كل مستلم، آلية أو يدوية، دون تكرار النجاح.',notification_events:'الحدث الداخلي؛ الفشل يبقى مفتوحاً حتى يصل البريد لكل المستلمين.',user_notifications:'نسخة إشعار مستقلة لكل مستخدم وحالة قراءة خاصة به.',push_subscriptions:'اشتراك إشعار الجهاز مربوط بجلسة دخول مسموحة.'
+};
+const allCount=modules.reduce((n,m)=>n+m.groups.reduce((v,g)=>v+g.length-1,0),0);
+const moduleBox=document.getElementById('modules'),detail=document.getElementById('detail');
+document.getElementById('count').textContent=`(${allCount} جدولاً مرشحاً، 5 وحدات)`;
+function selectNode(name,m){document.querySelectorAll('.node').forEach(x=>x.classList.toggle('active',x.dataset.name===name));const d=descriptions[name]||`جدول ضمن ${m.title}. افتح المرجع التفصيلي لحقوله وقيوده وعلاقاته.`;detail.innerHTML=`<h2>تفاصيل العنصر</h2><div class="name"></div><span class="tag"></span><p></p><div class="links"><a></a><a></a></div>`;detail.querySelector('.name').textContent=name;detail.querySelector('.tag').textContent=m.title;detail.querySelector('p').textContent=d;const a=detail.querySelectorAll('a');a[0].href=m.md;a[0].textContent='المواصفات Markdown';a[1].href=m.html;a[1].textContent='شجرة الوحدة التفصيلية';}
+function render(q=''){q=q.trim().toLocaleLowerCase();moduleBox.replaceChildren();let visible=0;for(const m of modules){const groupMatches=m.groups.map(g=>[g[0],...g.slice(1).filter(n=>!q||n.toLowerCase().includes(q))]);const matchModule=!q||m.title.includes(q)||m.desc.includes(q)||m.key.includes(q);if(!matchModule&&!groupMatches.some(g=>g.length>1))continue;visible++;const d=document.createElement('details');d.open=!!q||visible===1;const s=document.createElement('summary');s.textContent=m.title;d.append(s);const body=document.createElement('div');body.className='module-body';const p=document.createElement('p');p.className='module-desc';p.textContent=m.desc;body.append(p);for(const g of m.groups){const names=matchModule?g.slice(1):g.slice(1).filter(n=>n.toLowerCase().includes(q));if(!names.length)continue;const section=document.createElement('div');section.className='group';const title=document.createElement('strong');title.textContent=g[0];const nodes=document.createElement('div');nodes.className='nodes';for(const name of names){const b=document.createElement('button');b.type='button';b.className='node';b.dataset.name=name;b.textContent=name;b.onclick=()=>selectNode(name,m);nodes.append(b)}section.append(title,nodes);body.append(section)}const links=document.createElement('div');links.className='links';for(const [label,path] of [['Markdown',m.md],['الشجرة التفصيلية',m.html]]){const a=document.createElement('a');a.href=path;a.textContent=label;links.append(a)}body.append(links);d.append(body);moduleBox.append(d)}document.getElementById('empty').hidden=visible>0;}
+for(const m of modules){const tr=document.createElement('tr');for(const value of [m.title,m.desc]){const td=document.createElement('td');td.textContent=value;tr.append(td)}for(const [label,path] of [['فتح الملف',m.md],['فتح المخطط',m.html]]){const td=document.createElement('td'),a=document.createElement('a');a.href=path;a.textContent=label;td.append(a);tr.append(td)}document.getElementById('ordinaryRows').append(tr)}
+document.getElementById('search').addEventListener('input',e=>render(e.target.value));document.getElementById('expand').onclick=()=>document.querySelectorAll('#modules details').forEach(d=>d.open=true);document.getElementById('collapse').onclick=()=>document.querySelectorAll('#modules details').forEach(d=>d.open=false);
+const graphEdges={
+ identity:[['departments','users','القسم الحالي'],['roles','users','الدور الحالي'],['account_code_sequences','users','توليد الكود'],['users','user_status_changes','تاريخ الحالة'],['users','user_role_changes','تاريخ الدور'],['users','user_department_transfer_requests','طلب نقل'],['departments','user_department_transfer_requests','من وإلى'],['user_department_transfer_requests','user_department_transfers','تنفيذ النقل'],['users','user_department_transfers','سجل القسم'],['users','user_sessions','جلسات'],['users','password_reset_tokens','استرداد'],['users','recovery_codes','رموز'],['users','user_totp_credentials','تحقق'],['users','recovery_email_changes','تغيير البريد'],['users','audit_events','فاعل']],
+ reservations:[['users','air_tickets','المنشئ'],['departments','air_tickets','قسم الإنشاء'],['users','ground_transport_orders','المنشئ'],['departments','ground_transport_orders','قسم الإنشاء'],['reservation_suppliers','air_tickets','مورد'],['reservation_suppliers','ground_transport_orders','مورد'],['air_tickets','ticket_fare_lines','تفصيل الأجور'],['air_tickets','reservation_revisions','تاريخ التصحيح'],['ground_transport_orders','reservation_revisions','تاريخ التصحيح'],['air_tickets','reservation_attachments','مرفقات'],['ground_transport_orders','reservation_attachments','مرفقات'],['ground_transport_orders','ground_trip_reminders','تذكير'],['air_tickets','finance_notifications','إشعار مالي'],['ground_transport_orders','finance_notifications','إشعار مالي']],
+ visa:[['users','visa_requests','المنشئ'],['departments','visa_requests','قسم الإنشاء'],['visa_countries','visa_types','أنواع'],['visa_countries','visa_services','خدمات'],['visa_countries','visa_requests','دولة'],['visa_types','visa_requests','نوع'],['visa_services','visa_requests','خدمة'],['visa_suppliers','visa_requests','مورد'],['visa_requests','visa_travelers','مسافرون'],['visa_requests','visa_request_versions','نسخ'],['visa_requests','visa_state_transitions','تاريخ الحالة'],['visa_requests','visa_entry_correction_rounds','تصحيح إدخال'],['visa_requests','visa_change_requests','طلب تعديل'],['visa_entry_correction_rounds','visa_review_fields','حقول مراجعة'],['visa_change_requests','visa_change_proposals','مقترح'],['visa_change_proposals','visa_review_fields','حقول مراجعة'],['visa_requests','visa_active_review_guards','مراجعة نشطة'],['visa_requests','visa_attachments','مرفقات'],['visa_requests','finance_notifications','حدث مالي'],['finance_notifications','finance_notification_attachments','مرفقات الإشعار']],
+ attendance:[['users','attendance_events','موظف'],['departments','attendance_events','قسم تاريخي'],['users','attendance_sessions','موظف'],['attendance_events','attendance_adjustments','تصحيح'],['attendance_sessions','attendance_adjustments','تسوية جلسة'],['attendance_events','attendance_sessions','مصدر حركة'],['users','attendance_reminder_settings','إعداد تذكير'],['attendance_reminder_settings','attendance_missing_checkin_alerts','سياسة اليوم'],['users','attendance_missing_checkin_alerts','مستلم'],['attendance_calendar_exceptions','attendance_exception_departments','نطاق قسم'],['attendance_calendar_exceptions','attendance_exception_users','نطاق مستخدم'],['departments','attendance_exception_departments','قسم مشمول'],['users','attendance_exception_users','موظف مشمول'],['attendance_missing_checkin_alerts','notification_events','تنبيه داخلي']],
+ shared:[['users','command_attempts','فاعل'],['command_attempts','outbox_events','نية تسليم'],['visa_requests','finance_notifications','فيزا'],['air_tickets','finance_notifications','تذكرة'],['ground_transport_orders','finance_notifications','نقل'],['outbox_events','finance_notifications','معالجة'],['departments','finance_routes','توجيه'],['finance_routes','finance_recipients','لقطة المستلم'],['finance_notifications','finance_recipients','مستلمون'],['finance_recipients','finance_delivery_attempts','محاولات'],['finance_notifications','notification_events','فشل مالي'],['notification_events','user_notifications','نسخة لكل شخص'],['users','user_notifications','مستلم'],['user_notifications','push_subscriptions','جهاز'],['users','push_subscriptions','جلسة حساب']]
+};
+const overviewNodes=[['identity','الهوية والتنظيم والوصول','نواة المستخدم والقسم والدور'],['visa','طلبات الفيزا','الطلب والحالة والتصحيح'],['reservations','الحجوزات والنقل','التذكرة وطلب النقل'],['attendance','الدوام','الحركة والجلسة والتقويم'],['shared','الخدمات المشتركة','المالية والتنبيه ومنع التكرار']];
+const overviewEdges=[['identity','visa','المنشئ والقسم'],['identity','reservations','المنشئ والقسم'],['identity','attendance','الموظف والقسم'],['identity','shared','الفاعل والمستلم'],['visa','shared','إشعار المالية'],['reservations','shared','إشعار المالية'],['attendance','shared','تنبيهات الدوام']];
+const nodeOwner={};for(const m of modules)for(const g of m.groups)for(const name of g.slice(1))nodeOwner[name]=m.key;
+const graphTitle=document.getElementById('diagramTitle'),graphTools=document.getElementById('diagramTools'),graphCanvas=document.getElementById('diagramCanvas'),graphNodes=document.getElementById('diagramNodes'),graphLines=document.getElementById('diagramLines'),graphExplain=document.getElementById('diagramExplain');
+let currentGraph='overview',currentEdges=[],selectedGraphNode=null,showAllRelations=false;
+function graphText(name){if(name==='overview')return 'النظام كله';const m=modules.find(x=>x.key===name);return m?m.title:name}
+function graphDescription(name){const m=modules.find(x=>x.key===name);return descriptions[name]||m?.desc||'علاقة عابرة للوحدات. راجع ملف الوحدة للتفاصيل والقيود.'}
+function graphData(key){if(key==='overview')return{nodes:overviewNodes.map(([id,title,sub])=>({id,title,sub,owner:id})),edges:overviewEdges};const m=modules.find(x=>x.key===key);const names=m.groups.flatMap(g=>g.slice(1));const external=[...new Set(graphEdges[key].flatMap(e=>[e[0],e[1]]).filter(n=>!names.includes(n)))];return{nodes:[...external,...names].map(id=>({id,title:id,sub:descriptions[id]||m.groups.find(g=>g.includes(id))?.[0]||graphText(nodeOwner[id]),owner:nodeOwner[id]||key,external:!names.includes(id)})),edges:graphEdges[key]}}
+function graphLayout(nodes,edges){
+  const ids=new Set(nodes.map(n=>n.id)),layers=Object.fromEntries(nodes.map(n=>[n.id,0]));
+  for(let pass=0;pass<5;pass++)for(const [a,b] of edges)if(ids.has(a)&&ids.has(b))layers[b]=Math.max(layers[b],Math.min(4,layers[a]+1));
+  const columns={};for(const n of nodes)(columns[layers[n.id]]??=[]).push(n);
+  const positions={},columnGap=400,rowGap=156,pad=64;
+  let maxRows=0,maxLayer=0;
+  for(const [layer,items] of Object.entries(columns)){
+    maxRows=Math.max(maxRows,items.length);maxLayer=Math.max(maxLayer,Number(layer));
+    items.forEach((n,i)=>positions[n.id]={x:pad+Number(layer)*columnGap,y:pad+i*rowGap});
+  }
+  return{positions,width:Math.max(1050,pad*2+maxLayer*columnGap+240),height:Math.max(620,pad*2+maxRows*rowGap)};
+}
+function drawEdges(nodes,edges,pos,width,height){
+  graphLines.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  graphLines.innerHTML='<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#91a5ba" stroke="none" marker-end="none"></path></marker></defs>';
+  for(const [a,b,label] of edges){
+    if(!pos[a]||!pos[b])continue;
+    const p=pos[a],q=pos[b],x1=p.x+240,y1=p.y+44,x2=q.x,y2=q.y+44,curve=Math.max(70,Math.abs(x2-x1)*.38);
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M ${x1} ${y1} C ${x1+curve} ${y1}, ${x2-curve} ${y2}, ${x2} ${y2}`);
+    path.dataset.from=a;path.dataset.to=b;path.dataset.label=label;graphLines.append(path);
+  }
+}
+function updateGraphFocus(){
+  for(const b of graphNodes.querySelectorAll('.graph-node')){
+    const related=selectedGraphNode&&currentEdges.some(e=>(e[0]===selectedGraphNode&&e[1]===b.dataset.id)||(e[1]===selectedGraphNode&&e[0]===b.dataset.id));
+    b.classList.toggle('selected',b.dataset.id===selectedGraphNode);
+    b.classList.toggle('dim',!!selectedGraphNode&&!showAllRelations&&b.dataset.id!==selectedGraphNode&&!related);
+  }
+  for(const p of Array.from(graphLines.children).filter(el=>el.localName==='path')){
+    const related=selectedGraphNode&&(p.dataset.from===selectedGraphNode||p.dataset.to===selectedGraphNode);
+    p.classList.toggle('active',!!related);
+    p.classList.toggle('dim',!!selectedGraphNode&&!showAllRelations&&!related);
+  }
+}
+function explainGraphNode(id){selectedGraphNode=id;updateGraphFocus();graphExplain.replaceChildren();const h=document.createElement('h3');h.textContent=currentGraph==='overview'?graphText(id):id;const p=document.createElement('p');p.textContent=graphDescription(id);graphExplain.append(h,p);const connected=currentEdges.filter(e=>e[0]===id||e[1]===id);if(connected.length){const title=document.createElement('strong');title.textContent='العلاقات المباشرة:';const ul=document.createElement('ul');for(const [a,b,label] of connected){const li=document.createElement('li');li.textContent=`${a===id?'إلى':'من'} ${a===id?b:a} — ${label}`;ul.append(li)}graphExplain.append(title,ul)}const owner=nodeOwner[id];const m=modules.find(x=>x.key===(currentGraph==='overview'?id:owner));if(m){const links=document.createElement('div');links.className='links';for(const [label,href] of [['المواصفات التفصيلية',m.md],['المخطط المستقل',m.html]]){const a=document.createElement('a');a.href=href;a.textContent=label;links.append(a)}if(currentGraph!=='overview'&&owner!==currentGraph){const b=document.createElement('button');b.type='button';b.textContent=`انتقل إلى ${m.title}`;b.onclick=()=>renderDiagram(owner,id);links.append(b)}graphExplain.append(links)}}
+function renderDiagram(key='overview',select){
+  currentGraph=key;selectedGraphNode=null;showAllRelations=false;
+  const data=graphData(key),layout=graphLayout(data.nodes,data.edges);currentEdges=data.edges;
+  graphTitle.textContent=key==='overview'?'خريطة النظام الكاملة، اضغط وحدة لفتح جداولها':`مخطط ${graphText(key)}، اضغط جدولاً لتتبّع أسهمه`;
+  graphTools.replaceChildren();
+  for(const [id,title] of [['overview','النظام كله'],...modules.map(m=>[m.key,m.title])]){
+    const b=document.createElement('button');b.type='button';b.textContent=title;b.className=id===key?'current':'';b.onclick=()=>renderDiagram(id);graphTools.append(b);
+  }
+  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='أظهر كل الأسهم';toggle.title='بعد اختيار جدول، اعرض أسهم الجداول الأخرى أيضاً';
+  toggle.onclick=()=>{showAllRelations=!showAllRelations;toggle.textContent=showAllRelations?'ركّز على أسهم المختار':'أظهر كل الأسهم';updateGraphFocus()};graphTools.append(toggle);
+  graphCanvas.style.width=`${layout.width}px`;graphCanvas.style.height=`${layout.height}px`;graphNodes.replaceChildren();
+  for(const n of data.nodes){
+    const b=document.createElement('button');b.type='button';b.className=`graph-node ${n.id==='users'||n.id==='visa_requests'||n.id==='air_tickets'||n.id==='attendance_sessions'||n.id==='finance_notifications'?'root':''} ${n.external?'cross':''} ${n.owner==='shared'&&!n.external?'shared':''}`;
+    b.dataset.id=n.id;b.style.left=`${layout.positions[n.id].x}px`;b.style.top=`${layout.positions[n.id].y}px`;
+    const strong=document.createElement('strong');strong.textContent=n.title;const span=document.createElement('span');span.textContent=n.sub;const small=document.createElement('small');small.textContent=n.external?'ارتباط بوحدة أخرى، اضغط للانتقال':key==='overview'?'اضغط لفتح مخطط الوحدة':'اضغط لعرض الشرح والعلاقات';
+    b.append(strong,span,small);b.onclick=()=>{if(key==='overview')renderDiagram(n.id);else if(n.external)renderDiagram(n.owner,n.id);else explainGraphNode(n.id)};graphNodes.append(b);
+  }
+  drawEdges(data.nodes,data.edges,layout.positions,layout.width,layout.height);
+  graphExplain.innerHTML='<h3>كيف تقرأ المخطط؟</h3><p>اضغط صندوقاً لتبرز أسهمه وحدها ويظهر شرح العلاقات. زر «أظهر كل الأسهم» يعيد المشهد الكامل. الصناديق البرتقالية تنقلك للوحدات الأخرى؛ التفاصيل الملزمة في Markdown.</p>';
+  if(select)explainGraphNode(select);
+}
+for(const [tab,panel] of [['diagramTab','diagram'],['treeTab','tree'],['ordinaryTab','ordinary']])document.getElementById(tab).onclick=()=>{for(const [t,p] of [['diagramTab','diagram'],['treeTab','tree'],['ordinaryTab','ordinary']]){document.getElementById(t).setAttribute('aria-selected',String(t===tab));document.getElementById(p).hidden=p!==panel}};
+render();renderDiagram();
+</script>
+</body>
+</html>
