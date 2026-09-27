@@ -41,12 +41,14 @@
 | مراجعة القرارات المعتمدة | `docs/00-context/DECISIONS.md` |
 | عرض الدراسة التنفيذية على الإدارة | `docs/04-presentations/CAESAR_CRM_EXECUTIVE_STUDY.html` |
 | معرفة قواعد التعاون بين Codex وClaude | `docs/00-context/COLLABORATION.md` |
+| تجهيز مرجع مراجعة Claude لكل بطاقة تنفيذ | `docs/00-context/CLAUDE_TASK_REVIEW_TEMPLATE.md` |
 | معرفة مالك كل مهمة ومساراتها وحالتها | `docs/00-context/TASK_BOARD.md` |
 | تعليمات Claude الخاصة بالمشروع | `CLAUDE.md` |
 | تحديد نطاق ومتطلبات النظام | `docs/01-planning/REQUIREMENTS.md` |
 | مراجعة اتجاه تجربة وواجهة المستخدم ومسودة الـWireframes | `docs/01-planning/UX_DESIGN_BRIEF.md` |
 | مراجعة مخططات الشاشات منخفضة الدقة حسب الدفعات | `docs/01-planning/UX_WIREFRAMES.md` |
 | معرفة ما يجب إغلاقه قبل أول سطر كود | `docs/01-planning/PRE_IMPLEMENTATION_GATE.md` |
+| مراجعة نطاق ومعايير قبول أول بطاقة تقنية S-01 | `docs/01-planning/S01_ACCEPTANCE_CRITERIA.md` |
 | نقاش الأمان والكاش والاختبارات والذكاء الصناعي والتكامل والنشر | `docs/01-planning/CROSS_CUTTING_DISCUSSIONS.md` |
 | مراجعة تدفقات الأنظمة الحالية كمراجع | `docs/01-planning/EXISTING_WORKFLOW_DISCOVERY.md` |
 | معرفة خط أساس حالات الفيزا وحقول التعديل وأنواع التذاكر وإعادة الإرسال | `docs/01-planning/CORE_WORKFLOW_PARITY_BASELINE.md` |
@@ -60,6 +62,11 @@
 | تصميم مكونات النظام وحدوده | `docs/02-architecture/ARCHITECTURE.md` |
 | تصميم الجداول والعلاقات | `docs/02-architecture/DATA_MODEL.md` |
 | مراجعة الشجرة الجامعة الاعتيادية للمخططات الخمسة | `docs/02-architecture/data-model/00-unified-data-model.md` |
+| مراجعة تصور تدفقات المحادثة والتكليفات والتعاميم والملفات الإدارية والتصدير | `docs/02-architecture/data-model/07-workplace-flows.md` |
+| مراجعة قاموس جداول المحادثة المقترح وصلاحيات أرشيفها | `docs/02-architecture/data-model/08-internal-chat.md` |
+| مراجعة قاموس جداول التكليفات والتعاميم وأسئلتها المفتوحة | `docs/02-architecture/data-model/09-assignments-announcements.md` |
+| مراجعة قاموس الملفات الإدارية وإصداراتها وتكامل ONLYOFFICE المقترح | `docs/02-architecture/data-model/10-admin-files.md` |
+| مراجعة قاموس التقارير والتصدير والعروض المحفوظة والجدولة | `docs/02-architecture/data-model/11-reporting-exports.md` |
 | فتح مخطط النظام التفاعلي بالصناديق والأسهم والتنقل بين الوحدات، مع البحث والعرض الاعتيادي | `docs/02-architecture/data-model/00-unified-data-model.html` |
 | مراجعة مخطط الهوية والأقسام والمصادقة التنفيذي | `docs/02-architecture/data-model/01-identity-organization-access.md` |
 | فتح شجرة مخطط الهوية والأقسام بصرياً | `docs/02-architecture/data-model/01-identity-organization-access.html` |

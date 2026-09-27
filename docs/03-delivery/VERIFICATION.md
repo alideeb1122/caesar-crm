@@ -1,5 +1,25 @@
 # سجل التحقق
 
+## 2026-09-27 — S-01، إعداد CI محلياً
+
+- الحالة: `ناجح محلياً؛ ينتظر التشغيل الأول على GitHub`.
+- Workflow بصلاحية `contents: read` فقط، ومن دون خطوة Deploy أو أسرار استضافة.
+- Actions مثبتة على SHA لإصدارات `checkout 7.0.1` و`setup-php 2.37.2` و`gitleaks-action 3.0.0`.
+- `yaml-lint`: ناجح.
+- الفحص المحلي المكافئ نجح: Composer validation/install، Pint، 4 اختبارات و12 تحققاً، وComposer audit.
+- Gitleaks غير مثبت محلياً؛ فحصه الفعلي ينتظر تشغيل GitHub Actions بعد الرفع.
+
+## 2026-09-27 — S-01، الأساس المحلي الأولي
+
+- الحالة: `ناجح محلياً`.
+- Laravel Framework: `13.33.0` من هيكل `laravel/laravel 13.10.1`، وComposer platform مضبوط على PHP `8.4.25`.
+- `php artisan test`: نجح `4/4` مع `12` تحققاً، وتشمل العربية/RTL والإنكليزية/LTR ومسار الصحة الآمن.
+- `vendor/bin/pint --test`: ناجح.
+- `composer validate --strict`: ناجح.
+- `composer audit`: لا توجد نشرات ثغرات معروفة.
+- `git diff --check`: ناجح.
+- لا `.env` ولا قاعدة فعلية ولا اتصال بنظام قديم، ولم يبدأ CI أو Staging أو Production.
+
 ## 2026-09-18 — إغلاق تحسينات مراجعة الفيزا، D-168
 
 - الحالة: `ناجح توثيقياً`.
