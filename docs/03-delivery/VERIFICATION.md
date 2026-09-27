@@ -2,12 +2,15 @@
 
 ## 2026-09-27 — S-01، إعداد CI محلياً
 
-- الحالة: `ناجح محلياً؛ ينتظر التشغيل الأول على GitHub`.
+- الحالة: `متحقق محلياً وعلى GitHub`.
 - Workflow بصلاحية `contents: read` فقط، ومن دون خطوة Deploy أو أسرار استضافة.
 - Actions مثبتة على SHA لإصدارات `checkout 7.0.1` و`setup-php 2.37.2` و`gitleaks-action 3.0.0`.
 - `yaml-lint`: ناجح.
 - الفحص المحلي المكافئ نجح: Composer validation/install، Pint، 4 اختبارات و12 تحققاً، وComposer audit.
-- Gitleaks غير مثبت محلياً؛ فحصه الفعلي ينتظر تشغيل GitHub Actions بعد الرفع.
+- نجح التشغيل الفعلي `CI #1` للـcommit `169cc5f` خلال 22 ثانية.
+- `Secret scan`: ناجح، والملخص الرسمي `No leaks detected`.
+- `PHP 8.4 quality gate`: ناجح.
+- الدليل: `https://github.com/alideeb1122/caesar-crm/actions/runs/36309050530`.
 
 ## 2026-09-27 — S-01، الأساس المحلي الأولي
 
