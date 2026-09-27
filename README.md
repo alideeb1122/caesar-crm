@@ -4,10 +4,25 @@
 
 ## الحالة الحالية
 
-- المرحلة: الاستكشاف والتخطيط.
-- لا يوجد كود تطبيقي بعد.
-- لا يوجد مخطط قاعدة بيانات معتمد بعد.
+- المرحلة: تنفيذ `S-01` على دفعات صغيرة.
+- أساس Laravel وCI منفذان ومتحققان؛ يجري إغلاق ملاحظات المراجعة قبل Staging والرجوع.
+- نموذج البيانات مصمم توثيقياً داخل `T-007` ولم يتحول بعد إلى migrations أو قاعدة CRM فعلية.
 - الأنظمة الحالية خارج نطاق التعديل.
+
+## التجهيز المحلي
+
+يتطلب المشروع PHP 8.4 وComposer 2. من checkout نظيف:
+
+```bash
+composer install --no-interaction --prefer-dist
+php -r "copy('.env.example', '.env');"
+php artisan key:generate
+php -r "is_file('database/database.sqlite') || touch('database/database.sqlite');"
+php artisan test
+php artisan serve
+```
+
+هذه الإعدادات محلية فقط. تستخدم Staging قاعدة MariaDB مستقلة وملف `.env` خاصاً خارج Git.
 
 ## المبادئ الثابتة
 
@@ -42,6 +57,7 @@
 | عرض الدراسة التنفيذية على الإدارة | `docs/04-presentations/CAESAR_CRM_EXECUTIVE_STUDY.html` |
 | معرفة قواعد التعاون بين Codex وClaude | `docs/00-context/COLLABORATION.md` |
 | تجهيز مرجع مراجعة Claude لكل بطاقة تنفيذ | `docs/00-context/CLAUDE_TASK_REVIEW_TEMPLATE.md` |
+| مراجعة Claude وتسوية ملاحظات أساس S-01 | `docs/00-context/S01_CLAUDE_REVIEW.md` |
 | معرفة مالك كل مهمة ومساراتها وحالتها | `docs/00-context/TASK_BOARD.md` |
 | تعليمات Claude الخاصة بالمشروع | `CLAUDE.md` |
 | تحديد نطاق ومتطلبات النظام | `docs/01-planning/REQUIREMENTS.md` |

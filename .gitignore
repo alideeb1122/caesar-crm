@@ -46,5 +46,8 @@ Thumbs.db
 *.bak
 *.backup
 *.dump
+*.sql
 *.sql.gz
+*.sqlite*
+*.db
 *.zip
