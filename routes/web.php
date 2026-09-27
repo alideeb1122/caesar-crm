@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function (Request $request) {
@@ -11,3 +12,13 @@ Route::get('/', function (Request $request) {
         'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
     ]);
 })->name('home');
+
+Route::get('/up', function () {
+    try {
+        DB::select('SELECT 1');
+    } catch (Throwable) {
+        return response()->json(['status' => 'unavailable'], 503);
+    }
+
+    return response()->json(['status' => 'ok']);
+})->name('health');

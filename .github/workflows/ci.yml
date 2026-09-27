@@ -32,6 +32,27 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: 'false'
 
+      - name: Reject committed secrets and generated artifacts
+        shell: bash
+        run: |
+          forbidden=()
+
+          while IFS= read -r path; do
+            case "$path" in
+              .env|*/.env|.env.*|*/.env.*)
+                [[ "$path" == *.example ]] || forbidden+=("$path")
+                ;;
+              vendor/*|*/vendor/*|node_modules/*|*/node_modules/*|public/build/*|*/public/build/*|storage/logs/*.log|*/storage/logs/*.log|bootstrap/cache/*.php|*/bootstrap/cache/*.php)
+                forbidden+=("$path")
+                ;;
+            esac
+          done < <(git ls-files)
+
+          if (( ${#forbidden[@]} > 0 )); then
+            printf 'Forbidden tracked file: %s\n' "${forbidden[@]}"
+            exit 1
+          fi
+
   php:
     name: PHP 8.4 quality gate
     runs-on: ubuntu-24.04
@@ -53,6 +74,11 @@ jobs:
 
       - name: Install locked dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate Laravel configuration
+        run: |
+          php artisan config:cache
+          php artisan config:clear
 
       - name: Check PHP formatting
         run: vendor/bin/pint --test

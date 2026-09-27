@@ -3,13 +3,16 @@
 ## 2026-09-27 — S-01، إعداد CI محلياً
 
 - الحالة: `متحقق محلياً وعلى GitHub`.
-- Workflow بصلاحية `contents: read` فقط، ومن دون خطوة Deploy أو أسرار استضافة.
+- Workflow بصلاحيتي القراءة فقط `contents: read` و`pull-requests: read`، ومن دون صلاحية كتابة أو خطوة Deploy أو أسرار استضافة.
 - Actions مثبتة على SHA لإصدارات `checkout 7.0.1` و`setup-php 2.37.2` و`gitleaks-action 3.0.0`.
 - `yaml-lint`: ناجح.
-- الفحص المحلي المكافئ نجح: Composer validation/install، Pint، 4 اختبارات و12 تحققاً، وComposer audit.
+- الفحص المحلي المكافئ نجح: Composer validation/install، Pint، 4 اختبارات وظيفية و16 تحققاً، وComposer audit.
 - نجح التشغيل الفعلي `CI #1` للـcommit `169cc5f` خلال 22 ثانية.
 - `Secret scan`: ناجح، والملخص الرسمي `No leaks detected`.
 - `PHP 8.4 quality gate`: ناجح.
+- بعد فتح PR رقم 1 عولج رفض GitHub `403` بإضافة قراءة الـPull Request فقط؛ نجح فحص الأسرار للـpush والـpull_request.
+- أضيف فحص يمنع تتبع ملفات الأسرار والتشغيل والبناء، والتحقق من إمكانية بناء Laravel config داخل CI.
+- أصبح `/up` يفحص اتصال قاعدة البيانات ويعيد `503` عاماً بلا تفاصيل عند تعطلها.
 - الدليل: `https://github.com/alideeb1122/caesar-crm/actions/runs/36309050530`.
 
 ## 2026-09-27 — S-01، الأساس المحلي الأولي
