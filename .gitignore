@@ -14,6 +14,15 @@ config.local.php
 /public/build/
 /public/hot
 /public/storage
+/.codex/
+/.cursor/
+/.nova/
+/.zed/
+/auth.json
+/storage/pail/
+_ide_helper.php
+Homestead.json
+Homestead.yaml
 /.phpunit.cache/
 /.phpunit.result.cache
 
