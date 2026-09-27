@@ -13,6 +13,7 @@
 - بعد فتح PR رقم 1 عولج رفض GitHub `403` بإضافة قراءة الـPull Request فقط؛ نجح فحص الأسرار للـpush والـpull_request.
 - أضيف فحص يمنع تتبع ملفات الأسرار والتشغيل والبناء، والتحقق من إمكانية بناء Laravel config داخل CI.
 - أصبح `/up` يفحص اتصال قاعدة البيانات ويعيد `503` عاماً بلا تفاصيل عند تعطلها.
+- ظهر فشل Linux لأن `phpunit.xml` كان يطلب مجلد `tests/Unit` الفارغ غير المتتبع في Git؛ أزيلت مجموعة Unit الفارغة، ونجحت محلياً Composer validation وLaravel config cache/clear وPint و4 اختبارات مع 16 تحققاً وComposer audit و`git diff --check` قبل إعادة الرفع.
 - الدليل: `https://github.com/alideeb1122/caesar-crm/actions/runs/36309050530`.
 
 ## 2026-09-27 — S-01، الأساس المحلي الأولي
