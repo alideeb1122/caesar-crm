@@ -8,7 +8,7 @@
 
 ## آخر خطوة مكتملة
 
-- عولج فشل بوابة PHP في PR رقم 1: كان `phpunit.xml` يطلب `tests/Unit` بعد حذف الاختبار الوهمي، بينما Git لا يتتبع المجلد الفارغ على Linux. أزيلت مجموعة Unit الفارغة بدل إضافة ملف وهمي، ونجحت محلياً بوابة Composer وLaravel config وPint و4 اختبارات مع 16 تحققاً وComposer audit و`git diff --check`؛ بقي تأكيد GitHub بعد الرفع.
+- عولج فشل بوابة PHP في PR رقم 1: كان `phpunit.xml` يطلب `tests/Unit` بعد حذف الاختبار الوهمي، بينما Git لا يتتبع المجلد الفارغ على Linux. أزيلت مجموعة Unit الفارغة بدل إضافة ملف وهمي، ونجحت محلياً بوابة Composer وLaravel config وPint و4 اختبارات مع 16 تحققاً وComposer audit و`git diff --check`، ثم نجحت فحوص PHP والأسرار على GitHub للـpush والـPR للـcommit `4366553`.
 - نجح أول تشغيل فعلي لـCI على GitHub للـcommit `169cc5f` بتاريخ 2026-09-27 خلال 22 ثانية: نجح فحص الأسرار بلا تسريبات ونجحت بوابة PHP 8.4. رابط التشغيل `https://github.com/alideeb1122/caesar-crm/actions/runs/36309050530`. بقي Staging والرجوع لإغلاق S-01.
 - أُعد مسار CI محلياً لـ`S-01` على GitHub Actions بصلاحية قراءة فقط ومن دون نشر: PHP 8.4، تثبيت `composer.lock`، تحقق Composer، Pint، الاختبارات، Composer audit، وGitleaks. ثُبتت Actions على بصمات إصدارات محددة، ونجح YAML lint والفحص المحلي المكافئ؛ بقي Commit/Push صريح لتشغيله أول مرة على GitHub.
 - اكتمل الجزء المحلي الأول من `S-01`: تأسيس Laravel `13.33.0` من هيكل `laravel/laravel 13.10.1` مع قفل Composer على PHP `8.4.25`، من دون `.env` أو قاعدة فعلية أو migrations مستخدمين أو وحدات مجال. أضيفت صفحة تحقق مؤقتة عربية/إنكليزية واتجاه RTL/LTR ومسار صحة آمن. نجحت 4 اختبارات و12 تحققاً وPint وComposer validation/audit و`git diff --check`. لم يبدأ CI أو Staging ولم يحدث Commit أو Push.

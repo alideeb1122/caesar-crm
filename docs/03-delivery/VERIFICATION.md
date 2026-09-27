@@ -14,6 +14,7 @@
 - أضيف فحص يمنع تتبع ملفات الأسرار والتشغيل والبناء، والتحقق من إمكانية بناء Laravel config داخل CI.
 - أصبح `/up` يفحص اتصال قاعدة البيانات ويعيد `503` عاماً بلا تفاصيل عند تعطلها.
 - ظهر فشل Linux لأن `phpunit.xml` كان يطلب مجلد `tests/Unit` الفارغ غير المتتبع في Git؛ أزيلت مجموعة Unit الفارغة، ونجحت محلياً Composer validation وLaravel config cache/clear وPint و4 اختبارات مع 16 تحققاً وComposer audit و`git diff --check` قبل إعادة الرفع.
+- بعد رفع الإصلاح بالـcommit `4366553` نجحت فحوص `PHP 8.4 quality gate` و`Secret scan` للـpush وللـpull_request؛ الدليل: `https://github.com/alideeb1122/caesar-crm/actions/runs/36345424718` و`https://github.com/alideeb1122/caesar-crm/actions/runs/36345422592`.
 - الدليل: `https://github.com/alideeb1122/caesar-crm/actions/runs/36309050530`.
 
 ## 2026-09-27 — S-01، الأساس المحلي الأولي
