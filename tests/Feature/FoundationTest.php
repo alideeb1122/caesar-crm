@@ -31,26 +31,34 @@ class FoundationTest extends TestCase
 
     public function test_the_health_endpoint_is_available_without_sensitive_details(): void
     {
+        config(['session.driver' => 'database']);
+
         $response = $this->get('/up');
 
         $response
             ->assertOk()
             ->assertExactJson(['status' => 'ok'])
-            ->assertDontSee('Laravel Framework')
-            ->assertDontSee(base_path());
+            ->assertHeaderMissing('Set-Cookie');
     }
 
     public function test_the_health_endpoint_fails_safely_when_the_database_is_unavailable(): void
     {
-        config(['database.default' => 'unavailable']);
-        DB::purge();
+        $missingDatabase = database_path('missing-health-check.sqlite');
+
+        $this->assertFileDoesNotExist($missingDatabase);
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => $missingDatabase,
+            'session.driver' => 'database',
+        ]);
+        DB::purge('sqlite');
 
         $response = $this->get('/up');
 
         $response
             ->assertServiceUnavailable()
             ->assertExactJson(['status' => 'unavailable'])
-            ->assertDontSee('Database connection')
-            ->assertDontSee(base_path());
+            ->assertHeaderMissing('Set-Cookie');
     }
 }

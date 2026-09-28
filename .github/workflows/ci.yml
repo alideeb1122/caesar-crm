@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +19,9 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +44,7 @@ jobs:
               .env|*/.env|.env.*|*/.env.*)
                 [[ "$path" == *.example ]] || forbidden+=("$path")
                 ;;
-              vendor/*|*/vendor/*|node_modules/*|*/node_modules/*|public/build/*|*/public/build/*|storage/logs/*.log|*/storage/logs/*.log|bootstrap/cache/*.php|*/bootstrap/cache/*.php)
+              vendor/*|*/vendor/*|node_modules/*|*/node_modules/*|public/build/*|*/public/build/*|storage/logs/*.log|*/storage/logs/*.log|bootstrap/cache/*.php|*/bootstrap/cache/*.php|*.sql|*.sql.gz|*.dump|*.sqlite*|*.db|*.pem|*.key|*.p12|*.pfx|auth.json|*/auth.json)
                 forbidden+=("$path")
                 ;;
             esac
@@ -78,7 +80,9 @@ jobs:
       - name: Validate Laravel configuration
         run: |
           php artisan config:cache
-          php artisan config:clear
+          php artisan route:cache
+          php artisan view:cache
+          php artisan optimize:clear
 
       - name: Check PHP formatting
         run: vendor/bin/pint --test
