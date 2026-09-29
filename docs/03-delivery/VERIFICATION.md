@@ -1,5 +1,10 @@
 # سجل التحقق
 
+## 2026-09-30 — S-02-ID0 قيد التحقق
+
+- جُهزت اختبارات قيود جدولي `departments` و`roles` على MariaDB CI المؤقتة مع rollback وإعادة إنشاء؛ نتيجة Linux لم تصدر بعد.
+- لا يعادل نجاح فحص PHP المحلي اختبار MariaDB، ولا توجد migrations أو بيانات على Staging.
+
 ## 2026-09-29 — D3e محلي فقط
 
 - شريحة ReceivedBundlePreflight: محلياً 8 اختبارات، 5 ناجحة و3 Linux skips و74 تحققاً. الكامل 130 اختباراً، 104 ناجحة و26 platform skips و422 تحققاً؛ Pint وdiff-check ناجحان. مراجعة Claude أولية سجلت ثلاث نقاط؛ عولج فصل candidate عن incomplete واختبارات Linux mode، وإعادة المراجعة المستهدفة راجعت الإصلاحات. لا Linux CI أو فحص سيرفر بعد. النجاح المحلي لا يثبت نشر Laravel أو سلامة runtime/HTTP/rollback.
