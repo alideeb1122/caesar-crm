@@ -51,4 +51,4 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Verify isolated MariaDB contract
-        run: php artisan test --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite
+        run: php artisan test --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
