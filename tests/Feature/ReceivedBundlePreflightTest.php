@@ -77,6 +77,7 @@ final class ReceivedBundlePreflightTest extends TestCase
     public function test_matching_digest_does_not_make_invalid_zip_acceptable(): void
     {
         file_put_contents($this->root.'/inbox/bundle.zip', 'not a zip');
+        self::assertTrue(chmod($this->root.'/inbox/bundle.zip', 0600));
         $digest = hash_file('sha256', $this->root.'/inbox/bundle.zip');
 
         try {
