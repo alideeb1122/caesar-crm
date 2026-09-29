@@ -221,16 +221,28 @@ final class ReleaseBundle
         $remaining = $entry['size'];
         $crc = hash_init('crc32b');
         while ($remaining > 0) {
-            // Corrupt libzip streams emit a warning and return false; expose a bounded failure instead.
-            $chunk = @fread($input, min(65536, $remaining));
+            $chunk = $this->readChunk($input, min(65536, $remaining));
             if ($chunk === false || $chunk === '' || fwrite($output, $chunk) !== strlen($chunk)) {
                 throw new RuntimeException('Incomplete release entry.');
             }
             hash_update($crc, $chunk);
             $remaining -= strlen($chunk);
         }
-        if (@fread($input, 1) !== '' || ! hash_equals(sprintf('%08x', $entry['crc']), hash_final($crc))) {
+        if ($this->readChunk($input, 1) !== '' || ! hash_equals(sprintf('%08x', $entry['crc']), hash_final($crc))) {
             throw new RuntimeException('Release entry integrity failed.');
+        }
+    }
+
+    private function readChunk($input, int $bytes): string|false
+    {
+        // libzip CRC failures can raise E_WARNING; translate only this I/O call, never suppress it.
+        set_error_handler(static function (): never {
+            throw new RuntimeException('Cannot read release entry.');
+        }, E_WARNING);
+        try {
+            return fread($input, $bytes);
+        } finally {
+            restore_error_handler();
         }
     }
 }

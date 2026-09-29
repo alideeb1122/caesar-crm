@@ -48,3 +48,9 @@ Claude completed session e063130b-5a22-42b9-aff4-1be2f4a030f6 with no security b
 ## Accepted delta review
 
 Claude resumed e063130b-5a22-42b9-aff4-1be2f4a030f6 on 2026-09-29: completed, readOnlyViolation=false, R1-R4 and optional fixes accepted, no remaining blocker for this slice. Full final local suite: 65 passed, 2 Windows Unix-only skips, 252 assertions. Pint and diff-check passed. No claim of Linux CI or server deployment yet. Delta artifact: C:/Users/DELL/AppData/Local/Temp/caesar-s01-d3a-rereview-20260929/final.txt.
+
+## Linux warning micro-fix
+
+Snapshot 02b6eb0fbd750f38eb373dae2f0fe4505954f7b1 was pushed and draft PR #4 opened, dependent on draft PR #3; no merge. Push run 36503865609 and PR run 36503914885 passed. Linux log reported 62 passed, 5 warnings, 258 assertions: four existing FoundationTest warnings, one expected native libzip CRC warning in the corrupt-artifact regression. BZIP2 and AES cases actually ran and passed; no Unix skips.
+
+Rather than suppress or disable the regression, readChunk now translates E_WARNING during exactly one fread into a fixed RuntimeException and restores the prior handler in finally. Claude read-only micro-review in the same session accepted it, with no edit detected; artifact C:/Users/DELL/AppData/Local/Temp/caesar-s01-d3a-warning-review-20260929/final.txt. Local slice still 38/159, full suite 65 passed /2 Windows skips/252 assertions; Pint and diff-check passed. Updated Linux run pending; if fclose emits a separate warning investigate it, do not conceal it.
