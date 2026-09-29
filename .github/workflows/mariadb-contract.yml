@@ -50,5 +50,8 @@ jobs:
       - name: Install locked dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Prepare disposable Laravel environment
+        run: cp .env.example .env
+
       - name: Verify isolated MariaDB contract
-        run: php artisan test --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
