@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## 2026-09-29 — D3d upload-only، Linux pending
+
+- المحلي النهائي122cases/99pass/23platformskips/348assertions؛ targeted28/15pass/13Linuxskips/45، بلا warnings؛ Pint/diff-check ناجحان. Claude session0a32706b-9244-40da-99d2-137fac986487 initial+closure، readOnlyViolation=false؛ F1/F2 مغلقتان. مرجع S01_D3D_REVIEW.md. لم ينفذ تثبيت gate أو النقل/activation/DB؛ Linux مطلوب قبل التثبيت.
+
 ## 2026-09-27 — تسوية مراجعة Claude لـS-01
 
 - الحالة: `ناجح محلياً وعلى GitHub؛ ينتظر إعادة مراجعة مستهدفة`.
