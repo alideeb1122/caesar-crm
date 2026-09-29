@@ -1,6 +1,6 @@
 # S-01-D3c — production artifact builder
 
-Status: implemented, independently reviewed; Linux CI pending. No deployment.
+Status: accepted for builder code/review/Linux CI only at source145e4f3. No deployment.
 Owner: Codex. Reviewer: Claude, read-only.
 Base: `ff1defce44035eb41fe9669c4d9c458d0f6bf052`.
 Review scope: new ReleaseBuilder.php, build-bundle.php, build-release.sh, ReleaseBuilderTest.php and bundle job in ci.yml. Existing dirty planning files are not implementation changes.
@@ -29,7 +29,8 @@ CI builds only after both test and secret jobs pass, using github.sha: push comm
 
 - Local PHP 8.5.6 with per-command zip extension: after review fixes9 passed/2 Linux skips/19 assertions; final full84 passed/10 platform skips/303 assertions. Pint, Bash syntax and git diff --check passed.
 - Actual fresh production Composer tree smoke: 76 production packages from ff1defc; ZIP8099857bytes fully read/extracted, hash3a04dfb2a9012e1f0970d46d16d490e756cabf87878b5ed449cafd2606081565. Local lower-level packaging used PHP8.5.6; the Linux shell entry now explicitly requires PHP8.4. Initial Windows-backslash invocation failed canonical-parent validation with no manifest; forward-slash canonical invocation passed, no extractor rule weakened.
-- Linux PHP 8.4, actual artifact size and GitHub artifact: pending.
+- Linux PHP8.4 source145e4f3a4f4e1be910ebb976741964a21708acbb: push36548135419 and PR36548140323 completed success, all three jobs. Full90passed/4old FoundationTest warnings/338assertions, no skips; missing-lock Bash/clone and source-symlink cases executed. Bundle job109339600979 proved fresh clone from shallow checkout, working-tree contamination exclusion, complete D3a roundtrip and upload.
+- Push artifact11023651477: crm-release-push-145e4f3a4f4e1be910ebb976741964a21708acbb, outer artifact8099259bytes, available in [verified run](https://github.com/alideeb1122/caesar-crm/actions/runs/36548135419). PR artifact uses tested synthetic merge13ed2f7ebd25488aa823f074bdbc7d8a38eb7667 and is distinctly named; do not deploy it as an approved push source. Logs confirmed exact source and successful artifact finalization. These are GitHub artifacts, not server uploads.
 - Claude sessionc3573545-8ecc-4472-978a-776ed9636817 completed initial and targeted reviews read-only; readOnlyViolation=false in both. [Raw reports](S01_D3C_REVIEW_RAW.md). I1/I2 closed, optional items accepted; Linux CI still required. No further source rereview unless failures/code changes.
 - Windows real-vendor smoke contained6505entries /28033651expanded bytes. This lower-level PHP8.5 smoke is not the required Linux/PHP8.4 artifact acceptance proof.
 
