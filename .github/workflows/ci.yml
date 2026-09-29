@@ -92,3 +92,48 @@ jobs:
 
       - name: Audit Composer dependencies
         run: composer audit --locked
+
+  bundle:
+    name: Build production bundle (no deployment)
+    needs: [secrets, php]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact tested source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, zip
+          coverage: none
+          tools: composer:2
+
+      - name: Prove committed source excludes working-tree contamination
+        run: |
+          php -r 'file_put_contents("app/local-only.php", "BUILD_TEST_SENTINEL"); file_put_contents(".env", "BUILD_TEST_SENTINEL"); file_put_contents("app/Providers/AppServiceProvider.php", "BUILD_TEST_SENTINEL");'
+
+      - name: Build and verify production bundle from tested Git commit
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          bash tools/deploy/build-release.sh "$GITHUB_WORKSPACE" "$BUILD_COMMIT" "$RUNNER_TEMP/crm-release"
+          php -r '$m = json_decode(file_get_contents(getenv("RUNNER_TEMP")."/crm-release/manifest.json"), true, 512, JSON_THROW_ON_ERROR); if ($m["source_commit"] !== getenv("BUILD_COMMIT")) { exit(1); }'
+          php tools/deploy/check-bundle.php "$RUNNER_TEMP/crm-release/bundle.zip" "$RUNNER_TEMP/crm-roundtrip"
+          test ! -e "$RUNNER_TEMP/crm-roundtrip/app/local-only.php"
+          test ! -e "$RUNNER_TEMP/crm-roundtrip/.env"
+          git show "$BUILD_COMMIT:app/Providers/AppServiceProvider.php" | cmp - "$RUNNER_TEMP/crm-roundtrip/app/Providers/AppServiceProvider.php"
+
+      - name: Save verified bundle and source manifest only
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: crm-release-${{ github.event_name }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/crm-release/bundle.zip
+            ${{ runner.temp }}/crm-release/manifest.json
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
