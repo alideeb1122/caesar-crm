@@ -14,10 +14,7 @@ final class BundleReceiver
     {
         $this->validateRequest($inbox, $sha256, $deadline);
         $partial = $inbox.'/bundle.part';
-        $output = @fopen($partial, 'xb');
-        if ($output === false) {
-            throw new RuntimeException('Inbox busy or partial upload requires inspection.');
-        }
+        $output = $this->createPartial($partial);
         try {
             if (! chmod($partial, 0600)) {
                 throw new RuntimeException('Cannot protect incoming bundle.');
@@ -29,6 +26,23 @@ final class BundleReceiver
             if (! unlink($partial)) {
                 throw new RuntimeException('Cannot remove partial upload; inspect inbox.');
             }
+        }
+    }
+
+    private function createPartial(string $partial)
+    {
+        set_error_handler(static function (): never {
+            throw new RuntimeException('Inbox busy or partial upload requires inspection.');
+        }, E_WARNING);
+        try {
+            $output = fopen($partial, 'xb');
+            if ($output === false) {
+                throw new RuntimeException('Inbox busy or partial upload requires inspection.');
+            }
+
+            return $output;
+        } finally {
+            restore_error_handler();
         }
     }
 

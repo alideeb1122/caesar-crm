@@ -42,3 +42,9 @@ Claude session327e2e0b-aa23-42e3-b59c-b3fb4782fd77 completed read-only with read
 ## Targeted rereview
 
 Same Claude session completed read-only (readOnlyViolation=false); accepted I-2 and I-3/I-4/I-5 dispositions. R-1 accepted/fixed exactly as requested: wait up to5seconds for child pipe readiness before starting0.3second receive deadline, excluding PHP startup. Child display_errors goes to stderr. Reviewer explicitly said no further rereview needed for this exact change; Linux evidence remains required. D-1 counts corrected; D-2 carried into handoff/task board. Full raw rereview kept in external relay artifacts `caesar-s01-d3b-rereview-20260929`.
+
+## First Linux evidence and warning correction
+
+Sourcee9f7074: push36545053185/PR36545058457 succeeded; actual pipe EOF/stall, destination race, dangling symlink and Unix modes all ran, no skips. Full78passed/5warnings/315assertions:4 prior Foundation warnings plus one new fopen File-exists warning from expected busy-part test. Do not call that a warning-free transport run. Corrected fopen only with narrowly scoped E_WARNING-to-RuntimeException translation and finally restore_error_handler, replacing @fopen; exclusive xb and failure message unchanged, no other upload deleted. Microreview/final Linux rerun pending.
+
+Claude microreview completed same session, readOnlyViolation=false; accepted createPartial ownership, narrow handler restoration, unchanged fail-closed semantics and no weakened test. Final Linux rerun must show the busy-part test passing without the native fopen warning, all Linux cases executed, and only the4 pre-existing Foundation warnings. NUL/path/protocol validation and target-hardlink checks remain future fixed-gate/installer obligations, not live claims.
