@@ -16,6 +16,7 @@ class IdentitySchemaTest extends TestCase
         }
 
         $this->assertSame('crm_ci_test', getenv('CRM_MARIADB_DATABASE'), 'Refusing a non-CI database.');
+        $this->assertSame(getenv('CRM_MARIADB_DATABASE'), getenv('DB_DATABASE'), 'Migration and test must use the same database.');
 
         config()->set('database.connections.mariadb', array_merge(
             config('database.connections.mariadb'),
@@ -66,6 +67,15 @@ class IdentitySchemaTest extends TestCase
             $this->assertSame('utf8mb4_bin', $byName[$name]->COLLATION_NAME);
         }
 
+        $indexes = $database->select(
+            "SELECT INDEX_NAME, COLUMN_NAME, SEQ_IN_INDEX FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'departments' ORDER BY INDEX_NAME, SEQ_IN_INDEX",
+        );
+        $indexColumns = [];
+        foreach ($indexes as $index) {
+            $indexColumns[$index->INDEX_NAME][] = $index->COLUMN_NAME;
+        }
+        $this->assertSame(['status', 'display_order', 'id'], $indexColumns['departments_status_display_order_id_index']);
+
         $checks = $database->select(
             "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND CONSTRAINT_TYPE = 'CHECK' AND TABLE_NAME IN ('departments', 'roles')",
         );
@@ -88,35 +98,45 @@ class IdentitySchemaTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ];
-        $database->table('departments')->insert($department);
-        $this->assertSame($now, $database->table('departments')->where('code', 'VISA')->value('created_at'));
+        $database->beginTransaction();
+        try {
+            $database->table('departments')->insert($department);
+            $this->assertSame($now, $database->table('departments')->where('code', 'VISA')->value('created_at'));
 
-        $this->assertRejected(fn () => $database->table('departments')->insert($department));
-        $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'visa'])));
-        $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'HR', 'status' => 'ACTIVE'])));
-        $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'HR', 'name_ar' => '   '])));
+            $this->assertRejected(fn () => $database->table('departments')->insert($department), 1062);
+            $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'visa'])), 4025);
+            $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'HR', 'status' => 'ACTIVE'])), 4025);
+            $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'HR', 'name_ar' => '   '])), 4025);
+            $this->assertRejected(fn () => $database->table('departments')->insert(array_replace($department, ['code' => 'HR', 'name_en' => '   '])), 4025);
 
-        $role = [
-            'key' => 'employee',
-            'name_ar' => 'موظف',
-            'name_en' => 'Employee',
-            'is_system' => true,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ];
-        $database->table('roles')->insert($role);
-        $this->assertRejected(fn () => $database->table('roles')->insert($role));
-        $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'admin'])));
-        $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'OWNER'])));
+            $role = [
+                'key' => 'employee',
+                'name_ar' => 'موظف',
+                'name_en' => 'Employee',
+                'is_system' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $database->table('roles')->insert($role);
+            $this->assertRejected(fn () => $database->table('roles')->insert($role), 1062);
+            $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'admin'])), 4025);
+            $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'OWNER'])), 4025);
+            $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'hr', 'name_ar' => '   '])), 4025);
+            $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'hr', 'name_en' => '   '])), 4025);
+            $this->assertRejected(fn () => $database->table('roles')->insert(array_replace($role, ['key' => 'hr', 'is_system' => 2])), 4025);
+        } finally {
+            $database->rollBack();
+        }
     }
 
-    private function assertRejected(callable $write): void
+    private function assertRejected(callable $write, int $expectedErrno): void
     {
         try {
             $write();
             $this->fail('MariaDB accepted a value forbidden by the identity schema.');
         } catch (QueryException $exception) {
             $this->assertSame('23000', $exception->errorInfo[0]);
+            $this->assertSame($expectedErrno, $exception->errorInfo[1]);
         }
     }
 }
