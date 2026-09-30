@@ -49,7 +49,7 @@ final class FirstOwnerOnboarding
     {
         $ownerId = $this->ownerId($session);
         $expiresAt = $session->get(self::SESSION_KEY)['expires_at'];
-        $accountCode = $this->pendingOwner()->where('users.id', $ownerId)->value('account_code');
+        $accountCode = $this->pendingOwner()->where('users.id', $ownerId)->first()?->account_code;
         if ($accountCode === null || $this->credentials->verify($accountCode, $temporaryPassword) !== $ownerId) {
             $this->reject($session);
         }

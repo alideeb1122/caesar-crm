@@ -282,6 +282,7 @@ class FirstOwnerOnboardingTest extends TestCase
         $this->rejected(fn () => $this->onboarding->ownerId($this->session));
         $this->onboarding->start($this->session, $this->credentials['account_code'], $newPassword);
         $this->assertSame($after['user_id'], $this->onboarding->ownerId($this->session));
+        $this->assertSame(Date::now()->getTimestamp() + 900, $this->session->get('first_owner_onboarding')['expires_at']);
         $this->assertSame(0, (int) $this->database->table('users')->value('must_change_password'));
         Http::assertSentCount(1);
     }
@@ -296,6 +297,31 @@ class FirstOwnerOnboardingTest extends TestCase
         $this->assertSame($before, $this->session->get('first_owner_onboarding'));
         $this->assertSame($hash, $this->database->table('users')->value('password_hash'));
         $this->assertSame($before['user_id'], $this->onboarding->ownerId($this->session));
+    }
+
+    public function test_expiry_after_password_commit_preserves_new_credential_for_reauthentication(): void
+    {
+        Date::setTestNow(Date::now()->startOfSecond());
+        $this->start();
+        $deadline = $this->session->get('first_owner_onboarding')['expires_at'];
+        $committed = false;
+        DB::listen(function (QueryExecuted $query) use ($deadline, &$committed): void {
+            if (! $committed && str_starts_with($query->sql, 'update `users` set `password_hash`')) {
+                $committed = true;
+                Date::setTestNow(Date::now()->setTimestamp($deadline));
+            }
+        });
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response(str_repeat('A', 35).':0')]);
+        $newPassword = $this->newPassword();
+        $this->rejected(fn () => $this->onboarding->changePassword($this->session, $this->credentials['temporary_password'], $newPassword));
+        $this->assertTrue($committed);
+        $this->assertTrue(Hash::check($newPassword, $this->database->table('users')->value('password_hash')));
+        $this->assertSame(0, (int) $this->database->table('users')->value('must_change_password'));
+        $this->assertFalse($this->session->has('first_owner_onboarding'));
+        $this->onboarding->start($this->session, $this->credentials['account_code'], $newPassword);
+        $this->assertSame((int) $this->database->table('users')->value('id'), $this->onboarding->ownerId($this->session));
+        $this->assertGuest();
+        Http::assertSentCount(1);
     }
 
     public function test_expiry_during_hibp_aborts_before_password_commit_without_losing_progress(): void

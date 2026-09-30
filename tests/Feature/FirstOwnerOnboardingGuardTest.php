@@ -6,6 +6,7 @@ use App\Identity\FirstOwnerOnboarding;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -15,6 +16,10 @@ class FirstOwnerOnboardingGuardTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_unusable_session_is_cleared_without_querying_a_database(string $variant): void
     {
+        $queryCount = 0;
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
         $session = new Store('onboarding', new ArraySessionHandler(120));
         $session->start();
         $session->put('first_owner_onboarding', match ($variant) {
@@ -36,6 +41,7 @@ class FirstOwnerOnboardingGuardTest extends TestCase
             $this->assertFalse($session->has('first_owner_onboarding'));
             $this->assertNotSame($beforeId, $session->getId());
             $this->assertNotSame($beforeToken, $session->token());
+            $this->assertSame(0, $queryCount);
         }
     }
 
