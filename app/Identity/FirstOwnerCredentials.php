@@ -65,7 +65,7 @@ final class FirstOwnerCredentials
         return $identity;
     }
 
-    private function eligibleOwner(ConnectionInterface $database): Builder
+    public function eligibleOwner(ConnectionInterface $database): Builder
     {
         return $database->table('users')->where('status', 'pending_first_login')->whereNotNull('password_hash')
             ->where(fn (Builder $query) => $query
