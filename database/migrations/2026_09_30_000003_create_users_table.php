@@ -53,7 +53,7 @@ return new class extends Migration
                 CONSTRAINT chk_users_password_hash CHECK (password_hash IS NULL OR CHAR_LENGTH(TRIM(password_hash)) > 0),
                 CONSTRAINT chk_users_must_change_password CHECK (must_change_password IN (0, 1)),
                 CONSTRAINT chk_users_preferred_locale CHECK (preferred_locale IN ('ar', 'en')),
-                CONSTRAINT chk_users_status CHECK (status IN ('pending_first_login', 'active', 'suspended', 'terminated')),
+                CONSTRAINT chk_users_status CHECK (BINARY status IN ('pending_first_login', 'active', 'suspended', 'terminated')),
                 CONSTRAINT chk_users_terminated_credentials_cleared CHECK (status <> 'terminated' OR (password_hash IS NULL AND recovery_email IS NULL))
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL);

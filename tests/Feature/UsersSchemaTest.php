@@ -63,14 +63,24 @@ class UsersSchemaTest extends TestCase
         $this->assertSame('NO', $byName['current_role_id']->IS_NULLABLE);
         $this->assertSame('NO', $byName['account_code']->IS_NULLABLE);
 
-        $indexes = $database->select("SELECT INDEX_NAME, COLUMN_NAME, SEQ_IN_INDEX FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'users' ORDER BY INDEX_NAME, SEQ_IN_INDEX");
+        $indexes = $database->select("SELECT INDEX_NAME, COLUMN_NAME, SEQ_IN_INDEX, NON_UNIQUE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'users' ORDER BY INDEX_NAME, SEQ_IN_INDEX");
         $indexColumns = [];
+        $indexUnique = [];
         foreach ($indexes as $index) {
             $indexColumns[$index->INDEX_NAME][] = $index->COLUMN_NAME;
+            $indexUnique[$index->INDEX_NAME] = (int) $index->NON_UNIQUE;
         }
         $this->assertSame(['current_department_id', 'current_role_id', 'status', 'id'], $indexColumns['users_department_role_status_id_index']);
         $this->assertSame(['account_code'], $indexColumns['users_account_code_unique']);
         $this->assertSame(['recovery_email'], $indexColumns['users_recovery_email_unique']);
+        $this->assertSame(['current_role_id', 'status'], $indexColumns['users_role_status_index']);
+        $this->assertSame(['created_by_user_id'], $indexColumns['users_created_by_user_id_index']);
+        $this->assertSame(['previous_user_id'], $indexColumns['users_previous_user_id_index']);
+        $this->assertSame(0, $indexUnique['users_account_code_unique']);
+        $this->assertSame(0, $indexUnique['users_recovery_email_unique']);
+        foreach (['users_department_role_status_id_index', 'users_role_status_index', 'users_created_by_user_id_index', 'users_previous_user_id_index'] as $name) {
+            $this->assertSame(1, $indexUnique[$name], $name);
+        }
 
         $checks = $database->select("SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'users' AND CONSTRAINT_TYPE = 'CHECK'");
         $checkNames = array_map(fn (object $row): string => $row->CONSTRAINT_NAME, $checks);
@@ -131,6 +141,9 @@ class UsersSchemaTest extends TestCase
             $successor = $this->userRow('CR-0003', $employeeRoleId, $departmentId, $now);
             $successor['previous_user_id'] = $terminatedId;
             $database->table('users')->insert($successor);
+            $secondSuccessor = $this->userRow('CR-0005', $employeeRoleId, $departmentId, $now);
+            $secondSuccessor['previous_user_id'] = $terminatedId;
+            $database->table('users')->insert($secondSuccessor);
 
             $newUser = array_replace($employee, ['account_code' => 'CR-0004', 'recovery_email' => null, 'recovery_email_verified_at' => null]);
             $invalidRows = [
@@ -146,6 +159,7 @@ class UsersSchemaTest extends TestCase
                 'invalid password-change flag' => [['must_change_password' => 2], 4025],
                 'unknown locale' => [['preferred_locale' => 'EN'], 4025],
                 'unknown status' => [['status' => 'deleted'], 4025],
+                'padded status' => [['status' => 'active '], 4025],
                 'blank Arabic name' => [['display_name_ar' => '   '], 4025],
                 'blank English name' => [['display_name_en' => '   '], 4025],
                 'terminated with email' => [['status' => 'terminated', 'password_hash' => null, 'recovery_email' => 'returning@example.test'], 4025],
