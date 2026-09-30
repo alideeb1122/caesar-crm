@@ -111,7 +111,6 @@ class PermanentPasswordPolicyTest extends TestCase
     {
         return [
             'server error' => ['', 500],
-            'redirect' => ['', 302],
             'not found' => ['', 404],
             'empty success' => ['', 200],
             'bad format' => ['garbage', 200],
@@ -125,6 +124,17 @@ class PermanentPasswordPolicyTest extends TestCase
     {
         Http::fake(['api.pwnedpasswords.com/range/*' => Http::failedConnection()]);
         $this->assertSame([__('password_policy.unavailable')], $this->errors(str_repeat('a', 15)));
+    }
+
+    public function test_redirect_cannot_forward_a_password_prefix_to_another_host(): void
+    {
+        Http::fake(function ($request, array $options) {
+            $this->assertFalse($options['allow_redirects']);
+
+            return Http::response('', 302, ['Location' => 'https://other.example.test/range']);
+        });
+        $this->assertSame([__('password_policy.unavailable')], $this->errors(str_repeat('a', 15)));
+        Http::assertSentCount(1);
     }
 
     public function test_the_rule_integrates_with_laravel_validation_in_both_languages(): void
