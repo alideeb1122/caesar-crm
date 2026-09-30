@@ -10,6 +10,9 @@ use RuntimeException;
 
 final class BootstrapFirstOwner extends Command
 {
+    // Remove only in a reviewed card proving first-login, email verification and mandatory Owner TOTP.
+    private const FIRST_LOGIN_READY = false;
+
     protected $signature = 'crm:bootstrap-first-owner';
 
     protected $description = 'Create the first pending Owner once, from a trusted interactive terminal.';
@@ -23,7 +26,13 @@ final class BootstrapFirstOwner extends Command
             return self::FAILURE;
         }
 
-        $this->warn('Do not run before first-login, email verification and Owner TOTP are ready. This path closes permanently.');
+        if (! self::FIRST_LOGIN_READY) {
+            $this->error('Owner bootstrap is disabled until first-login, email verification and mandatory Owner TOTP are implemented and reviewed.');
+
+            return self::FAILURE;
+        }
+
+        $this->warn('This path closes permanently. Run only with the Owner present.');
         $database = (string) $this->ask('Confirm the exact target MariaDB database name');
         $nameAr = (string) $this->ask('Owner display name in Arabic');
         $nameEn = (string) $this->ask('Owner display name in English');

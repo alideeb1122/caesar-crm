@@ -275,12 +275,41 @@ class FirstOwnerBootstrapTest extends TestCase
         $this->assertStringNotContainsString('Temporary password:', $process->getOutput());
     }
 
-    public function test_redirected_command_refuses_even_without_no_interaction_option(): void
+    public function test_piped_input_refuses_even_without_no_interaction_option(): void
     {
         $process = new Process([PHP_BINARY, 'artisan', 'crm:bootstrap-first-owner'], base_path());
         $process->run();
         $this->assertSame(1, $process->getExitCode());
         $this->assertStringContainsString('redirected output is refused', $process->getOutput());
         $this->assertStringNotContainsString('Temporary password:', $process->getOutput());
+    }
+
+    public function test_terminal_input_with_piped_output_is_refused_before_database_access(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || ! Process::isPtySupported()) {
+            $this->markTestSkipped('Pseudo-terminal output-redirection verification runs on Linux CI.');
+        }
+        $database = $this->ciDatabase();
+        $counter = $database->table('account_code_sequences')->where('namespace', 'OWN')->value('next_value');
+        $process = Process::fromShellCommandline(escapeshellarg(PHP_BINARY).' artisan crm:bootstrap-first-owner | cat', base_path());
+        $process->setPty(true)->setTimeout(10)->run();
+        $this->assertStringContainsString('redirected output is refused', $process->getOutput());
+        $this->assertStringNotContainsString('Temporary password:', $process->getOutput());
+        $this->assertSame($counter, $database->table('account_code_sequences')->where('namespace', 'OWN')->value('next_value'));
+        $this->assertSame(0, $database->table('users')->count());
+    }
+
+    public function test_real_terminal_still_cannot_run_before_authentication_is_ready(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || ! Process::isPtySupported()) {
+            $this->markTestSkipped('Bootstrap readiness verification runs on Linux CI.');
+        }
+        $database = $this->ciDatabase();
+        $process = new Process([PHP_BINARY, 'artisan', 'crm:bootstrap-first-owner'], base_path());
+        $process->setPty(true)->setTimeout(10)->run();
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('Owner bootstrap is disabled until first-login', $process->getOutput());
+        $this->assertStringNotContainsString('Temporary password:', $process->getOutput());
+        $this->assertSame(0, $database->table('users')->count());
     }
 }
