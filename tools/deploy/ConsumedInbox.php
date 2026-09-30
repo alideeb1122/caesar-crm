@@ -109,6 +109,9 @@ final class ConsumedInbox
     private function privateFile(string $path): array
     {
         clearstatcache(true, $path);
+        if (! file_exists($path) && ! is_link($path)) {
+            throw new RuntimeException('Private file must be one regular file.');
+        }
         $stat = @lstat($path);
         if ($stat === false || is_link($path) || ! is_file($path) || $stat['nlink'] !== 1) {
             throw new RuntimeException('Private file must be one regular file.');

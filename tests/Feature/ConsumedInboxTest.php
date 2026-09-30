@@ -116,7 +116,7 @@ final class ConsumedInboxTest extends TestCase
         $source = $this->root.'/inbox/bundle.zip';
         mkdir($this->root.'/private/candidate-'.str_repeat('a', 32), 0700);
 
-        $this->assertCannotConsumeWithoutMoving($source);
+        $this->assertCannotConsumeWithoutMoving($source, 'regular file');
     }
 
     public function test_orphan_received_archive_refuses_next_consumption(): void
@@ -127,7 +127,7 @@ final class ConsumedInboxTest extends TestCase
         copy($source, $received);
         chmod($received, 0600);
 
-        $this->assertCannotConsumeWithoutMoving($source);
+        $this->assertCannotConsumeWithoutMoving($source, 'canonical path');
     }
 
     public function test_complete_pair_allows_a_later_bundle_to_be_consumed(): void
@@ -151,7 +151,7 @@ final class ConsumedInboxTest extends TestCase
         $source = $this->root.'/inbox/bundle.zip';
         unlink($this->root.'/upload.lock');
 
-        $this->assertCannotConsumeWithoutMoving($source);
+        $this->assertCannotConsumeWithoutMoving($source, 'regular file');
         self::assertFileDoesNotExist($this->root.'/upload.lock');
     }
 
@@ -229,15 +229,25 @@ final class ConsumedInboxTest extends TestCase
         chmod($path, 0600);
     }
 
-    private function assertCannotConsumeWithoutMoving(string $source): void
+    private function assertCannotConsumeWithoutMoving(string $source, string $expectedMessage): void
     {
         $digest = hash_file('sha256', $source);
+        $before = $this->privateEntries();
         try {
             (new \ConsumedInbox)->consume($this->root, $this->root.'/private', $digest);
             self::fail('Unsafe private state was accepted.');
-        } catch (RuntimeException) {
+        } catch (RuntimeException $error) {
+            self::assertStringContainsString($expectedMessage, $error->getMessage());
             self::assertSame($digest, hash_file('sha256', $source));
-            self::assertSame([], glob($this->root.'/private/copy-*'));
+            self::assertSame($before, $this->privateEntries());
         }
+    }
+
+    private function privateEntries(): array
+    {
+        $entries = glob($this->root.'/private/*');
+        sort($entries);
+
+        return $entries;
     }
 }
