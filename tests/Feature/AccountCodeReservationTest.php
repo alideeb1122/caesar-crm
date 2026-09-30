@@ -5,11 +5,11 @@ namespace Tests\Feature;
 use App\Identity\AccountCodeReservation;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use OverflowException;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
-use ValueError;
 
 class AccountCodeReservationTest extends TestCase
 {
@@ -54,7 +54,7 @@ class AccountCodeReservationTest extends TestCase
         });
     }
 
-    public function test_failed_account_creation_cannot_reuse_a_reserved_code(): void
+    public function test_later_transaction_failure_cannot_reuse_a_reserved_code(): void
     {
         $database = $this->ciDatabase();
         $this->withResetCounters($database, function () use ($database): void {
@@ -93,7 +93,7 @@ class AccountCodeReservationTest extends TestCase
         try {
             (new AccountCodeReservation)->reserve('cr');
             $this->fail('Expected an unknown namespace to be rejected.');
-        } catch (ValueError $error) {
+        } catch (InvalidArgumentException $error) {
             $this->assertSame('Unknown account code namespace.', $error->getMessage());
         }
 
@@ -109,7 +109,8 @@ class AccountCodeReservationTest extends TestCase
             $this->assertSame('CR-9999', $reservation->reserve('CR'));
             $this->assertSame('CR-10000', $reservation->reserve('CR'));
 
-            $database->table('account_code_sequences')->where('namespace', 'CR')->update(['next_value' => (string) PHP_INT_MAX]);
+            $database->table('account_code_sequences')->where('namespace', 'CR')->update(['next_value' => PHP_INT_MAX - 1]);
+            $this->assertSame('CR-'.(PHP_INT_MAX - 1), $reservation->reserve('CR'));
             try {
                 $reservation->reserve('CR');
                 $this->fail('Expected an overflow to be rejected.');
@@ -123,18 +124,30 @@ class AccountCodeReservationTest extends TestCase
     public function test_two_independent_processes_never_receive_the_same_code(): void
     {
         $database = $this->ciDatabase();
-        $this->withResetCounters($database, function (): void {
+        $this->withResetCounters($database, function () use ($database): void {
             $script = <<<'PHP'
                 require getcwd().'/vendor/autoload.php';
                 $app = require getcwd().'/bootstrap/app.php';
                 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+                fwrite(STDERR, "READY\n");
                 echo (new App\Identity\AccountCodeReservation)->reserve('CR');
                 PHP;
 
             $first = new Process([PHP_BINARY, '-r', $script], base_path());
             $second = new Process([PHP_BINARY, '-r', $script], base_path());
-            $first->start();
-            $second->start();
+            $database->beginTransaction();
+            $database->table('account_code_sequences')->where('namespace', 'CR')->lockForUpdate()->first();
+            try {
+                $first->start();
+                $second->start();
+                $this->waitUntilReady($first);
+                $this->waitUntilReady($second);
+                usleep(400000);
+                $this->assertTrue($first->isRunning(), $first->getErrorOutput());
+                $this->assertTrue($second->isRunning(), $second->getErrorOutput());
+            } finally {
+                $database->rollBack();
+            }
             $first->wait();
             $second->wait();
 
@@ -144,6 +157,36 @@ class AccountCodeReservationTest extends TestCase
             sort($codes);
             $this->assertSame(['CR-0001', 'CR-0002'], $codes);
         });
+    }
+
+    public function test_initialization_rollback_refuses_after_any_reservation(): void
+    {
+        $database = $this->ciDatabase();
+        $this->withResetCounters($database, function () use ($database): void {
+            (new AccountCodeReservation)->reserve('CR');
+            $migration = require database_path('migrations/2026_09_30_000005_initialize_account_code_sequences.php');
+
+            try {
+                $migration->down();
+                $this->fail('Expected rollback after a reservation to be refused.');
+            } catch (RuntimeException $error) {
+                $this->assertStringContainsString('Cannot roll back account code initialization', $error->getMessage());
+            }
+
+            $this->assertSame(3, $database->table('account_code_sequences')->count());
+            $this->assertSame('2', (string) $database->table('account_code_sequences')->where('namespace', 'CR')->value('next_value'));
+        });
+    }
+
+    private function waitUntilReady(Process $process): void
+    {
+        $deadline = microtime(true) + 10;
+        while (! str_contains($process->getErrorOutput(), 'READY')) {
+            if (! $process->isRunning() || microtime(true) >= $deadline) {
+                $this->fail('Reservation process did not become ready: '.$process->getErrorOutput());
+            }
+            usleep(10000);
+        }
     }
 
     private function withResetCounters(ConnectionInterface $database, callable $assertions): void
