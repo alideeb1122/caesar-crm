@@ -65,18 +65,25 @@ jobs:
         run: php artisan migrate --force --no-interaction
 
       - name: Verify MariaDB contract and identity constraints
-        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify isolated email and outbox rollback and recreation
+        run: |
+          php artisan migrate:rollback --step=2 --force --no-interaction
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"recovery_email_changes\", \"outbox_events\")")->fetchColumn() !== 0) { exit(1); }'
+          php artisan migrate --force --no-interaction
+          php vendor/bin/phpunit --filter=FirstOwnerEmailVerificationTest --fail-on-skipped --fail-on-empty-test-suite --fail-on-warning
 
       - name: Verify open bootstrap guard rollback and recreation
         run: |
-          php artisan migrate:rollback --step=1 --force --no-interaction
+          php artisan migrate:rollback --step=3 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"owner_bootstrap\"")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php vendor/bin/phpunit --filter=FirstOwnerBootstrapTest --fail-on-skipped --fail-on-warning
 
       - name: Verify isolated initialization rollback
         run: |
-          php artisan migrate:rollback --step=2 --force --no-interaction
+          php artisan migrate:rollback --step=4 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["account_code_sequences", "departments", "roles", "users"]) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $count = $pdo->query("SELECT COUNT(*) FROM account_code_sequences")->fetchColumn(); if ((int) $count !== 0) { exit(1); }'
 
@@ -87,7 +94,7 @@ jobs:
 
       - name: Verify isolated account-code table rollback
         run: |
-          php artisan migrate:rollback --step=3 --force --no-interaction
+          php artisan migrate:rollback --step=5 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles", "users"]) { exit(1); }'
 
       - name: Recreate account-code table and counters
@@ -97,7 +104,7 @@ jobs:
 
       - name: Verify isolated users rollback
         run: |
-          php artisan migrate:rollback --step=4 --force --no-interaction
+          php artisan migrate:rollback --step=6 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles"]) { exit(1); }'
 
       - name: Recreate users after isolated rollback
@@ -113,4 +120,4 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

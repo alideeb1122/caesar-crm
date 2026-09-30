@@ -221,6 +221,8 @@ erDiagram
 
 ### `recovery_email_changes`
 
+تنفيذ S-02-AUTH4 المحدود قيد التحقق: التحقق الأول لـOwner يستعمل `old_email = NULL`، ويحفظ hash/expiry فارغين حتى mint وقت الإرسال في بطاقة لاحقة. قيد اقترانهما يمنع نصف الحالة؛ قيد generated active_user_id الفريد يمنع تحديين نشطين للحساب. verified يتطلب رمزاً ولا يجتمع مع cancelled. consume يطابق البريد بايتياً لا بتسامح collation، ويقفل المستخدم ثم التحدي؛ لا يفعّل الحساب ولا يمدد onboarding. حدود الطلب المعتمدة في D-227؛ لا تنفيذ لتغيير البريد القائم أو إرسال حقيقي هنا.
+
 يحفظ: `user_id`, `old_email`, `pending_email`, `verification_token_hash`, `requested_by_user_id`, `reason`, `expires_at`, `verified_at`, `cancelled_at`, `created_at`.
 
 - البريد الفعلي في `users` لا يتغير قبل نجاح التحقق.
