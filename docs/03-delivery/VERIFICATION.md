@@ -1,5 +1,11 @@
 # سجل التحقق
 
+## 2026-09-30 — نقل الحزمة وS-01-D3f المحلي
+
+- من Windows عبر `ProTUN`: نجح TCP/22 وتبادل SSH؛ طابقت بصمة المضيف ملف `known_hosts` المثبت سابقاً. أعاد `crm-staging-probe` القيم `protocol:2`, `mode:upload-only`, `ready:true`, `php:8.4.25`؛ رفض المفتاح المقيّد أمر `id` وطلب probe غير صالح برمز 64.
+- نُزل artifact رقم `11025135192` من run `36550750288`، وطابق manifest المصدر `a28207fee14b52e383183a2e1bd27f1fdcb974b2` وSHA256 `b7f3d399beaba1cc69404814ad8815f772e01cb1556c6ae84b915a34d148567d` وحجمه `8098610` بايت. أُرسل عبر المفتاح المقيّد فقط؛ أعاد السيرفر `received-not-activated` والبصمة ذاتها. لا تفعيل أو فحص HTTP/DB أو رجوع بعد.
+- على فرع D3f المعزول: `php -d extension=zip vendor/bin/phpunit` نجح 141 اختباراً، 114 ناجحاً و27 platform skips و621 تحققاً؛ المستهدف 11 اختباراً، 10 ناجحة وواحد Linux-only. `php -l` وPint و`git diff --check` نجحت. يلزم Linux CI ومراجعة النطاق النهائي قبل استخدام D3f حيّاً.
+
 ## 2026-09-29 — D3e محلي فقط
 
 - شريحة ReceivedBundlePreflight: محلياً 8 اختبارات، 5 ناجحة و3 Linux skips و74 تحققاً. الكامل 130 اختباراً، 104 ناجحة و26 platform skips و422 تحققاً؛ Pint وdiff-check ناجحان. مراجعة Claude أولية سجلت ثلاث نقاط؛ عولج فصل candidate عن incomplete واختبارات Linux mode، وإعادة المراجعة المستهدفة راجعت الإصلاحات. لا Linux CI أو فحص سيرفر بعد. النجاح المحلي لا يثبت نشر Laravel أو سلامة runtime/HTTP/rollback.
