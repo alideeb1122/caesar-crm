@@ -243,6 +243,23 @@ class FirstOwnerEmailVerificationTest extends TestCase
         return array_map(fn ($variant) => [$variant], ['wrong', 'expired', 'cancelled', 'changed-email', 'collation-collision']);
     }
 
+    public function test_session_expiring_after_user_lock_prevents_request(): void
+    {
+        $deadline = $this->session->get('first_owner_onboarding')['expires_at'];
+        $locked = false;
+        DB::listen(function (QueryExecuted $query) use ($deadline, &$locked): void {
+            if (! $locked && str_contains($query->sql, 'from `users`') && str_contains($query->sql, 'for update')) {
+                $locked = true;
+                Date::setTestNow(Date::now()->setTimestamp($deadline));
+            }
+        });
+        $this->reject(fn () => $this->email->request($this->session), 'onboarding');
+        $this->assertTrue($locked);
+        $this->assertSame(0, $this->database->table('recovery_email_changes')->count());
+        $this->assertSame(0, $this->database->table('outbox_events')->count());
+        $this->assertFalse($this->session->has('first_owner_onboarding'));
+    }
+
     public function test_session_expiring_after_user_lock_prevents_consume(): void
     {
         $token = $this->seedMintedToken();
