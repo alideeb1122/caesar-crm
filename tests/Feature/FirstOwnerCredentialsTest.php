@@ -189,7 +189,7 @@ class FirstOwnerCredentialsTest extends TestCase
             'terminated' => $this->database->table('users')->update(['status' => 'terminated', 'password_hash' => null, 'recovery_email' => null]),
             'expiry' => $this->database->table('users')->update(['temporary_password_expires_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND')]),
             'role' => $this->database->table('roles')->update(['is_system' => 0]),
-            'guard' => $this->database->table('owner_bootstrap')->update(['completed_at' => null]),
+            'guard' => $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]),
             'unfinished-permanent' => $this->database->table('users')->update(['must_change_password' => 0, 'temporary_password_expires_at' => null]),
             'hash' => $this->database->table('users')->update(['password_hash' => Hash::make(bin2hex(random_bytes(24)))]),
             'lock' => $this->database->table('users')->update(['failed_login_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE')]),
