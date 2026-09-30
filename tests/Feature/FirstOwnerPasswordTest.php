@@ -22,9 +22,13 @@ class FirstOwnerPasswordTest extends TestCase
 
     private string $newPassword;
 
+    private string|false $previousExceptionArgs;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->previousExceptionArgs = ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
         Http::preventStrayRequests();
         if (getenv('CRM_MARIADB_TEST') !== '1') {
             $this->markTestSkipped('First password persistence requires isolated MariaDB CI.');
@@ -58,6 +62,7 @@ class FirstOwnerPasswordTest extends TestCase
             $this->database->table('roles')->delete();
             $this->database->table('account_code_sequences')->where('namespace', 'OWN')->update(['next_value' => $this->counterBefore]);
         }
+        ini_set('zend.exception_ignore_args', $this->previousExceptionArgs);
         parent::tearDown();
     }
 
@@ -80,6 +85,17 @@ class FirstOwnerPasswordTest extends TestCase
             foreach ([$this->credentials['temporary_password'], $this->newPassword] as $secret) {
                 $this->assertStringNotContainsString($secret, (string) $error);
                 $this->assertStringNotContainsString($secret, $error->getTraceAsString());
+                foreach ($error->getTrace() as $frame) {
+                    foreach ($frame['args'] ?? [] as $argument) {
+                        $this->assertNotSame($secret, $argument);
+                    }
+                }
+            }
+            $serviceFrames = array_filter($error->getTrace(), fn ($frame) => ($frame['class'] ?? '') === FirstOwnerPassword::class && $frame['function'] === 'replace');
+            $this->assertNotEmpty($serviceFrames, 'Secret test must inspect actual service arguments, not a truncated trace string.');
+            foreach ($serviceFrames as $frame) {
+                $this->assertInstanceOf(\SensitiveParameterValue::class, $frame['args'][1]);
+                $this->assertInstanceOf(\SensitiveParameterValue::class, $frame['args'][2]);
             }
         }
     }
