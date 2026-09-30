@@ -276,6 +276,14 @@ class FirstOwnerCredentialsTest extends TestCase
                     usleep(10000);
                 }
             }
+            $deadline = microtime(true) + 10;
+            // Both workers must reach the locking read before the parent releases the row.
+            while ((int) $this->database->selectOne("SELECT COUNT(*) AS waiting FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = 'crm_ci_test' AND INFO LIKE '%for update%'")->waiting < 2) {
+                if (microtime(true) >= $deadline) {
+                    $this->fail('Both credential processes must be blocked on the row lock.');
+                }
+                usleep(10000);
+            }
         } catch (\Throwable $error) {
             foreach ($processes as $process) {
                 $process->stop();
