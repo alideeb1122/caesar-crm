@@ -80,7 +80,7 @@ jobs:
       - name: Verify isolated users rollback
         run: |
           php artisan migrate:rollback --step=2 --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles"]) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles"]) { exit(1); }'
 
       - name: Recreate users after isolated rollback
         run: |

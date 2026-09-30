@@ -45,13 +45,15 @@ class AccountCodeSequencesSchemaTest extends TestCase
         $this->assertSame('InnoDB', $table->ENGINE);
         $this->assertSame('utf8mb4_unicode_ci', $table->TABLE_COLLATION);
 
-        $columns = $database->select("SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, DATETIME_PRECISION, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'account_code_sequences'");
+        $columns = $database->select("SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, DATETIME_PRECISION, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'account_code_sequences'");
         $byName = [];
         foreach ($columns as $column) {
             $byName[$column->COLUMN_NAME] = $column;
         }
         $this->assertSame('utf8mb4_bin', $byName['namespace']->COLLATION_NAME);
+        $this->assertSame('varchar(12)', $byName['namespace']->COLUMN_TYPE);
         $this->assertSame('bigint', $byName['next_value']->DATA_TYPE);
+        $this->assertSame('bigint(20) unsigned', $byName['next_value']->COLUMN_TYPE);
         $this->assertSame('NO', $byName['next_value']->IS_NULLABLE);
         $this->assertSame(6, (int) $byName['updated_at']->DATETIME_PRECISION);
 
@@ -71,6 +73,7 @@ class AccountCodeSequencesSchemaTest extends TestCase
             $this->assertSame('1', (string) $database->table('account_code_sequences')->where('namespace', 'CR')->value('next_value'));
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'CR', 'next_value' => 2, 'updated_at' => $timestamp]), 1062);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'cr', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
+            $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'CR ', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'OTHER', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'HR', 'next_value' => 0, 'updated_at' => $timestamp]), 4025);
             $database->table('account_code_sequences')->insert(['namespace' => 'HR', 'next_value' => 1, 'updated_at' => $timestamp]);
