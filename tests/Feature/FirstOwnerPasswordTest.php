@@ -163,7 +163,7 @@ class FirstOwnerPasswordTest extends TestCase
         if ($variant === 'same') {
             $this->newPassword = $this->credentials['temporary_password'];
         } elseif ($variant === 'short') {
-            $this->newPassword = 'short';
+            $this->newPassword = bin2hex(random_bytes(4));
         } elseif ($variant === 'whitespace') {
             $this->newPassword = str_repeat(' ', 20);
         } elseif ($variant === 'long') {
