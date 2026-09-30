@@ -1,8 +1,8 @@
 # نموذج البيانات
 
-- S-02-ID4: `owner_bootstrap` حارس singleton أول Owner، FK إلى users ووقت UTC؛ إتمامه ذري مع إنشاء المستخدم والدور، وrollback بعد الإتمام مرفوض. لا يمثل audit_events العام ولا يعطي جلسة؛ قيد التحقق على MariaDB معزولة.
+- S-02-ID4: `owner_bootstrap` حارس singleton أول Owner، FK إلى users ووقت UTC؛ إتمامه ذري مع إنشاء المستخدم والدور، وrollback بعد الإتمام مرفوض. لا يمثل audit_events العام ولا يعطي جلسة؛ مكتمل ككود ومراجعة وCI على MariaDB معزولة، وأمر التهيئة مقفل حتى جاهزية المصادقة بالمراجعة.
 
-الحالة: `مغلق تصميمياً بالمراجعة الداخلية T-007؛ جداول departments وroles وusers مقبولة للكود وCI فقط، وشريحة account_code_sequences ضمن S-02-ID2 قيد التحقق؛ بقية الجداول لاحقة، ولا قاعدة Staging فعلية`
+الحالة: `مغلق تصميمياً بالمراجعة الداخلية T-007؛ جداول departments وroles وusers وaccount_code_sequences وowner_bootstrap مكتملة ككود ومراجعة وCI فقط؛ بقية الجداول لاحقة، ولا حسابات أو قاعدة Staging فعلية`
 
 ## حزم المخطط التنفيذي
 
