@@ -1,5 +1,11 @@
 # سجل التحقق
 
+## 2026-10-01 — S-02-AUTH1 قيد المراجعة وCI
+
+- Pint وPHP lint وdiff check ناجحة. المستهدف محلياً 54 اختباراً: 26 AUTH0 ناجحة/56 تحققاً، و28 AUTH1 متخطاة لغياب MariaDB معزولة؛ لا يعد التخطي إثبات الحفظ أو التنافس.
+- حالات AUTH1 المخططة لـMariaDB: استهلاك مرة واحدة دون تفعيل، رفض الحالات والهوية والسياسة، سباقات hash/status/lock/expiry/role/guard وطلب آخر فائز، وأسرار exception دون plaintext أو مدخلات validator. HTTP fake فقط؛ لا فحص بكلمات حية.
+- Claude وافق على الخطة مع compare-and-swap وvalidator فارغ وحدود pending، ومراجعة الكود وCI قيد التنفيذ. لا endpoint أو جلسة أو حساب حي أو تفعيل bootstrap أو نشر.
+
 ## 2026-09-30 — S-02-AUTH0 كود ومراجعة وCI
 
 - محلياً 26 اختباراً/56 تحققاً ناجحة: byte fidelity العربي بعد 72 بايت، المسافات وتمثيل Unicode، 14/15 حرفاً وحد 1024 بايت، breaches/padding صفر، prefix-only، رفض timeout/non-200/empty/malformed/duplicate، والرسائل العربية والإنكليزية. اختبار redirect يؤكد خيار allow_redirects=false الفعلي مع Location؛ Http fake وpreventStrayRequests فقط عند الحد الخارجي، لا اتصال بكلمات فعلية.
