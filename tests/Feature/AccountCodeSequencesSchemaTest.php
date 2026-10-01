@@ -63,21 +63,18 @@ class AccountCodeSequencesSchemaTest extends TestCase
         $this->assertContains('chk_account_code_next_value', $names);
     }
 
-    public function test_account_code_table_rejects_duplicate_unknown_and_nonpositive_values(): void
+    public function test_account_code_table_starts_at_one_and_rejects_invalid_values(): void
     {
         $database = $this->ciDatabase();
         $timestamp = '2026-09-30 00:00:00.123456';
         $database->beginTransaction();
         try {
-            $database->table('account_code_sequences')->insert(['namespace' => 'CR', 'next_value' => 1, 'updated_at' => $timestamp]);
-            $this->assertSame('1', (string) $database->table('account_code_sequences')->where('namespace', 'CR')->value('next_value'));
+            $this->assertSame(['CR' => 1, 'HR' => 1, 'OWN' => 1], $database->table('account_code_sequences')->orderBy('namespace')->pluck('next_value', 'namespace')->map(fn ($value): int => (int) $value)->all());
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'CR', 'next_value' => 2, 'updated_at' => $timestamp]), 1062);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'cr', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'CR ', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
             $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'OTHER', 'next_value' => 1, 'updated_at' => $timestamp]), 4025);
-            $this->assertRejected(fn () => $database->table('account_code_sequences')->insert(['namespace' => 'HR', 'next_value' => 0, 'updated_at' => $timestamp]), 4025);
-            $database->table('account_code_sequences')->insert(['namespace' => 'HR', 'next_value' => 1, 'updated_at' => $timestamp]);
-            $database->table('account_code_sequences')->insert(['namespace' => 'OWN', 'next_value' => 1, 'updated_at' => $timestamp]);
+            $this->assertRejected(fn () => $database->table('account_code_sequences')->where('namespace', 'HR')->update(['next_value' => 0]), 4025);
             $this->assertSame(3, $database->table('account_code_sequences')->count());
         } finally {
             $database->rollBack();
