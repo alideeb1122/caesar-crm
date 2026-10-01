@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -39,6 +40,8 @@ class FirstOwnerTotpTest extends TestCase
 
     private FirstOwnerTotp $totp;
 
+    private string $databaseTimezone;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,6 +60,7 @@ class FirstOwnerTotpTest extends TestCase
         config()->set('session.driver', 'file');
         DB::purge('mariadb');
         $this->database = DB::connection('mariadb');
+        $this->databaseTimezone = $this->database->selectOne('SELECT @@session.time_zone AS zone')->zone;
         foreach (['users', 'roles', 'user_totp_credentials', 'recovery_codes'] as $table) {
             $this->assertSame(0, $this->database->table($table)->count());
         }
@@ -87,6 +91,7 @@ class FirstOwnerTotpTest extends TestCase
             $this->database->table('roles')->delete();
             $this->database->table('account_code_sequences')->where('namespace', 'OWN')->update(['next_value' => $this->counterBefore]);
             $this->database->statement('SET timestamp = 0');
+            $this->database->statement('SET time_zone = ?', [$this->databaseTimezone]);
         }
         if (isset($this->sessionDirectory)) {
             foreach (glob($this->sessionDirectory.'/*') as $file) {
@@ -231,6 +236,64 @@ class FirstOwnerTotpTest extends TestCase
         $this->assertSame(0, $this->database->table('recovery_codes')->count());
     }
 
+    public function test_db_epoch_clock_is_correct_in_non_utc_session_timezone(): void
+    {
+        $this->database->statement("SET time_zone = '+03:00'");
+        $enrollment = $this->totp->begin($this->session);
+        $this->totp->confirm($this->session, $this->code($enrollment['secret']));
+        $this->assertSame(intdiv(1790800000, 30), (int) $this->credential()->last_used_timestep);
+        $this->assertNotNull($this->credential()->confirmed_at);
+    }
+
+    public function test_new_proof_does_not_revive_old_expired_unconfirmed_secret(): void
+    {
+        $enrollment = $this->totp->begin($this->session);
+        $this->clock(1790800900);
+        $this->onboarding->start($this->session, $this->credentials['account_code'], $this->password);
+        $this->reject(fn () => $this->totp->confirm($this->session, $this->code($enrollment['secret'])));
+        $this->assertNull($this->credential()->confirmed_at);
+        $this->assertSame(0, (int) $this->credential()->failed_attempts);
+        $this->assertSame(0, $this->database->table('recovery_codes')->count());
+    }
+
+    public function test_first_bad_attempt_after_lock_expiry_starts_a_new_failure_cycle(): void
+    {
+        $this->totp->begin($this->session);
+        for ($index = 0; $index < 5; $index++) {
+            $this->reject(fn () => $this->totp->confirm($this->session, 'bad'));
+        }
+        $this->clock(1790800900);
+        $this->onboarding->start($this->session, $this->credentials['account_code'], $this->password);
+        $this->totp->begin($this->session);
+        $this->reject(fn () => $this->totp->confirm($this->session, 'bad'));
+        $this->assertSame(1, (int) $this->credential()->failed_attempts);
+        $this->assertNull($this->credential()->locked_until);
+    }
+
+    #[DataProvider('stepOffsets')]
+    public function test_service_enforces_window_and_records_actual_matched_step(int $offset, bool $accepted): void
+    {
+        $enrollment = $this->totp->begin($this->session);
+        if (! $accepted) {
+            $this->reject(fn () => $this->totp->confirm($this->session, $this->code($enrollment['secret'], $offset)));
+            $this->assertSame(1, (int) $this->credential()->failed_attempts);
+            $this->assertNull($this->credential()->confirmed_at);
+
+            return;
+        }
+        $this->totp->confirm($this->session, $this->code($enrollment['secret'], $offset));
+        $this->assertSame(intdiv(1790800000, 30) + $offset, (int) $this->credential()->last_used_timestep);
+        if ($offset === 1) {
+            $this->reject(fn () => $this->totp->reissueRecoveryCodes($this->session, $this->password, $this->code($enrollment['secret'])));
+            $this->assertSame(1, (int) $this->credential()->failed_attempts);
+        }
+    }
+
+    public static function stepOffsets(): array
+    {
+        return [[-2, false], [-1, true], [0, true], [1, true], [2, false]];
+    }
+
     public function test_expiry_after_credential_lock_prevents_confirmation(): void
     {
         $enrollment = $this->totp->begin($this->session);
@@ -328,6 +391,7 @@ class FirstOwnerTotpTest extends TestCase
             $this->assertSame(['accepted', 'rejected'], $outcomes);
             $this->assertSame(10, $this->database->table('recovery_codes')->count());
             $this->assertSame(1, (int) $this->credential()->recovery_set_version);
+            $this->assertSame(0, (int) $this->credential()->failed_attempts);
         } finally {
             foreach ($processes as $process) {
                 $process->stop();
