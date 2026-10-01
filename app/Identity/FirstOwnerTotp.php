@@ -105,7 +105,7 @@ final class FirstOwnerTotp
             }
             $this->assertUnlocked($credential);
             $this->onboarding->assertProof($session, $owner);
-            $clock = DB::connection('mariadb')->selectOne('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP(6)) AS now_seconds');
+            $clock = DB::connection('mariadb')->selectOne('SELECT UNIX_TIMESTAMP() AS now_seconds');
             if (! $reissue && strtotime($credential->enrollment_expires_at.' UTC') <= (float) $clock->now_seconds) {
                 $this->reject();
             }
@@ -119,6 +119,12 @@ final class FirstOwnerTotp
             (clone $oldCodes)->lockForUpdate()->get();
             // Locks can wait: recheck the original proof before any successful credential write.
             $this->onboarding->assertProof($session, $owner);
+            $currentClock = DB::connection('mariadb')->selectOne('SELECT UNIX_TIMESTAMP() AS now_seconds');
+            if ($this->matchedStep($credential, $code, intdiv((int) $currentClock->now_seconds, 30)) === false) {
+                $this->recordFailure($credential);
+
+                return null;
+            }
             $version = (int) $credential->recovery_set_version + 1;
             $oldCodes->whereNull('revoked_at')->update(['revoked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
             $codes = [];
