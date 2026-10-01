@@ -9,6 +9,7 @@ return [
     'notice' => 'Visual preview only. No operational data or signed-in session. Departments are not connected yet.',
     'skip' => 'Skip to content',
     'navigation' => 'Main navigation',
+    'menu' => 'Menu',
     'overview' => 'Overview',
     'operations' => 'Departments & operations',
     'management' => 'Management',

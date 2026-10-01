@@ -1,0 +1,18 @@
+# S-02-UI2: Owner mobile navigation
+
+Date: 2026-10-01. Implementer: Codex. Planner/reviewer: Claude.
+Base: d987bc2, code inherited from main 8a7a5cc. User requested a clear hamburger instead of crowded stacked navigation, then continued TOTP and HTTP wiring in separate cards.
+
+## Scope and acceptance
+
+Existing local-only Owner preview, no DB, authentication, business actions or deployment changes. Preserve UI1 content, tokens and unavailable links. Mobile: labelled hamburger in header, closed by default, vertical non-modal disclosure, keyboard/44px touch support, RTL/LTR. Native details works without JS; tiny local enhancement closes on Escape/outside click and prevents focus remaining in hidden navigation. Desktop navigation unchanged. No new package or external asset.
+
+Files: owner preview Blade, owner-preview CSS, owner-navigation JS, ar/en owner_preview translations, OwnerPreviewTest, this reference and TASK_BOARD/PROJECT_STATE/VERIFICATION/CHANGELOG.
+
+References: CLAUDE_S02_UI1_REVIEW.md, PRODUCT.md, UX_DESIGN_BRIEF.md, D-037/D-104/D-109, user approval. No new business decision.
+
+## Planning/review
+
+Claude recommended native details, vertical navigation and small stateless Escape/outside/focusout enhancement. Codex chose an in-flow disclosure in a compact strip directly below the header instead of an overlay: no-JS users do not encounter hidden focused content. Desktop sidebar is hidden only at <=700px. No modal or drawer focus trap needed. Labels and content preserved, including preview label.
+
+Targeted PHPUnit: 30 passed, 119 assertions. Pint and diff-check passed. Browser: 375px Arabic, visible hamburger/vertical open menu; Enter/Tab/Escape closes and restores summary focus; no horizontal overflow. Remaining widths/locales and code review pending. Existing no-script assertion intentionally replaced with exactly one local external script and no inline script. No DB/auth/session boundary weakened.

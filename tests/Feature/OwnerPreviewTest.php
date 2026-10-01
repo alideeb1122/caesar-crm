@@ -21,7 +21,7 @@ class OwnerPreviewTest extends TestCase
             ->assertSee('لا يعني أن الحركة صفر')
             ->assertSee('aria-disabled="true"', false)
             ->assertDontSee('<form', false)
-            ->assertDontSee('<script', false)
+            ->assertSee('js/owner-navigation.js', false)
             ->assertDontSee('تسجيل دوامي')
             ->assertDontSee('بدء محادثة');
         $this->assertGuest();
@@ -74,6 +74,22 @@ class OwnerPreviewTest extends TestCase
     {
         $this->get('/preview/owner?state=failure')
             ->assertSee('/preview/owner?lang=en&amp;state=failure', false);
+    }
+
+    #[DataProvider('menuLocales')]
+    public function test_mobile_menu_is_closed_and_progressively_enhanced(string $locale, string $label): void
+    {
+        $html = $this->get('/preview/owner?lang='.$locale)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<details class="mobile-navigation">\s*<summary>.*?'.preg_quote($label, '/').'/s', $html);
+        $this->assertDoesNotMatchRegularExpression('/<details[^>]*\bopen\b/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/', $html);
+        $this->assertSame(1, substr_count($html, '<script '));
+        $this->assertStringContainsString('class="desktop-navigation"', $html);
+    }
+
+    public static function menuLocales(): array
+    {
+        return [['ar', 'القائمة'], ['en', 'Menu']];
     }
 
     #[DataProvider('blockedClients')]

@@ -8,6 +8,8 @@
 
 ## المهام النشطة
 
+S-02-UI2: تنقل الموبايل بطلب المالك 2026-10-01، قيد التخطيط ثم التنفيذ لدى Codex ومراجعة Claude. Base d987bc2. المسارات: resources/views/owner/preview.blade.php وpublic/css/owner-preview.css وpublic/js/owner-navigation.js وlang/ar/en/owner_preview.php وtests/Feature/OwnerPreviewTest.php ومرجع CLAUDE_S02_UI2_REVIEW.md والحالة/التحقق/التغيير. القبول: هامبرغر واضح في الشريط، قائمة عمودية مغلقة افتراضياً لا تزاحم الصفحة، RTL/LTR، لمس 44px ولوحة مفاتيح وإغلاق Escape وخارج القائمة وإعادة التركيز عند الإغلاق بلوحة المفاتيح، تعمل دون JS أيضاً. لا تغيير صلاحية أو بيانات أو نشر. بعدها AUTH6b ثم HTTP والجلسات ببطاقات منفصلة.
+
 S-02-UI1: مكتملة كمعاينة محلية ومراجعة وCI؛ Claude قبل e8cfada دون مانع، head 2fae829 أخضر، #20 مدموجة main@8a7a5cc وفحوص main ناجحة. حذف remote feature/s02-owner-preview المدموج فقط. المالك Codex. المسارات الفعلية: routes/web.php، resources/views/owner/، lang/ar/en/owner_preview.php، public/css/owner-preview.css، tests/Feature/OwnerPreviewTest.php، مرجع CLAUDE_S02_UI1_REVIEW.md والحالة/المهام/التحقق/التغيير. RTL/LTR ومتجاوبة، الأقسام والمال المنفصل بالعملة وتنبيهات/تفاصيل بحالات فارغة صريحة، معاينات skeleton/failure/denied، لا أرقام تشغيلية أو بيانات شخصية وهمية، لا DB/Auth/POST/تصدير أو نشر. GET محلي/testing فقط وloopback IP/host مثل UI0؛ هذه ليست واجهة دخول مخولة. AUTH6b لم تبدأ كوداً وتستأنف لاحقاً دون فتح bootstrap.
 
 S-02-AUTH6a: مخطط TOTP ورموز الاسترداد، مكتملة ومندمجة #19 على main@740b885 وفحوص main ناجحة. Claude أغلق O1/O3، MariaDB 174/3341 بلا skip و16/105 للـrollback المنعزل. لا خدمة OTP أو مكتبة أو HTTP أو حسابات حية أو نشر. AUTH6b التالية على feature/s02-totp-service من main@8a7a5cc، دون كود خدمة بعد. بقية وصف AUTH6 أدناه تاريخ تخطيط لا مهمة Claude جارية.

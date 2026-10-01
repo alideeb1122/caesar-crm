@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ __('owner_preview.title') }} | Caesar CRM</title>
     <link rel="stylesheet" href="{{ asset('css/owner-preview.css') }}">
+    <script src="{{ asset('js/owner-navigation.js') }}" defer></script>
 </head>
 <body>
     <a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
@@ -19,15 +20,18 @@
             </nav>
         </div>
     </header>
+    <details class="mobile-navigation">
+        <summary><span class="burger" aria-hidden="true"></span>{{ __('owner_preview.menu') }}<span class="mobile-current">{{ __('owner_preview.overview') }}</span></summary>
+        <div class="mobile-navigation-panel">
+            @include('owner.partials.navigation')
+            <p class="sidebar-note">{{ __('owner_preview.not_available') }}</p>
+        </div>
+    </details>
     <div class="shell">
         <aside class="sidebar">
             <p class="workspace">{{ __('owner_preview.workspace') }}</p>
             <p class="owner-role">{{ __('owner_preview.role') }}</p>
             <div class="desktop-navigation">@include('owner.partials.navigation')</div>
-            <details class="mobile-navigation">
-                <summary>{{ __('owner_preview.navigation') }} <span>{{ __('owner_preview.overview') }}</span></summary>
-                @include('owner.partials.navigation')
-            </details>
             <p class="sidebar-note">{{ __('owner_preview.not_available') }}</p>
         </aside>
         <main id="content" tabindex="-1">
