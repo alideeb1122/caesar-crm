@@ -8,6 +8,10 @@
 
 ## المهام النشطة
 
+S-02-AUTH5: إرسال تحقق بريد أول Owner — قيد التخطيط، Claude مخطط/مراجع وCodex منفذ. Base a19522b، فرع feature/s02-email-delivery. النطاق المرشح app/Identity/FirstOwnerEmailDelivery.php وapp/Mail وapp/Console/Commands/عامل محدود وconfig/mail.php وresources/views/emails وlang/ar/en/email_verification.php وtests/Feature/FirstOwnerEmailDeliveryTest.php وmariadb-contract.yml ومرجع AUTH5/الحالة/المهام/التحقق/التغيير؛ لا تعديل مخطط إلا بعد خطة ومراجعة الحاجة. القبول: SMTP خارج معاملة، قفل وCAS وإعادة تحقق أهلية/تحدٍ وبريد، رمز عشوائي خام في الذاكرة فقط، 900 ثانية وفق D-227، نتيجة unknown لا يعاد إرسالها عميانياً، fail-closed عند log/array أو إعداد ناقص، MariaDB وتنافس/انقطاع ومراجعة Claude. لا SMTP حي أو HTTP أو تفعيل حساب أو فتح bootstrap أو نشر بهذه البطاقة.
+
+S-02-AUTH6: TOTP أول Owner — مقترحة بعد AUTH5، لم يبدأ التنفيذ أو تثبيت حزمة. Claude يحدد لاحقاً خطة مقابل D-064/D-129/D-182 ومخطط الهوية؛ Codex ينفذ ويراجع الاختبارات. تشمل الخطة السر المشفر وعشرة رموز استرداد أحادية العرض/مجزأة ومنع replay وحدود المحاولات؛ لا طوارئ آخر Owner أو تجاوز المصادقة أو تغيير سياسة غير معتمد. لا مسارات كتابة محجوزة حتى تثبيت الخطة.
+
 S-02-GIT1: Codex يرتب سلسلة PR الحالية بعد موافقة المالك الصريحة على دمج المراجع والناجح إلى main وحذف فروع المدموج فقط. النطاق عمليات Git/GitHub وdocs/00-context/BRANCH_INTEGRATION.md وCLAUDE_S02_UI0_REVIEW.md وPROJECT_STATE/TASK_BOARD/VERIFICATION/CHANGELOG؛ Claude يراجع خطة الدمج والفجوة الوسيطة والفرعين الجانبيين. لا نشر أو تغيير استضافة أو حسابات أو DB حية. لا حذف local worktree أو تغييرات مستخدم. معيار القبول: حفظ ancestry، main متكامل وفحوصه ناجحة، توثيق الباقي؛ النشر وTOTP بوابات مستقلة.
 
 S-02-DB0: فرع فحص MariaDB الوسيط الموجود سابقاً، 99b5a48..54d2907 وPR #17. Codex أغلق فجوة تتبع المهمة، وClaude راجع workflow واختبار MariaDbContractTest بلا مانع ضمن GIT1؛ فحوص PR الحالية ناجحة. مرجع المراجعة BRANCH_INTEGRATION.md؛ لا تنفيذ أو DB حية جديدة.
