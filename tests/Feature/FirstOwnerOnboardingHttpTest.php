@@ -117,6 +117,8 @@ class FirstOwnerOnboardingHttpTest extends TestCase
     {
         app('session')->forgetDrivers();
         app()->forgetInstance('session.store');
+        // Laravel's redirect singleton retains the previous store in a multi-request test.
+        app('redirect')->setSession(app('session.store'));
     }
 
     private function readPage(string $path, ?string $cookie = null): TestResponse

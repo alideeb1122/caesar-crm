@@ -126,4 +126,18 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
         }
         $this->get('/onboarding/email/verify')->assertOk();
     }
+
+    public function test_email_receiver_uses_only_local_fragment_handling(): void
+    {
+        $this->enable();
+        $this->get('/onboarding/email/verify')->assertOk()
+            ->assertSee(e(asset('js/onboarding-email-token.js')), false)
+            ->assertSee('autocomplete="off"', false);
+        $script = file_get_contents(public_path('js/onboarding-email-token.js'));
+        $this->assertStringContainsString('history.replaceState', $script);
+        $this->assertStringContainsString("addEventListener('hashchange', receiveVerificationToken)", $script);
+        foreach (['fetch(', 'XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $script);
+        }
+    }
 }
