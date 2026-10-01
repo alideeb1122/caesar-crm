@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FirstOwnerOnboardingController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
@@ -16,6 +17,21 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 if (app()->environment(['local', 'testing'])) {
+    Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
+        Route::get('login', [FirstOwnerOnboardingController::class, 'login'])->name('login');
+        Route::post('login', [FirstOwnerOnboardingController::class, 'start']);
+        Route::post('logout', [FirstOwnerOnboardingController::class, 'logout'])->name('logout');
+        Route::get('/', [FirstOwnerOnboardingController::class, 'step'])->name('step');
+        Route::post('password', [FirstOwnerOnboardingController::class, 'changePassword'])->name('password');
+        Route::post('email/request', [FirstOwnerOnboardingController::class, 'requestEmail'])->name('email.request');
+        Route::get('email/verify', [FirstOwnerOnboardingController::class, 'emailForm'])->name('email.verify');
+        Route::post('email/verify', [FirstOwnerOnboardingController::class, 'verifyEmail']);
+        Route::post('totp/begin', [FirstOwnerOnboardingController::class, 'beginTotp'])->name('totp.begin');
+        Route::post('totp/confirm', [FirstOwnerOnboardingController::class, 'confirmTotp'])->name('totp.confirm');
+        Route::post('totp/recovery-codes', [FirstOwnerOnboardingController::class, 'reissueCodes'])->name('totp.reissue');
+        Route::post('totp/acknowledge', [FirstOwnerOnboardingController::class, 'acknowledgeCodes'])->name('totp.acknowledge');
+    });
+
     $ensureLocalPreview = function (Request $request): void {
         // Keep this non-functional preview off public hostnames even if APP_ENV is misconfigured.
         abort_unless(

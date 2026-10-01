@@ -56,6 +56,29 @@ final class FirstOwnerTotp
         return $this->issueRecoveryCodes($session, $code, false);
     }
 
+    /** Read-only UI progress, never a credential or authorization for departments. */
+    public function status(Session $session): string
+    {
+        $id = $this->onboarding->ownerId($session);
+        $credential = DB::connection('mariadb')->table('user_totp_credentials')->where('user_id', $id)
+            ->select(['confirmed_at', 'disabled_at', 'recovery_codes_acknowledged_at'])
+            ->selectRaw('locked_until > UTC_TIMESTAMP(6) AS is_locked, enrollment_expires_at <= UTC_TIMESTAMP(6) AS has_expired')->first();
+        if ($credential === null) {
+            return 'totp_none';
+        }
+        if ($credential->disabled_at !== null) {
+            return 'totp_unavailable';
+        }
+        if ($credential->is_locked) {
+            return 'totp_locked';
+        }
+        if ($credential->confirmed_at === null) {
+            return $credential->has_expired ? 'totp_expired' : 'totp_pending';
+        }
+
+        return $credential->recovery_codes_acknowledged_at === null ? 'totp_confirmed' : 'complete';
+    }
+
     public function reissueRecoveryCodes(Session $session, #[SensitiveParameter] string $password, #[SensitiveParameter] string $code): array
     {
         $id = $this->onboarding->ownerId($session);

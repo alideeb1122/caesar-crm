@@ -1,0 +1,26 @@
+:root { color-scheme: light; font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2635; background: #f6f5f2; }
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.65; }
+a { color: #1c2635; }
+a, button, input { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #98773c; outline-offset: 3px; }
+.skip { position: absolute; inset-inline-start: 1rem; top: -5rem; background: #fff; padding: .5rem; }
+.skip:focus { top: 1rem; }
+header { max-width: 60rem; margin: auto; padding: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+header nav { display: flex; gap: .75rem; }
+header a { display: inline-flex; align-items: center; min-height: 44px; }
+main { width: min(100% - 2rem, 32rem); margin: 1.5rem auto 3rem; padding: clamp(1rem, 4vw, 1.75rem); border: 1px solid #d9d9d5; border-radius: .5rem; background: #fff; }
+h1 { font-size: clamp(1.35rem, 4vw, 1.65rem); line-height: 1.4; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin-block-start: 1.5rem; }
+p { color: #566272; }
+label { display: block; margin-block: .85rem .35rem; font-weight: 600; }
+input { width: 100%; min-height: 46px; padding: .6rem .75rem; border: 1px solid #aeb6bf; border-radius: .3rem; font: inherit; color: #1c2635; background: #fff; }
+input[dir="ltr"] { text-align: start; }
+button { min-height: 44px; margin-block-start: 1rem; padding: .6rem 1rem; border: 1px solid #1c2635; border-radius: .3rem; background: #1c2635; color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #fff; color: #1c2635; }
+.notice, .errors, .status { padding: .75rem; border: 1px solid #d9d9d5; border-radius: .3rem; font-size: .88rem; }
+.errors { border-color: #b84436; color: #852b23; }
+.status { color: #1c2635; }
+.secret, .configuration { display: block; padding: .75rem; border: 1px solid #d9d9d5; background: #f6f5f2; overflow-wrap: anywhere; user-select: all; font-size: .9rem; }
+.recovery-codes { padding-inline-start: 1.5rem; font: .85rem/1.8 monospace; overflow-wrap: anywhere; }
+.footer-action { border-top: 1px solid #d9d9d5; margin-block-start: 1.5rem; padding-block-start: .5rem; }
