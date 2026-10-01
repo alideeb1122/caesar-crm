@@ -2,6 +2,7 @@
 
 namespace App\Identity;
 
+use Closure;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use SensitiveParameter;
 
 final class FirstOwnerPassword
 {
-    public function replace(string $accountCode, #[SensitiveParameter] string $temporaryPassword, #[SensitiveParameter] string $newPassword): void
+    public function replace(string $accountCode, #[SensitiveParameter] string $temporaryPassword, #[SensitiveParameter] string $newPassword, ?Closure $beforeSwap = null): void
     {
         $database = DB::connection('mariadb');
         if ($database->getDriverName() !== 'mariadb' || $database->transactionLevel() !== 0) {
@@ -24,6 +25,10 @@ final class FirstOwnerPassword
         }
         $this->validateNewPassword($newPassword, $owner->password_hash);
         $newHash = Hash::make($newPassword);
+        // Restricted onboarding can expire while the external password check is in flight.
+        if ($beforeSwap !== null) {
+            $beforeSwap();
+        }
         // Compare-and-swap consumes the verified credential once, even if HTTP raced a security change.
         $changed = $this->eligibleOwner($database)->where('id', $owner->id)
             ->where('password_hash', $owner->password_hash)->update([
