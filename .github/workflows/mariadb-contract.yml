@@ -35,6 +35,14 @@ jobs:
       CRM_MARIADB_DATABASE: crm_ci_test
       CRM_MARIADB_USERNAME: crm_ci
       CRM_MARIADB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: crm_ci_test
+      DB_USERNAME: crm_ci
+      DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      DB_CHARSET: utf8mb4
+      DB_COLLATION: utf8mb4_unicode_ci
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,5 +61,18 @@ jobs:
       - name: Prepare disposable Laravel environment
         run: cp .env.example .env
 
-      - name: Verify isolated MariaDB contract
-        run: php vendor/bin/phpunit --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+      - name: Create identity tables on isolated MariaDB
+        run: php artisan migrate --force --no-interaction
+
+      - name: Verify MariaDB contract and identity constraints
+        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify rollback removes identity tables
+        run: |
+          php artisan migrate:rollback --force --no-interaction
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $count = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\")")->fetchColumn(); if ((int) $count !== 0) { exit(1); }'
+
+      - name: Recreate identity tables after rollback
+        run: |
+          php artisan migrate --force --no-interaction
+          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
