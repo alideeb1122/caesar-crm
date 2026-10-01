@@ -65,14 +65,14 @@ jobs:
         run: php artisan migrate --force --no-interaction
 
       - name: Verify MariaDB contract and identity constraints
-        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated email and outbox rollback and recreation
         run: |
           php artisan migrate:rollback --step=2 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"recovery_email_changes\", \"outbox_events\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter=FirstOwnerEmailVerificationTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify open bootstrap guard rollback and recreation
         run: |
@@ -120,4 +120,4 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

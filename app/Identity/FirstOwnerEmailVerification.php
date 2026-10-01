@@ -68,12 +68,17 @@ final class FirstOwnerEmailVerification
             $this->reject();
         }
         $this->onboarding->assertProof($session, $owner);
-        if ((int) $owner->must_change_password !== 0 || $owner->password_changed_at === null
-            || $owner->recovery_email === null || $owner->recovery_email_verified_at !== null) {
+        if (! $this->awaitingVerification($owner)) {
             $this->reject();
         }
 
         return $owner;
+    }
+
+    public function awaitingVerification(object $owner): bool
+    {
+        return (int) $owner->must_change_password === 0 && $owner->password_changed_at !== null
+            && $owner->recovery_email !== null && $owner->recovery_email_verified_at === null;
     }
 
     private function assertRequestLimit(int $ownerId): void

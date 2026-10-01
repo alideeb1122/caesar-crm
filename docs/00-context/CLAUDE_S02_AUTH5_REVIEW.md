@@ -2,6 +2,8 @@
 
 ## البطاقة
 
+نطاق مراجعة التنفيذ: base 9a3d0b2 إلى commit الكود الذي يحدده تسليم Codex. الملفات: FirstOwnerEmailDelivery، helper في FirstOwnerEmailVerification، DeliverFirstOwnerEmail، config/mail.php، ترجمة الرسالة، EmailDeliveryCommandTest وFirstOwnerEmailDeliveryTest، workflow MariaDB وملفات الحالة/القرار/التحقق/المهام/التغيير. لا migrations أو HTTP أو scheduler. المسار المقترح fragment لا يستهلكه GET؛ واجهة HTTP لا تزال مطلوبة قبل فتح الثابت. لا إرسال حي في هذه البطاقة.
+
 قيد التخطيط؛ Claude يخطط ويراجع، Codex ينفذ ويختبر. Base a19522b؛ فرع feature/s02-email-delivery. بعد تكامل main تحفظ ancestry دون إعادة كتابة تاريخ. هذه بطاقة البريد فقط؛ TOTP في AUTH6، وHTTP/تفعيل الحساب والنشر مهام منفصلة.
 
 ## مصادر القرار
@@ -25,5 +27,19 @@ FirstOwnerEmailVerification::request يسجل challenge + queued event ذريي�
 لا HTTP receiver جاهز: وضح هل تنجز البطاقة العامل باختبار transport محلي مع منع إرسال حي حتى اكتمال receiver، أم يلزم توسيع مسجل لبطاقة HTTP أولاً. لا تفترض SMTP credentials أو provider، ولا تستخدم Mail::fake كدليل إرسال حقيقي. لا تقرأ .env أو مفاتيح. اكشف أي قرار جوهري غير معتمد بسؤال واضح قبل التنفيذ. قدم نظرة اعتماد مختصرة لـAUTH6 بعد البريد، ولا تختر حزمة أو سياسة TOTP بصمت.
 
 ## القبول وحدود الأثر
+
+## خلاصة التخطيط وفحص Codex — ليست موافقة تنفيذ
+
+Claude يقترح عاملاً محدوداً بلا migrations جديدة، claim + mint ذريين وSMTP خارج المعاملة، attempt_count كسياج finalize، وتحويل processing المنقطع إلى unknown بلا إعادة عمياء. الرمز الخام في الذاكرة فقط؛ completed يعني قبول SMTP لا وصول inbox. الفحص الحقيقي مع MariaDB وtransport مسجل داخل الاختبار، بلا Mail::fake أو إرسال خارجي. المسار المقترح command في routes/console.php دون scheduler؛ لا حاجة Mailable/template لهذه الرسالة القصيرة. أي تغيير نطاق يسجل قبل التنفيذ.
+
+سؤال المالك Q-1 مفتوح: هل يبدأ 900 ثانية مع mint قبل SMTP، أم من قبول SMTP مع CAS يحمي verified/cancelled؟ طلب Codex الاختيار؛ D-227 لم يغير بعد. Q-2: لا HTTP receiver جاهز، لذا لا إرسال حي بهذه البطاقة ولا فتح gate لمجرد وجود اسم route دون مراجعة حماية receiver.
+
+أغلق المالك Q-1 باعتماد D-228: 900 ثانية من بدء الإرسال. السؤال السابق سجل تاريخ التخطيط؛ لا تمديد expiry بعد SMTP. لا إرسال حي قبل HTTP المراجع.
+
+اعترض Codex على نقطتين تقنيتين قبل التنفيذ: pendingOwner() يرفض surrounding transaction، فيبنى query خارجها أو تعاد أهلية محدودة بطريقة مراجعة؛ لا يستدعى داخله. owner_bootstrap يغلق بعد إنشاء Owner، وهذا شرط onboarding الصحيح لا سبب إلغاء؛ يجب مطابقة owner_user_id/completed_at والدور/status وفق eligibleOwner لا رفض «bootstrap closed». كذلك لا تكفي مهلة lease لحماية حساب تغير بعد claim: يلزم recheck مراجع قبل handoff، مع توثيق نافذة الإلغاء أثناء SMTP ورفض consume للقديم.
+
+AUTH6 تعتمد D-064 وD-129 وD-182؛ عشرة رموز وضرورة تشفير السر معتمدان أصلاً وليسا سؤال قرار جديد. اختيار مكتبة وتفاصيل drift/replay/lockout يأتيان في بطاقة تخطيطها؛ لا تنفيذ TOTP الآن.
+
+أغلقت مراجعة Claude المستهدفة C1/C2/C3/C4: query يبنى خارج transaction؛ bootstrap المكتمل شرط الأهلية؛ recheck قبل SMTP؛ ثابت false يمنع الأمر الحي حتى HTTP مراجع. ثبّت Codex الفصل في FirstOwnerEmailDelivery مع helper bool مشترك للأهلية بدلاً من تكديس claim/send داخل خدمة request/consume. لا migrations جديدة. D-228 تغلق C5؛ يستعمل العامل 900 ثانية من mint/بدء الإرسال ولا يمددها بعد قبول SMTP. المسارات المثبتة في TASK_BOARD، والمراجعة النهائية تراجع هذا الفصل والاختبارات قبل القبول.
 
 اختبارات crm_ci_test فقط: تنافس عاملين، إلغاء/تغيير البريد/الحالة قبل الإرسال، CAS وإعادة الطلب أثناء الإرسال، مهلة الرابط، فشل وإبهام وانقطاع بعد claim/mint، عدم تسريب الأسرار وعدم SMTP داخل transaction. لا حساب حي أو نشر أو تشغيل Cron أو اتصال SMTP خارجي في التخطيط أو الاختبارات. المراجعة التالية على diff ثابت؛ لا ادعاء اكتمال إرسال من queued أو fake.
