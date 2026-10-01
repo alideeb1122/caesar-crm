@@ -1,5 +1,17 @@
 # AUTH7: restricted First Owner HTTP activation wiring
 
+## Accepted candidate — 2026-10-02
+
+Claude reviewed production code and tests, then closed R1/R2/R3/T1 on 50344e1 and accepted e880cc9 without blockers. R1 corrects expired-key instructions; R2 proves cookie/file-backed session round trips; R3 asserts GET business reads perform no writes; T1 asserts malformed inputs issue no DB queries. Real CI exposed a test-only stale Redirector session after rebuilding stores; rebinding its store restores flash assertions without weakening cookie, file persistence, CSRF or secrecy checks. Production authentication code did not change for that fix.
+
+MariaDB push run 36925908860 on e880cc9: 225 tests/4181 assertions before and after full reset, no skips; isolated TOTP rollback/recreate 33/371. All eight push/PR checks passed. Local full suite: 423 total, 207 passed, 216 skipped, 942 assertions; skips are not local MariaDB evidence. Pint/diff check passed. PR #23 is ready for final documentation-head checks then merge; do not infer merge or deployment from candidate acceptance.
+
+Browser: AR login and EN token receiver fit 375px without horizontal overflow. Actual initial navigation and same-document hashchange both fill a public synthetic 64-hex token and remove the fragment; no form submitted or credential entered. Static test pins no network/storage API hooks and autocomplete off; it is not a runtime network capture. Desktop preview and mobile hamburger checks are in UI2. No actual device, screen reader, live SMTP, account creation or production deployment tested.
+
+Full active login, D-038 device/idle/absolute session persistence and permissions remain separate. First-login bootstrap and live-delivery readiness remain false. These later gates must be accepted before opening activation; local preview is still stateless visual-only.
+
+## Historical plan and candidate notes
+
 User requests continuing TOTP and wiring. Codex implements; Claude plans/reviews. AUTH6b must be accepted first. Do not treat the local public preview as authenticated UI.
 
 Base c54a153. Claude supplemental plan read AGENTS/COLLABORATION and approved helper/manual text/receiving-proof boundary; no new owner decision. Implementation candidate: boundary tests 19/70 pass locally; four HTTP MariaDB tests await CI. Full local suite prior to final extra boundary test: 418 total / 205 pass / 213 skip / 929 assertions, Pint passed. Review/real CI pending. No schema changes; existing MariaDB filter FirstOwnerOnboarding already includes both HTTP test classes, so no workflow change required. Invalid proof can clear server-side session on GET as security logout, never business DB write. Raw REMOTE_ADDR/Host gate runs before session middleware and returns a plain 404 even with debug enabled; forwarded headers cannot authorize it.
