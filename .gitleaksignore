@@ -1,0 +1,3 @@
+# RFC 6238 Appendix B public algorithm test vector; never an application credential.
+# Exact historical finding only, not a path/rule exclusion.
+11311327a1240fa764e8f50d8391716c06045bdb:tests/Unit/TotpAlgorithmTest.php:generic-api-key:29
