@@ -22,6 +22,7 @@ return [
     'begin' => 'Generate setup key',
     'restart' => 'Replace unconfirmed key',
     'restart_help' => 'Replacing the key invalidates the previous one. It does not extend this session or reset failed attempts.',
+    'key_expired' => 'The previous setup key expired. Generate a replacement key in this session, then add it to your authenticator. Failed attempts have not been reset.',
     'secret' => 'Manual setup key',
     'uri' => 'Authenticator configuration',
     'code' => '6-digit authenticator code',

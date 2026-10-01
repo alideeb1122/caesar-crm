@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Identity\FirstOwnerBootstrap;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ class FirstOwnerOnboardingHttpTest extends TestCase
 
     private string $sessionDirectory;
 
+    private ?string $sessionCookie = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -44,6 +47,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         config()->set('app.debug', false);
         config()->set('session.driver', 'file');
         config()->set('session.http_only', true);
+        config()->set('session.encrypt', false);
         $this->sessionDirectory = sys_get_temp_dir().'/crm-onboarding-http-'.bin2hex(random_bytes(12));
         mkdir($this->sessionDirectory, 0700);
         config()->set('session.files', $this->sessionDirectory);
@@ -61,7 +65,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['api.pwnedpasswords.com/*' => Http::response(str_repeat('A', 35).':0')]);
         Mail::fake();
-        $this->get('/onboarding/login?lang=en')->assertOk();
+        $this->readPage('/onboarding/login?lang=en')->assertOk();
     }
 
     protected function tearDown(): void
@@ -94,16 +98,42 @@ class FirstOwnerOnboardingHttpTest extends TestCase
 
     private function postForm(string $path, array $data = []): TestResponse
     {
-        $this->withCookie(config('session.cookie'), session()->getId());
+        $id = $this->sessionCookie ?? session()->getId();
+        $token = session()->token();
+        $this->withCookie(config('session.cookie'), $id);
+        $this->resetSessionStore();
+        $response = $this->post('/onboarding/'.$path.'?lang=en', $data + ['_token' => $token]);
+        $this->sessionCookie = $response->getCookie(config('session.cookie'))->getValue();
 
-        return $this->post('/onboarding/'.$path.'?lang=en', $data + ['_token' => session()->token()]);
+        return $response;
     }
 
     private function getStep(): TestResponse
     {
-        $this->withCookie(config('session.cookie'), session()->getId());
+        return $this->readPage('/onboarding?lang=en');
+    }
 
-        return $this->get('/onboarding?lang=en');
+    private function resetSessionStore(): void
+    {
+        app('session')->forgetDrivers();
+        app()->forgetInstance('session.store');
+    }
+
+    private function readPage(string $path, ?string $cookie = null): TestResponse
+    {
+        $this->withCookie(config('session.cookie'), $cookie ?? $this->sessionCookie ?? session()->getId());
+        $this->resetSessionStore();
+        $writes = [];
+        DB::listen(function (QueryExecuted $query) use (&$writes): void {
+            if (preg_match('/^\s*(insert|update|delete|replace|alter|create|drop|truncate)\b/i', $query->sql)) {
+                $writes[] = $query->sql;
+            }
+        });
+        $response = $this->get($path);
+        $this->sessionCookie = $response->getCookie(config('session.cookie'))->getValue();
+        $this->assertSame([], $writes, 'GET pages must not write business data.');
+
+        return $response;
     }
 
     private function passwordAndEmail(): void
@@ -111,6 +141,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $before = session()->getId();
         $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->credentials['temporary_password']])->assertRedirect();
         $this->assertNotSame($before, session()->getId());
+        $this->assertStringContainsString('first_owner_onboarding', file_get_contents($this->sessionDirectory.'/'.session()->getId()));
         $this->getStep()->assertOk()->assertSee('Change password');
         $this->postForm('password', ['temporary_password' => $this->credentials['temporary_password'], 'password' => $this->password])->assertRedirect();
         $this->getStep()->assertOk()->assertSee('Verify your email');
@@ -247,7 +278,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->postForm('password', ['temporary_password' => $this->credentials['temporary_password'], 'password' => $this->password])->assertRedirect();
         $this->postForm('email/request')->assertRedirect();
         $before = $this->database->table('recovery_email_changes')->first();
-        $this->withCookie(config('session.cookie'), session()->getId())->get('/onboarding/email/verify?lang=en')->assertOk();
+        $this->readPage('/onboarding/email/verify?lang=en')->assertOk();
         $this->assertEquals($before, $this->database->table('recovery_email_changes')->first());
         $raw = bin2hex(random_bytes(32));
         $this->postForm('email/verify', ['token' => $raw])->assertRedirect()->assertSessionHasErrors('email_verification');
@@ -265,12 +296,12 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->database->table('recovery_email_changes')->update([
             'verification_token_hash' => hash('sha256', $token), 'expires_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 900 SECOND'),
         ]);
-        $this->withCookie(config('session.cookie'), bin2hex(random_bytes(20)))->get('/onboarding/login?lang=en')->assertOk();
+        $this->readPage('/onboarding/login?lang=en', bin2hex(random_bytes(20)))->assertOk();
         $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
         $this->assertNotSame($desktopId, session()->getId());
         $this->postForm('email/verify', ['token' => $token])->assertRedirect();
         $this->getStep()->assertOk()->assertSee('Generate setup key');
-        $this->withCookie(config('session.cookie'), $desktopId)->get('/onboarding?lang=en')
+        $this->readPage('/onboarding?lang=en', $desktopId)
             ->assertRedirect(route('onboarding.login', ['lang' => 'en']))->assertSessionHasErrors('onboarding');
         $this->assertFalse(session()->has('first_owner_onboarding'));
         $this->assertNoStoredSecrets([$token, $this->password]);
@@ -287,7 +318,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->assertSame(5, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
         $this->clock(1790800900);
         $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
-        $this->getStep()->assertOk()->assertSee('Sign in again')->assertDontSee($secret);
+        $this->getStep()->assertOk()->assertSee('previous setup key expired')->assertDontSee($secret);
         $this->database->table('user_totp_credentials')->update(['disabled_at' => DB::raw('UTC_TIMESTAMP(6)')]);
         $this->getStep()->assertOk()->assertSee('Authenticator setup is unavailable')->assertDontSee($secret);
     }

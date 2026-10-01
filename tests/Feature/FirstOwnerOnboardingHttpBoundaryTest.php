@@ -88,11 +88,16 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
     public function test_malformed_input_is_rejected_without_database_access_or_secret_flash(): void
     {
         $this->enable();
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
         $raw = 'not-a-real-password-'.bin2hex(random_bytes(12));
         $this->post('/onboarding/login', ['account_code' => ['array'], 'password' => $raw])
             ->assertRedirect(route('onboarding.login', ['lang' => 'ar']))->assertSessionHasErrors('input');
         $this->assertFalse(session()->has('_old_input'));
         $this->assertStringNotContainsString($raw, json_encode(session()->all()));
+        $this->assertSame([], $queries);
     }
 
     public function test_debug_disabled_boundary_does_not_render_submitted_credentials(): void

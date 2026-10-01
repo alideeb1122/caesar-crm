@@ -20,7 +20,7 @@
     <p><a href="{{ route('onboarding.email.verify', ['lang' => $locale]) }}">{{ __('onboarding.verify_email') }}</a></p>
 @elseif(in_array($phase, ['totp_none', 'totp_pending', 'totp_expired'], true))
     <h1>{{ __('onboarding.totp_title') }}</h1>
-    @if($phase === 'totp_expired')<p role="alert">{{ __('onboarding.reauthenticate') }}</p>@endif
+    @if($phase === 'totp_expired')<p role="alert">{{ __('onboarding.key_expired') }}</p>@endif
     @if($phase === 'totp_pending')
         <p>{{ __('onboarding.restart_help') }}</p>
         <form method="post" action="{{ route('onboarding.totp.confirm', ['lang' => $locale]) }}">
