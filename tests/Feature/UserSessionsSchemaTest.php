@@ -55,6 +55,7 @@ class UserSessionsSchemaTest extends TestCase
     {
         return $this->database->table('users')->insertGetId([
             'account_code' => $accountCode, 'display_name_ar' => 'مالك', 'display_name_en' => 'Owner',
+            'must_change_password' => 0,
             'current_role_id' => $roleId, 'status' => 'pending_first_login',
             'created_at' => self::CREATED, 'updated_at' => self::CREATED,
         ]);
