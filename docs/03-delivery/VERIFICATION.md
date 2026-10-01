@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## 2026-10-01 — إغلاق مراجعة AUTH6a على 302cf7a
+
+- Claude أغلق O1/O3 بلا مانع بعد إضافة رفض rollback إذا الجدول غير فارغ واختبار حفظ الصفوف وpositive/update boundaries. CI push 36866001957 وPR 36866008699 وMariaDB push 36866001773 وPR 36866008707 كلها ناجحة. سجلات PR MariaDB: 174/3341 بلا skip قبل وبعد full rollback؛ 16/105 بعد rollback الجدولين. لا OTP أو خدمة أو HTTP أو تفعيل أو نشر. النسخة التوثيقية التالية تحتاج CI قبل الدمج.
+
 ## 2026-10-01 — AUTH6a فحص محلي قبل MariaDB ومراجعة Claude
 
 - PHP lint للـmigrations 000009/000010 وTotpSchemaTest وPint dirty وgit diff --check ناجحة. PHPUnit محلياً: 345 اختباراً، 154 ناجحة، 191 متخطاة، 743 تحققاً. اختبارات MariaDB الجديدة الـ15 متخطاة محلياً وليست دليلاً على سلامة DDL؛ القبول يتطلب CI المعزول بلا skips وrollback/recreate ومراجعة Claude على commit ثابت.
