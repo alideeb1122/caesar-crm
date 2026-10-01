@@ -14,6 +14,8 @@ S-02-AUTH6: TOTP أول Owner — مقترحة بعد AUTH5، لم يبدأ ال
 
 تثبيت AUTH5 بعد التخطيط المصحح: D-228 معتمدة؛ Codex ينفذ العامل في FirstOwnerEmailDelivery منفصلاً عن request/consume مع helper awaitingVerification مشترك بلا تكرار. تضاف FirstOwnerEmailVerification للـhelper فقط وroutes/console.php لأمر مقفل بثابت false، وDECISIONS لتسجيل اعتماد المالك ضمن النطاق. الرابط المقترح /onboarding/email/verify#token=... اختبار عقد فقط، ولا إرسال حي قبل بطاقة HTTP تراجع الاستقبال وتفتح القفل صراحةً. لا scheduler أو migrations جديدة؛ SMTP timeout 30 ثانية وlease 300 حدان تقنيان، لا سياسة محاولات جديدة. claim المنقطع أو exception نقل نتيجته unknown، ولا retry تلقائي لهذا التحدي.
 
+تصحيح نطاق تنفيذ AUTH5: الأمر الفعلي app/Console/Commands/DeliverFirstOwnerEmail.php لا routes/console.php، ويضاف EmailDeliveryCommandTest.php و.env.example لتوثيق MAIL_TIMEOUT. SMTP timeout مهلة socket read/write، لا سقف زمن الإرسال الكامل؛ انتهاء lease لا يسمح إعادة SMTP. مرجع Claude يسجل الملاحظات الاختيارية وبوابات التفعيل المؤجلة.
+
 S-02-GIT1: مقبولة ومكتملة: كل الطلبات القديمة مدموجة إلى main على 9a3d0b2، Claude أغلق مراجعات التكامل وCI/MariaDB ناجحتان. حذفت 17 remote refs مثبتة الدمج دون local worktree أو تغييرات المستخدم أو نشر. المرجع BRANCH_INTEGRATION.md وسجل VERIFICATION؛ EMAIL/TOTP مهام منفصلة.
 
 S-02-DB0: فرع فحص MariaDB الوسيط الموجود سابقاً، 99b5a48..54d2907 وPR #17. Codex أغلق فجوة تتبع المهمة، وClaude راجع workflow واختبار MariaDbContractTest بلا مانع ضمن GIT1؛ فحوص PR الحالية ناجحة. مرجع المراجعة BRANCH_INTEGRATION.md؛ لا تنفيذ أو DB حية جديدة.

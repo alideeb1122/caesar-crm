@@ -6,6 +6,12 @@
 
 نطاق الكود الأول 9a3d0b2..73059dc وPR #18 مسودة؛ CI push/PR وMariaDB push/PR ناجحة (VERIFICATION لأرقام التشغيل). 154 اختباراً/3200 تحققاً بلا تخطٍ قبل وبعد full rollback، و45/487 بعد rollback الجدولين. أضاف Codex تقوية محددة بعد commit لتغيير البريد أو الحالة أو الإلغاء على TransactionCommitted بعد claim وقبل preflight الأخير؛ لا تغيير إنتاجي. يلزم مراجعة التقوية مع head النهائي وCI جديدة؛ لا قبول كامل أو فتح قفل من هذه النتائج الأولية.
 
+## رد مراجعة الكود الأول
+
+Claude راجع 9a3d0b2..73059dc بلا مانع إنتاجي. I-1: أصلح Codex تناقض PROJECT_STATE بين التخطيط ووجود العامل. I-2: ثبتت تقوية الاختبار في a4d9b45، لا dirty tree؛ نقل hook إلى TransactionCommitted وإضافة email/status، تحتاج إعادة تأكيد مستهدفة. I-3: CI/MariaDB الأولى خضراء كما أعلاه، ويلزم head النهائي.
+
+O1: مهلة SMTP لكل socket operation لا للإرسال كله؛ سجل التصحيح ولا وعد بسقف كلي، unknown/CAS يمنعان resend حتى لو طال SMTP. O2: challenge قد يبقى غير ملغى عند رفض recheck؛ لا إرسال أو كشف token، request الجديدة تلغيه وفق D-227؛ تحسين اتساق مؤجل لا تجاوز consume. O3: أحداث ذات مراجع يتيمة نتيجة فساد/تدخل خارج التطبيق قد تعيق batch؛ لا حذف challenge في مسار التطبيق الحالي، ويجب إثبات معالجة dead-letter قبل فتح إرسال حي. O4: يقوي Codex null/mismatched timeout وغياب عمليات DB/Mail للأمر المقفل؛ بقية fault injection تثبت قبل تفعيل حي عند الحاجة. O5: توثق MAIL_TIMEOUT في المثال؛ هوية المرسل/TLS/provider وعمر queued وخطة تفعيل SMTP تراجع في بطاقة التشغيل، لا أسرار مفترضة أو نجاح inbox. O6: scope مصحح إلى class Command واختبارها. لا تنفذ تحسيناً معمارياً غير مطلوب في هذه البطاقة.
+
 قيد التخطيط؛ Claude يخطط ويراجع، Codex ينفذ ويختبر. Base a19522b؛ فرع feature/s02-email-delivery. بعد تكامل main تحفظ ancestry دون إعادة كتابة تاريخ. هذه بطاقة البريد فقط؛ TOTP في AUTH6، وHTTP/تفعيل الحساب والنشر مهام منفصلة.
 
 ## مصادر القرار

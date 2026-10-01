@@ -236,6 +236,30 @@ class FirstOwnerEmailDeliveryTest extends TestCase
         $this->assertCount(1, $this->transport->messages);
     }
 
+    public function test_null_transport_result_is_unknown_without_retry(): void
+    {
+        $this->email->request($this->session);
+        $this->transport->returnNull = true;
+        $this->assertSame(1, $this->delivery->deliverDue()['unknown']);
+        $this->assertSame('smtp_outcome_unknown', $this->database->table('outbox_events')->value('last_safe_error_code'));
+        $this->delivery->deliverDue();
+        $this->assertCount(1, $this->transport->messages);
+    }
+
+    public function test_transport_timeout_mismatch_refuses_before_claim(): void
+    {
+        $this->email->request($this->session);
+        $this->transport->getStream()->setTimeout(60);
+        try {
+            $this->delivery->deliverDue();
+            $this->fail('Actual stream timeout must match configuration.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('email_delivery_transport_not_allowed', $error->getMessage());
+        }
+        $this->assertSame('queued', $this->database->table('outbox_events')->value('state'));
+        $this->assertCount(0, $this->transport->messages);
+    }
+
     public function test_new_request_during_send_invalidates_old_link_without_duplicate_attempt(): void
     {
         $this->email->request($this->session);
@@ -381,6 +405,8 @@ class FirstOwnerEmailDeliveryTest extends TestCase
 
 class RecordingVerificationTransport extends EsmtpTransport
 {
+    public bool $returnNull = false;
+
     public array $messages = [];
 
     public ?Closure $duringSend = null;
@@ -401,6 +427,6 @@ class RecordingVerificationTransport extends EsmtpTransport
             ($this->duringSend)($message);
         }
 
-        return new SentMessage($message, $envelope ?? Envelope::create($message));
+        return $this->returnNull ? null : new SentMessage($message, $envelope ?? Envelope::create($message));
     }
 }
