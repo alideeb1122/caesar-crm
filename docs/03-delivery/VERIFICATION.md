@@ -1,5 +1,13 @@
 # سجل التحقق
 
+## 2026-10-01 — S-02-AUTH1 كود ومراجعة وCI
+
+- Pint وPHP lint وdiff check ناجحة. المستهدف محلياً 54 اختباراً: 26 AUTH0 ناجحة/56 تحققاً، و28 AUTH1 متخطاة لغياب MariaDB معزولة؛ لا يعد التخطي إثبات الحفظ أو التنافس.
+- حالات AUTH1 المخططة لـMariaDB: استهلاك مرة واحدة دون تفعيل، رفض الحالات والهوية والسياسة، سباقات hash/status/lock/expiry/role/guard وطلب آخر فائز، وأسرار exception دون plaintext أو مدخلات validator. HTTP fake فقط؛ لا فحص بكلمات حية.
+- Claude وافق على الخطة مع compare-and-swap وvalidator فارغ وحدود pending، وراجع الكود `4081a87..c424e4d`. أغلقت I-1 بإعادة مراجعة فحص args الفعلي عند `6b2a8ab`، ثم وافق على عزل كلمة short عن اسم fixture عند `b14c4bd` بعد فشل CI بسبب التطابق. لا تخفيف لفحص الأسرار أو SensitiveParameterValue.
+- على `b14c4bd`: MariaDB push `36777773920` وPR `36777778468`، وCI push `36777773917` وPR `36777778307` كلها ناجحة. MariaDB: 54 اختباراً/1680 تحققاً بلا تخطٍ قبل التراجع وبعد إعادة الإنشاء؛ يشمل AUTH1 وبطاقات الهوية السابقة. إعادة الإنشاء والتراجع المنفصل والكامل ناجحة. PR #13 مسودة بلا دمج.
+- Suite محلي: 210 اختباراً، 132 ناجحة و78 متخطاة، 485 تحققاً؛ Pint وPHP lint وdiff check ناجحة. التخطي ليس إثبات DB؛ الأدلة هي CI المعزولة أعلاه. لا endpoint أو جلسة أو حساب حي أو تفعيل bootstrap أو نشر.
+
 ## 2026-09-30 — S-02-AUTH0 كود ومراجعة وCI
 
 - محلياً 26 اختباراً/56 تحققاً ناجحة: byte fidelity العربي بعد 72 بايت، المسافات وتمثيل Unicode، 14/15 حرفاً وحد 1024 بايت، breaches/padding صفر، prefix-only، رفض timeout/non-200/empty/malformed/duplicate، والرسائل العربية والإنكليزية. اختبار redirect يؤكد خيار allow_redirects=false الفعلي مع Location؛ Http fake وpreventStrayRequests فقط عند الحد الخارجي، لا اتصال بكلمات فعلية.
