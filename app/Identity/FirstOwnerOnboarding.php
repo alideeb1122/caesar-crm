@@ -78,6 +78,14 @@ final class FirstOwnerOnboarding
         $session->put(self::SESSION_KEY, ['user_id' => (int) $after->id, 'expires_at' => $expiresAt, 'stamp' => $this->stamp($session, $after, $expiresAt)]);
     }
 
+    /** Return the original deadline only after validating the locked owner's current proof. */
+    public function expiresAt(Session $session, object $owner): int
+    {
+        $this->assertProof($session, $owner);
+
+        return $session->get(self::SESSION_KEY)['expires_at'];
+    }
+
     public function changePassword(Session $session, #[SensitiveParameter] string $temporaryPassword, #[SensitiveParameter] string $newPassword): void
     {
         $ownerId = $this->ownerId($session);
