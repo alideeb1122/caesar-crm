@@ -1,5 +1,17 @@
 # سجل التحقق
 
+## 2026-09-29 — D3e محلي فقط
+
+- شريحة ReceivedBundlePreflight: محلياً 8 اختبارات، 5 ناجحة و3 Linux skips و74 تحققاً. الكامل 130 اختباراً، 104 ناجحة و26 platform skips و422 تحققاً؛ Pint وdiff-check ناجحان. مراجعة Claude أولية سجلت ثلاث نقاط؛ عولج فصل candidate عن incomplete واختبارات Linux mode، وإعادة المراجعة المستهدفة راجعت الإصلاحات. لا Linux CI أو فحص سيرفر بعد. النجاح المحلي لا يثبت نشر Laravel أو سلامة runtime/HTTP/rollback.
+
+## 2026-09-29 — D3d Linux وتثبيت حي، النقل لم ينجح
+
+- source a28207f، CI push36550750288 وPR36550755151 ناجحان؛ Linux118passed/4Foundation warnings سابقة/422assertions بلا skips. artifact11025135192 متحقق محلياً. تثبيت gate في cPanel اجتاز SHA256 وأعاد installed-upload-only؛ probe مباشر protocol2/ready/PHP8.4.25 ومود0600. اتصال SSH الخارجي: reset ثم banner timeout قبل المصادقة؛ السبب غير مثبت ولا حزمة وصلت. راجع S01_D3D_REVIEW.md للبصمات والتفاصيل؛ لا runtime/activation/HTTP/rollback/DB أو Merge مثبت.
+
+## 2026-09-29 — D3d upload-only، Linux pending
+
+- المحلي النهائي122cases/99pass/23platformskips/348assertions؛ targeted28/15pass/13Linuxskips/45، بلا warnings؛ Pint/diff-check ناجحان. Claude session0a32706b-9244-40da-99d2-137fac986487 initial+closure، readOnlyViolation=false؛ F1/F2 مغلقتان. مرجع S01_D3D_REVIEW.md. لم ينفذ تثبيت gate أو النقل/activation/DB؛ Linux مطلوب قبل التثبيت.
+
 ## 2026-09-27 — تسوية مراجعة Claude لـS-01
 
 - الحالة: `ناجح محلياً وعلى GitHub؛ ينتظر إعادة مراجعة مستهدفة`.
