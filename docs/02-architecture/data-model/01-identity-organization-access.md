@@ -204,17 +204,19 @@ erDiagram
 
 ### `recovery_codes`
 
-يحفظ: `user_id`, `set_version`, `code_hash`, `created_at`, `used_at`, `revoked_at`.
+يحفظ: `id`, `user_id`, `set_version`, `code_hash`, `created_at`, `used_at`, `revoked_at`.
 
 - عشرة رموز في الإصدار؛ تظهر نصوصها مرة واحدة فقط.
 - لا يستطيع الإداري أو قاعدة البيانات استرجاع النص الأصلي.
 - فهرس `(user_id, set_version, used_at, revoked_at)`.
+- AUTH6a: جدول MariaDB منفذ بمرجع مستخدم RESTRICT، set_version موجب، بصمة SHA256 lowercase ASCII binary، وUNIQUE(user_id, set_version, code_hash). used_at وrevoked_at يمكن أن يجتمعا لحفظ تاريخ الاستخدام والإبطال. DDL لا يفرض عدد عشرة أو توليد/استهلاك الرموز؛ خدمة AUTH6b تفرض العقد، ولم تنفذ بعد.
 
 ### `user_totp_credentials`
 
-يحفظ: `user_id`, `secret_ciphertext`, `confirmed_at`, `rotated_at`, `disabled_at`, `created_at`, `updated_at`.
+يحفظ: `id`, `user_id`, `secret_ciphertext`, `enrollment_expires_at`, `confirmed_at`, `last_used_timestep`, `failed_attempts`, `locked_until`, `recovery_set_version`, `recovery_codes_acknowledged_at`, `rotated_at`, `disabled_at`, `created_at`, `updated_at`.
 
 - `UNIQUE(user_id)` في النسخة الأولى.
+- AUTH6a: DDL منفذ بقيود RESTRICT وciphertext غير فارغ، تأكيد متلازم مع last_used_timestep، انتهاء مطلوب للسر غير المؤكد، counter حتى خمسة وقفل لا يوجد إلا مع الخامسة، set_version صفر قبل التأكيد وموجب بعده، وتأكيد حفظ لا يوجد قبل التأكيد. لا يثبت DDL أن المحتوى مشفر فعلاً أو أن timestep أحدث؛ مسؤولية خدمة AUTH6b واختبارات replay/الأهلية/التنافس، غير منفذة بعد. التوقيت DATETIME(6) ومعالجة UTC وفق قواعد المشروع؛ السياسات في D-229/D-230.
 - السر مشفر بمفتاح تطبيق خارج قاعدة البيانات لأنه يلزم للتحقق؛ لا يخزن كنص ظاهر ولا يرسل في السجلات.
 - TOTP إلزامي لحسابات HR وOwner قبل منح الجلسة الفعالة.
 - إعادة تهيئة TOTP إجراء مستقل مسبب ومدقق وفق D-182: HR أو Owner لموظف/رئيس، وOwner لحساب HR، وOwner آخر لحساب Owner، مع تحقق هوية وتأكيد البريد الموثق وإبطال الجلسات والرموز السابقة. لا يُكشف السر القديم، ولا تُفعل تهيئة بديلة من دون تأكيد صاحب الحساب. طوارئ آخر Owner لم تعتمد بعد.

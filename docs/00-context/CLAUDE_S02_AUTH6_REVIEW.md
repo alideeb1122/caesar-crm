@@ -2,6 +2,16 @@
 
 الحالة: تخطيط فقط. Base 9cebd14b5e4aff246479b4b588396c4830e810da، feature/s02-owner-totp. Claude يخطط ويراجع، Codex ينفذ ويختبر. لا تغيير أنظمة قديمة أو أسرار أو نشر أو DB حية.
 
+## نتيجة التخطيط واعتماد المالك
+
+AUTH6a جاهزة للمراجعة الأولية على commit يثبته Codex: المخطط فقط، لا خدمة. المحلي lint/Pint/diff-check ناجح و345/154 pass/191 skip/743 assertions؛ 15 اختبار مخطط MariaDB الجديدة لم تنفذ محلياً. راجع الـDDL وTotpSchemaTest وoffsets rollback 2/4/5/6/7/8 بعد إضافة migrationين، وإعادة الإنشاء/full reset، ودقة حدود التوثيق. لا تقبل OTP/replay/المصادقة لأنها غير منفذة. لا كتابة من Claude.
+
+Claude قدم خطة قراءة فقط: خدمة FirstOwnerTotp منفصلة، user → credential → recovery rows، تشفير Laravel، خطوة زمنية محفوظة ضد replay، حد محاولات لا يتراجع عند الخطأ، وإصدار الرموز تحت القفل. أكد فصل إعداد TOTP عن الدخول العادي وHTTP والجلسة الفعالة. اعتمد المالك السياسات في D-229 وD-230؛ صحح Codex اقتراح reissue بحيث يحتاج كلمة مرور جديدة الفحص لا proof قديم وحده، وتأكيد حفظ يحمل set_version لمنع تأكيد مجموعة استبدلت بالتنافس.
+
+التنفيذ مقسم: AUTH6a مخطط الجدولين وقيودهما/rollback فقط؛ AUTH6b خدمة الإعداد والتأكيد وإعادة إصدار الرموز والتنافس؛ كل واحدة تمر على Claude قبل القبول. لا توصف AUTH6a بأنها TOTP يعمل. مرشح مكتبة الخدمة pragmarx/google2fa 9.x، MIT ومتطلبات PHP ^8.0 حسب المصدر الرسمي، API يراجع في النسخة المثبتة لاحقاً؛ لا مكتبة مثبتة في AUTH6a. مصادر الفحص: https://github.com/antonioribeiro/google2fa/blob/9.x/composer.json وsrc/Google2FA.php. اختبارات الخوارزمية ومراجعة تفعيل التشغيل لاحقة لا تعنيها توافقات manifest.
+
+خالف Codex قيد Claude المقترح الذي يمنع used_at وrevoked_at معاً: إبطال مجموعة قد يشمل رمزاً سبق استخدامه مع حفظ التاريخ، فلا يوجد قرار يمنع العلامتين. ولا يدعي DDL فرض العدد عشرة أو منع replay أو تشفير مادة secret_ciphertext؛ هذه مسؤولية الخدمة واختباراتها. AUTH6a تضيف أعمدة enrollment_expires_at وlast_used_timestep وfailed_attempts وlocked_until وrecovery_codes_acknowledged_at وrecovery_set_version للعقد، ولا تنفذ دورتها.
+
 ## مصادر محددة
 
 - TASK_BOARD.md نطاق البطاقة؛ AGENTS.md وCOLLABORATION.md الأدوار والحدود.
