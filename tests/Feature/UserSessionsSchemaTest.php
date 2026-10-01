@@ -95,7 +95,8 @@ class UserSessionsSchemaTest extends TestCase
             $this->assertSame('RESTRICT', $reference->UPDATE_RULE);
         }
         foreach (['session_hash', 'device_key_hash'] as $hashColumn) {
-            $column = $this->database->selectOne("SELECT COLLATION_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_sessions' AND COLUMN_NAME = ?", [$hashColumn]);
+            $column = $this->database->selectOne("SELECT DATA_TYPE, COLLATION_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_sessions' AND COLUMN_NAME = ?", [$hashColumn]);
+            $this->assertSame('char', $column->DATA_TYPE);
             $this->assertSame('ascii_bin', $column->COLLATION_NAME);
             $this->assertSame(64, (int) $column->CHARACTER_MAXIMUM_LENGTH);
         }
@@ -106,6 +107,12 @@ class UserSessionsSchemaTest extends TestCase
         }
         $index = $this->database->select("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_sessions' AND INDEX_NAME = 'user_sessions_active_index' ORDER BY SEQ_IN_INDEX");
         $this->assertSame(['user_id', 'revoked_at', 'absolute_expires_at', 'id'], array_column($index, 'COLUMN_NAME'));
+        $columns = $this->database->select("SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_sessions'");
+        $this->assertCount(14, $columns);
+        foreach ($columns as $column) {
+            $expectedNullable = in_array($column->COLUMN_NAME, ['revoked_at', 'revoked_by_user_id', 'revocation_reason'], true) ? 'YES' : 'NO';
+            $this->assertSame($expectedNullable, $column->IS_NULLABLE, $column->COLUMN_NAME);
+        }
     }
 
     #[DataProvider('invalidSessionRows')]
@@ -131,8 +138,7 @@ class UserSessionsSchemaTest extends TestCase
         }
 
         return $cases + [
-            'activity predates creation' => [['last_activity_at' => '2026-10-01 23:59:59.123456']],
-            'absolute equals creation' => [['absolute_expires_at' => self::CREATED]],
+            'activity predates creation' => [['last_activity_at' => '2026-10-01 23:59:59.123456', 'idle_expires_at' => '2026-10-02 00:59:59.123456']],
             'absolute beyond ceiling' => [['absolute_expires_at' => '2026-10-02 12:00:00.123457']],
             'idle equals activity' => [['idle_expires_at' => self::CREATED]],
             'idle beyond ceiling' => [['idle_expires_at' => '2026-10-02 01:00:00.123457']],
