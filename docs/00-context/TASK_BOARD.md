@@ -4,11 +4,15 @@
 
 ## المهمة التالية
 
-S-02-AUTH6b: قيد تنفيذ Codex على feature/s02-totp-service من f4277c8، وفق خطة Claude السابقة وD-229/D-230. نطاق الخدمة والاختبارات والمكتبة والتوثيق محدد في CLAUDE_S02_AUTH6B_REVIEW.md؛ Claude يراجع كل الكود قبل القبول، ثم CI MariaDB. لا HTTP أو دخول active أو نشر أو فتح bootstrap في هذه البطاقة؛ الربط بطاقة تالية.
+AUTH7: تنفيذ Codex ومراجعة Claude على feature/s02-owner-onboarding-http من main c54a153 بعد دمج AUTH6b. نطاق المسارات والقبول محدد في CLAUDE_S02_AUTH7_REVIEW.md؛ ربط HTTP بالتفعيل المقيد فقط. لا فتح جلسة active أو اختصار سياسة الجهازين/الخمول/12 ساعة أو نشر/فتح bootstrap.
+
+S-02-AUTH6b: مكتملة ومراجعة Claude وMariaDB CI، #22 مدموجة على main c54a153 من head 4915280؛ 198/3619 قبل وبعد full reset و33/371 بعد rollback TOTP بلا skip. نطاق الخدمة والاختبارات والمكتبة في CLAUDE_S02_AUTH6B_REVIEW.md. لا دخول active أو نشر أو فتح bootstrap؛ HTTP في AUTH7، ثم جلسات D-038 والتفعيل.
 
 تنفيذ `S-01` على خطوات صغيرة: تأسيس Laravel أولاً، ثم الفحوص المحلية، ثم CI، ثم Staging والرجوع. وفق D-224 يمكن تطوير متطلبات الحجوزات الضرورية محلياً على فرع مستقل قبل إغلاق Staging، مع بقاء الاعتماديات والمراجعة واختبارات MariaDB وبوابة النشر إلزامية.
 
 ## المهام النشطة
+
+الحالة الحالية AUTH7 أعلاه. بطاقات UI2/UI1/AUTH6a التالية تحفظ تاريخ التنفيذ؛ UI2 مدموجة #21 على dc7e4ad ومراجعة/final CI ناجحان، وليست بانتظار الدمج الآن. أي عبارة أقدم عن AUTH6b غير منفذة استُبدلت بإغلاقها أعلاه.
 
 S-02-UI2: تنقل الموبايل بطلب المالك 2026-10-01، مكتملة ككود ومراجعة Claude على 141a0fc، تنتظر CI والدمج. Base d987bc2. المسارات: resources/views/owner/preview.blade.php وpublic/css/owner-preview.css وpublic/js/owner-navigation.js وlang/ar/en/owner_preview.php وtests/Feature/OwnerPreviewTest.php ومرجع CLAUDE_S02_UI2_REVIEW.md والحالة/التحقق/التغيير. القبول: هامبرغر واضح تحت الشريط، قائمة عمودية مغلقة افتراضياً، RTL/LTR، لمس 44px ولوحة مفاتيح وإغلاق Escape وإعادة التركيز، تفاصيل native دون اعتماد على JS لفتحها. لا إغلاق عند النقر خارجها كي لا يتحرك المحتوى تحت الإصبع. لا تغيير صلاحية أو بيانات أو نشر. بعدها AUTH6b ثم HTTP والجلسات ببطاقات منفصلة.
 

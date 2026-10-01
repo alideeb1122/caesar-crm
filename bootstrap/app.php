@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureLocalOnboarding;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,9 +15,18 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Reject disabled/non-local onboarding before session/CSRF middleware can touch storage.
+        $middleware->append(EnsureLocalOnboarding::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['temporary_password', 'password', 'password_confirmation', 'current_password', 'code', 'token', 'secret', 'codes']);
+        $exceptions->respond(function (Response $response) {
+            if (request()->is('onboarding', 'onboarding/*')) {
+                $response->headers->set('Cache-Control', 'no-store');
+                $response->headers->set('Referrer-Policy', 'no-referrer');
+            }
+
+            return $response;
+        });
     })
     ->create();

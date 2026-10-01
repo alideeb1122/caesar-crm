@@ -1,5 +1,7 @@
 # S-02-AUTH6b: First Owner TOTP enrollment service
 
+Closure: Claude closed B1/T1/T2/T3 on d6ed3e3, then accepted expiry/clock followup 4915280 without blocker. All final-head push/PR checks green, secret scan exact RFC-vector fingerprint only. MariaDB 10.11 CI 36917936400 proved 198 tests / 3619 assertions before and after full reset, 33 / 371 after isolated TOTP rollback, no skips. #22 merged main c54a153. Service accepted; not a full login. Historical candidate notes below are superseded by this closure.
+
 2026-10-01. Codex implements, Claude plans/reviews. Base f4277c8 (UI2 pending CI; no UI overlap). Approved plan: CLAUDE_S02_AUTH6_REVIEW.md, D-229/D-230.
 
 Scope: composer.json/lock minimal Google2FA dependency; app/Identity/FirstOwnerTotp.php; validated enrollment deadline accessor in FirstOwnerOnboarding; lang/ar/en/totp.php; algorithm unit tests and isolated MariaDB FirstOwnerTotpTest; MariaDB workflow filter; task/state/verification/changelog and this reference.
