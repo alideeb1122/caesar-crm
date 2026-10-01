@@ -84,7 +84,7 @@ class OwnerPreviewTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<details[^>]*\bopen\b/', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/', $html);
         $this->assertSame(1, substr_count($html, '<script '));
-        $this->assertStringContainsString('<script src="http://localhost/js/owner-navigation.js" defer></script>', $html);
+        $this->assertStringContainsString('<script src="'.e(asset('js/owner-navigation.js')).'" defer></script>', $html);
         $this->assertStringContainsString('class="desktop-navigation"', $html);
     }
 
