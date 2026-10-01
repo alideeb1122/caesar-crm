@@ -109,7 +109,7 @@ final class FirstOwnerTotp
             if (! $reissue && strtotime($credential->enrollment_expires_at.' UTC') <= (float) $clock->now_seconds) {
                 $this->reject();
             }
-            $step = $this->matchedStep($credential, $code, (int) floor((float) $clock->now_seconds / 30));
+            $step = $this->matchedStep($credential, $code, intdiv((int) $clock->now_seconds, 30));
             if ($step === false) {
                 $this->recordFailure($credential);
 
@@ -120,6 +120,9 @@ final class FirstOwnerTotp
             // Locks can wait: recheck the original proof before any successful credential write.
             $this->onboarding->assertProof($session, $owner);
             $currentClock = DB::connection('mariadb')->selectOne('SELECT UNIX_TIMESTAMP() AS now_seconds');
+            if (! $reissue && strtotime($credential->enrollment_expires_at.' UTC') <= (int) $currentClock->now_seconds) {
+                $this->reject();
+            }
             if ($this->matchedStep($credential, $code, intdiv((int) $currentClock->now_seconds, 30)) === false) {
                 $this->recordFailure($credential);
 
