@@ -1,0 +1,57 @@
+name: MariaDB contract
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mariadb:
+    name: Laravel on MariaDB 10.11
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11.18
+        env:
+          MARIADB_DATABASE: crm_ci_test
+          MARIADB_USER: crm_ci
+          MARIADB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      CRM_MARIADB_TEST: '1'
+      CRM_MARIADB_DATABASE: crm_ci_test
+      CRM_MARIADB_USERNAME: crm_ci
+      CRM_MARIADB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, intl, mbstring, pdo_mysql, pdo_sqlite, sqlite3, zip
+          coverage: none
+          tools: composer:2
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare disposable Laravel environment
+        run: cp .env.example .env
+
+      - name: Verify isolated MariaDB contract
+        run: php vendor/bin/phpunit --filter=MariaDbContractTest --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
