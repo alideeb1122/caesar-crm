@@ -30,6 +30,8 @@ flowchart LR
 
 ## نواة الأوامر والتسليم
 
+استثناء التنفيذ المحدود S-02-AUTH4: أضيف مخطط `outbox_events` فقط لنية تحقق بريد أول Owner. حالات النواة `queued/processing/completed/failed/cancelled/unknown`؛ لا عامل أو SMTP في هذه البطاقة، ولا تعني `queued` وصول البريد. `payload_ref` مرجع تحدٍ لا رمز خام أو بريد. بقية جداول هذه الوثيقة ما زالت تصميماً؛ أدلة القبول في مرجع AUTH4 وVERIFICATION.
+
 | الجدول | الحقول المحورية | القيد والمسؤولية |
 |---|---|---|
 | `command_attempts` | `id`, `actor_user_id`, `command_type`, `scope_key` غير فارغ، `idempotency_key`, `payload_hash`, `state`, `result_kind`, `result_id`, `created_at`, `completed_at` | `UNIQUE(actor_user_id, command_type, scope_key, idempotency_key)`. نفس المفتاح ونفس الحمولة يعيدان النتيجة المحفوظة؛ نفس المفتاح وحمولة مختلفة يرفض. `scope_key` للإنشاء قيمة ثابتة محددة من الخادم، وللتعديل مرجع السجل؛ لا `NULL` يتجاوز الفريدة في MariaDB. لا تحفظ الحمولة الحساسة كاملة. |

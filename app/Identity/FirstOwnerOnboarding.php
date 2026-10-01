@@ -38,11 +38,44 @@ final class FirstOwnerOnboarding
             $this->reject($session);
         }
         $owner = $this->pendingOwner()->where('users.id', $payload['user_id'])->first();
-        if ($owner === null || ! hash_equals($payload['stamp'], $this->stamp($session, $owner, $payload['expires_at']))) {
+        if ($owner === null) {
             $this->reject($session);
         }
+        $this->assertProof($session, $owner);
 
         return $payload['user_id'];
+    }
+
+    /** Internal write guard: the caller must supply the current eligible row under its user lock. */
+    public function assertProof(Session $session, object $owner): void
+    {
+        $this->assertServerSide($session);
+        $payload = $session->get(self::SESSION_KEY);
+        if (! is_array($payload) || ! is_int($payload['user_id'] ?? null)
+            || ! is_int($payload['expires_at'] ?? null) || ! is_string($payload['stamp'] ?? null)
+            || $payload['expires_at'] <= Date::now()->getTimestamp()
+            || $payload['user_id'] !== (int) $owner->id
+            || ! hash_equals($payload['stamp'], $this->stamp($session, $owner, $payload['expires_at']))) {
+            $this->reject($session);
+        }
+    }
+
+    public function refreshAfterEmailVerification(Session $session, object $before): void
+    {
+        $this->assertProof($session, $before);
+        $expiresAt = $session->get(self::SESSION_KEY)['expires_at'];
+        $after = $this->pendingOwner()->where('users.id', $before->id)->first();
+        if ($after === null || $before->recovery_email_verified_at !== null
+            || $after->recovery_email_verified_at === null || $expiresAt <= Date::now()->getTimestamp()) {
+            $this->reject($session);
+        }
+        $expected = clone $before;
+        $expected->recovery_email_verified_at = $after->recovery_email_verified_at;
+        if ($this->fingerprint($expected) !== $this->fingerprint($after)) {
+            $this->reject($session);
+        }
+        $session->regenerate(true);
+        $session->put(self::SESSION_KEY, ['user_id' => (int) $after->id, 'expires_at' => $expiresAt, 'stamp' => $this->stamp($session, $after, $expiresAt)]);
     }
 
     public function changePassword(Session $session, #[SensitiveParameter] string $temporaryPassword, #[SensitiveParameter] string $newPassword): void
@@ -80,7 +113,8 @@ final class FirstOwnerOnboarding
         ]);
     }
 
-    private function pendingOwner(): Builder
+    /** Eligibility query only; obtaining it grants neither identity nor department access. */
+    public function pendingOwner(): Builder
     {
         $database = $this->database();
 

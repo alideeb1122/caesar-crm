@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+- S-02-AUTH4 مكتملة ككود ومراجعة وCI على MariaDB معزولة: مخطط `recovery_email_changes` للتحقق الأول و`outbox_events` لحفظ نية الإرسال؛ رمز مجزأ فقط، اقتران hash/expiry، تحدٍ نشط واحد للحساب، وFK إلى users. لا worker أو SMTP أو حساب active. مرجع التنفيذ: `../00-context/CLAUDE_S02_AUTH4_REVIEW.md`؛ بقية جداول الخدمات المشتركة ما زالت تصميماً.
+
 - S-02-ID4: `owner_bootstrap` حارس singleton أول Owner، FK إلى users ووقت UTC؛ إتمامه ذري مع إنشاء المستخدم والدور، وrollback بعد الإتمام مرفوض. لا يمثل audit_events العام ولا يعطي جلسة؛ مكتمل ككود ومراجعة وCI على MariaDB معزولة، وأمر التهيئة مقفل حتى جاهزية المصادقة بالمراجعة.
 
 الحالة: `مغلق تصميمياً بالمراجعة الداخلية T-007؛ جداول departments وroles وusers وaccount_code_sequences وowner_bootstrap مكتملة ككود ومراجعة وCI فقط؛ بقية الجداول لاحقة، ولا حسابات أو قاعدة Staging فعلية`
