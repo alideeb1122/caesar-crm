@@ -46,6 +46,9 @@ return new class extends Migration
         if (DB::getDriverName() !== 'mariadb') {
             throw new RuntimeException('Caesar CRM domain migrations require the MariaDB connection.');
         }
+        if (DB::table('user_totp_credentials')->exists()) {
+            throw new RuntimeException('Refusing rollback of populated TOTP credentials.');
+        }
         Schema::drop('user_totp_credentials');
     }
 };

@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class TotpSchemaTest extends TestCase
@@ -150,6 +151,10 @@ class TotpSchemaTest extends TestCase
         $credential = $this->database->table('user_totp_credentials')->first();
         $this->assertSame(123, (int) $credential->last_used_timestep);
         $this->assertSame(self::TIMESTAMP, $credential->recovery_codes_acknowledged_at);
+        $this->database->table('user_totp_credentials')->where('id', $credentialId)->update(['locked_until' => null]);
+        $this->assertSame(5, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
+        $this->assertRejected(fn () => $this->database->table('user_totp_credentials')->where('id', $credentialId)->update(['last_used_timestep' => null]), 4025);
+        $this->assertSame(123, (int) $this->database->table('user_totp_credentials')->value('last_used_timestep'));
         $this->assertRejected(fn () => $this->database->table('user_totp_credentials')->insert($this->pendingCredential()), 1062);
         $this->assertRejected(fn () => $this->database->table('user_totp_credentials')->insert(array_replace($this->pendingCredential(), ['user_id' => $this->userId + 1000000])), 1452);
         $code = $this->recoveryCode();
@@ -160,5 +165,26 @@ class TotpSchemaTest extends TestCase
         $this->assertRejected(fn () => $this->database->table('recovery_codes')->insert(array_replace($code, ['user_id' => $this->userId + 1000000])), 1452);
         $this->assertRejected(fn () => $this->database->table('users')->where('id', $this->userId)->delete(), 1451);
         $this->assertSame(1, $this->database->table('users')->where('id', $this->userId)->count());
+    }
+
+    public function test_rollback_refuses_populated_authentication_tables_without_losing_rows(): void
+    {
+        $this->database->table('user_totp_credentials')->insert($this->pendingCredential());
+        $this->database->table('recovery_codes')->insert($this->recoveryCode());
+        foreach ([
+            '2026_10_01_000009_create_user_totp_credentials_table.php' => 'Refusing rollback of populated TOTP credentials.',
+            '2026_10_01_000010_create_recovery_codes_table.php' => 'Refusing rollback of populated recovery codes.',
+        ] as $filename => $message) {
+            $migration = require database_path('migrations/'.$filename);
+            try {
+                $migration->down();
+                $this->fail('Populated authentication material must survive rollback.');
+            } catch (RuntimeException $error) {
+                $this->assertSame($message, $error->getMessage());
+            }
+        }
+        $this->assertSame(1, $this->database->table('user_totp_credentials')->count());
+        $this->assertSame(1, $this->database->table('recovery_codes')->count());
+        $this->assertSame(1, $this->database->transactionLevel());
     }
 }

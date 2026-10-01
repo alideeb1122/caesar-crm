@@ -35,6 +35,9 @@ return new class extends Migration
         if (DB::getDriverName() !== 'mariadb') {
             throw new RuntimeException('Caesar CRM domain migrations require the MariaDB connection.');
         }
+        if (DB::table('recovery_codes')->exists()) {
+            throw new RuntimeException('Refusing rollback of populated recovery codes.');
+        }
         Schema::drop('recovery_codes');
     }
 };

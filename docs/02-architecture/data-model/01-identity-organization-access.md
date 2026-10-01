@@ -207,6 +207,7 @@ erDiagram
 يحفظ: `id`, `user_id`, `set_version`, `code_hash`, `created_at`, `used_at`, `revoked_at`.
 
 - عشرة رموز في الإصدار؛ تظهر نصوصها مرة واحدة فقط.
+- migrations AUTH6a ترفض down إذا احتوى أي من جدولي وسائل التحقق على صفوف، كي لا يمسح rollback مادة مصادقة مستخدمة بصمت. نقل/إزالة بيانات حية يحتاج بطاقة مستقلة وBackup/خطة رجوع؛ CI يتراجع عن جداول فارغة فقط.
 - لا يستطيع الإداري أو قاعدة البيانات استرجاع النص الأصلي.
 - فهرس `(user_id, set_version, used_at, revoked_at)`.
 - AUTH6a: جدول MariaDB منفذ بمرجع مستخدم RESTRICT، set_version موجب، بصمة SHA256 lowercase ASCII binary، وUNIQUE(user_id, set_version, code_hash). used_at وrevoked_at يمكن أن يجتمعا لحفظ تاريخ الاستخدام والإبطال. DDL لا يفرض عدد عشرة أو توليد/استهلاك الرموز؛ خدمة AUTH6b تفرض العقد، ولم تنفذ بعد.
