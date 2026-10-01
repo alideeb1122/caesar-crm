@@ -223,7 +223,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->assertSame('pending_first_login', $this->database->table('users')->value('status'));
     }
 
-    public function test_wrong_password_and_token_are_not_flashed_and_account_limit_is_enforced(): void
+    public function test_wrong_password_is_not_flashed_and_account_limit_is_enforced(): void
     {
         $wrongPassword = bin2hex(random_bytes(16));
         for ($attempt = 1; $attempt <= 5; $attempt++) {
@@ -236,5 +236,59 @@ class FirstOwnerOnboardingHttpTest extends TestCase
             ->assertRedirect()->assertSessionHasErrors('credentials');
         $this->assertNotNull($this->database->table('users')->value('locked_until'));
         $this->assertFalse(session()->has('first_owner_onboarding'));
+    }
+
+    public function test_password_failure_and_bad_email_token_do_not_flash_and_get_does_not_consume(): void
+    {
+        $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->credentials['temporary_password']])->assertRedirect();
+        $this->postForm('password', ['temporary_password' => $this->credentials['temporary_password'], 'password' => 'short'])
+            ->assertRedirect()->assertSessionHasErrors('password');
+        $this->assertNoStoredSecrets(['short', $this->credentials['temporary_password']]);
+        $this->postForm('password', ['temporary_password' => $this->credentials['temporary_password'], 'password' => $this->password])->assertRedirect();
+        $this->postForm('email/request')->assertRedirect();
+        $before = $this->database->table('recovery_email_changes')->first();
+        $this->withCookie(config('session.cookie'), session()->getId())->get('/onboarding/email/verify?lang=en')->assertOk();
+        $this->assertEquals($before, $this->database->table('recovery_email_changes')->first());
+        $raw = bin2hex(random_bytes(32));
+        $this->postForm('email/verify', ['token' => $raw])->assertRedirect()->assertSessionHasErrors('email_verification');
+        $this->assertNoStoredSecrets([$raw]);
+        $this->assertNull($this->database->table('users')->value('recovery_email_verified_at'));
+    }
+
+    public function test_verification_in_fresh_browser_invalidates_old_browser_proof(): void
+    {
+        $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->credentials['temporary_password']])->assertRedirect();
+        $this->postForm('password', ['temporary_password' => $this->credentials['temporary_password'], 'password' => $this->password])->assertRedirect();
+        $this->postForm('email/request')->assertRedirect();
+        $desktopId = session()->getId();
+        $token = bin2hex(random_bytes(32));
+        $this->database->table('recovery_email_changes')->update([
+            'verification_token_hash' => hash('sha256', $token), 'expires_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 900 SECOND'),
+        ]);
+        $this->withCookie(config('session.cookie'), bin2hex(random_bytes(20)))->get('/onboarding/login?lang=en')->assertOk();
+        $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
+        $this->assertNotSame($desktopId, session()->getId());
+        $this->postForm('email/verify', ['token' => $token])->assertRedirect();
+        $this->getStep()->assertOk()->assertSee('Generate setup key');
+        $this->withCookie(config('session.cookie'), $desktopId)->get('/onboarding?lang=en')
+            ->assertRedirect(route('onboarding.login', ['lang' => 'en']))->assertSessionHasErrors('onboarding');
+        $this->assertFalse(session()->has('first_owner_onboarding'));
+        $this->assertNoStoredSecrets([$token, $this->password]);
+    }
+
+    public function test_progress_exposes_lock_expiry_and_disabled_state_without_secret_or_reset(): void
+    {
+        $this->passwordAndEmail();
+        $secret = $this->setupKey();
+        $this->database->table('user_totp_credentials')->update([
+            'failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 900 SECOND'),
+        ]);
+        $this->getStep()->assertOk()->assertSee('Verification is locked')->assertDontSee($secret);
+        $this->assertSame(5, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
+        $this->clock(1790800900);
+        $this->postForm('login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
+        $this->getStep()->assertOk()->assertSee('Sign in again')->assertDontSee($secret);
+        $this->database->table('user_totp_credentials')->update(['disabled_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->getStep()->assertOk()->assertSee('Authenticator setup is unavailable')->assertDontSee($secret);
     }
 }
