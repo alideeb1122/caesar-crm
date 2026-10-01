@@ -9,6 +9,7 @@ Codex نفذ معاينة الدخول المحلية، وClaude راجعها ق
 - TASK_BOARD: S-02-UI0؛ WF-01 وD-038 وموجز UX.
 - النطاق الأصلي: 169f5b0..269db29؛ PR #10، feature/s02-login-preview.
 - تكامل main عند 9343111: تعارضات توثيق فقط؛ الكود الأصلي للمعاينة لم يتغير. يحدد review SHA النهائي في تسليم المراجعة بعد commit.
+- راجع Claude merge a5d8a1e (269db29 + 9343111) بلا مانع كودي؛ N-1 فراغ قطع جدول المهام، أصلحه Codex؛ N-2 هذا السجل يثبت نطاق المراجعة؛ N-3 فحوص النسخة النهائية شرط الدمج. دمج df01a78 التالي يضيف D3f المراجع بلا تعارض كودي، ويحتاج تأكيد مستهدف وفحوصاً نهائية.
 - الملفات الأصلية: routes/web.php وresources/views/identity/login-preview.blade.php وtests/Feature/LoginPreviewTest.php.
 - لا migrations أو خدمات خارجية أو تعديل حماية bootstrap.
 
