@@ -2,6 +2,8 @@
 
 ## 2026-10-01 — S-02-UI1 معاينة Owner
 
+- Claude قبل الكود e8cfada دون مانع أو ملاحظة مهمة، والملاحظات الاختيارية مسجلة في مرجع UI1. الفحوص النهائية ودمج #20 لا تعني نشر أو دخول مخول.
+
 - اختبارات OwnerPreviewTest/UI0: 28 ناجحة/107 تحققات؛ تشمل GET allowlist واللغتين والحالات وعدم أرقام أعمال وهمية، منع IP/host العام وبيئات staging/production وPOST/PUT/PATCH/DELETE، وعدم استعلام DB أو session/CSRF cookie حتى مع database session driver.
 - PHP المباشر `php -d extension=zip vendor/bin/phpunit --no-progress`: 370 اختباراً/178 ناجحة/192 متخطاة/835 تحققاً، Pint وdiff-check ناجحان. التخطي ليس إثبات MariaDB أو Linux. محاولة artisan الأولى لم ترث ZIP إلى العملية الفرعية وأعيدت بالصيغة المباشرة الناجحة.
 - المتصفح المحلي: AR/EN وتخطيط desktop/mobile، لا overflow أفقي، روابط الحالة واللغة، قائمة الموبايل بالنقر وEnter. 200% zoom وقارئ شاشة فعلي غير مفحوصين. مرجع النطاق والمراجعة CLAUDE_S02_UI1_REVIEW.md؛ لا نشر أو حساب حقيقي أو مصادقة كاملة.
