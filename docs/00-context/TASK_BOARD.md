@@ -8,7 +8,15 @@
 
 ## المهام النشطة
 
-S-02-GIT1: Codex يرتب سلسلة PR الحالية بعد موافقة المالك الصريحة على دمج المراجع والناجح إلى main وحذف فروع المدموج فقط. النطاق عمليات Git/GitHub وdocs/00-context/BRANCH_INTEGRATION.md وCLAUDE_S02_UI0_REVIEW.md وPROJECT_STATE/TASK_BOARD/VERIFICATION/CHANGELOG؛ Claude يراجع خطة الدمج والفجوة الوسيطة والفرعين الجانبيين. لا نشر أو تغيير استضافة أو حسابات أو DB حية. لا حذف local worktree أو تغييرات مستخدم. معيار القبول: حفظ ancestry، main متكامل وفحوصه ناجحة، توثيق الباقي؛ النشر وTOTP بوابات مستقلة.
+S-02-AUTH5: إرسال تحقق بريد أول Owner — مقبولة ككود ومراجعة وCI على 88b28d9؛ Claude أغلق الملاحظات وCodex تحقق من 158/3236 على MariaDB بلا تخطٍ، ولا تشغيل حي. Base a19522b، فرع feature/s02-email-delivery. النطاق المرشح app/Identity/FirstOwnerEmailDelivery.php وapp/Mail وapp/Console/Commands/عامل محدود وconfig/mail.php وresources/views/emails وlang/ar/en/email_verification.php وtests/Feature/FirstOwnerEmailDeliveryTest.php وmariadb-contract.yml ومرجع AUTH5/الحالة/المهام/التحقق/التغيير؛ لا تعديل مخطط إلا بعد خطة ومراجعة الحاجة. القبول: SMTP خارج معاملة، قفل وCAS وإعادة تحقق أهلية/تحدٍ وبريد، رمز عشوائي خام في الذاكرة فقط، 900 ثانية وفق D-227، نتيجة unknown لا يعاد إرسالها عميانياً، fail-closed عند log/array أو إعداد ناقص، MariaDB وتنافس/انقطاع ومراجعة Claude. لا SMTP حي أو HTTP أو تفعيل حساب أو فتح bootstrap أو نشر بهذه البطاقة.
+
+S-02-AUTH6: TOTP أول Owner — مقترحة بعد AUTH5، لم يبدأ التنفيذ أو تثبيت حزمة. Claude يحدد لاحقاً خطة مقابل D-064/D-129/D-182 ومخطط الهوية؛ Codex ينفذ ويراجع الاختبارات. تشمل الخطة السر المشفر وعشرة رموز استرداد أحادية العرض/مجزأة ومنع replay وحدود المحاولات؛ لا طوارئ آخر Owner أو تجاوز المصادقة أو تغيير سياسة غير معتمد. لا مسارات كتابة محجوزة حتى تثبيت الخطة.
+
+تثبيت AUTH5 بعد التخطيط المصحح: D-228 معتمدة؛ Codex ينفذ العامل في FirstOwnerEmailDelivery منفصلاً عن request/consume مع helper awaitingVerification مشترك بلا تكرار. تضاف FirstOwnerEmailVerification للـhelper فقط وroutes/console.php لأمر مقفل بثابت false، وDECISIONS لتسجيل اعتماد المالك ضمن النطاق. الرابط المقترح /onboarding/email/verify#token=... اختبار عقد فقط، ولا إرسال حي قبل بطاقة HTTP تراجع الاستقبال وتفتح القفل صراحةً. لا scheduler أو migrations جديدة؛ SMTP timeout 30 ثانية وlease 300 حدان تقنيان، لا سياسة محاولات جديدة. claim المنقطع أو exception نقل نتيجته unknown، ولا retry تلقائي لهذا التحدي.
+
+تصحيح نطاق تنفيذ AUTH5: الأمر الفعلي app/Console/Commands/DeliverFirstOwnerEmail.php لا routes/console.php، ويضاف EmailDeliveryCommandTest.php و.env.example لتوثيق MAIL_TIMEOUT. SMTP timeout مهلة socket read/write، لا سقف زمن الإرسال الكامل؛ انتهاء lease لا يسمح إعادة SMTP. مرجع Claude يسجل الملاحظات الاختيارية وبوابات التفعيل المؤجلة.
+
+S-02-GIT1: مقبولة ومكتملة: كل الطلبات القديمة مدموجة إلى main على 9a3d0b2، Claude أغلق مراجعات التكامل وCI/MariaDB ناجحتان. حذفت 17 remote refs مثبتة الدمج دون local worktree أو تغييرات المستخدم أو نشر. المرجع BRANCH_INTEGRATION.md وسجل VERIFICATION؛ EMAIL/TOTP مهام منفصلة.
 
 S-02-DB0: فرع فحص MariaDB الوسيط الموجود سابقاً، 99b5a48..54d2907 وPR #17. Codex أغلق فجوة تتبع المهمة، وClaude راجع workflow واختبار MariaDbContractTest بلا مانع ضمن GIT1؛ فحوص PR الحالية ناجحة. مرجع المراجعة BRANCH_INTEGRATION.md؛ لا تنفيذ أو DB حية جديدة.
 
