@@ -187,7 +187,7 @@ erDiagram
 
 ### `user_sessions`
 
-AUTH8a مرشحة: migration 000011 تنشئ InnoDB/utf8mb4 وبصمتي SHA256 lowercase ASCII binary (session_hash فريدة عالمياً، device_key_hash غير فريدة لحفظ تاريخ الجهاز)، ومراجع المستخدم والمنفذ RESTRICT، وأوقات DATETIME(6). قيود الزمن تضبط الترتيب وسقفي ساعة/12 ساعة، والإبطال يقرن السبب بالوقت ويلزم منفذاً ذاتياً لـlogout/user_revoked وغير ذاتي لـadmin_revoked. down يرفض الجدول غير الفارغ. لا DDL لعد الجهازين أو الأهلية أو صلاحية HR/Owner أو تمديد الخمول أو الإبطال الأمني؛ هذه خدمة AUTH8b التالية ولا توجد جلسة مخولة بهذه الشريحة. قبول المراجعة وMariaDB الفعلي لم يثبتا بعد.
+AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعلي: migration 000011 تنشئ InnoDB/utf8mb4 وبصمتي SHA256 lowercase ASCII binary (session_hash فريدة عالمياً، device_key_hash غير فريدة لحفظ تاريخ الجهاز)، ومراجع المستخدم والمنفذ RESTRICT، وأوقات DATETIME(6). قيود الزمن تضبط الترتيب وسقفي ساعة/12 ساعة، والإبطال يقرن السبب بالوقت ويلزم منفذاً ذاتياً لـlogout/user_revoked وغير ذاتي لـadmin_revoked. down يرفض الجدول غير الفارغ. لا DDL لعد الجهازين أو الأهلية أو صلاحية HR/Owner أو تمديد الخمول أو الإبطال الأمني؛ هذه خدمة AUTH8b التالية ولا توجد جلسة مخولة بهذه الشريحة. PR #24 ينتظر الرأس التوثيقي والدمج؛ سجل التحقق يحفظ أرقام CI.
 
 يحفظ: `id`, `user_id`, `session_hash`, `device_key_hash`, `device_name`, `user_agent_summary`, `ip_address`, `created_at`, `last_activity_at`, `idle_expires_at`, `absolute_expires_at`, `revoked_at`, `revoked_by_user_id`, `revocation_reason`.
 
