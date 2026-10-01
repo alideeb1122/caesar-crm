@@ -4,6 +4,8 @@
 
 نطاق مراجعة التنفيذ: base 9a3d0b2 إلى commit الكود الذي يحدده تسليم Codex. الملفات: FirstOwnerEmailDelivery، helper في FirstOwnerEmailVerification، DeliverFirstOwnerEmail، config/mail.php، ترجمة الرسالة، EmailDeliveryCommandTest وFirstOwnerEmailDeliveryTest، workflow MariaDB وملفات الحالة/القرار/التحقق/المهام/التغيير. لا migrations أو HTTP أو scheduler. المسار المقترح fragment لا يستهلكه GET؛ واجهة HTTP لا تزال مطلوبة قبل فتح الثابت. لا إرسال حي في هذه البطاقة.
 
+نطاق الكود الأول 9a3d0b2..73059dc وPR #18 مسودة؛ CI push/PR وMariaDB push/PR ناجحة (VERIFICATION لأرقام التشغيل). 154 اختباراً/3200 تحققاً بلا تخطٍ قبل وبعد full rollback، و45/487 بعد rollback الجدولين. أضاف Codex تقوية محددة بعد commit لتغيير البريد أو الحالة أو الإلغاء على TransactionCommitted بعد claim وقبل preflight الأخير؛ لا تغيير إنتاجي. يلزم مراجعة التقوية مع head النهائي وCI جديدة؛ لا قبول كامل أو فتح قفل من هذه النتائج الأولية.
+
 قيد التخطيط؛ Claude يخطط ويراجع، Codex ينفذ ويختبر. Base a19522b؛ فرع feature/s02-email-delivery. بعد تكامل main تحفظ ancestry دون إعادة كتابة تاريخ. هذه بطاقة البريد فقط؛ TOTP في AUTH6، وHTTP/تفعيل الحساب والنشر مهام منفصلة.
 
 ## مصادر القرار

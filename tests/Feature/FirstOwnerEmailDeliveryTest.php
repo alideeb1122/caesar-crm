@@ -9,12 +9,13 @@ use App\Identity\FirstOwnerOnboarding;
 use App\Identity\FirstOwnerPassword;
 use Closure;
 use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Session\FileSessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -170,21 +171,30 @@ class FirstOwnerEmailDeliveryTest extends TestCase
         return array_map(fn ($change) => [$change], ['email', 'status', 'locked', 'password', 'verified', 'cancelled', 'bootstrap_link']);
     }
 
-    public function test_cancellation_after_claim_is_rechecked_before_transport(): void
+    #[DataProvider('changesBeforeSend')]
+    public function test_cancellation_or_account_change_after_claim_is_rechecked_before_transport(string $change): void
     {
         $this->email->request($this->session);
         $cancelled = false;
-        DB::listen(function (QueryExecuted $query) use (&$cancelled): void {
-            if (! $cancelled && $query->connectionName === 'mariadb' && $query->connection->transactionLevel() === 0
-                && str_contains($query->sql, 'from '.chr(96).'users'.chr(96))
+        Event::listen(TransactionCommitted::class, function (TransactionCommitted $event) use (&$cancelled, $change): void {
+            if (! $cancelled && $event->connectionName === 'mariadb' && $event->connection->transactionLevel() === 0
                 && $this->database->table('outbox_events')->value('state') === 'processing') {
                 $cancelled = true;
-                $this->database->table('recovery_email_changes')->update(['cancelled_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+                match ($change) {
+                    'cancelled' => $this->database->table('recovery_email_changes')->update(['cancelled_at' => DB::raw('UTC_TIMESTAMP(6)')]),
+                    'email' => $this->database->table('users')->update(['recovery_email' => 'changed@example.test']),
+                    'status' => $this->database->table('users')->update(['status' => 'suspended']),
+                };
             }
         });
         $this->assertSame(['completed' => 0, 'cancelled' => 1, 'unknown' => 0], $this->delivery->deliverDue());
         $this->assertTrue($cancelled);
         $this->assertCount(0, $this->transport->messages);
+    }
+
+    public static function changesBeforeSend(): array
+    {
+        return [['cancelled'], ['email'], ['status']];
     }
 
     public function test_transport_error_is_unknown_redacted_and_never_retried(): void
