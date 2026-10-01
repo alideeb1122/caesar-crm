@@ -82,17 +82,17 @@ footer { padding-block: 1.5rem .5rem; color: var(--muted); font-size: .75rem; }
     .topbar { padding: .75rem 1rem; flex-wrap: wrap; }
     .header-tools { flex-wrap: wrap; gap: .5rem; }
     .shell { display: flex; flex-direction: column; }
-    .sidebar { border-inline-end: 0; border-bottom: 1px solid var(--border); padding: 1rem; }
-    .workspace, .owner-role { display: none; }
-    .desktop-navigation { display: none; }
-    .mobile-navigation { display: block; }
-    .mobile-navigation summary { cursor: pointer; min-height: 2.75rem; padding: .6rem; font-size: .875rem; }
-    .mobile-navigation summary span { margin-inline-start: 1rem; color: var(--muted); font-size: .8125rem; }
-    .sidebar nav { display: flex; flex-wrap: wrap; gap: .3rem; }
-    .sidebar .nav-item { font-size: .8125rem; padding: .5rem .6rem; }
-    .sidebar .nav-heading { width: 100%; margin: .75rem .6rem 0; }
-    .sidebar-note { margin: .5rem 0 0; padding: .5rem .6rem 0; }
-    .nav-item small { display: none; }
+    .sidebar { display: none; }
+    .mobile-navigation { display: block; background: var(--paper); border-bottom: 1px solid var(--border); }
+    .mobile-navigation summary { display: flex; align-items: center; gap: .75rem; cursor: pointer; min-height: 3.25rem; padding: .75rem 1rem; font-size: .875rem; list-style: none; }
+    .mobile-navigation summary::-webkit-details-marker { display: none; }
+    .mobile-navigation summary:hover, .mobile-navigation summary:active { background: var(--selected); }
+    .mobile-current { margin-inline-start: auto; color: var(--muted); font-size: .8125rem; }
+    .burger { width: 1.25rem; height: 1rem; flex-shrink: 0; border-block: 2px solid currentColor; position: relative; }
+    .burger::after { content: ""; position: absolute; inset-inline: 0; top: calc(50% - 1px); border-top: 2px solid currentColor; }
+    .mobile-navigation-panel { padding: .5rem 1rem 1rem; border-top: 1px solid var(--border); }
+    .mobile-navigation-panel nav { display: block; }
+    .mobile-navigation-panel .nav-item { min-height: 2.75rem; }
     main { padding: 1rem; }
     .page-heading { align-items: start; flex-direction: column; gap: .75rem; }
     .period { text-align: start; }
