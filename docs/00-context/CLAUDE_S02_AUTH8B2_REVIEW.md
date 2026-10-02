@@ -1,6 +1,6 @@
 # AUTH8b-2 — Owner login and session services
 
-2026-10-02. Planning only, no login-service code yet. Base main 147af3390fdd6c3d000157d77de8c338d9815433 after reviewed AUTH8b-1 PR #26 merge; all eight final-head and four main checks green. Branch feature/s02-owner-login. Claude plans/reviews; Codex implements/tests/docs. Owner authorizes completing local login and later reviewed Staging trial, not a partial bypass or current live account.
+2026-10-02. Implemented candidate in PR27, not accepted or merged. Base main 147af3390fdd6c3d000157d77de8c338d9815433 after reviewed AUTH8b-1 PR #26 merge. Branch feature/s02-owner-login. Claude plans/reviews; Codex implements/tests/docs. Owner authorizes completing local login and later reviewed Staging trial, not a partial bypass or current live account. Planning statements below are historical.
 
 Scope selected by Claude: integrated ordinary active Owner password/TOTP login and session issuance, not an unused proof-only service. No HTTP, views, routes, middleware, config, migrations, bootstrap/SMTP unlocking, live account or deployment. AUTH8b-1 activates only; pending services stay pending-only. Claude confirmed final system lock-onset actor correction and narrowed runtime API. Owner approved the remaining clarification in D-234; no policy blocker remains.
 
@@ -32,9 +32,21 @@ Owner selected complete real login before staging on 2026-10-02; implementation
 is in progress, not accepted or deployed.
 
 Implementation reference: four concrete services implemented, with shared real
-fixture and new unit/DB tests. Local PHPUnit passed 579 tests (220 passed,
-359 MariaDB/platform skips), 957 assertions, before the final added regression
-cases; final local result and real MariaDB still pending. No HTTP/live gates
+fixture and new unit/DB tests. Local PHPUnit at 648e80a passed 589 tests (220 passed,
+369 MariaDB/platform skips), 957 assertions. Both real MariaDB runs failed the
+second-slot concurrency assertion after full reset: two sessions were issued
+instead of one. This is a blocking defect, not an accepted flaky test. No HTTP/live gates
 changed. Review includes the D-234 approval recording and historical D4 planning
 record (docs/00-context/S01_D4_REVIEW.md) only; D4 has no production code here.
 Compare production/test changes against main 147af3390fdd6c3d000157d77de8c338d9815433.
+
+Review corrections: B1 adds exact enrollment TOTP onset-audit assertions; I1
+uses SELECT id FOR UPDATE for the cap and locking reads for transactional
+choice/current-session checks, rather than repeatable-read snapshots. Existing
+two-process concurrency assertion is unchanged. I3 adds exact counter reset
+and choice refusal for expired proof/revoked/expired own targets. I4 documents
+hash purposes and events; I5 marks old status records historical.
+I2 is handled by an explicit AUTH8b-3 requirement: both GET and POST login
+must redirect a currently authenticated session to /owner before start() can
+invalidate it. No service logout or authenticated session is silently replaced.
+New verification and targeted immutable-head Claude review remain required.

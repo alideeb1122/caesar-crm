@@ -61,7 +61,8 @@ final class OwnerSessions
     public function issue(object $owner, object $credential, #[SensitiveParameter] LoginDevice $device): ?array
     {
         $this->assertTransaction();
-        if ($this->activeRows((int) $owner->id)->count() >= 2) {
+        // A current locking read is required even if eligibility subqueries already opened a read snapshot.
+        if ($this->activeRows((int) $owner->id)->lockForUpdate()->get(['id'])->count() >= 2) {
             return null;
         }
         $token = bin2hex(random_bytes(32));
@@ -107,12 +108,16 @@ final class OwnerSessions
         return $owner;
     }
 
-    /** Revalidate before writes using current user/TOTP rows held by the caller's locks. */
+    /** Use an eligible owners() row (query built before the transaction); caller holds user/TOTP locks for writes. */
     public function assertCurrent(Session $session, object $owner, object $credential): void
     {
         $this->assertServerSide($session);
         $payload = $this->payload($session);
-        $row = $this->activeRows((int) $owner->id)->where('id', $payload['user_session_id'])->first();
+        $query = $this->activeRows((int) $owner->id)->where('id', $payload['user_session_id']);
+        if (DB::connection('mariadb')->transactionLevel() > 0) {
+            $query->lockForUpdate();
+        }
+        $row = $query->first();
         if ($row === null || $owner->status !== 'active' || (int) $owner->must_change_password !== 0
             || $credential->disabled_at !== null || $credential->confirmed_at === null
             || $credential->recovery_codes_acknowledged_at === null
@@ -129,7 +134,9 @@ final class OwnerSessions
 
     public function choices(int $ownerId): array
     {
-        return $this->activeRows($ownerId)->orderBy('id')
+        $this->assertTransaction();
+
+        return $this->activeRows($ownerId)->orderBy('id')->lockForUpdate()
             ->get(['id', 'device_name', 'user_agent_summary', 'last_activity_at'])
             ->map(fn (object $row): array => (array) $row)->all();
     }

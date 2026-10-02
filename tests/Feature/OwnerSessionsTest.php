@@ -21,11 +21,14 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->assertSame('authenticated', $this->login($first, 1790800030));
         $this->assertSame('authenticated', $this->login($second, 1790800060));
         $before = $this->database->table('user_sessions')->orderBy('id')->get()->all();
+        $this->database->table('user_totp_credentials')->update(['failed_attempts' => 3]);
         $this->assertSame('choice', $this->login($third, 1790800090));
         $this->assertFalse($third->has('owner_session'));
         $this->assertEquals($before, $this->database->table('user_sessions')->orderBy('id')->get()->all());
         $this->assertSame(2, $this->database->table('audit_events')->where('event_type', 'user.logged_in')->count());
         $this->assertSame(intdiv(1790800090, 30), (int) $this->database->table('user_totp_credentials')->value('last_used_timestep'));
+        $this->assertSame(0, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
+        $this->assertNull($this->database->table('user_totp_credentials')->value('locked_until'));
         $choices = app(OwnerLogin::class)->choices($third);
         $this->assertCount(2, $choices);
         $this->assertSame(['id', 'device_name', 'user_agent_summary', 'last_activity_at'], array_keys($choices[0]));
@@ -82,6 +85,36 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->clock(1790800659);
         $this->reject(fn () => app(OwnerLogin::class)->choices($third));
         $this->assertSame(2, $this->database->table('user_sessions')->count());
+    }
+
+    public static function invalidChoiceTargets(): array
+    {
+        return [['deadline'], ['revoked'], ['expired']];
+    }
+
+    #[DataProvider('invalidChoiceTargets')]
+    public function test_choice_cannot_revoke_after_deadline_or_revoke_an_inactive_target(string $state): void
+    {
+        $this->login($this->session, 1790800030);
+        $this->login($this->store(), 1790800060);
+        $choice = $this->store();
+        $this->assertSame('choice', $this->login($choice, 1790800090));
+        $id = (int) $this->database->table('user_sessions')->orderBy('id')->value('id');
+        if ($state === 'deadline') {
+            $this->clock(1790800390);
+        } elseif ($state === 'revoked') {
+            $this->database->table('user_sessions')->where('id', $id)->update([
+                'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'),
+                'revoked_by_user_id' => $this->database->table('users')->value('id'),
+                'revocation_reason' => 'user_revoked',
+            ]);
+        } else {
+            $this->database->table('user_sessions')->where('id', $id)->update(['idle_expires_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        }
+        $before = $this->database->table('user_sessions')->orderBy('id')->get()->all();
+        $this->reject(fn () => app(OwnerLogin::class)->revokeForChoice($choice, $id));
+        $this->assertEquals($before, $this->database->table('user_sessions')->orderBy('id')->get()->all());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'session.revoked')->count());
     }
 
     public function test_current_session_is_read_only_and_survives_temporary_login_locks(): void
