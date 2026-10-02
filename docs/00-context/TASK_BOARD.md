@@ -4,6 +4,8 @@
 
 ## المهمة التالية
 
+D4-LANG: Claude قبل6e41b96، الثمانية ناجحة وبناء الحزمة نجح مع Linux273/1211 وMariaDB442/6333؛ Codex يقفل رأس توثيق PR29 ثم يدمج. D4 التالي تخطيط trusted-terminal دون توسيع SSH أو automatic migrations؛ موافقة مسار current/public محفوظة ولا تعني تشغيل حساب حي.
+
 S-01-D4-LANG: Codex على feature/s01-release-translations من main0d86973، تصحيح تضمين lang فقط وفق S01_D4_TRANSLATIONS_REVIEW.md؛ Claude للمراجعة. AUTH8b-3 مدموجة PR28، حُذف remote المدموج فقط وحُفظ المحلي. لا بروتوكول نشر أو تبديل document root أو DB أو حساب حي هنا.
 
 AUTH8b-3: كود a6c7b26 مقبول من Claude، I1–I4 مغلقة وCI الثمانية ناجحة؛ MariaDB442/6333 قبل وبعد reset. Codex يقفل توثيق PR28 ثم يدمج فقط بعد فحوص الرأس النهائي؛ N1/N2 ملاحظات اختيارية غير مانعة محفوظة في بطاقة المراجعة. التالي نشر مستقل مراجع؛ لا حساب حي أو فتح أعلام في هذه الشريحة.

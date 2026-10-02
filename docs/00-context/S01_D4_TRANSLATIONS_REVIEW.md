@@ -21,3 +21,19 @@ migration into automatic activation without a separately verified backup and
 database scope, do not silently switch document root or assume web-readable
 storage when directories are0700. Live first account still needs trusted
 cPanel entry and SMTP/Owner inputs entered there, never secret values in chat.
+
+Claude accepted immutable6e41b968e7b782f78564da140196b90b34b4cd3c with no must-fix.
+Codex independently diff-checked: only two production lines add lang roots;
+all changed paths registered. Local full suite642 total/246 passed/396 skips/
+1068 assertions; deploy-focused51/49 passed/2 Linux skips/188 assertions.
+CI required to prove Linux tests and production bundle; PR29 attached.
+User confirmed availability for the trusted cPanel first-install command; no
+automatic unrestricted key authorization or secret sharing is implied.
+
+All eight checks at6e41b96 passed. Linux PHP8.4 quality gate ran the full suite:
+273 passed/369 DB skips/1211 assertions (no platform skip); production bundle
+build succeeded on push and PR. MariaDB push37065486806/PR37065533013 each
+442/6333 before and after full reset without skips. Final docs CI before merge.
+Owner also explicitly approved staging-only current/public document-root
+switch preserving old public and requiring SSL/rollback checks; implementation
+of activation remains separate, and the SSH key stays upload-only.
