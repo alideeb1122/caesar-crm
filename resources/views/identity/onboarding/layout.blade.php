@@ -19,7 +19,7 @@
         </nav>
     </header>
     <main id="content" tabindex="-1">
-        <p class="notice" role="note">{{ __('onboarding.local_notice') }}</p>
+        <p class="notice" role="note">{{ __(app()->environment('staging') ? 'onboarding.staging_notice' : 'onboarding.local_notice') }}</p>
         @if($errors->any())
             <div class="errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif

@@ -46,6 +46,10 @@
 @elseif($phase === 'complete')
     <h1>{{ __('onboarding.complete') }}</h1>
     <p>{{ __('onboarding.complete_help') }}</p>
+    <form method="post" action="{{ route('onboarding.activate', ['lang' => $locale]) }}">
+        @csrf
+        <button type="submit">{{ __('onboarding.activate') }}</button>
+    </form>
 @elseif($phase === 'totp_locked')
     <h1>{{ __('onboarding.totp_title') }}</h1>
     <p role="alert">{{ __('totp.locked') }}</p>

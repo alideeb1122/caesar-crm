@@ -109,7 +109,7 @@ final class OwnerSessions
     }
 
     /** Use an eligible owners() row (query built before the transaction); caller holds user/TOTP locks for writes. */
-    public function assertCurrent(Session $session, object $owner, object $credential): void
+    public function assertCurrent(Session $session, object $owner, object $credential): object
     {
         $this->assertServerSide($session);
         $payload = $this->payload($session);
@@ -130,6 +130,8 @@ final class OwnerSessions
         if (! hash_equals($payload['stamp'], $this->stamp($session, $issued))) {
             $this->reject($session);
         }
+
+        return $row;
     }
 
     public function choices(int $ownerId): array
@@ -141,7 +143,7 @@ final class OwnerSessions
             ->map(fn (object $row): array => (array) $row)->all();
     }
 
-    public function revoke(object $owner, int $sessionId): void
+    public function revoke(object $owner, int $sessionId, string $reason = 'user_revoked'): void
     {
         $this->assertTransaction();
         $row = $this->activeRows((int) $owner->id)->where('id', $sessionId)->lockForUpdate()->first();
@@ -149,9 +151,95 @@ final class OwnerSessions
             throw ValidationException::withMessages(['login' => __('login.reauthenticate')]);
         }
         DB::connection('mariadb')->table('user_sessions')->where('id', $row->id)->update([
-            'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'), 'revoked_by_user_id' => $owner->id, 'revocation_reason' => 'user_revoked',
+            'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'), 'revoked_by_user_id' => $owner->id, 'revocation_reason' => $reason,
         ]);
-        $this->audit($owner, 'session.revoked', (int) $row->id);
+        $this->audit($owner, $reason === 'logout' ? 'user.logged_out' : 'session.revoked', (int) $row->id);
+    }
+
+    public function listOwn(Session $session): array
+    {
+        return $this->withCurrent($session, function (object $owner, object $current): array {
+            return $this->activeRows((int) $owner->id)->orderBy('id')->lockForUpdate()
+                ->get(['id', 'device_name', 'user_agent_summary', 'ip_address', 'created_at', 'last_activity_at'])
+                ->map(fn (object $row): array => (array) $row + ['current' => (int) $row->id === (int) $current->id])->all();
+        });
+    }
+
+    public function status(Session $session): array
+    {
+        return $this->withCurrent($session, function (object $owner, object $current): array {
+            $now = CarbonImmutable::parse(DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now, 'UTC');
+            $idle = max(0, (int) $now->diffInSeconds(CarbonImmutable::parse($current->idle_expires_at, 'UTC'), false));
+            $absolute = max(0, (int) $now->diffInSeconds(CarbonImmutable::parse($current->absolute_expires_at, 'UTC'), false));
+
+            return ['idle_seconds' => $idle, 'absolute_seconds' => $absolute, 'warning' => $idle <= 300];
+        });
+    }
+
+    public function touch(Session $session): void
+    {
+        $this->withCurrent($session, function (object $owner, object $current) use ($session): void {
+            $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+            if ($current->idle_expires_at <= $now || $current->absolute_expires_at <= $now) {
+                $this->reject($session);
+            }
+            $idle = CarbonImmutable::parse($now, 'UTC')->addSeconds(3600)->format('Y-m-d H:i:s.u');
+            DB::connection('mariadb')->table('user_sessions')->where('id', $current->id)->update([
+                'last_activity_at' => $now, 'idle_expires_at' => min($idle, $current->absolute_expires_at),
+            ]);
+        });
+    }
+
+    public function revokeOwn(Session $session, int $id): void
+    {
+        $this->withCurrent($session, function (object $owner, object $current) use ($id): void {
+            if ((int) $current->id === $id) {
+                throw ValidationException::withMessages(['session' => __('login.use_logout')]);
+            }
+            $this->revoke($owner, $id);
+        });
+    }
+
+    public function revokeAll(Session $session): void
+    {
+        $this->withCurrent($session, function (object $owner): void {
+            foreach ($this->activeRows((int) $owner->id)->orderBy('id')->lockForUpdate()->get(['id']) as $row) {
+                $this->revoke($owner, (int) $row->id);
+            }
+        });
+        $session->invalidate();
+        $session->regenerateToken();
+    }
+
+    public function logout(Session $session): void
+    {
+        try {
+            $this->withCurrent($session, fn (object $owner, object $current) => $this->revoke($owner, (int) $current->id, 'logout'));
+        } catch (ValidationException) {
+            // Already stale/expired logout still clears the browser; it does not rewrite database history.
+        }
+        $session->invalidate();
+        $session->regenerateToken();
+    }
+
+    /** All writers serialize on user -> TOTP -> session and use current locking reads. */
+    private function withCurrent(Session $session, callable $action): mixed
+    {
+        $this->assertServerSide($session);
+        $payload = $this->payload($session);
+        $userId = DB::connection('mariadb')->table('user_sessions')->where('id', $payload['user_session_id'])->value('user_id');
+        $owners = $this->owners()->where('users.id', $userId);
+
+        return DB::connection('mariadb')->transaction(function () use ($session, $owners, $action): mixed {
+            $owner = (clone $owners)->lockForUpdate()->first();
+            $credential = $owner === null ? null : $this->credential((int) $owner->id)->lockForUpdate()->first();
+            if ($owner === null || $credential === null) {
+                $this->reject($session);
+            }
+            $current = $this->assertCurrent($session, $owner, $credential);
+
+            return $action($owner, $current);
+        }, 3);
     }
 
     private function activeRows(int $ownerId): Builder
@@ -165,7 +253,7 @@ final class OwnerSessions
         DB::connection('mariadb')->table('audit_events')->insert([
             'event_type' => $event, 'actor_user_id' => $owner->id, 'actor_role_id' => $owner->current_role_id,
             'actor_department_id' => $owner->current_department_id, 'subject_type' => 'session', 'subject_id' => $sessionId,
-            'after_json' => json_encode(['issued' => $event === 'user.logged_in', 'revoked' => $event === 'session.revoked'], JSON_THROW_ON_ERROR),
+            'after_json' => json_encode(['issued' => $event === 'user.logged_in', 'revoked' => $event !== 'user.logged_in'], JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
         ]);
     }

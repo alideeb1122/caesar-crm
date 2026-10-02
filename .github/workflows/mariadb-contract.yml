@@ -65,7 +65,7 @@ jobs:
         run: php artisan migrate --force --no-interaction
 
       - name: Verify MariaDB contract and identity constraints
-        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerHttpGuardTest|RecoveryCodeLoginTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated status-history and audit rollback and recreation
         run: |
@@ -147,4 +147,4 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerHttpGuardTest|RecoveryCodeLoginTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

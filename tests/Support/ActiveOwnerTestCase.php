@@ -16,6 +16,7 @@ use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -29,6 +30,10 @@ abstract class ActiveOwnerTestCase extends TestCase
     protected string $password;
 
     protected string $secret;
+
+    protected array $recoveryCodes;
+
+    private ?string $httpSessionCookie = null;
 
     protected Store $session;
 
@@ -72,6 +77,7 @@ abstract class ActiveOwnerTestCase extends TestCase
         $totp = app(FirstOwnerTotp::class);
         $this->secret = $totp->begin($this->session)['secret'];
         $recovery = $totp->confirm($this->session, $this->code(1790800000));
+        $this->recoveryCodes = $recovery['codes'];
         $totp->acknowledgeRecoveryCodes($this->session, $recovery['set_version']);
         app(FirstOwnerActivation::class)->activate($this->session);
         $this->clock(1790800030);
@@ -139,5 +145,40 @@ abstract class ActiveOwnerTestCase extends TestCase
         } catch (ValidationException $error) {
             $this->assertNotEmpty($error->errors());
         }
+    }
+
+    protected function enableHttp(): void
+    {
+        config()->set('onboarding.http_enabled', true);
+        config()->set('app.debug', false);
+        config()->set('session.http_only', true);
+        config()->set('session.encrypt', false);
+        config()->set('session.files', $this->sessionDirectory);
+        $this->app->instance('env', 'local');
+    }
+
+    protected function httpRequest(string $path, ?array $data = null): TestResponse
+    {
+        $id = $this->httpSessionCookie ?? session()->getId();
+        $token = session()->token();
+        $this->withCookie(config('session.cookie'), $id);
+        app('session')->forgetDrivers();
+        app()->forgetInstance('session.store');
+        app('redirect')->setSession(app('session.store'));
+        $response = $data === null ? $this->get($path) : $this->post($path, $data + ['_token' => $token]);
+        $cookie = $response->getCookie(config('session.cookie'));
+        if ($cookie !== null) {
+            $this->httpSessionCookie = $cookie->getValue();
+        }
+
+        return $response;
+    }
+
+    protected function signInHttp(bool $remember = false): void
+    {
+        $this->enableHttp();
+        $this->httpRequest('/login')->assertOk();
+        $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password, 'remember' => $remember ? '1' : '0'])->assertRedirect();
+        $this->httpRequest('/login/verify', ['code' => $this->code(1790800030)])->assertRedirect(route('owner.home', ['lang' => 'ar']));
     }
 }

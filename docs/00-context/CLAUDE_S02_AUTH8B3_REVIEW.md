@@ -53,7 +53,64 @@ replay/expired/capped/revoked/locked states, secret/cookie guards, concurrent
 touch/revoke, stale account/session state, responsive visual verification and
 all previous local onboarding/preview security regressions.
 
-Status: planning only. No runtime code or staging changed by this card.
+Status: final refined plan accepted by Claude after correcting staging activation
+and recovery reuse. PR27 merged at main625f27211e1a29674aee4053af04860cb9eae972.
+Codex implements on feature/s02-owner-http; no live account, flags or deployment.
+
+Registered implementation paths:
+- app/Identity/OwnerLogin.php, OwnerSessions.php (no RecoveryCodes abstraction).
+- app/Http/Controllers/OwnerLoginController.php, OwnerController.php (new);
+  FirstOwnerOnboardingController.php (activation only).
+- app/Http/Middleware/EnsureIdentityHttp.php (new shared guard),
+  EnsureLocalOnboarding.php (delegate existing wrapper), EnsureOwnerSession.php (new).
+- bootstrap/app.php, routes/web.php, config/onboarding.php.
+- resources/views/identity/owner-login/{layout,login,second-factor,choice}.blade.php;
+  identity/onboarding/{layout,step}.blade.php;
+  owner/{layout,home,sessions,preview}.blade.php and owner/partials/navigation.blade.php.
+- public/js/owner-session.js; public/css/owner-preview.css and onboarding.css
+  (runtime controls only); lang/{ar,en}/{login,owner,onboarding}.php.
+- tests/Feature/OwnerLoginHttpTest.php, OwnerSessionHttpTest.php,
+  OwnerHttpGuardTest.php, RecoveryCodeLoginTest.php (new); existing
+  OwnerLoginTest.php, OwnerSessionsTest.php, FirstOwnerOnboardingHttpTest.php,
+  FirstOwnerOnboardingHttpBoundaryTest.php, OwnerPreviewTest.php;
+  tests/Support/ActiveOwnerTestCase.php; .github/workflows/mariadb-contract.yml filters.
+- this card, PROJECT_STATE, TASK_BOARD, CHANGELOG, VERIFICATION,
+  docs/02-architecture/data-model/01-identity-organization-access.md.
+
+Final invariants: one fail-closed pre-session guard covers all identity routes,
+local loopback existing flag or strict opt-in HTTPS staging host/APP_URL/file
+Secure/HttpOnly/same-site/host-only cookies; production unregistered; preview
+remains local/testing only. Staging onboarding notice and explicit activation
+redirect to ordinary login, no privilege inherited from pending proof.
+Recovery factor is consumed at cap too, locks user/TOTP/code and shares counters;
+no replay, no recovery code reset/disable or emergency bypass. Warn before submit.
+Proof deadlines all use Date provider; DB UTC remains for OTP/persisted sessions.
+Remember boolean participates in HMAC; only after real auth set encrypted
+account-code cookie for one year; device random cookie never stored in proof.
+challenge GET uses locked identity without writes. Session list/status/touch/
+revokeOwn/revokeAll/logout share user/TOTP/session current locking prologue.
+Touch uses one DB timestamp and never interprets unchanged affected-row count
+as expiry; only real page GET or explicit stay POST touch. RevokeAll includes
+current; revokeOwn rejects current (explicit logout); expired rows not rewritten.
+Runtime partial receives overviewUrl, preserves mobile hamburger, no fake data.
+Raw token intentionally in server session only; never response/flash/log/client.
+No PW/OTP/recovery secret/device key in session storage. No optional audit factor.
+
+Acceptance: all original service/onboarding/preview regressions plus true
+HTTP activation/login/pending isolation, cap/choice/recovery replay+race,
+same-timestamp touch/revoke, idle/absolute/status read-only, exact audit and
+cookie/CSRF/no-store/error/metadata guards. Real MariaDB before/after reset,
+Claude immutable code review, AR/EN desktop/mobile browser verification.
+
+Implemented candidate: activation POST, active login/TOTP/recovery/choice,
+protected Owner home and sessions, explicit logout/revoke-all, read-only status
+and stay-active, shared opt-in staging guard (not enabled), encrypted random
+device and remember-code cookies. Local PHPUnit636 total/243 passed/393
+MariaDB/platform skips/1042 assertions, Pint/diff and Blade compilation passed.
+These skips are not DB or browser proof. Real MariaDB CI and Claude review
+pending. Live bootstrap/email readiness remains unchanged; no account/deploy.
+No runtime browser verification yet. Existing preview source retained; partial
+overview URL is explicit for preview versus runtime.
 
 Required integration correction from PR27 review I2: authenticated GET and
 POST /login must redirect to /owner before OwnerLogin::start can discard an

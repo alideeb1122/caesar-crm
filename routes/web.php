@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\FirstOwnerOnboardingController;
+use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\OwnerLoginController;
+use App\Http\Middleware\EnsureOwnerSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
@@ -16,7 +19,7 @@ Route::get('/', function (Request $request) {
     ]);
 })->name('home');
 
-if (app()->environment(['local', 'testing'])) {
+if (app()->environment(['local', 'testing', 'staging'])) {
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
         Route::get('login', [FirstOwnerOnboardingController::class, 'login'])->name('login');
         Route::post('login', [FirstOwnerOnboardingController::class, 'start']);
@@ -30,7 +33,28 @@ if (app()->environment(['local', 'testing'])) {
         Route::post('totp/confirm', [FirstOwnerOnboardingController::class, 'confirmTotp'])->name('totp.confirm');
         Route::post('totp/recovery-codes', [FirstOwnerOnboardingController::class, 'reissueCodes'])->name('totp.reissue');
         Route::post('totp/acknowledge', [FirstOwnerOnboardingController::class, 'acknowledgeCodes'])->name('totp.acknowledge');
+        Route::post('activate', [FirstOwnerOnboardingController::class, 'activate'])->name('activate');
     });
+
+    Route::get('login', [OwnerLoginController::class, 'form'])->name('login');
+    Route::post('login', [OwnerLoginController::class, 'start']);
+    Route::get('login/verify', [OwnerLoginController::class, 'secondFactor'])->name('login.verify');
+    Route::post('login/verify', [OwnerLoginController::class, 'complete']);
+    Route::post('login/recovery', [OwnerLoginController::class, 'recover'])->name('login.recovery');
+    Route::get('login/sessions', [OwnerLoginController::class, 'choice'])->name('login.sessions');
+    Route::post('login/sessions/{id}/revoke', [OwnerLoginController::class, 'revokeChoice'])->whereNumber('id')->name('login.sessions.revoke');
+    Route::post('owner/logout', [OwnerController::class, 'logout'])->name('owner.logout');
+    Route::prefix('owner')->name('owner.')->middleware(EnsureOwnerSession::class)->group(function (): void {
+        Route::get('/', [OwnerController::class, 'home'])->name('home');
+        Route::get('sessions', [OwnerController::class, 'sessions'])->name('sessions');
+        Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');
+        Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
+        Route::get('session-status', [OwnerController::class, 'status'])->name('session-status');
+        Route::post('activity', [OwnerController::class, 'activity'])->name('activity');
+    });
+}
+
+if (app()->environment(['local', 'testing'])) {
 
     $ensureLocalPreview = function (Request $request): void {
         // Keep this non-functional preview off public hostnames even if APP_ENV is misconfigured.

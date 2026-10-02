@@ -2,6 +2,16 @@
 
 ### AUTH8b-2 — عقد خدمات الدخول المرشح
 
+AUTH8b-2 مدموجة PR27 ومقبولة؛ كلمة المرشح والفقرات التالية تصف تاريخ مراجعتها.
+AUTH8b-3 ربط HTTP مرشح: رمز الاسترداد sha256 يطابق المجموعة الحالية تحت
+قفل المستخدم ثم TOTP ثم الرمز؛ يُستهلك داخل معاملة المحاولة حتى عند cap،
+ولا يغير secret أو last_used_timestep. failures تشارك قفل TOTP، ولا bypass.
+قراءة status لا تمدد الخمول؛ touch يأخذ DB UTC واحداً ويحد idle بأجل absolute
+ولا يفسر affected rows=0 كفشل. logout يسجل user.logged_out؛ revokeAll يشمل
+الجلسة الحالية بأحداث session.revoked وuser_revoked. remember cookie مشفرة
+HttpOnly سنة لتعبئة الرمز فقط بعد دخول كامل، ولا تمدد مدد الجلسات. معرف الجهاز
+يبقى في cookie مشفرة لا جلسة الخادم. أعلام staging تبقى default off.
+
 PR27 غير مقبولة بعد. `session_hash` هو HMAC-SHA256 لرمز عشوائي؛
 `device_key_hash` هو HMAC-SHA256 لمعرف المتصفح، بمفتاحين مشتقين من مفتاح
 التطبيق وبالغرضين `caesar:user-session:v1` و`caesar:user-device:v1` على الترتيب.

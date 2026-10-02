@@ -14,6 +14,20 @@
     --skeleton: #e5e5e1;
 }
 * { box-sizing: border-box; }
+.runtime button { min-height: 44px; padding: .6rem .85rem; border: 1px solid var(--border); border-radius: .3rem; font: inherit; color: var(--ink); background: var(--paper); cursor: pointer; }
+.runtime button:hover { background: var(--selected); }
+.runtime button:disabled { cursor: wait; opacity: .65; }
+.runtime .session-list { display: grid; gap: 1rem; padding: 1rem; }
+.runtime .session-list article { min-width: 0; border-bottom: 1px solid var(--border); padding-block-end: 1rem; overflow-wrap: anywhere; }
+.runtime .session-list article:last-child { border-bottom: 0; }
+.runtime dl { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: .6rem 1rem; margin: 1rem 0; }
+.runtime dt { color: var(--muted); }
+.runtime dd { margin: 0; overflow-wrap: anywhere; }
+.runtime .idle-warning { padding: 1rem; margin-block-end: 1rem; border: 1px solid var(--gold); border-radius: .3rem; background: var(--warning); }
+.runtime .idle-warning[hidden] { display: none; }
+.runtime .idle-warning p { margin-block: 0 .5rem; }
+.runtime .session-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1rem; }
+.runtime .session-actions form { margin: 0; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-size: 1rem; line-height: 1.5; }
 a { color: inherit; text-decoration: none; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }

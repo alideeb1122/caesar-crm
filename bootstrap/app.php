@@ -19,9 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(EnsureLocalOnboarding::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['temporary_password', 'password', 'password_confirmation', 'current_password', 'code', 'token', 'secret', 'codes']);
+        $exceptions->dontFlash(['temporary_password', 'password', 'password_confirmation', 'current_password', 'code', 'recovery_code', 'token', 'secret', 'codes']);
         $exceptions->respond(function (Response $response) {
-            if (request()->is('onboarding', 'onboarding/*')) {
+            if (request()->is('onboarding', 'onboarding/*', 'login', 'login/*', 'owner', 'owner/*')) {
                 $response->headers->set('Cache-Control', 'no-store');
                 $response->headers->set('Referrer-Policy', 'no-referrer');
             }
