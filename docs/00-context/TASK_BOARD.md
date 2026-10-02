@@ -4,7 +4,7 @@
 
 ## المهمة التالية
 
-AUTH8b-1 مرشحة منفذة لدى Codex وفق الخطة: app/Identity/FirstOwnerActivation.php وtests/Feature/FirstOwnerActivationTest.php وفلترا CI والتوثيق المسجل. مراجعة Claude والفحوص قبل القبول؛ لا HTTP أو جلسة أو بوابات حية. مرجع المسارات ومعايير القبول CLAUDE_S02_AUTH8B1_REVIEW.md؛ مرحلة التخطيط التالية تاريخية.
+AUTH8b-1 مقبولة ككود 0d83447 ومراجعة Claude بلا مانع في PR #26؛ MariaDB push/PR 321/4952 قبل وبعد reset بلا skip. ينتظر الرأس التوثيقي النهائي والدمج. app/Identity/FirstOwnerActivation.php واختباراته وفلترا CI والتوثيق المسجل فقط؛ لا HTTP أو جلسة أو بوابات حية. مرجع المسارات CLAUDE_S02_AUTH8B1_REVIEW.md؛ مرحلة التخطيط التالية تاريخية.
 
 S-02-AUTH8b-1 مسجلة: Claude خطط وقبل، Codex للتنفيذ والاختبارات والتوثيق، Claude لمراجعة الرأس الثابت. Base main f74a611 بعد دمج #25؛ الفرع feature/s02-owner-activation. النطاق والمسارات ومعايير القبول في CLAUDE_S02_AUTH8B1_REVIEW.md: خدمة تفعيل Owner الذرية واختباراتها فقط، لا HTTP أو جلسة أو بوابات حية؛ لم يبدأ كودها بعد. AUTH8b-0 مدموجة وحذف remote المدموج فقط؛ لا PR مفتوح عند التحقق. العبارات التالية تاريخية.
 

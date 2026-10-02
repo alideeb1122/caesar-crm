@@ -240,7 +240,7 @@ AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعل�
 
 ### `audit_events`
 
-AUTH8b-1 مرشحة: اسم حدث تفعيل الأونر `user.activated` وموضوعه `user`؛ JSON مقتصر على الحالة قبل/بعد، ودور المنفذ لقطة من الصف المقفول ونطاق السجل NULL. AUTH8b-0 مدموجة #25؛ السطر المرشح الأقدم أدناه تاريخي. هذه خدمة تفعيل فقط، لا HTTP أو جلسة دخول.
+AUTH8b-1 مقبولة ككود 0d83447 ومراجعة Claude وMariaDB فعلية، وفحوص الرأس النهائي قبل دمج #26: حدث تفعيل الأونر `user.activated` وموضوعه `user`؛ JSON مقتصر على الحالة قبل/بعد، ودور المنفذ لقطة من الصف المقفول ونطاق السجل NULL. AUTH8b-0 مدموجة #25؛ السطر المرشح الأقدم أدناه تاريخي. هذه خدمة تفعيل فقط، لا HTTP أو جلسة دخول.
 
 يحفظ الحد الأدنى: `id`, `event_type`, `actor_user_id`, `subject_type`, `subject_id`, `department_id`, `request_id`, `reason`, `before_json`, `after_json`, `result`, `ip_address`, `user_agent_summary`, `occurred_at`.
 
