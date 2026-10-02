@@ -386,6 +386,9 @@ final class TrustedActivation
 
     private function acmeSource(string $app): array
     {
+        if (file_exists($app.'/.acme-incomplete') || is_link($app.'/.acme-incomplete')) {
+            throw new RuntimeException('Incomplete ACME copy requires inspection.');
+        }
         $target = $app.'/acme';
         if (file_exists($target) || is_link($target)) {
             $this->directory($target, 0711);
@@ -429,16 +432,20 @@ final class TrustedActivation
         if (is_dir($target)) {
             return;
         }
-        $this->ensureDirectory($target, 0711);
-        $this->ensureDirectory($target.'/.well-known', 0755);
+        $incomplete = $app.'/.acme-incomplete';
+        $this->ensureDirectory($incomplete, 0711);
+        $this->ensureDirectory($incomplete.'/.well-known', 0755);
         foreach ($source as $path => $entry) {
             if ($entry['type'] === 'directory') {
-                $this->ensureDirectory($target.'/.well-known/'.$path, 0755);
+                $this->ensureDirectory($incomplete.'/.well-known/'.$path, 0755);
             } else {
-                $this->writeNew($target.'/.well-known/'.$path, file_get_contents($app.'/public/.well-known/'.$path), 0644);
+                $this->writeNew($incomplete.'/.well-known/'.$path, file_get_contents($app.'/public/.well-known/'.$path), 0644);
             }
         }
-        $this->ensureDirectory($target.'/.well-known/acme-challenge', 0755);
+        $this->ensureDirectory($incomplete.'/.well-known/acme-challenge', 0755);
+        if (file_exists($target) || is_link($target) || ! rename($incomplete, $target)) {
+            throw new RuntimeException('ACME copy publication failed; original tree retained.');
+        }
     }
 
     private function runtimeInventory(string $app, array $inventory, string $combined, string $receipt): array

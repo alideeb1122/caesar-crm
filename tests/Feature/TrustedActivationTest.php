@@ -33,7 +33,8 @@ final class TrustedActivationTest extends TestCase
         $this->app = $this->home.'/caesar-crm-staging';
         $this->deploy = $this->home.'/.caesar-crm-deploy';
         foreach ([$this->home => 0711, $this->app => 0711, $this->app.'/public' => 0755,
-            $this->app.'/public/.well-known' => 0755, $this->deploy => 0700, $this->deploy.'/inbox' => 0700] as $path => $mode) {
+            $this->app.'/public/.well-known' => 0755, $this->app.'/public/.well-known/acme-challenge' => 0755,
+            $this->deploy => 0700, $this->deploy.'/inbox' => 0700] as $path => $mode) {
             mkdir($path, $mode);
             chmod($path, $mode);
         }
@@ -44,6 +45,8 @@ final class TrustedActivationTest extends TestCase
         chmod($this->app.'/public/.htaccess', 0644);
         file_put_contents($this->app.'/public/.well-known/keep.txt', 'public-validation');
         chmod($this->app.'/public/.well-known/keep.txt', 0644);
+        file_put_contents($this->app.'/public/.well-known/acme-challenge/keep-token', 'existing-validation-token');
+        chmod($this->app.'/public/.well-known/acme-challenge/keep-token', 0644);
         $this->bundle();
     }
 
@@ -69,6 +72,8 @@ final class TrustedActivationTest extends TestCase
         self::assertSame('../../shared/storage', readlink($release.'/storage'));
         self::assertSame($this->app.'/acme/.well-known', readlink($release.'/public/.well-known'));
         self::assertSame('public-validation', file_get_contents($this->app.'/acme/.well-known/keep.txt'));
+        self::assertSame('existing-validation-token', file_get_contents($this->app.'/acme/.well-known/acme-challenge/keep-token'));
+        self::assertDirectoryDoesNotExist($this->app.'/.acme-incomplete');
         foreach ([$this->app.'/releases' => 0711, $release => 0711, $release.'/public' => 0755,
             $release.'/public/css' => 0755, $release.'/public/css/app.css' => 0644,
             $release.'/app' => 0700, $release.'/app/Example.php' => 0600, $release.'/lang/ar/login.php' => 0600,
@@ -310,6 +315,8 @@ final class TrustedActivationTest extends TestCase
     public function test_missing_original_acme_tree_installs_empty_public_challenge_directory(): void
     {
         unlink($this->app.'/public/.well-known/keep.txt');
+        unlink($this->app.'/public/.well-known/acme-challenge/keep-token');
+        rmdir($this->app.'/public/.well-known/acme-challenge');
         rmdir($this->app.'/public/.well-known');
         $this->install();
         self::assertDirectoryExists($this->app.'/acme/.well-known/acme-challenge');
@@ -375,16 +382,17 @@ final class TrustedActivationTest extends TestCase
         self::assertDirectoryDoesNotExist($this->app.'/releases');
     }
 
-    public function test_partial_existing_acme_copy_is_refused_without_consuming_inbox(): void
+    public function test_incomplete_acme_copy_is_refused_even_with_challenge_directory_present(): void
     {
-        mkdir($this->app.'/acme', 0711);
-        chmod($this->app.'/acme', 0711);
-        mkdir($this->app.'/acme/.well-known', 0755);
-        chmod($this->app.'/acme/.well-known', 0755);
+        mkdir($this->app.'/.acme-incomplete', 0711);
+        chmod($this->app.'/.acme-incomplete', 0711);
+        mkdir($this->app.'/.acme-incomplete/.well-known', 0755);
+        mkdir($this->app.'/.acme-incomplete/.well-known/acme-challenge', 0755);
         $this->assertInstallRefused();
         self::assertFileExists($this->deploy.'/inbox/bundle.zip');
         self::assertDirectoryDoesNotExist($this->app.'/shared');
         self::assertDirectoryDoesNotExist($this->app.'/releases');
+        self::assertDirectoryDoesNotExist($this->app.'/acme');
     }
 
     private function install(): array
