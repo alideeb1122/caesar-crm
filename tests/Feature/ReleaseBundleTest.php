@@ -59,6 +59,8 @@ final class ReleaseBundleTest extends TestCase
             'trailing dot' => ['app/file.'],
             'private environment' => ['.env'],
             'nested environment' => ['vendor/library/.env.production'],
+            'translation environment' => ['lang/ar/.env.production'],
+            'translation private key' => ['lang/en/id_ed25519'],
             'composer credentials' => ['vendor/auth.json'],
             'private key name' => ['app/id_ed25519'],
             'git metadata' => ['vendor/library/.git/config'],
