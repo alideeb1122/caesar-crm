@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'activate' => 'Activate account',
+    'activated' => 'Your account is active. Sign in with your password and a fresh verification code.',
+    'staging_notice' => 'Staging account setup. Completing setup does not sign you in or open departments.',
     'reauthenticate' => 'This activation session cannot continue. Sign in again; your saved progress has not been deleted.',
     'title' => 'First Owner setup',
     'local_notice' => 'Restricted local setup. This is not access to departments; live activation and email delivery remain disabled.',

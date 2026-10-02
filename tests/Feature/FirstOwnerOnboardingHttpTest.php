@@ -71,7 +71,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->credentials)) {
-            foreach (['audit_events', 'recovery_codes', 'user_totp_credentials', 'outbox_events', 'recovery_email_changes'] as $table) {
+            foreach (['audit_events', 'user_status_changes', 'user_sessions', 'recovery_codes', 'user_totp_credentials', 'outbox_events', 'recovery_email_changes'] as $table) {
                 $this->database->table($table)->delete();
             }
             $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]);
@@ -102,7 +102,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $token = session()->token();
         $this->withCookie(config('session.cookie'), $id);
         $this->resetSessionStore();
-        $response = $this->post('/onboarding/'.$path.'?lang=en', $data + ['_token' => $token]);
+        $response = $this->post((str_starts_with($path, '/') ? $path : '/onboarding/'.$path).'?lang=en', $data + ['_token' => $token]);
         $this->sessionCookie = $response->getCookie(config('session.cookie'))->getValue();
 
         return $response;
@@ -221,6 +221,31 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->assertNoStoredSecrets([$secret, ...$codes]);
         $this->postForm('logout')->assertRedirect();
         $this->assertFalse(session()->has('first_owner_onboarding'));
+    }
+
+    public function test_explicit_http_activation_requires_completed_setup_and_does_not_issue_login(): void
+    {
+        $this->passwordAndEmail();
+        $this->postForm('activate')->assertRedirect()->assertSessionHasErrors('totp');
+        $this->assertSame('pending_first_login', $this->database->table('users')->value('status'));
+        $secret = $this->setupKey();
+        $this->displayedCodes($this->postForm('totp/confirm', ['code' => $this->code($secret)])->assertOk());
+        $this->postForm('totp/acknowledge', ['set_version' => '1'])->assertRedirect();
+        $this->getStep()->assertOk()->assertSee('Activate account');
+        $this->postForm('activate')->assertRedirect(route('login', ['lang' => 'en']));
+        $this->assertSame('active', $this->database->table('users')->value('status'));
+        $this->assertFalse(session()->has('first_owner_onboarding'));
+        $this->assertFalse(session()->has('owner_session'));
+        $this->assertSame(0, $this->database->table('user_sessions')->count());
+        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'user.activated')->count());
+        $this->getStep()->assertRedirect(route('onboarding.login', ['lang' => 'en']));
+        $this->postForm('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
+        $this->postForm('/login/verify', ['code' => $this->code($secret)])->assertRedirect()->assertSessionHasErrors('totp');
+        $this->clock(1790800030);
+        $this->postForm('/login/verify', ['code' => $this->code($secret)])->assertRedirect(route('owner.home', ['lang' => 'en']));
+        $this->withCookie(config('session.cookie'), $this->sessionCookie);
+        $this->resetSessionStore();
+        $this->get('/owner?lang=en')->assertOk()->assertSee($this->credentials['account_code']);
     }
 
     public function test_reissue_and_stale_ack_are_wired_without_secret_flash(): void

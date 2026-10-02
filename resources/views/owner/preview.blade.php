@@ -9,6 +9,7 @@
     <script src="{{ asset('js/owner-navigation.js') }}" defer></script>
 </head>
 <body>
+    @php($overviewUrl = route('preview.owner', ['lang' => $locale, 'state' => $state]))
     <a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
     <header class="topbar">
         <div class="brand">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></div>

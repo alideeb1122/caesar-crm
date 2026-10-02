@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\FirstOwnerActivation;
 use App\Identity\FirstOwnerActivationProgress;
 use App\Identity\FirstOwnerEmailVerification;
 use App\Identity\FirstOwnerOnboarding;
@@ -19,6 +20,7 @@ final class FirstOwnerOnboardingController extends Controller
         private readonly FirstOwnerEmailVerification $email,
         private readonly FirstOwnerTotp $totp,
         private readonly FirstOwnerActivationProgress $progress,
+        private readonly FirstOwnerActivation $activation,
     ) {}
 
     public function login(Request $request): Response
@@ -107,6 +109,15 @@ final class FirstOwnerOnboardingController extends Controller
         $this->onboarding->forget($request->session());
 
         return redirect()->route('onboarding.login', ['lang' => $this->locale($request)]);
+    }
+
+    public function activate(Request $request): Response|RedirectResponse
+    {
+        return $this->perform($request, function () use ($request): RedirectResponse {
+            $this->activation->activate($request->session());
+
+            return redirect()->route('login', ['lang' => $this->locale($request)])->with('status', __('onboarding.activated'));
+        });
     }
 
     private function perform(#[SensitiveParameter] Request $request, callable $action, bool $loginError = false): Response|RedirectResponse
