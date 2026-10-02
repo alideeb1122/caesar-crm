@@ -4,6 +4,12 @@
 
 ## المهمة التالية
 
+ACT1: Claude قبل الكود النهائي da4f81b بلا مانع؛ Codex تحقق Linux/CI الثمانية وMariaDB، يقفل رأس توثيق PR30 ثم يدمج ويسلم park-old المولد. لا تعديل SSH gate أو حساب حي، المسارات المسجلة فقط. التنفيذ الحي يحتاج نتيجة الطرفية من المالك ثم رفع آلي/manifest/install/HTTP/rollback؛ DB1 لاحقة. السطور أدناه تاريخية.
+
+ACT1: Codex نفذ الأداة/المولد والاختبارات وفق الخطة المصححة المقبولة؛ Claude لمراجعة الكود الثابت وCI/Linux لازمان. لا تشغيل مولد على السيرفر أو upload بعد؛ لا fake auth ولا مهاجرات/SMTP/حساب حي. المسارات في البطاقة فقط، primary dirty محفوظة.
+
+S-01-D4-ACT1: تخطيط وتنقيح فقط لدى Claude، Codex على feature/s01-trusted-activation من main838a2b4؛ المسارات في S01_D4_ACT1_REVIEW.md تحتاج قبول الخطة قبل الكود. فحص F0 من الطرفية مطلوب، وبوابة SSH لا تتوسع. PR28/29 مدموجتان؛ حساب/نشر حي غير منفذ.
+
 D4-LANG: Claude قبل6e41b96، الثمانية ناجحة وبناء الحزمة نجح مع Linux273/1211 وMariaDB442/6333؛ Codex يقفل رأس توثيق PR29 ثم يدمج. D4 التالي تخطيط trusted-terminal دون توسيع SSH أو automatic migrations؛ موافقة مسار current/public محفوظة ولا تعني تشغيل حساب حي.
 
 S-01-D4-LANG: Codex على feature/s01-release-translations من main0d86973، تصحيح تضمين lang فقط وفق S01_D4_TRANSLATIONS_REVIEW.md؛ Claude للمراجعة. AUTH8b-3 مدموجة PR28، حُذف remote المدموج فقط وحُفظ المحلي. لا بروتوكول نشر أو تبديل document root أو DB أو حساب حي هنا.

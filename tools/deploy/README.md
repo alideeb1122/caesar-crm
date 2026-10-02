@@ -1,5 +1,65 @@
 # Staging SSH gate — S-01-D1
 
+## Current candidate: trusted first install (ACT1)
+
+The deployed SSH key stays protocol2, upload-only. ACT1 is a reviewed-code
+candidate, not installed or an enabled deployment command. The older sections
+below describe prior increments; see S01_D4_ACT1_REVIEW.md for current evidence.
+
+After immutable review/CI, build-trusted-bootstrap.php generates public-source
+cPanel Terminal pastes: `park-old NEW_OUTPUT` preserves only the known old inbox
+bundle; `install MANIFEST EXPECTED_COMMIT NEW_OUTPUT` installs only that approved
+manifest's release. Output must be new. No downloads/eval, manual file uploads,
+SSH key upgrade, database/migrations, SMTP, live accounts or readiness unlocking.
+The forced SSH environment/root/wrong-account/missing zip runtime is refused.
+
+The first-install tool leaves old public unchanged and candidate/archive pairs
+private, uses a separate activation lock (not a nested upload lock), and checks
+archive/candidate/copy bytes before adding exactly the runtime links/handler.
+If no shared.env exists it creates identity-off staging/file-session/cache/log
+mail configuration and a fresh server-only APP_KEY at0600; an existing env is
+validated, never replaced. Keys/credentials are never printed or embedded.
+
+New releases have traverse-only0711 ancestors, public0755/0644 and private
+0700/0600. ACME uses a separate readable tree, not private shared/.well-known.
+The captured cPanel PHP8.4 handler is preserved inside each new public.htaccess.
+Existing roots/modes are not loosened. First install refuses existing current,
+nonempty releases or residue. Failure may retain private config/candidate or
+incomplete files for inspection; do not delete them blindly to force a retry.
+
+Reviewed recovery boundary: if no `current` exists (including dangling links),
+the domain still uses the unchanged old public directory, and inspection proves
+one exact `.incomplete-<candidate-id>` or unpublished `<commit-prefix>-<id>`
+belongs to this attempted install, an operator may quarantine that one directory
+outside `releases/` in a new private deploy recovery directory. The recovery
+command must be separately checked against the actual canonical path, ownership,
+links and receipt; no recursive/glob cleanup is supplied. Preserve the received
+archive/candidate pair, shared configuration/key and ACME tree. With releases
+empty again, rerun the same verified install command. Unknown state, an existing
+current or a switched domain requires inspection, not this first-install retry.
+
+The old ACME tree and release Composer/layout identity are checked read-only
+before consuming the inbox or extracting a release. A missing original
+`.well-known` means no files to preserve; a new empty challenge directory is
+created. Existing unsafe trees refuse without consuming the inbox.
+New ACME copies are built in the fixed sibling `.acme-incomplete` and published
+by rename only after copying finishes. Any such incomplete sibling is refused
+before consumption and needs separately reviewed repair from the preserved
+source, not automatic retry or deletion. Existing safe ACME trees are retained
+and require a 0755 challenge directory; that directory is not a completion
+marker. Cached-candidate comparison precedes extraction.
+
+The operator changes only staging's document root after runtime checks. First
+rollback restores the original document-root setting, not files or schema.
+Actual PHP UID/HTTPS/LiteSpeed/AutoSSL renewal are live gates, not proven by CLI
+or a currently valid certificate. Multi-release/cache behaviour is out of scope.
+At ACT1, `/` must render the real Laravel welcome page; `/up` is expected to
+return503 until the separate dedicated-database configuration/validation card.
+That response is not an identity/login readiness claim. Before generating an
+install paste, the operator verifies the GitHub artifact API digest, workflow
+source commit, manifest source commit and bundle bytes/SHA; the generator does
+not independently attest GitHub origin for an arbitrary local manifest.
+
 This first increment is **probe-only**, not an uploader or deployment service.
 The standalone CLI file runs outside Laravel so a broken application cannot
 prevent the connection check. It never runs the supplied SSH command, boots
