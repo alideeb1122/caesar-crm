@@ -15,6 +15,10 @@ final class EnsureOwnerSession
     public function handle(Request $request, Closure $next): Response
     {
         try {
+            if (! $request->session()->has('owner_session')) {
+                // Deny access without destroying an unfinished password/TOTP proof.
+                throw ValidationException::withMessages(['login' => __('login.reauthenticate')]);
+            }
             $request->attributes->set('owner', $this->sessions->current($request->session()));
         } catch (ValidationException) {
             return $request->expectsJson()
