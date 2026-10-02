@@ -78,3 +78,12 @@ verification and backup, and web PHP ownership/mode and AutoSSL compatibility
 must be resolved before choosing the first-install layout. Existing protocol2
 cannot install itself or create the Owner. No current bundle/account/SMTP unlock
 or live activation occurred. Inputs belong in trusted cPanel, not this chat.
+
+ACT1 replaces the protocol3 proposal: see S01_D4_ACT1_REVIEW.md and D-235.
+User approved trusted terminal and staging-only current/public with old public
+preserved. Upload key remains protocol2; no gate upgrade. F0 screenshot confirms
+CLIuid2062, old root/public0750 caesar:nobody, correct old inbox SHA/0600,
+ea-php84 handler and absent shared.env. Do not request F0 again. New main838a
+artifact verified locally (translations present), not uploaded. ACT1 refined
+plan addresses handler preservation, static ancestor/ACME access and nested
+lock/old-inbox parking; DB/readiness and live account are later checked steps.

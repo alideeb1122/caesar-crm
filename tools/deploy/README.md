@@ -1,5 +1,37 @@
 # Staging SSH gate — S-01-D1
 
+## Current candidate: trusted first install (ACT1)
+
+The deployed SSH key stays protocol2, upload-only. ACT1 is a reviewed-code
+candidate, not installed or an enabled deployment command. The older sections
+below describe prior increments; see S01_D4_ACT1_REVIEW.md for current evidence.
+
+After immutable review/CI, build-trusted-bootstrap.php generates public-source
+cPanel Terminal pastes: `park-old NEW_OUTPUT` preserves only the known old inbox
+bundle; `install MANIFEST EXPECTED_COMMIT NEW_OUTPUT` installs only that approved
+manifest's release. Output must be new. No downloads/eval, manual file uploads,
+SSH key upgrade, database/migrations, SMTP, live accounts or readiness unlocking.
+The forced SSH environment/root/wrong-account/missing zip runtime is refused.
+
+The first-install tool leaves old public unchanged and candidate/archive pairs
+private, uses a separate activation lock (not a nested upload lock), and checks
+archive/candidate/copy bytes before adding exactly the runtime links/handler.
+If no shared.env exists it creates identity-off staging/file-session/cache/log
+mail configuration and a fresh server-only APP_KEY at0600; an existing env is
+validated, never replaced. Keys/credentials are never printed or embedded.
+
+New releases have traverse-only0711 ancestors, public0755/0644 and private
+0700/0600. ACME uses a separate readable tree, not private shared/.well-known.
+The captured cPanel PHP8.4 handler is preserved inside each new public.htaccess.
+Existing roots/modes are not loosened. First install refuses existing current,
+nonempty releases or residue. Failure may retain private config/candidate or
+incomplete files for inspection; never delete these to force a retry.
+
+The operator changes only staging's document root after runtime checks. First
+rollback restores the original document-root setting, not files or schema.
+Actual PHP UID/HTTPS/LiteSpeed/AutoSSL renewal are live gates, not proven by CLI
+or a currently valid certificate. Multi-release/cache behaviour is out of scope.
+
 This first increment is **probe-only**, not an uploader or deployment service.
 The standalone CLI file runs outside Laravel so a broken application cannot
 prevent the connection check. It never runs the supplied SSH command, boots
