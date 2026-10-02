@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+- 2026-10-03: ACT1 da4f81b مقبول من Claude وفحوصه الثمانية ناجحة. فحوص ACME/manifest/Composer قبل consume/env/extract، handler داخل القفل، cached candidate يفحص مبكراً؛ نسخ ACME بمجلد sibling ثم rename، ورفض residue دون حذف. التعافي بعزل مسار unpublished محدد بعد مراجعة الحالة، مع حفظ pairs/env/key/ACME. لا تنفيذ حي أو DB/SMTP/readiness، PR30 ينتظر الرأس النهائي.
+
 - 2026-10-03: ACT1 مرشحة لأمرين cPanel مولدين من المصدر العام المراجع: park-old لحفظ الحزمة القديمة، وinstall للتحقق من manifest/الأرشيف والنسخة والمجلدات/handler/env ثم first current. لا CLI على SSH أو توسعة مفتاح، ولا DB/مهاجرات/SMTP/حساب/فتح readiness. إعداد خاص جديد فقط عند غيابه، مفتاح server-only لا يطبع؛ رفض إعداد موجود غير صالح بدلاً من استبداله. CI ومراجعة Claude قبل الاستخدام.
 
 - 2026-10-03: اكتمل دمج PR28 للدخول الحقيقي وPR29 للترجمات، main838a متحقق وحزمته جاهزة محلياً ببصمة مطابقة. ACT1 تخطيط trusted-terminal دون توسعة SSH؛ D-235 يسجل موافقة مسار التجربة/حفظ القديم/SSL والرجوع، ولا نشر أو حساب حي بعد.

@@ -1,6 +1,6 @@
 # S-01-D4-ACT1 — trusted first install, not SSH activation
 
-Status: corrected plan accepted; implementation review and final-head CI pending.
+Status: code da4f81b accepted by Claude and all8 checks green; final docs/merge pending.
 Codex implements/tests; Claude independently approves plan and immutable code.
 Base main838a2b4af04941c9a2ddbc6557b296a08a19aa91, branch
 feature/s01-trusted-activation. AUTH8b-3 and D4-LANG are merged and accepted.
@@ -128,3 +128,23 @@ unchanged; retain all candidate/archive/shared-key/ACME data, no blind deletion.
 Welcome `/` is the first HTTP gate; `/up`503 is expected without DB until DB1.
 Artifact API digest/source/bundle proof remains an explicit operator gate.
 Targeted Claude re-review/new Linux CI pending; no live pastes permitted yet.
+
+Final review: Claude accepted b6ce2db M1/M2; e967256 optional challenge-marker
+change exposed a real interruption case because source itself may contain that
+directory. Fixed da4f81b builds new ACME in fixed .acme-incomplete sibling and
+renames it only after copy completes; any sibling residue refuses early. Source
+fixture now includes nested challenge token, happy copy preserves bytes; partial
+sibling including challenge refuses before consume/env/release. Cached candidate
+comparison now precedes release extraction. Claude accepted da4f81b with no
+must-fix. Low follow-ups: file/link forms of sibling refusal, mid-copy failure
+test, directory fsync durability, source size/copy-comparison concurrency under
+accepted shared-UID risk; not claimed verified, no new framework required.
+
+All8 da4f81b push/PR checks green. Linux333 passed/369DB skips/2547assertions;
+all46 Linux activation scenarios executed. MariaDB push37071188074 and
+PR37071192865 each442/6333 before/after full reset, no skips. Localfull702/260
+passed/442Linux+DBskips/1112assertions; focused60/14passed/46Linuxskips/44.
+Pint/diff pass, existing gate/extractor/consume/preflight byte-unchanged from
+base838a2b4 by actual git diff. Final docs-only head CI required before merge.
+Next live action is reviewed park-old paste, no new bundle uploaded yet. After
+that latest green main artifact must be reverified and uploaded automatically.

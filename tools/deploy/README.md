@@ -46,7 +46,7 @@ New ACME copies are built in the fixed sibling `.acme-incomplete` and published
 by rename only after copying finishes. Any such incomplete sibling is refused
 before consumption and needs separately reviewed repair from the preserved
 source, not automatic retry or deletion. Existing safe ACME trees are retained
-and require a0755 challenge directory; that directory is not a completion
+and require a 0755 challenge directory; that directory is not a completion
 marker. Cached-candidate comparison precedes extraction.
 
 The operator changes only staging's document root after runtime checks. First
