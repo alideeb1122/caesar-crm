@@ -98,4 +98,20 @@ class OwnerHttpGuardTest extends TestCase
         $this->staging();
         $this->withServerVariables(['HTTPS' => 'off'])->withHeaders(['X-Forwarded-Proto' => 'https'])->get('http://stage.example.test/login')->assertNotFound();
     }
+
+    public function test_correct_staging_settings_open_real_login_with_secure_host_only_cookies(): void
+    {
+        $this->staging();
+        $response = $this->get('https://stage.example.test/login')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        foreach ([config('session.cookie'), 'caesar_device'] as $name) {
+            $cookie = $response->getCookie($name);
+            $this->assertNotNull($cookie);
+            $this->assertTrue($cookie->isSecure());
+            $this->assertTrue($cookie->isHttpOnly());
+            $this->assertNull($cookie->getDomain());
+            $this->assertSame('lax', $cookie->getSameSite());
+        }
+        $this->get('https://stage.example.test/onboarding/login')->assertOk()->assertSee('إعداد الحساب على النسخة التجريبية');
+    }
 }

@@ -148,6 +148,9 @@ final class OwnerLoginController extends Controller
     private function perform(#[SensitiveParameter] Request $request, callable $action, string $fallback = 'login.verify'): Response|RedirectResponse
     {
         app()->setLocale($this->locale($request));
+        if ($this->alreadyAuthenticated($request)) {
+            return redirect()->route('owner.home', ['lang' => $this->locale($request)]);
+        }
         try {
             return $action();
         } catch (ValidationException $error) {

@@ -79,4 +79,53 @@ class OwnerLoginHttpTest extends ActiveOwnerTestCase
         $this->assertFalse(session()->has('_old_input'));
         $this->assertSame(1, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
     }
+
+    public function test_full_session_survives_back_navigation_and_second_factor_posts(): void
+    {
+        $this->signInHttp();
+        $payload = session('owner_session');
+        $auditCount = $this->database->table('audit_events')->count();
+        foreach (['/login/verify', '/login/sessions'] as $path) {
+            $this->httpRequest($path)->assertRedirect(route('owner.home', ['lang' => 'ar']));
+        }
+        foreach (['/login/verify', '/login/recovery', '/login/sessions/1/revoke'] as $path) {
+            $this->httpRequest($path, [])->assertRedirect(route('owner.home', ['lang' => 'ar']));
+        }
+        $this->assertSame($payload, session('owner_session'));
+        $this->assertSame(1, $this->database->table('user_sessions')->whereNull('revoked_at')->count());
+        $this->assertSame($auditCount, $this->database->table('audit_events')->count());
+    }
+
+    public function test_http_recovery_failure_then_success_is_private_and_uses_shared_counter(): void
+    {
+        $this->enableHttp();
+        $this->httpRequest('/login')->assertOk();
+        $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
+        $wrong = str_repeat('b', 32);
+        $this->httpRequest('/login/recovery', ['recovery_code' => $wrong])->assertRedirect()->assertSessionHasErrors('totp')->assertDontSee($wrong);
+        $this->assertStringNotContainsString($wrong, json_encode(session()->all()));
+        $this->assertSame(1, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
+        $this->httpRequest('/login/recovery', ['recovery_code' => $this->recoveryCodes[0]])->assertRedirect(route('owner.home', ['lang' => 'ar']))->assertDontSee($this->recoveryCodes[0]);
+        $this->assertStringNotContainsString($this->recoveryCodes[0], json_encode(session()->all()));
+        $this->assertSame(0, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
+        $this->httpRequest('/owner')->assertOk();
+    }
+
+    public function test_http_recovery_at_cap_shows_choice_and_revocation_requires_fresh_login(): void
+    {
+        $this->login($this->session, 1790800030);
+        $this->login($this->store(), 1790800060);
+        $id = (int) $this->database->table('user_sessions')->orderBy('id')->value('id');
+        $this->enableHttp();
+        $this->httpRequest('/login')->assertOk();
+        $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
+        $this->httpRequest('/login/recovery', ['recovery_code' => $this->recoveryCodes[0]])->assertRedirect(route('login.sessions', ['lang' => 'ar']));
+        $this->assertSame(1, $this->database->table('recovery_codes')->whereNotNull('used_at')->count());
+        $this->assertSame(2, $this->database->table('user_sessions')->count());
+        $this->httpRequest('/login/sessions?lang=en')->assertOk()->assertSee('Two sessions are already active')->assertDontSee('127.0.0.1');
+        $this->httpRequest('/login/sessions/'.$id.'/revoke', [])->assertRedirect(route('login', ['lang' => 'ar']))->assertSessionHas('status');
+        $this->httpRequest('/login')->assertOk()->assertSee('أُغلقت الجلسة المحددة');
+        $this->assertFalse(session()->has('owner_session'));
+        $this->assertFalse(session()->has('owner_login'));
+    }
 }

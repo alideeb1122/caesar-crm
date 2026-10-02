@@ -50,7 +50,7 @@ final class OwnerController extends Controller
 
             return redirect()->route('owner.sessions', ['lang' => $this->locale($request)])->with('status', __('owner.revoked'));
         } catch (ValidationException $error) {
-            return redirect()->route(isset($error->errors()['login']) ? 'login' : 'owner.sessions', ['lang' => $this->locale($request)])->withErrors($error->errors());
+            return redirect()->route('owner.sessions', ['lang' => $this->locale($request)])->withErrors($error->errors());
         }
     }
 

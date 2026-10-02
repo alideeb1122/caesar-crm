@@ -117,3 +117,16 @@ POST /login must redirect to /owner before OwnerLogin::start can discard an
 existing full session. No invisible abandoned device slot or silent replacement.
 Stale/expired proofs may restart login; temporary attempt locks alone do not
 discard an existing valid session (D-234).
+
+Claude first code review requested I1-I3: preserve full authentication on every
+login subroute (browser Back included), add a positive strict-staging cookie
+case, and exercise HTTP recovery/cap-choice plus activation-to-ordinary-login.
+These corrections are implemented with regression tests. I4 stale-other-session
+revoke now returns to the sessions page so the validation message is visible.
+MariaDB initially exposed pending-proof loss when unauthenticated /owner was
+visited before TOTP; bd61f78 denies access without deleting that pending proof.
+That head passed all eight CI checks. New corrections need immutable re-review
+and their own CI. Local suite: 640 total, 244 passed, 396 DB/platform skips,
+1058 assertions; Pint and diff checks passed. No local DB proof is claimed.
+Optional onboarding navigation and last-five-minute absolute-expiry UX remain
+nonblocking observations, not new bypasses or scope expansion.
