@@ -68,3 +68,13 @@ Owner direction needed: deploy only welcome/health now, or complete actual
 Owner login before the live trial. No usable authenticated Owner dashboard can
 be promised from the current merged code. Trusted cPanel access is also needed
 for the one-time installation; no unrestricted key authorization is proposed.
+
+2026-10-03 refresh supersedes the direction question: owner selected real login;
+AUTH8b-3 is merged PR28/main0d86973. Claude found missing lang/ roots in builder
+and extractor; S01_D4_TRANSLATIONS_REVIEW.md registers this isolated correction.
+Proposed protocol3 activation/rollback and current/public root switch remain
+unaccepted, not implemented. Automatic migration needs explicit dedicated DB
+verification and backup, and web PHP ownership/mode and AutoSSL compatibility
+must be resolved before choosing the first-install layout. Existing protocol2
+cannot install itself or create the Owner. No current bundle/account/SMTP unlock
+or live activation occurred. Inputs belong in trusted cPanel, not this chat.

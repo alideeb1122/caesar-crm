@@ -89,7 +89,7 @@ final class ReleaseBundle
             $this->validateSegment($segment);
         }
         if (! in_array($path, ['artisan', 'composer.json', 'composer.lock'], true)
-            && ! in_array($segments[0], ['app', 'bootstrap', 'config', 'database', 'public', 'resources', 'routes', 'vendor'], true)) {
+            && ! in_array($segments[0], ['app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'vendor'], true)) {
             throw new RuntimeException('Unexpected bundle root.');
         }
         $this->validateRuntimeExclusions($path);

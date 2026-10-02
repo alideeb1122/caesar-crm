@@ -7,7 +7,7 @@ require_once __DIR__.'/ReleaseBundle.php';
 /** Packages a fresh production Composer tree; build-release.sh owns Git provenance. */
 final class ReleaseBuilder
 {
-    private const ROOTS = ['artisan', 'composer.json', 'composer.lock', 'app', 'bootstrap', 'config', 'database', 'public', 'resources', 'routes', 'vendor'];
+    private const ROOTS = ['artisan', 'composer.json', 'composer.lock', 'app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'vendor'];
 
     public function build(string $source, string $output, string $commit): void
     {

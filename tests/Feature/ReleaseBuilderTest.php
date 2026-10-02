@@ -20,7 +20,7 @@ final class ReleaseBuilderTest extends TestCase
     {
         $this->directory = str_replace('\\', '/', sys_get_temp_dir()).'/crm-build-test-'.bin2hex(random_bytes(8));
         mkdir($this->directory, 0700);
-        foreach (['app', 'bootstrap/cache', 'config', 'database', 'public', 'resources', 'routes', 'vendor/composer'] as $path) {
+        foreach (['app', 'bootstrap/cache', 'config', 'database', 'lang/ar', 'lang/en', 'public', 'resources', 'routes', 'vendor/composer'] as $path) {
             mkdir($this->directory.'/source/'.$path, 0700, true);
         }
         foreach (['artisan', 'bootstrap/app.php', 'public/index.php', 'vendor/autoload.php'] as $path) {
@@ -43,6 +43,9 @@ final class ReleaseBuilderTest extends TestCase
         mkdir($this->directory.'/source/storage');
         file_put_contents($this->directory.'/source/storage/private.txt', 'DO_NOT_PACKAGE');
         file_put_contents($this->directory.'/source/resources/empty.txt', '');
+        foreach (['ar' => 'تسجيل الدخول', 'en' => 'Sign in'] as $locale => $label) {
+            file_put_contents($this->directory.'/source/lang/'.$locale.'/login.php', '<?php return '.var_export(['title' => $label], true).';');
+        }
         $this->build();
         $manifest = json_decode(file_get_contents($this->directory.'/output/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(str_repeat('a', 40), $manifest['source_commit']);
@@ -50,6 +53,9 @@ final class ReleaseBuilderTest extends TestCase
         self::assertSame(hash_file('sha256', $this->directory.'/source/composer.lock'), $manifest['composer_lock_sha256']);
         self::assertSame(filesize($this->directory.'/output/bundle.zip'), $manifest['bundle_bytes']);
         self::assertSame('', file_get_contents($this->directory.'/output/verified/resources/empty.txt'));
+        foreach (['ar', 'en'] as $locale) {
+            self::assertSame(file_get_contents($this->directory.'/source/lang/'.$locale.'/login.php'), file_get_contents($this->directory.'/output/verified/lang/'.$locale.'/login.php'));
+        }
         $zip = new ZipArchive;
         self::assertTrue($zip->open($this->directory.'/output/bundle.zip'));
         foreach (['.env', 'bootstrap/cache/config.php', 'storage/private.txt', 'manifest.json'] as $excluded) {
