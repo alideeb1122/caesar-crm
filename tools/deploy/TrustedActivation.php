@@ -107,6 +107,7 @@ final class TrustedActivation
             $candidate = dirname($received) === $private
                 ? $private.'/candidate-'.substr(basename($received), 9, 32)
                 : (new ConsumedInbox)->consume($this->home.'/.caesar-crm-deploy', $private, $manifest['bundle_sha256']);
+            $this->compare($candidate, $inventory);
             $this->ensureDirectory($app.'/releases', 0711);
             $id = substr(basename($candidate), 10);
             $archive = $private.'/received-'.$id.'.zip';
@@ -115,7 +116,6 @@ final class TrustedActivation
             $incomplete = $app.'/releases/.incomplete-'.$id;
             // Reuse the audited extractor as a byte-copy, never trust or move cached files.
             (new ReleaseBundle)->extract($archive, $incomplete);
-            $this->compare($candidate, $inventory);
             $this->compare($incomplete, $inventory);
             $combined = file_get_contents($incomplete.'/public/.htaccess')."\n".$handler;
             $this->runtimeLayout($app, $incomplete, $combined);
@@ -390,6 +390,7 @@ final class TrustedActivation
         if (file_exists($target) || is_link($target)) {
             $this->directory($target, 0711);
             $this->directory($target.'/.well-known', 0755);
+            $this->directory($target.'/.well-known/acme-challenge', 0755);
             foreach ($this->tree($target.'/.well-known') as $entry) {
                 if ($entry['type'] === 'link' || $entry['mode'] !== ($entry['type'] === 'directory' ? 0755 : 0644)) {
                     throw new RuntimeException('Existing ACME tree requires inspection.');

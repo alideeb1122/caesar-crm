@@ -229,7 +229,7 @@ final class TrustedActivationTest extends TestCase
         $this->assertInstallRefused();
         self::assertDirectoryExists($candidate);
         self::assertCount(1, glob($this->deploy.'/candidates/received-*.zip'));
-        self::assertCount(1, glob($this->app.'/releases/.incomplete-*'));
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
     }
 
     public function test_archive_bytes_mismatch_is_refused_before_consume(): void
@@ -323,6 +323,8 @@ final class TrustedActivationTest extends TestCase
         chmod($this->app.'/acme', 0711);
         mkdir($this->app.'/acme/.well-known', 0755);
         chmod($this->app.'/acme/.well-known', 0755);
+        mkdir($this->app.'/acme/.well-known/acme-challenge', 0755);
+        chmod($this->app.'/acme/.well-known/acme-challenge', 0755);
         file_put_contents($this->app.'/acme/.well-known/keep.txt', 'new-existing-validation');
         chmod($this->app.'/acme/.well-known/keep.txt', 0644);
         $this->install();
@@ -362,10 +364,24 @@ final class TrustedActivationTest extends TestCase
         chmod($this->app.'/acme', 0711);
         mkdir($this->app.'/acme/.well-known', 0755);
         chmod($this->app.'/acme/.well-known', 0755);
+        mkdir($this->app.'/acme/.well-known/acme-challenge', 0755);
+        chmod($this->app.'/acme/.well-known/acme-challenge', 0755);
         file_put_contents($this->app.'/acme/.well-known/keep.txt', 'retain-unsafe-file');
         chmod($this->app.'/acme/.well-known/keep.txt', 0666);
         $this->assertInstallRefused();
         self::assertSame('retain-unsafe-file', file_get_contents($this->app.'/acme/.well-known/keep.txt'));
+        self::assertFileExists($this->deploy.'/inbox/bundle.zip');
+        self::assertDirectoryDoesNotExist($this->app.'/shared');
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
+    }
+
+    public function test_partial_existing_acme_copy_is_refused_without_consuming_inbox(): void
+    {
+        mkdir($this->app.'/acme', 0711);
+        chmod($this->app.'/acme', 0711);
+        mkdir($this->app.'/acme/.well-known', 0755);
+        chmod($this->app.'/acme/.well-known', 0755);
+        $this->assertInstallRefused();
         self::assertFileExists($this->deploy.'/inbox/bundle.zip');
         self::assertDirectoryDoesNotExist($this->app.'/shared');
         self::assertDirectoryDoesNotExist($this->app.'/releases');

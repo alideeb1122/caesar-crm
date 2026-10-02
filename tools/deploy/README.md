@@ -42,6 +42,9 @@ The old ACME tree and release Composer/layout identity are checked read-only
 before consuming the inbox or extracting a release. A missing original
 `.well-known` means no files to preserve; a new empty challenge directory is
 created. Existing unsafe trees refuse without consuming the inbox.
+An existing ACME tree must include its final0755 challenge directory; a partial
+copy is refused and needs separately reviewed repair from the preserved source,
+not automatic retry or deletion. Cached-candidate comparison precedes extraction.
 
 The operator changes only staging's document root after runtime checks. First
 rollback restores the original document-root setting, not files or schema.
