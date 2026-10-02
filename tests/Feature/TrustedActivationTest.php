@@ -240,11 +240,13 @@ final class TrustedActivationTest extends TestCase
         self::assertSame([], glob($this->deploy.'/candidates/*'));
     }
 
-    public function test_copied_composer_lock_must_match_manifest_before_runtime_or_publication(): void
+    public function test_composer_lock_mismatch_keeps_inbox_before_environment_or_extraction(): void
     {
         $this->manifest['composer_lock_sha256'] = str_repeat('0', 64);
         $this->assertInstallRefused();
-        self::assertCount(1, glob($this->app.'/releases/.incomplete-*'));
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
+        self::assertFileExists($this->deploy.'/inbox/bundle.zip');
+        self::assertDirectoryDoesNotExist($this->app.'/shared');
         self::assertDirectoryDoesNotExist($this->app.'/acme');
     }
 
@@ -285,7 +287,7 @@ final class TrustedActivationTest extends TestCase
     }
 
     #[DataProvider('unsafeAcme')]
-    public function test_unsafe_acme_fails_after_copy_but_never_switches_or_mutates_old_docroot(string $change): void
+    public function test_unsafe_acme_preserves_inbox_before_environment_or_extraction(string $change): void
     {
         $path = $this->app.'/public/.well-known/keep.txt';
         match ($change) {
@@ -294,13 +296,25 @@ final class TrustedActivationTest extends TestCase
             'private file' => chmod($path, 0600),
         };
         $this->assertInstallRefused();
-        self::assertCount(1, glob($this->app.'/releases/.incomplete-*'));
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
+        self::assertFileExists($this->deploy.'/inbox/bundle.zip');
+        self::assertDirectoryDoesNotExist($this->app.'/shared');
         self::assertDirectoryDoesNotExist($this->app.'/acme');
     }
 
     public static function unsafeAcme(): array
     {
         return [['symlink'], ['hardlink'], ['private file']];
+    }
+
+    public function test_missing_original_acme_tree_installs_empty_public_challenge_directory(): void
+    {
+        unlink($this->app.'/public/.well-known/keep.txt');
+        rmdir($this->app.'/public/.well-known');
+        $this->install();
+        self::assertDirectoryExists($this->app.'/acme/.well-known/acme-challenge');
+        self::assertDirectoryDoesNotExist($this->app.'/public/.well-known');
+        self::assertSame([], iterator_to_array(new \FilesystemIterator($this->app.'/acme/.well-known/acme-challenge')));
     }
 
     public function test_existing_safe_acme_tree_is_retained_not_overwritten(): void
@@ -314,6 +328,47 @@ final class TrustedActivationTest extends TestCase
         $this->install();
         self::assertSame('new-existing-validation', file_get_contents($this->app.'/acme/.well-known/keep.txt'));
         self::assertSame('public-validation', file_get_contents($this->app.'/public/.well-known/keep.txt'));
+    }
+
+    public function test_nonmatching_cached_pair_is_retained_while_new_inbox_is_installed(): void
+    {
+        $parked = (new \TrustedActivation($this->home))->park($this->manifest['bundle_sha256']);
+        $this->bundle('body{color:navy}');
+        $installed = $this->install();
+        self::assertNotSame($parked['identifier'], $installed['candidate_id']);
+        self::assertDirectoryExists($this->deploy.'/candidates/candidate-'.$parked['identifier']);
+        self::assertCount(2, glob($this->deploy.'/candidates/received-*.zip'));
+    }
+
+    #[DataProvider('candidateResidue')]
+    public function test_unknown_private_candidate_residue_preserves_inbox_and_prevents_release(string $prefix): void
+    {
+        mkdir($this->deploy.'/candidates', 0700);
+        mkdir($this->deploy.'/candidates/'.$prefix.str_repeat('a', 32), 0700);
+        $this->assertInstallRefused();
+        self::assertFileExists($this->deploy.'/inbox/bundle.zip');
+        self::assertDirectoryDoesNotExist($this->app.'/shared');
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
+    }
+
+    public static function candidateResidue(): array
+    {
+        return [['copy-'], ['incomplete-']];
+    }
+
+    public function test_unsafe_existing_acme_tree_preserves_inbox_before_runtime_creation(): void
+    {
+        mkdir($this->app.'/acme', 0711);
+        chmod($this->app.'/acme', 0711);
+        mkdir($this->app.'/acme/.well-known', 0755);
+        chmod($this->app.'/acme/.well-known', 0755);
+        file_put_contents($this->app.'/acme/.well-known/keep.txt', 'retain-unsafe-file');
+        chmod($this->app.'/acme/.well-known/keep.txt', 0666);
+        $this->assertInstallRefused();
+        self::assertSame('retain-unsafe-file', file_get_contents($this->app.'/acme/.well-known/keep.txt'));
+        self::assertFileExists($this->deploy.'/inbox/bundle.zip');
+        self::assertDirectoryDoesNotExist($this->app.'/shared');
+        self::assertDirectoryDoesNotExist($this->app.'/releases');
     }
 
     private function install(): array
@@ -361,13 +416,13 @@ final class TrustedActivationTest extends TestCase
         return $hard ? link($path.'.saved', $path) : symlink($path.'.saved', $path);
     }
 
-    private function bundle(): void
+    private function bundle(string $css = 'body{}'): void
     {
         $files = [
             'artisan' => '<?php throw new Exception("never execute");', 'composer.json' => '{}',
             'composer.lock' => '{"packages":[]}', 'bootstrap/app.php' => '<?php throw new Exception("never execute");',
             'public/index.php' => '<?php throw new Exception("never execute");', 'public/.htaccess' => "RewriteEngine On\n",
-            'public/css/app.css' => 'body{}', 'app/Example.php' => '<?php throw new Exception("private");',
+            'public/css/app.css' => $css, 'app/Example.php' => '<?php throw new Exception("private");',
             'vendor/autoload.php' => '<?php throw new Exception("never execute");', 'lang/ar/login.php' => '<?php return ["title"=>"دخول"];',
         ];
         $path = $this->deploy.'/inbox/bundle.zip';

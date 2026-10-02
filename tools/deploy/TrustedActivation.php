@@ -88,15 +88,26 @@ final class TrustedActivation
         $this->webDirectory($app);
         $this->webDirectory($app.'/public');
         $this->firstInstall($app);
-        $handler = $this->handler($app.'/public/.htaccess');
         $lock = $this->activationLock();
         try {
             $this->firstInstall($app);
-            $this->environment($app);
-            $this->ensureDirectory($app.'/releases', 0711);
+            $handler = $this->handler($app.'/public/.htaccess');
+            $this->acmeSource($app);
             $private = $this->home.'/.caesar-crm-deploy/candidates';
             $this->ensureDirectory($private, 0700);
-            $candidate = $this->candidate($private, $manifest);
+            $received = $this->receivedArchive($private, $manifest);
+            $this->archive($received, $manifest);
+            $inventory = $this->inventory($received);
+            if (! isset($inventory['public/.htaccess']) || isset($inventory['public/.well-known'])
+                || array_filter(array_keys($inventory), fn (string $path): bool => str_starts_with($path, 'public/.well-known/'))
+                || ($inventory['composer.lock']['hash'] ?? null) !== $manifest['composer_lock_sha256']) {
+                throw new RuntimeException('Release layout or Composer identity unavailable.');
+            }
+            $this->environment($app);
+            $candidate = dirname($received) === $private
+                ? $private.'/candidate-'.substr(basename($received), 9, 32)
+                : (new ConsumedInbox)->consume($this->home.'/.caesar-crm-deploy', $private, $manifest['bundle_sha256']);
+            $this->ensureDirectory($app.'/releases', 0711);
             $id = substr(basename($candidate), 10);
             $archive = $private.'/received-'.$id.'.zip';
             $this->archive($archive, $manifest);
@@ -104,14 +115,8 @@ final class TrustedActivation
             $incomplete = $app.'/releases/.incomplete-'.$id;
             // Reuse the audited extractor as a byte-copy, never trust or move cached files.
             (new ReleaseBundle)->extract($archive, $incomplete);
-            $inventory = $this->inventory($archive);
             $this->compare($candidate, $inventory);
             $this->compare($incomplete, $inventory);
-            if (! isset($inventory['public/.htaccess']) || isset($inventory['public/.well-known'])
-                || array_filter(array_keys($inventory), fn (string $path): bool => str_starts_with($path, 'public/.well-known/'))
-                || $inventory['composer.lock']['hash'] !== $manifest['composer_lock_sha256']) {
-                throw new RuntimeException('Release layout or Composer identity unavailable.');
-            }
             $combined = file_get_contents($incomplete.'/public/.htaccess')."\n".$handler;
             $this->runtimeLayout($app, $incomplete, $combined);
             $receipt = [
@@ -184,7 +189,7 @@ final class TrustedActivation
         return $lock;
     }
 
-    private function candidate(string $private, array $manifest): string
+    private function receivedArchive(string $private, array $manifest): string
     {
         $sha = $manifest['bundle_sha256'];
         $matches = [];
@@ -199,7 +204,7 @@ final class TrustedActivation
             $this->directory($private.'/candidate-'.$id, 0700);
             $this->file($private.'/received-'.$id.'.zip', 0600);
             if (str_starts_with($entry->getFilename(), 'received-') && hash_file('sha256', $entry->getPathname()) === $sha) {
-                $matches[] = $private.'/candidate-'.$id;
+                $matches[] = $entry->getPathname();
             }
         }
         if (count($matches) > 1) {
@@ -213,7 +218,7 @@ final class TrustedActivation
         $this->directory($deploy.'/inbox', 0700);
         $this->archive($deploy.'/inbox/bundle.zip', $manifest);
 
-        return (new ConsumedInbox)->consume($deploy, $private, $sha);
+        return $deploy.'/inbox/bundle.zip';
     }
 
     private function archive(string $path, array $manifest): void
@@ -379,7 +384,7 @@ final class TrustedActivation
         }
     }
 
-    private function acme(string $app): void
+    private function acmeSource(string $app): array
     {
         $target = $app.'/acme';
         if (file_exists($target) || is_link($target)) {
@@ -391,7 +396,10 @@ final class TrustedActivation
                 }
             }
 
-            return;
+            return [];
+        }
+        if (! file_exists($app.'/public/.well-known') && ! is_link($app.'/public/.well-known')) {
+            return [];
         }
         $this->webDirectory($app.'/public/.well-known');
         $source = $this->tree($app.'/public/.well-known');
@@ -408,6 +416,17 @@ final class TrustedActivation
                     throw new RuntimeException('Original ACME file is not public-readable.');
                 }
             }
+        }
+
+        return $source;
+    }
+
+    private function acme(string $app): void
+    {
+        $source = $this->acmeSource($app);
+        $target = $app.'/acme';
+        if (is_dir($target)) {
+            return;
         }
         $this->ensureDirectory($target, 0711);
         $this->ensureDirectory($target.'/.well-known', 0755);

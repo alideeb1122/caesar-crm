@@ -25,12 +25,34 @@ New releases have traverse-only0711 ancestors, public0755/0644 and private
 The captured cPanel PHP8.4 handler is preserved inside each new public.htaccess.
 Existing roots/modes are not loosened. First install refuses existing current,
 nonempty releases or residue. Failure may retain private config/candidate or
-incomplete files for inspection; never delete these to force a retry.
+incomplete files for inspection; do not delete them blindly to force a retry.
+
+Reviewed recovery boundary: if no `current` exists (including dangling links),
+the domain still uses the unchanged old public directory, and inspection proves
+one exact `.incomplete-<candidate-id>` or unpublished `<commit-prefix>-<id>`
+belongs to this attempted install, an operator may quarantine that one directory
+outside `releases/` in a new private deploy recovery directory. The recovery
+command must be separately checked against the actual canonical path, ownership,
+links and receipt; no recursive/glob cleanup is supplied. Preserve the received
+archive/candidate pair, shared configuration/key and ACME tree. With releases
+empty again, rerun the same verified install command. Unknown state, an existing
+current or a switched domain requires inspection, not this first-install retry.
+
+The old ACME tree and release Composer/layout identity are checked read-only
+before consuming the inbox or extracting a release. A missing original
+`.well-known` means no files to preserve; a new empty challenge directory is
+created. Existing unsafe trees refuse without consuming the inbox.
 
 The operator changes only staging's document root after runtime checks. First
 rollback restores the original document-root setting, not files or schema.
 Actual PHP UID/HTTPS/LiteSpeed/AutoSSL renewal are live gates, not proven by CLI
 or a currently valid certificate. Multi-release/cache behaviour is out of scope.
+At ACT1, `/` must render the real Laravel welcome page; `/up` is expected to
+return503 until the separate dedicated-database configuration/validation card.
+That response is not an identity/login readiness claim. Before generating an
+install paste, the operator verifies the GitHub artifact API digest, workflow
+source commit, manifest source commit and bundle bytes/SHA; the generator does
+not independently attest GitHub origin for an arbitrary local manifest.
 
 This first increment is **probe-only**, not an uploader or deployment service.
 The standalone CLI file runs outside Laravel so a broken application cannot

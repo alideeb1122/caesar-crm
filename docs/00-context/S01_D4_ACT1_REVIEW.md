@@ -1,6 +1,6 @@
 # S-01-D4-ACT1 — trusted first install, not SSH activation
 
-Status: final corrected plan accepted by Claude; Codex implementation starts.
+Status: corrected plan accepted; implementation review and final-head CI pending.
 Codex implements/tests; Claude independently approves plan and immutable code.
 Base main838a2b4af04941c9a2ddbc6557b296a08a19aa91, branch
 feature/s01-trusted-activation. AUTH8b-3 and D4-LANG are merged and accepted.
@@ -106,3 +106,25 @@ artifact11025135192/sourcea28207f and exactoldSHA/8098610; git diff of its
 ReleaseBundle to current is only added lang allowlist (no stricter rules),
 but actual old-zip re-extraction is still a live check. Failure retains residue
 and must be inspected, not force-deleted. No generated command used live.
+
+Code ec0405800da55d32b2d321be18ff8486edac0cf9: all8 push/PR checks green.
+Linux PHP8.4 gate327 passed/369 database skips/2355 assertions, including all40
+Linux activation scenarios (no platform skips). MariaDB push37069902635 and
+PR37069966987 succeed; push logs show442 tests/6333 assertions before/after
+full reset, no skips. Read-only Claude implementation review is pending.
+Refactor fccfa2b separates web traversal from directory safety and runtime
+inventory from comparison; current code needs exact-head review/new CI. Full
+local696/260 passed/436 platform+database skips/1112 assertions, Pint/diff pass.
+Historical artifact11025135192 API now404; not downloaded or reverified.
+
+Claude ec04058 review found M1 late ACME/Composer checks and M2 undocumented
+retry recovery. Corrected: read-only ACME validation (missing old tree is empty)
+and archive layout/Composer check precede consume/extraction/env creation;
+handler capture moved inside activation lock. Tests now require intact inbox
+and no releases/shared residue for these failures, plus missing-tree success.
+README documents separately reviewed exact-path private quarantine of one
+identified unpublished release, only with current absent and old docroot still
+unchanged; retain all candidate/archive/shared-key/ACME data, no blind deletion.
+Welcome `/` is the first HTTP gate; `/up`503 is expected without DB until DB1.
+Artifact API digest/source/bundle proof remains an explicit operator gate.
+Targeted Claude re-review/new Linux CI pending; no live pastes permitted yet.
