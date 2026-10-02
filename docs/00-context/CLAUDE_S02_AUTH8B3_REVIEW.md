@@ -130,3 +130,14 @@ and their own CI. Local suite: 640 total, 244 passed, 396 DB/platform skips,
 1058 assertions; Pint and diff checks passed. No local DB proof is claimed.
 Optional onboarding navigation and last-five-minute absolute-expiry UX remain
 nonblocking observations, not new bypasses or scope expansion.
+
+Final code acceptance: Claude accepted immutable a6c7b269c7399df346b8c23d7b393ca4de60d23c
+and confirmed I1-I4 and bd61 pending-proof preservation, no must-fix findings.
+All eight checks passed on that head. MariaDB10.11 push37064203064 and
+PR37064209741 each passed 442 tests/6333 assertions before and after full reset
+with no skips. Optional N1: stale-other revoke wording can be improved with a
+dedicated message/test; N2: add direct revoked_at assertion to cap HTTP case.
+Neither blocks accepted code. Local browser AR/EN login/protection checked,
+360/768/1280 no horizontal overflow; not a full authenticated-browser trial.
+No local MariaDB exists; real DB/HTTP continuation proof is CI, not preview.
+Final documentation head must pass CI before merge; no live account or flags.
