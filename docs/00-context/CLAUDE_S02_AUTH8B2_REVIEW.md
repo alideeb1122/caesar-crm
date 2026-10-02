@@ -2,7 +2,7 @@
 
 2026-10-02. Planning only, no login-service code yet. Base main 147af3390fdd6c3d000157d77de8c338d9815433 after reviewed AUTH8b-1 PR #26 merge; all eight final-head and four main checks green. Branch feature/s02-owner-login. Claude plans/reviews; Codex implements/tests/docs. Owner authorizes completing local login and later reviewed Staging trial, not a partial bypass or current live account.
 
-Scope selected by Claude: integrated ordinary active Owner password/TOTP login and session issuance, not an unused proof-only service. No HTTP, views, routes, middleware, config, migrations, bootstrap/SMTP unlocking, live account or deployment. AUTH8b-1 activates only; pending services stay pending-only. Claude confirmed final system lock-onset actor correction and narrowed runtime API. One owner clarification remains before code: whether temporary bad-attempt login locks affect existing full sessions (see final paragraph).
+Scope selected by Claude: integrated ordinary active Owner password/TOTP login and session issuance, not an unused proof-only service. No HTTP, views, routes, middleware, config, migrations, bootstrap/SMTP unlocking, live account or deployment. AUTH8b-1 activates only; pending services stay pending-only. Claude confirmed final system lock-onset actor correction and narrowed runtime API. Owner approved the remaining clarification in D-234; no policy blocker remains.
 
 Registered proposed paths: new app/Identity/LoginDevice.php, TotpVerification.php, OwnerLogin.php, OwnerSessions.php; existing FirstOwnerCredentials.php and FirstOwnerTotp.php; new tests/Unit/LoginDeviceTest.php, tests/Feature/OwnerLoginTest.php, OwnerSessionsTest.php; existing FirstOwnerCredentialsTest.php, FirstOwnerTotpTest.php, FirstOwnerOnboardingTest.php and FirstOwnerOnboardingHttpTest.php for new audit assertions/cleanup; .github/workflows/mariadb-contract.yml test filters only; lang/ar/login.php and lang/en/login.php if service-specific errors require keys; this card, PROJECT_STATE, TASK_BOARD, CHANGELOG, VERIFICATION and data-model/01-identity-organization-access.md for hash/event notes. No existing activation or schema changes.
 
@@ -21,4 +21,20 @@ Acceptance: real isolated MariaDB, password/OTP locks and no repeated onset audi
 
 Remaining after service slice: reviewed login/OTP/choice HTTP, device cookie year/encrypted/HttpOnly, current-session middleware and read-only idle status; protected Owner landing and D-038 own-session full list/revoke-one/revoke-all/logout, warning/stay-active behavior. Placement of remember-account-code and recovery-code consumption must be recorded against existing requirements before claiming complete login. Then separate Staging release card with environment/key/mail/bootstrap/backup/rollback checks; never claim current code is deployed.
 
-Open owner clarification before code: D-226/D-229 define temporary login locks, while D-038/D-128 list session revocation/security changes without saying a bad-attempt lock kills existing sessions. Codex/Claude recommend blocking new login attempts only, not terminating already valid full sessions because an outsider can otherwise force logout through guesses. Actual password/role/department/status/TOTP security changes still invalidate sessions. Owner response needed to close this interpretation; no DECISIONS change until approved. Planning remains committed, implementation not started.
+Owner clarification closed: D-234 is the single source for temporary bad-attempt locks versus existing sessions. No policy question remains. Plan ready for implementation; login-service code not started yet. Actual credential/role/department/status/TOTP changes retain existing security invalidation requirements.
+
+This approval-recording update adds docs/00-context/DECISIONS.md to allowed documentation paths for D-234 only; no other policy change.
+
+Implementation test-support path: tests/Support/ActiveOwnerTestCase.php holds the
+real activated-Owner fixture used by both new login/session test classes. This
+is shared setup, not a fake database or alternate production identity path.
+Owner selected complete real login before staging on 2026-10-02; implementation
+is in progress, not accepted or deployed.
+
+Implementation reference: four concrete services implemented, with shared real
+fixture and new unit/DB tests. Local PHPUnit passed 579 tests (220 passed,
+359 MariaDB/platform skips), 957 assertions, before the final added regression
+cases; final local result and real MariaDB still pending. No HTTP/live gates
+changed. Review includes the D-234 approval recording and historical D4 planning
+record (docs/00-context/S01_D4_REVIEW.md) only; D4 has no production code here.
+Compare production/test changes against main 147af3390fdd6c3d000157d77de8c338d9815433.

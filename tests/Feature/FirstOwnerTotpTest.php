@@ -84,6 +84,7 @@ class FirstOwnerTotpTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->credentials)) {
+            $this->database->table('audit_events')->delete();
             $this->database->table('recovery_codes')->delete();
             $this->database->table('user_totp_credentials')->delete();
             $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]);

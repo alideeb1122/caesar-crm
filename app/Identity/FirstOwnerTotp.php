@@ -2,7 +2,6 @@
 
 namespace App\Identity;
 
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
@@ -18,6 +17,7 @@ final class FirstOwnerTotp
         private readonly FirstOwnerOnboarding $onboarding,
         private readonly FirstOwnerCredentials $credentials,
         private readonly Google2FA $otp,
+        private readonly TotpVerification $verification,
     ) {}
 
     /** Explicitly replace an unconfirmed secret; never redisplay a confirmed one. */
@@ -132,9 +132,9 @@ final class FirstOwnerTotp
             if (! $reissue && strtotime($credential->enrollment_expires_at.' UTC') <= (float) $clock->now_seconds) {
                 $this->reject();
             }
-            $step = $this->matchedStep($credential, $code, intdiv((int) $clock->now_seconds, 30));
+            $step = $this->verification->matchedStep($credential, $code, intdiv((int) $clock->now_seconds, 30));
             if ($step === false) {
-                $this->recordFailure($credential);
+                $this->verification->recordFailure($credential);
 
                 return null;
             }
@@ -146,8 +146,9 @@ final class FirstOwnerTotp
             if (! $reissue && strtotime($credential->enrollment_expires_at.' UTC') <= (int) $currentClock->now_seconds) {
                 $this->reject();
             }
-            if ($this->matchedStep($credential, $code, intdiv((int) $currentClock->now_seconds, 30)) === false) {
-                $this->recordFailure($credential);
+            $step = $this->verification->matchedStep($credential, $code, intdiv((int) $currentClock->now_seconds, 30));
+            if ($step === false) {
+                $this->verification->recordFailure($credential);
 
                 return null;
             }
@@ -209,34 +210,6 @@ final class FirstOwnerTotp
         if ($credential?->is_locked) {
             throw ValidationException::withMessages(['totp' => __('totp.locked')]);
         }
-    }
-
-    private function matchedStep(object $credential, #[SensitiveParameter] string $code, int $step): int|false
-    {
-        try {
-            $secret = Crypt::decryptString($credential->secret_ciphertext);
-        } catch (DecryptException) {
-            throw ValidationException::withMessages(['totp' => __('totp.unavailable')]);
-        }
-        if (preg_match('/\A[A-Z2-7]{32}\z/D', $secret) !== 1) {
-            throw ValidationException::withMessages(['totp' => __('totp.unavailable')]);
-        }
-        if (preg_match('/\A[0-9]{6}\z/D', $code) !== 1) {
-            return false;
-        }
-
-        return $this->otp->verifyKeyNewer($secret, $code,
-            $credential->last_used_timestep === null ? -1 : (int) $credential->last_used_timestep, 1, $step);
-    }
-
-    private function recordFailure(object $credential): void
-    {
-        $failures = ($credential->locked_until !== null ? 0 : (int) $credential->failed_attempts) + 1;
-        DB::connection('mariadb')->table('user_totp_credentials')->where('id', $credential->id)->update([
-            'failed_attempts' => $failures,
-            'locked_until' => $failures >= 5 ? DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE') : null,
-            'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
-        ]);
     }
 
     private function reject(): never
