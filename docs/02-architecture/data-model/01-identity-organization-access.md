@@ -240,6 +240,8 @@ AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعل�
 
 ### `audit_events`
 
+AUTH8b-1 مرشحة: اسم حدث تفعيل الأونر `user.activated` وموضوعه `user`؛ JSON مقتصر على الحالة قبل/بعد، ودور المنفذ لقطة من الصف المقفول ونطاق السجل NULL. AUTH8b-0 مدموجة #25؛ السطر المرشح الأقدم أدناه تاريخي. هذه خدمة تفعيل فقط، لا HTTP أو جلسة دخول.
+
 يحفظ الحد الأدنى: `id`, `event_type`, `actor_user_id`, `subject_type`, `subject_id`, `department_id`, `request_id`, `reason`, `before_json`, `after_json`, `result`, `ip_address`, `user_agent_summary`, `occurred_at`.
 
 AUTH8b-0 مرشحة: migration000012 تضيف أيضاً actor_role_id وactor_department_id كلقطتين وقت الفعل، وerror_reference الآمن وفق D-086/D-232. department_id نطاق السجل مستقل عن قسم المنفذ. مراجع المنفذ والدور والقسمين RESTRICT، وأسماء أحداث snake_case أو dotted بلا قائمة وحدات، وJSON objects أو SQL NULL، والحقول المتاحة فقط اختيارية بأزواج متسقة للمنفذ/الدور والموضوع/المعرف. occurred_at UTC DATETIME(6)، وdown يرفض جدولاً غير فارغ. لا DDL لحجب الأسرار أو منع UPDATE/DELETE أو منح الرؤية؛ هذه مسؤولية الخدمة والصلاحيات اللاحقة. قبول Claude وMariaDB الفعلي قيد التحقق.
