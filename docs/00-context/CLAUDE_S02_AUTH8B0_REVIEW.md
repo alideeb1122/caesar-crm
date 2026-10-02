@@ -1,6 +1,6 @@
 # AUTH8b-0 — activation history and audit schema
 
-2026-10-02. Planning only. Owner authorized finishing login, and approved D-231/D-232/D-233. Claude plans/reviews; Codex implements/tests. AUTH8a PR #24 must merge before this implementation starts on its own branch from verified main. No mutation of migration000011.
+2026-10-02. Implementation candidate. Owner authorized finishing login, and approved D-231/D-232/D-233. Claude plans/reviews; Codex implements/tests. AUTH8a PR #24 merged main cfa59d6 before implementation on feature/s02-auth-audit-history. No mutation of migration000011. Review base cfa59d6; immutable review head to be supplied after candidate commit.
 
 Planning paths: this card and TASK_BOARD/PROJECT_STATE. Proposed implementation paths after plan acceptance: database/migrations/2026_10_02_000012_create_audit_events_table.php; database/migrations/2026_10_02_000013_create_user_status_changes_table.php; tests/Feature/AuditEventsSchemaTest.php; tests/Feature/UserStatusChangesSchemaTest.php; .github/workflows/mariadb-contract.yml; docs/02-architecture/data-model/01-identity-organization-access.md; docs/02-architecture/DATA_MODEL.md where necessary; this card and PROJECT_STATE/TASK_BOARD/CHANGELOG/VERIFICATION. No application service or live access in this card.
 
@@ -8,7 +8,7 @@ Goal: implement the already-approved minimum audit_events and user_status_change
 
 Acceptance: exact typed fields/nullability/FKs/indexes/checks and safe populated rollback refusal/recreation on real MariaDB; database must reject invalid chronology/status/null transition and malformed JSON where appropriate. UTC DATETIME(6), InnoDB/utf8mb4. Application-only append semantics and no-secret allowlists must be identified as future service responsibilities, not claimed as schema enforcement. Full workflow reset/cumulative rollback steps account for both migrations. Local skips are not database evidence. Claude final review and final-head checks before merge. No status update, account activation, login/session granting, deployment, SMTP, bootstrap unlocking or legacy changes.
 
-Status: AUTH8a merged #24, final head 8c1ac52, main cfa59d6; all final PR and main checks green. New branch feature/s02-auth-audit-history from verified main. Claude accepted all seven source-preserving corrections and returned the corrected implementable plan below. No code for this card. No additional owner decision needed.
+Status: Codex implemented migration000012/000013, both schema tests and cumulative CI rollback adjustments according to the corrected plan. Claude code review and real MariaDB CI pending. Local checks pending; local database tests skip and are not MariaDB proof. No status change, account activation, service, HTTP access, deployment or live operation. No additional owner decision needed.
 
 ## Accepted schema plan
 

@@ -143,6 +143,8 @@ erDiagram
 
 سجل إضافة فقط لحالة الحساب: `user_id`, `from_status`, `to_status`, `reason`, `changed_by_user_id`, `effective_at`, `created_at`.
 
+AUTH8b-0 مرشحة: migration000013 تضيف id داخلياً وهذه الحقول، بمراجع المستخدم والمنفذ RESTRICT وأوقات UTC DATETIME(6)، وحالات D-128 الدقيقة ورفض الانتقال الصوري وزمن سريان بعد إنشاء الصف والسبب الفارغ إن وجد. لا تفرض DDL مصفوفة الانتقالات أو السبب الإلزامي لكل إجراء أو تحديث users.status أو التفعيل؛ تبقى قواعد خدمة ذرية لاحقة. down يرفض تاريخاً محفوظاً. قبول Claude وMariaDB الفعلي قيد التحقق.
+
 - فهرس `(user_id, effective_at, id)`.
 - تغيير الحالة وتحديث `users.status` وإبطال الجلسات يجريان في معاملة واحدة.
 
@@ -239,6 +241,8 @@ AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعل�
 ### `audit_events`
 
 يحفظ الحد الأدنى: `id`, `event_type`, `actor_user_id`, `subject_type`, `subject_id`, `department_id`, `request_id`, `reason`, `before_json`, `after_json`, `result`, `ip_address`, `user_agent_summary`, `occurred_at`.
+
+AUTH8b-0 مرشحة: migration000012 تضيف أيضاً actor_role_id وactor_department_id كلقطتين وقت الفعل، وerror_reference الآمن وفق D-086/D-232. department_id نطاق السجل مستقل عن قسم المنفذ. مراجع المنفذ والدور والقسمين RESTRICT، وأسماء أحداث snake_case أو dotted بلا قائمة وحدات، وJSON objects أو SQL NULL، والحقول المتاحة فقط اختيارية بأزواج متسقة للمنفذ/الدور والموضوع/المعرف. occurred_at UTC DATETIME(6)، وdown يرفض جدولاً غير فارغ. لا DDL لحجب الأسرار أو منع UPDATE/DELETE أو منح الرؤية؛ هذه مسؤولية الخدمة والصلاحيات اللاحقة. قبول Claude وMariaDB الفعلي قيد التحقق.
 
 - سجل إضافة فقط، لا تعديل ولا حذف من واجهة النظام.
 - لا تحفظ فيه كلمات المرور أو رموز الجلسات أو TOTP أو رموز الاسترداد أو رموز التحقق.
