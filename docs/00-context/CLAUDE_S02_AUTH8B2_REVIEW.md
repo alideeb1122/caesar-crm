@@ -1,6 +1,6 @@
 # AUTH8b-2 — Owner login and session services
 
-2026-10-02. Implemented candidate in PR27, not accepted or merged. Base main 147af3390fdd6c3d000157d77de8c338d9815433 after reviewed AUTH8b-1 PR #26 merge. Branch feature/s02-owner-login. Claude plans/reviews; Codex implements/tests/docs. Owner authorizes completing local login and later reviewed Staging trial, not a partial bypass or current live account. Planning statements below are historical.
+2026-10-02. Code accepted by Claude at 5866bcd in PR27, not merged yet. Base main 147af3390fdd6c3d000157d77de8c338d9815433 after reviewed AUTH8b-1 PR #26 merge. Branch feature/s02-owner-login. Claude plans/reviews; Codex implements/tests/docs. Owner authorizes completing local login and later reviewed Staging trial, not a partial bypass or current live account. Planning statements below are historical.
 
 Scope selected by Claude: integrated ordinary active Owner password/TOTP login and session issuance, not an unused proof-only service. No HTTP, views, routes, middleware, config, migrations, bootstrap/SMTP unlocking, live account or deployment. AUTH8b-1 activates only; pending services stay pending-only. Claude confirmed final system lock-onset actor correction and narrowed runtime API. Owner approved the remaining clarification in D-234; no policy blocker remains.
 
@@ -49,4 +49,8 @@ hash purposes and events; I5 marks old status records historical.
 I2 is handled by an explicit AUTH8b-3 requirement: both GET and POST login
 must redirect a currently authenticated session to /owner before start() can
 invalidate it. No service logout or authenticated session is silently replaced.
-New verification and targeted immutable-head Claude review remain required.
+Claude accepted immutable code head 5866bcd, B1/I1-I5 closed. All eight checks
+green: MariaDB push37060213678 and PR37060221943 each passed 394 tests/5758
+assertions before and after full reset with no skips, retaining strict two-process
+concurrency. Local592 total/220 passed/372 skipped/957 assertions; Pint and
+diff-check passed. Final documentation head still requires checks before merge.
