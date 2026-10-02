@@ -83,9 +83,16 @@ class UserStatusChangesSchemaTest extends TestCase
         $table = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_status_changes'");
         $this->assertSame('InnoDB', $table->ENGINE);
         $this->assertSame('utf8mb4_unicode_ci', $table->TABLE_COLLATION);
-        $columns = $this->database->select("SELECT COLUMN_NAME, IS_NULLABLE, COLLATION_NAME, DATETIME_PRECISION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_status_changes'");
+        $columns = $this->database->select("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLLATION_NAME, DATETIME_PRECISION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_status_changes'");
+        $types = [
+            'id' => 'bigint(20) unsigned', 'user_id' => 'bigint(20) unsigned',
+            'from_status' => 'varchar(32)', 'to_status' => 'varchar(32)', 'reason' => 'varchar(1000)',
+            'changed_by_user_id' => 'bigint(20) unsigned', 'effective_at' => 'datetime(6)',
+            'created_at' => 'datetime(6)',
+        ];
         $this->assertCount(8, $columns);
         foreach ($columns as $column) {
+            $this->assertSame($types[$column->COLUMN_NAME], $column->COLUMN_TYPE, $column->COLUMN_NAME);
             $this->assertSame($column->COLUMN_NAME === 'reason' ? 'YES' : 'NO', $column->IS_NULLABLE);
             if (in_array($column->COLUMN_NAME, ['from_status', 'to_status'], true)) {
                 $this->assertSame('utf8mb4_bin', $column->COLLATION_NAME);
@@ -94,6 +101,10 @@ class UserStatusChangesSchemaTest extends TestCase
                 $this->assertSame(6, (int) $column->DATETIME_PRECISION);
             }
         }
+        $foreignKeys = $this->database->select("SELECT COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_status_changes' AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME");
+        $this->assertSame([
+            'changed_by_user_id' => 'users.id', 'user_id' => 'users.id',
+        ], array_column(array_map(fn ($key) => ['column' => $key->COLUMN_NAME, 'target' => $key->REFERENCED_TABLE_NAME.'.'.$key->REFERENCED_COLUMN_NAME], $foreignKeys), 'target', 'column'));
         $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'user_status_changes'");
         $this->assertCount(2, $references);
         foreach ($references as $reference) {
@@ -143,6 +154,7 @@ class UserStatusChangesSchemaTest extends TestCase
             $this->assertSame($to, $history->to_status);
             $this->assertSame(self::EFFECTIVE, $history->effective_at);
         }
+        // These are schema-only rows: D-128 permanently terminates users; the future service must enforce that policy.
         // Transition authorization is a service rule; this schema must not invent a transition matrix.
         $this->assertSame('pending_first_login', $this->database->table('users')->where('id', $this->userId)->value('status'));
     }

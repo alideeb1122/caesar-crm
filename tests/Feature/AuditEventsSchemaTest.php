@@ -96,9 +96,20 @@ class AuditEventsSchemaTest extends TestCase
         $table = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'audit_events'");
         $this->assertSame('InnoDB', $table->ENGINE);
         $this->assertSame('utf8mb4_unicode_ci', $table->TABLE_COLLATION);
-        $columns = $this->database->select("SELECT COLUMN_NAME, IS_NULLABLE, COLLATION_NAME, DATETIME_PRECISION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'audit_events'");
+        $columns = $this->database->select("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLLATION_NAME, DATETIME_PRECISION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'audit_events'");
+        $types = [
+            'id' => 'bigint(20) unsigned', 'event_type' => 'varchar(80)',
+            'actor_user_id' => 'bigint(20) unsigned', 'actor_role_id' => 'bigint(20) unsigned',
+            'actor_department_id' => 'bigint(20) unsigned', 'subject_type' => 'varchar(80)',
+            'subject_id' => 'bigint(20) unsigned', 'department_id' => 'bigint(20) unsigned',
+            'request_id' => 'varchar(64)', 'reason' => 'varchar(1000)',
+            'before_json' => 'longtext', 'after_json' => 'longtext', 'result' => 'varchar(16)',
+            'error_reference' => 'varchar(64)', 'ip_address' => 'varchar(45)',
+            'user_agent_summary' => 'varchar(255)', 'occurred_at' => 'datetime(6)',
+        ];
         $this->assertCount(17, $columns);
         foreach ($columns as $column) {
+            $this->assertSame($types[$column->COLUMN_NAME], $column->COLUMN_TYPE, $column->COLUMN_NAME);
             $this->assertSame(in_array($column->COLUMN_NAME, ['id', 'event_type', 'result', 'occurred_at'], true) ? 'NO' : 'YES', $column->IS_NULLABLE);
             if (in_array($column->COLUMN_NAME, ['event_type', 'subject_type', 'result', 'request_id', 'error_reference', 'ip_address'], true)) {
                 $this->assertSame('ascii_bin', $column->COLLATION_NAME);
@@ -107,6 +118,11 @@ class AuditEventsSchemaTest extends TestCase
                 $this->assertSame(6, (int) $column->DATETIME_PRECISION);
             }
         }
+        $foreignKeys = $this->database->select("SELECT COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'audit_events' AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME");
+        $this->assertSame([
+            'actor_department_id' => 'departments.id', 'actor_role_id' => 'roles.id',
+            'actor_user_id' => 'users.id', 'department_id' => 'departments.id',
+        ], array_column(array_map(fn ($key) => ['column' => $key->COLUMN_NAME, 'target' => $key->REFERENCED_TABLE_NAME.'.'.$key->REFERENCED_COLUMN_NAME], $foreignKeys), 'target', 'column'));
         $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'audit_events' ORDER BY REFERENCED_TABLE_NAME");
         $this->assertSame(['departments', 'departments', 'roles', 'users'], array_column($references, 'REFERENCED_TABLE_NAME'));
         foreach ($references as $reference) {
@@ -131,12 +147,14 @@ class AuditEventsSchemaTest extends TestCase
         return [
             'uppercase event' => [['event_type' => 'Account_activated']],
             'trailing event dot' => [['event_type' => 'account.']],
+            'trailing event newline' => [['event_type' => "account_activated\n"]],
             'blank event' => [['event_type' => '']],
             'wrong result' => [['result' => 'pending']],
             'subject without id' => [['subject_type' => 'user']],
             'id without subject' => [['subject_id' => 1]],
             'zero subject' => [['subject_type' => 'user', 'subject_id' => 0]],
             'invalid subject' => [['subject_type' => 'User', 'subject_id' => 1]],
+            'trailing subject newline' => [['subject_type' => "user\n", 'subject_id' => 1]],
             'user without role' => [['actor_user_id' => 'fixture']],
             'role without user' => [['actor_role_id' => 'fixture']],
             'department without actor' => [['actor_department_id' => 'fixture']],
