@@ -61,6 +61,7 @@ class FirstOwnerCredentialsTest extends TestCase
                 $this->database->rollBack();
             }
             $this->database->table('owner_bootstrap')->where('id', 1)->update(['owner_user_id' => null, 'completed_at' => null]);
+            $this->database->table('audit_events')->delete();
             $this->database->table('users')->delete();
             $this->database->table('roles')->delete();
             $this->database->table('account_code_sequences')->where('namespace', 'OWN')->update(['next_value' => $this->counterBefore]);
@@ -107,6 +108,9 @@ class FirstOwnerCredentialsTest extends TestCase
             }
         }
         $remaining = $this->database->selectOne('SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), locked_until) AS seconds FROM users')->seconds;
+        $audit = $this->database->table('audit_events')->where('event_type', 'user.password_locked')->sole();
+        $this->assertNull($audit->actor_user_id);
+        $this->assertSame((int) $owner->id, (int) $audit->subject_id);
         $this->assertGreaterThanOrEqual(895, (int) $remaining);
         $this->assertLessThanOrEqual(900, (int) $remaining);
         foreach ([$this->wrongPassword, $this->credentials['temporary_password']] as $password) {

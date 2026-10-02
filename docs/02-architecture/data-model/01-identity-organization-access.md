@@ -1,5 +1,21 @@
 # المخطط التقني — الهوية والتنظيم والوصول
 
+### AUTH8b-2 — عقد خدمات الدخول المرشح
+
+PR27 غير مقبولة بعد. `session_hash` هو HMAC-SHA256 لرمز عشوائي؛
+`device_key_hash` هو HMAC-SHA256 لمعرف المتصفح، بمفتاحين مشتقين من مفتاح
+التطبيق وبالغرضين `caesar:user-session:v1` و`caesar:user-device:v1` على الترتيب.
+الرمز الخام يبقى داخل جلسة Laravel على الخادم فقط، لا في user_sessions أو
+المتصفح أو التدقيق. cap الجهازين يستخدم locking current read تحت قفل المستخدم،
+لا snapshot قديمة. الاختيار يعرض id/اسم الجهاز/ملخص المتصفح/آخر نشاط فقط.
+
+أحداث `user.logged_in` و`session.revoked` تحمل لقطة دور وقسم المنفذ الحقيقي
+وموضوع session. القفل الجديد فقط ينتج `user.password_locked` أو
+`user.totp_locked` بموضوع user وactor trio NULL ونتيجة failure وJSON
+locked:false ثم locked:true، لا حدث لكل محاولة خاطئة. تحديث replay/إصدار
+جلسة/تدقيق النجاح ذري، وكذلك عداد الفشل/تدقيق بداية القفل. HTTP وإدارة كل
+الجلسات والخروج ليست موصولة في هذه البطاقة.
+
 ### تنفيذ S-02-ID4 — حارس أول Owner
 
 `owner_bootstrap`: صف وحيد `id=1`، `owner_user_id` فريد وFK إلى users مع RESTRICT، و`completed_at` UTC DATETIME(6). كلا حقلي الإتمام NULL أو كلاهما موجود. صف مفتوح يزرع في migration؛ قفل الصف يعزل التنافس، وإنشاء الدور النظامي/المستخدم pending_first_login وتسجيل الإتمام معاملة واحدة. حجز OWN مستقل مسبقاً لا يعاد استعماله عند فشل الإنشاء. رفض التراجع بعد الإتمام؛ لا مسار تطبيق يعيد فتح الحارس. migrations إجراء صيانة دون تهيئة متزامنة بسبب implicit commit لـMariaDB DDL.

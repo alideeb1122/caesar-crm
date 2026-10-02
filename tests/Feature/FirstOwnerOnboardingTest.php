@@ -69,6 +69,7 @@ class FirstOwnerOnboardingTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->credentials)) {
+            $this->database->table('audit_events')->delete();
             $this->database->table('owner_bootstrap')->where('id', 1)->update(['owner_user_id' => null, 'completed_at' => null]);
             $this->database->table('users')->delete();
             $this->database->table('roles')->delete();

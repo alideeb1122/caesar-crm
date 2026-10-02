@@ -84,6 +84,7 @@ class FirstOwnerTotpTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->credentials)) {
+            $this->database->table('audit_events')->delete();
             $this->database->table('recovery_codes')->delete();
             $this->database->table('user_totp_credentials')->delete();
             $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]);
@@ -176,10 +177,20 @@ class FirstOwnerTotpTest extends TestCase
             $this->reject(fn () => $this->totp->confirm($this->session, 'bad-code'));
             $this->assertSame($index, (int) $this->credential()->failed_attempts);
         }
+        $audit = $this->database->table('audit_events')->where('event_type', 'user.totp_locked')->sole();
+        $this->assertNull($audit->actor_user_id);
+        $this->assertNull($audit->actor_role_id);
+        $this->assertNull($audit->actor_department_id);
+        $this->assertSame('user', $audit->subject_type);
+        $this->assertSame((int) $this->credential()->user_id, (int) $audit->subject_id);
+        $this->assertSame('failure', $audit->result);
+        $this->assertSame(['locked' => false], json_decode($audit->before_json, true, flags: JSON_THROW_ON_ERROR));
+        $this->assertSame(['locked' => true], json_decode($audit->after_json, true, flags: JSON_THROW_ON_ERROR));
         $this->reject(fn () => $this->totp->begin($this->session));
         $this->reject(fn () => $this->totp->confirm($this->session, $this->code($enrollment['secret'])));
         $this->clock(1790800899);
         $this->reject(fn () => $this->totp->confirm($this->session, $this->code($enrollment['secret'])));
+        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'user.totp_locked')->count());
         $this->clock(1790800900);
         $this->reject(fn () => $this->totp->confirm($this->session, $this->code($enrollment['secret'])), 'onboarding');
         $this->onboarding->start($this->session, $this->credentials['account_code'], $this->password);

@@ -71,7 +71,7 @@ class FirstOwnerOnboardingHttpTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->credentials)) {
-            foreach (['recovery_codes', 'user_totp_credentials', 'outbox_events', 'recovery_email_changes'] as $table) {
+            foreach (['audit_events', 'recovery_codes', 'user_totp_credentials', 'outbox_events', 'recovery_email_changes'] as $table) {
                 $this->database->table($table)->delete();
             }
             $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]);
