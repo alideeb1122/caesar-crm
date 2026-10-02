@@ -83,10 +83,10 @@ final class TrustedActivation
     public function install(string $manifestJson, string $expectedCommit): array
     {
         $manifest = self::manifest($manifestJson, $expectedCommit);
-        $this->directory($this->home, null, true);
+        $this->webDirectory($this->home);
         $app = $this->home.'/caesar-crm-staging';
-        $this->directory($app, null, true);
-        $this->directory($app.'/public', null, true);
+        $this->webDirectory($app);
+        $this->webDirectory($app.'/public');
         $this->firstInstall($app);
         $handler = $this->handler($app.'/public/.htaccess');
         $lock = $this->activationLock();
@@ -124,7 +124,7 @@ final class TrustedActivation
             ];
             $receiptJson = json_encode($receipt, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";
             $this->writeNew($incomplete.'/release.json', $receiptJson);
-            $this->postcheck($app, $incomplete, $inventory, $combined, $receiptJson);
+            $this->postcheck($incomplete, $this->runtimeInventory($app, $inventory, $combined, $receiptJson));
             $this->archive($archive, $manifest);
             $this->directory($candidate, 0700);
             $this->firstInstall($app, $incomplete);
@@ -393,14 +393,14 @@ final class TrustedActivation
 
             return;
         }
-        $this->directory($app.'/public/.well-known', null, true);
+        $this->webDirectory($app.'/public/.well-known');
         $source = $this->tree($app.'/public/.well-known');
         foreach ($source as $path => $entry) {
             if ($entry['type'] === 'link') {
                 throw new RuntimeException('Unsafe original ACME tree.');
             }
             if ($entry['type'] === 'directory') {
-                $this->directory($app.'/public/.well-known/'.$path, null, true);
+                $this->webDirectory($app.'/public/.well-known/'.$path);
             } else {
                 $stat = $this->file($app.'/public/.well-known/'.$path);
                 $nobody = posix_getgrnam('nobody');
@@ -421,7 +421,7 @@ final class TrustedActivation
         $this->ensureDirectory($target.'/.well-known/acme-challenge', 0755);
     }
 
-    private function postcheck(string $app, string $release, array $inventory, string $combined, string $receipt): void
+    private function runtimeInventory(string $app, array $inventory, string $combined, string $receipt): array
     {
         $expected = $this->withParents($inventory);
         foreach ($expected as $path => &$entry) {
@@ -436,6 +436,12 @@ final class TrustedActivation
         foreach (['.env' => '../../shared/.env', 'storage' => '../../shared/storage', 'public/.well-known' => $app.'/acme/.well-known'] as $path => $target) {
             $expected[$path] = ['type' => 'link', 'target' => $target];
         }
+
+        return $expected;
+    }
+
+    private function postcheck(string $release, array $expected): void
+    {
         $actual = $this->tree($release);
         ksort($actual);
         ksort($expected);
@@ -472,7 +478,7 @@ final class TrustedActivation
         return $entries;
     }
 
-    private function directory(string $path, ?int $mode = null, bool $web = false): void
+    private function directory(string $path, ?int $mode = null): void
     {
         clearstatcache(true, $path);
         $stat = @lstat($path);
@@ -481,8 +487,14 @@ final class TrustedActivation
             || ($mode !== null && ($stat['mode'] & 0777) !== $mode)) {
             throw new RuntimeException('Unsafe directory ownership, path or mode.');
         }
+    }
+
+    private function webDirectory(string $path): void
+    {
+        $this->directory($path);
+        $stat = lstat($path);
         $nobody = posix_getgrnam('nobody');
-        if ($web && ($stat['mode'] & 0001) === 0
+        if (($stat['mode'] & 0001) === 0
             && ! (($stat['mode'] & 0010) !== 0 && $nobody !== false && $stat['gid'] === $nobody['gid'])) {
             throw new RuntimeException('Static web traversal unavailable; do not loosen existing modes.');
         }
