@@ -8,20 +8,12 @@ use Throwable;
 
 final class DeliverFirstOwnerEmail extends Command
 {
-    // Change only in the reviewed HTTP/live-delivery activation card, never through environment input.
-    private const LIVE_DELIVERY_READY = false;
-
     protected $signature = 'identity:deliver-email-verifications {--limit=10}';
 
-    protected $description = 'Deliver queued first-Owner verification emails (currently locked).';
+    protected $description = 'Deliver queued first-Owner verification emails through SMTP.';
 
     public function handle(FirstOwnerEmailDelivery $delivery): int
     {
-        if (! self::LIVE_DELIVERY_READY) {
-            $this->error('email_delivery_receiver_not_ready');
-
-            return self::FAILURE;
-        }
         try {
             $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT);
             if ($limit === false || $limit < 1 || $limit > 100) {

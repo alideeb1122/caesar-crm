@@ -1,5 +1,24 @@
 # S-02-LIVE1 — Owner staging operation
 
+## READY implementation slice
+
+Base: main 14c9f5a38539a76991d55f22bb10d0dab3f1ce30. Review the fixed
+HEAD supplied to Claude, including only the registered READY paths. Local full
+suite: 839 tests, 367 passed, 472 skipped, 1766 assertions; focused commands:
+45 tests, 5 passed, 40 skipped, 18 assertions. Pint passed. Skips are not live
+MariaDB/PTY proof: Linux and real MariaDB CI remain required. No release uploaded
+or account created. User screenshot confirms DB1 completed: 13 tables and
+HEALTH_HTTP 200; do not rerun the empty-database-only migration script.
+
+Codex removes only the two temporary hard locks; all existing authentication,
+transport, TTY/confirmation/bootstrap guards remain. Registered tests include
+FirstOwnerEmailDeliveryTest to exercise the actual command with a real MariaDB
+queued challenge: log refused without changed work/network and valid SMTP
+boundary transport delivers a token accepted by the existing receiver. Invalid
+command limits refuse before DB/mail, and real PTY reaches DB confirmation
+without creating an account. No live unlock or SMTP/account creation in this
+slice. Fixed-commit Claude/CI required before release.
+
 Explicit user request: run the real Owner on staging, then the user creates
 their account. Not a public demo or bypass of email/TOTP/session controls.
 Codex implements; Claude plans and reviews. Planning only at this checkpoint.

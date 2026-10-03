@@ -4,6 +4,8 @@
 
 ## المهمة التالية
 
+S-02-LIVE1-READY: Codex ينفذ إزالة أقفال الجاهزية المؤقتة بعد AUTH المراجعة، Claude يراجع immutable commit وCI. المسارات BootstrapFirstOwner.php، DeliverFirstOwnerEmail.php، تعليق FirstOwnerEmailDelivery.php، FirstOwnerBootstrapTest.php، EmailDeliveryCommandTest.php وFirstOwnerEmailDeliveryTest.php لإثبات رفض log دون إرسال/تغييرoutbox، وS02_LIVE1_REVIEW/PROJECT_STATE/VERIFICATION/CHANGELOG. الخطة المسبقة مسجلة في S02_LIVE1_REVIEW. لا تغيير خدمة الدخول/TOTP أو env/unlock/حساب/SMTP حي في هذه البطاقة؛ لا نشر قبل upgrade مراجع. قبول: bootstrap TTY يصل لتأكيد القاعدة دون إنشاء عند إلغاء، pipe/noninteractive يرفضان، حدود عامل البريد ورفضlog دون side effects، اختبارات MariaDB ومراجعة Claude.
+
 S-02-LIVE1: بطلب المالك 2026-10-03 تشغيل الأونر لايف على staging فقط. Codex ينفذ ويختبر ويسلم خطوات الطرفية، Claude يخطط ويراجع. المرحلة الحالية تخطيط ودمج UI3 المقبولة؛ مسارات التخطيط S02_LIVE1_REVIEW.md وPROJECT_STATE/TASK_BOARD/VERIFICATION. الاعتماديات DB1 فصل المستخدمين ونسخة خاصة وأول migrations، ثم تحديث release قائم (ACT1 يرفض current الموجود)، فتح readiness للبريد/bootstrap بعد المراجعة وتهيئة SMTP الخاصة، حساب المالك وتفعيل البريد/TOTP وتجربة الدخول. لا قراءة أسرار أو تعديل الأنظمة القديمة؛ لا تجاوز لقفل أو منح shell لمفتاح الرفع. قبول المهمة النهائي حساب حي يدخل لوحة الأونر المحمية، وليس preview. مسارات الكود تحدد في خطة Claude قبل التنفيذ.
 
 S-02-UI3: متحققة على ad3b0df؛ Claude قبل إغلاق M1، وفحوص الكود الثمانية ناجحة، MariaDB470/6940 قبل وبعد reset في push/PR. PR31 مفتوح ولم يدمج أو ينشر. لا وظائف أعمال للصفحات الـ13 بعد؛ التالي تجهيز مهمة الحجوزات المستقلة، ولا يتطلب عرض الواجهة حساباً حياً. سطر الانتظار التالي تاريخي.

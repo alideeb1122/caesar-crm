@@ -10,9 +10,6 @@ use RuntimeException;
 
 final class BootstrapFirstOwner extends Command
 {
-    // Remove only in a reviewed card proving first-login, email verification and mandatory Owner TOTP.
-    private const FIRST_LOGIN_READY = false;
-
     protected $signature = 'crm:bootstrap-first-owner';
 
     protected $description = 'Create the first pending Owner once, from a trusted interactive terminal.';
@@ -22,12 +19,6 @@ final class BootstrapFirstOwner extends Command
         if (! $this->input->isInteractive() || ! defined('STDIN') || ! defined('STDOUT')
             || ! stream_isatty(STDIN) || ! stream_isatty(STDOUT)) {
             $this->error('Owner bootstrap requires a trusted interactive terminal; redirected output is refused.');
-
-            return self::FAILURE;
-        }
-
-        if (! self::FIRST_LOGIN_READY) {
-            $this->error('Owner bootstrap is disabled until first-login, email verification and mandatory Owner TOTP are implemented and reviewed.');
 
             return self::FAILURE;
         }

@@ -1,5 +1,11 @@
 # سجل التحقق
 
+2026-10-03 LIVE1-READY local: full suite839/367passed/472skipped/1766assertions;
+focused commands45/5passed/40skipped/18assertions, Pint passed. MariaDB and
+Linux PTY cases require CI; no live SMTP/account or new release verified here.
+
+- 2026-10-03 DB1 screenshot8725dfe9: جميع13جدولاً متوقعة بالاسم، total13/674.77KB وHEALTH_HTTP200 وMIGRATION_COMMAND_FINISHED. الصحيح13جدولاً (12CREATE+جدولmigrations)، لا14؛ تهيئة التسلسلات لا تضيف جدولاً. لم نشاهد أسطر13Ran السابقة بالصورة، ولا حساب/SMTP حي. runtime query نجح بعد migrate؛ backup محفوظ.
+
 - DB1 خطأ نقل suffix: screenshotb02ef4f0 أمر migrations فشل stat قبل PHP/كلمة المرور/DDL؛ screenshot6b3dbea4 ls يؤكد وجود مجلد backup0700. الاسم المنقول CJJozulF في التوثيق السابق غير موثوق ويستبدل باكتشاف مجلد DB1 الوحيد ثم تحقق SHA السابق، لا مطابقة اسم من الصورة. Bash-n للتصحيح ناجح؛ قبول Claude ونتيجة live قادمان.
 
 - DB1 exact command03-migrate-database.sh: Claude accepted no must-fix; only existing migrate with database/force/no-interaction, source/target/backup/empty guards. Bash/PHP syntax passed; existing migration source comparison empty diff. Live results pending, no automatic rollback/retry on partial DDL failure.

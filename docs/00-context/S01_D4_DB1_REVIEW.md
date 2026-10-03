@@ -1,5 +1,12 @@
 # S-01-D4-DB1 — first staging schema
 
+Live migration checkpoint: user screenshot8725dfe9 shows all 13 expected table
+names on caesar_crm_staging, HEALTH_HTTP200 and MIGRATION_COMMAND_FINISHED.
+The earlier expected count14 was Codex's counting error: 12 domain tables plus
+migrations are13; the two initialization migrations create no extra tables.
+The screenshot does not show the preceding migrate:status lines; do not claim
+the 13 Ran rows were visually reviewed. No bootstrap/account or SMTP yet.
+
 Correction checkpoint: the prior backup directory suffix below was transcribed
 incorrectly from the screenshot and must not be reused as a canonical path.
 The first migration paste failed at backup stat, before password/PHP/migrations.

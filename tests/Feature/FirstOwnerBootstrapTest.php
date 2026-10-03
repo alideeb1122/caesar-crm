@@ -299,16 +299,20 @@ class FirstOwnerBootstrapTest extends TestCase
         $this->assertSame(0, $database->table('users')->count());
     }
 
-    public function test_real_terminal_still_cannot_run_before_authentication_is_ready(): void
+    public function test_real_terminal_reaches_database_confirmation_without_creating_an_account(): void
     {
         if (PHP_OS_FAMILY !== 'Linux' || ! Process::isPtySupported()) {
-            $this->markTestSkipped('Bootstrap readiness verification runs on Linux CI.');
+            $this->markTestSkipped('Interactive bootstrap verification runs on Linux CI.');
         }
         $database = $this->ciDatabase();
         $process = new Process([PHP_BINARY, 'artisan', 'crm:bootstrap-first-owner'], base_path());
-        $process->setPty(true)->setTimeout(10)->run();
-        $this->assertSame(1, $process->getExitCode());
-        $this->assertStringContainsString('Owner bootstrap is disabled until first-login', $process->getOutput());
+        $process->setPty(true)->setTimeout(10)->start();
+        try {
+            $this->assertTrue($process->waitUntil(fn (string $type, string $output): bool => str_contains($process->getOutput(), 'Confirm the exact target MariaDB database name')));
+        } finally {
+            $process->stop(0);
+        }
+        $this->assertStringContainsString('Confirm the exact target MariaDB database name', $process->getOutput());
         $this->assertStringNotContainsString('Temporary password:', $process->getOutput());
         $this->assertSame(0, $database->table('users')->count());
     }

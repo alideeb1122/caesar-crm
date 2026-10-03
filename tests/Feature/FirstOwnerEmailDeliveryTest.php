@@ -139,6 +139,28 @@ class FirstOwnerEmailDeliveryTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_email_command_rejects_log_transport_without_changing_queued_work(): void
+    {
+        $this->email->request($this->session);
+        $before = $this->database->table('outbox_events')->get()->toArray();
+        config()->set('mail.default', 'log');
+        $this->artisan('identity:deliver-email-verifications', ['--limit' => 1])
+            ->expectsOutputToContain('email_delivery_unavailable')->assertExitCode(1);
+        $this->assertEquals($before, $this->database->table('outbox_events')->get()->toArray());
+        $this->assertCount(0, $this->transport->messages);
+    }
+
+    public function test_email_command_delivers_one_eligible_queued_challenge(): void
+    {
+        $this->email->request($this->session);
+        $this->artisan('identity:deliver-email-verifications', ['--limit' => 1])
+            ->expectsOutputToContain('"completed":1')->assertExitCode(0);
+        $this->assertSame('completed', $this->database->table('outbox_events')->value('state'));
+        $this->email->consume($this->session, $this->token());
+        $this->assertNotNull($this->database->table('users')->value('recovery_email_verified_at'));
+        $this->assertGuest();
+    }
+
     private function token(): string
     {
         $this->assertCount(1, $this->transport->messages);
