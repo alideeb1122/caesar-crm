@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-03 DB1 تصحيح: أمر migrations توقف عند stat لمسار backup منقول خطأ من الصورة، قبل كلمة المرور/الجداول. ls المالك أثبت مجلد النسخة موجوداً.03-migrate-database.sh مصحح لالتقاط مجلد DB1 الوحيد ببصمة SHA وملكية/صلاحيات مع رفض تعدد النتائج؛ Bash-n ناجح ومراجعة التصحيح لدى Claude. لا backup جديد أو migration منفذ.
+
 2026-10-03 DB1: Claude قبل أمر03-migrate-database.sh المحدد دون مانع بعد تثبيت backupOK وفصل المستخدمين. المالك ينفذه بطرفية cPanel؛ يحرس sourcef5081cc والقاعدة الفارغة وbackupSHA قبل أول migrations. انتظار نتيجة Ran/14tables/health200؛ لا جداول أو حساب حي مدعى بهذه النقطة.
 
 2026-10-03 DB1: المالك نفذ dump وشارك BACKUP_OK؛ before.sql خاص600/1542bytes في مجلد700، بصمته في S01_D4_DB1_REVIEW.md. التالي أمر أول migrations بمستخدم caesar_crm_migrate والتحقق من Ran/14tables/health؛ الأمر المحدد لدى Claude، لا تنفيذ جداول أو حساب بعد.

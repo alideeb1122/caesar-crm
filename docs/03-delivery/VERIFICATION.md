@@ -1,5 +1,7 @@
 # سجل التحقق
 
+- DB1 خطأ نقل suffix: screenshotb02ef4f0 أمر migrations فشل stat قبل PHP/كلمة المرور/DDL؛ screenshot6b3dbea4 ls يؤكد وجود مجلد backup0700. الاسم المنقول CJJozulF في التوثيق السابق غير موثوق ويستبدل باكتشاف مجلد DB1 الوحيد ثم تحقق SHA السابق، لا مطابقة اسم من الصورة. Bash-n للتصحيح ناجح؛ قبول Claude ونتيجة live قادمان.
+
 - DB1 exact command03-migrate-database.sh: Claude accepted no must-fix; only existing migrate with database/force/no-interaction, source/target/backup/empty guards. Bash/PHP syntax passed; existing migration source comparison empty diff. Live results pending, no automatic rollback/retry on partial DDL failure.
 
 - 2026-10-03 DB1 screenshot9ed0c78c: BACKUP_OK، /home/caesar/.caesar-crm-db1-backup.CJJozulF mode700، before.sql mode600/1542bytes، SHA256194fbe868ed69f38fc3e2dba790238483e376fa7fb1b9f97bbf4271d2c90856e. النسخة الخاصة من القاعدة الفارغة مثبتة بنتيجة أمر المالك؛ لا أسرار/محتوىdump أو migration حي بعد. 03-migrate-database.sh: Bash-n وPHP-l ناجحان؛ مصادر migrations مطابقة installed f5081cc، مراجعة Claude قيد الانتظار.

@@ -1,5 +1,15 @@
 # S-01-D4-DB1 — first staging schema
 
+Correction checkpoint: the prior backup directory suffix below was transcribed
+incorrectly from the screenshot and must not be reused as a canonical path.
+The first migration paste failed at backup stat, before password/PHP/migrations.
+User ls confirms one private DB1 backup directory exists. Corrected command
+resolves only /home/caesar/.caesar-crm-db1-backup.???????? with a Bash array,
+requires exactly one directory, then retains canonical-path/mode/owner and the
+same SHA256 checks. No schema work has occurred; no backup deletion/recreation.
+Claude accepted this narrow correction with no must-fix; Bash syntax passed.
+Live execution remains pending; do not infer a successful migration from review.
+
 Operational plan reviewed read-only by Claude; not executed.
 Runtime separation verified by user terminal screenshot 2026-10-03:
 caesar_crm_stg schema privileges are SELECT, INSERT, UPDATE, DELETE only.
