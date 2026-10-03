@@ -12,14 +12,6 @@
     <script src="{{ asset('js/owner-session.js') }}" defer></script>
 </head>
 <body class="runtime">
-    @php
-        $overviewUrl = route('owner.home', ['lang' => $locale]);
-        $sessionsUrl = route('owner.sessions', ['lang' => $locale]);
-        $workspaceUrls = [];
-        foreach (array_merge(...array_values(config('owner_workspace'))) as $pageKey) {
-            $workspaceUrls[$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
-        }
-    @endphp
     <a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
     <header class="topbar">
         <div class="brand">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></div>

@@ -85,6 +85,12 @@ final class OwnerController extends Controller
             $this->sessions->touch($request->session());
             $owner = $this->sessions->current($request->session());
             $data = ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner, 'current' => $current];
+            $data['overviewUrl'] = route('owner.home', ['lang' => $locale]);
+            $data['sessionsUrl'] = route('owner.sessions', ['lang' => $locale]);
+            $data['workspaceUrls'] = [];
+            foreach (array_merge(...array_values(config('owner_workspace'))) as $pageKey) {
+                $data['workspaceUrls'][$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
+            }
             if ($view === 'sessions') {
                 $data['sessions'] = $this->sessions->listOwn($request->session());
             }
