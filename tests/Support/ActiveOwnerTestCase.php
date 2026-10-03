@@ -39,7 +39,7 @@ abstract class ActiveOwnerTestCase extends TestCase
 
     protected string $sessionDirectory;
 
-    private int $counterBefore;
+    private array $countersBefore;
 
     protected function setUp(): void
     {
@@ -59,10 +59,10 @@ abstract class ActiveOwnerTestCase extends TestCase
         config()->set('session.driver', 'file');
         DB::purge('mariadb');
         $this->database = DB::connection('mariadb');
-        foreach (['users', 'roles', 'audit_events', 'user_status_changes', 'user_sessions'] as $table) {
+        foreach (['users', 'roles', 'departments', 'audit_events', 'user_status_changes', 'user_sessions'] as $table) {
             $this->assertSame(0, $this->database->table($table)->count());
         }
-        $this->counterBefore = (int) $this->database->table('account_code_sequences')->where('namespace', 'OWN')->value('next_value');
+        $this->countersBefore = $this->database->table('account_code_sequences')->pluck('next_value', 'namespace')->all();
         $this->clock(1790800000);
         $this->credentials = app(FirstOwnerBootstrap::class)->create('crm_ci_test', 'مالك', 'Owner', 'owner@example.test', 'ar');
         $this->password = ' عبارة عربية '.bin2hex(random_bytes(12));
@@ -93,9 +93,13 @@ abstract class ActiveOwnerTestCase extends TestCase
                 $this->database->table($table)->delete();
             }
             $this->database->table('owner_bootstrap')->update(['owner_user_id' => null, 'completed_at' => null]);
+            $this->database->table('users')->update(['created_by_user_id' => null, 'previous_user_id' => null]);
             $this->database->table('users')->delete();
             $this->database->table('roles')->delete();
-            $this->database->table('account_code_sequences')->where('namespace', 'OWN')->update(['next_value' => $this->counterBefore]);
+            $this->database->table('departments')->delete();
+            foreach ($this->countersBefore as $namespace => $counter) {
+                $this->database->table('account_code_sequences')->where('namespace', $namespace)->update(['next_value' => $counter]);
+            }
             $this->database->statement('SET timestamp = 0');
         }
         if (isset($this->sessionDirectory)) {

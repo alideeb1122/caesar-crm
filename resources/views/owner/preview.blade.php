@@ -20,12 +20,8 @@
     <header class="topbar">
         <div class="brand">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></div>
         <div class="header-tools">
-            <a class="header-link" href="{{ $workspaceUrls['notifications'] }}">{{ __('owner_preview.notifications') }}</a>
+            @include('owner.partials.header-tools', ['languageUrl' => route('preview.owner', ['lang' => $locale === 'ar' ? 'en' : 'ar', 'state' => $state, 'page' => $current])])
             <span class="preview-label">{{ __('owner_preview.preview') }}</span>
-            <nav class="languages" aria-label="{{ __('login.language') }}">
-                <a href="{{ route('preview.owner', ['lang' => 'ar', 'state' => $state, 'page' => $current]) }}" lang="ar" @if($locale === 'ar') aria-current="page" @endif>العربية</a>
-                <a href="{{ route('preview.owner', ['lang' => 'en', 'state' => $state, 'page' => $current]) }}" lang="en" @if($locale === 'en') aria-current="page" @endif>English</a>
-            </nav>
         </div>
     </header>
     <details class="mobile-navigation">
@@ -37,13 +33,15 @@
     </details>
     <div class="shell">
         <aside class="sidebar">
+            <button class="rail-toggle" type="button" aria-label="{{ __('owner_ui.navigation_toggle') }}" aria-expanded="false" aria-controls="desktop-menu"><x-owner-icon name="menu" /></button>
             <p class="workspace">{{ __('owner_preview.workspace') }}</p>
             <p class="owner-role">{{ __('owner_preview.role') }}</p>
-            <div class="desktop-navigation">@include('owner.partials.navigation')</div>
+            <div class="desktop-navigation"><div id="desktop-menu">@include('owner.partials.navigation')</div></div>
             <p class="sidebar-note">{{ __('owner_workspace.no_actions') }}</p>
         </aside>
         <main id="content" tabindex="-1">
             <div class="notice" role="note">{{ __('owner_preview.notice') }}</div>
+            <details class="preview-tools"><summary>{{ __('owner_preview.states') }}</summary>
             <nav class="state-tools" aria-label="{{ __('owner_preview.states') }}">
                 <span>{{ __('owner_preview.states') }}</span>
                 <div class="state-links">
@@ -53,13 +51,11 @@
                 </div>
             </nav>
             <p class="state-note">{{ __('owner_preview.state_note') }}</p>
+            </details>
             @if ($current !== 'overview')
                 @include('owner.partials.workspace')
             @else
-            <div class="page-heading">
-                <div><h1>{{ __('owner_preview.executive') }}</h1><p>{{ __('owner_preview.intro') }}</p></div>
-                @include('owner.partials.period')
-            </div>
+            @include('owner.partials.welcome')
             @if ($state === 'denied')
                 <section class="panel denied" aria-labelledby="denied-title">
                     <h2 id="denied-title">{{ __('owner_preview.denied_title') }}</h2>

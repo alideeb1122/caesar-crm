@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Identity\OwnerSessions;
+use App\Organization\Departments;
+use App\Organization\StaffAccountCreation;
+use App\Organization\StaffAccountPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +26,44 @@ final class OwnerController extends Controller
         return $this->page($request, 'sessions', 'sessions');
     }
 
+    public function departments(Request $request): Response|RedirectResponse
+    {
+        return $this->page($request, 'departments', 'departments');
+    }
+
+    public function accounts(Request $request): Response|RedirectResponse
+    {
+        return $this->page($request, 'accounts', 'employees');
+    }
+
+    public function createAccount(Request $request, StaffAccountCreation $accounts): Response|RedirectResponse
+    {
+        app()->setLocale($this->locale($request));
+        $presentation = $this->ownerPageData($request, 'employees', $this->sessions->current($request->session()));
+        $credentials = $accounts->createForOwner($request->session(), $request->all());
+
+        // No post-commit database reads: a saved one-time credential must reach the handoff response.
+        return response()->view('owner.account-handoff', $presentation + [
+            'temporaryCredentials' => $credentials, 'pageTitle' => __('owner_accounts.title'),
+            'languageUrl' => route('owner.accounts', ['lang' => $this->locale($request) === 'ar' ? 'en' : 'ar']),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function createDepartment(Request $request, Departments $departments): RedirectResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        $departments->createForOwner($request->session(), $request->only(['code', 'name_ar', 'name_en', 'display_order']));
+
+        return redirect()->route('owner.departments', ['lang' => $locale])->with('status', __('owner_departments.created'));
+    }
+
     public function workspace(Request $request, string $page): Response|RedirectResponse
     {
+        if ($page === 'employees') {
+            return redirect()->route('owner.accounts', ['lang' => $this->locale($request)]);
+        }
+
         return $this->page($request, 'workspace', $page);
     }
 
@@ -84,21 +123,44 @@ final class OwnerController extends Controller
         try {
             $this->sessions->touch($request->session());
             $owner = $this->sessions->current($request->session());
-            $data = ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner, 'current' => $current];
-            $data['overviewUrl'] = route('owner.home', ['lang' => $locale]);
-            $data['sessionsUrl'] = route('owner.sessions', ['lang' => $locale]);
-            $data['workspaceUrls'] = [];
-            foreach (array_merge(...array_values(config('owner_workspace'))) as $pageKey) {
-                $data['workspaceUrls'][$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
-            }
+            $data = $this->ownerPageData($request, $current, $owner);
             if ($view === 'sessions') {
                 $data['sessions'] = $this->sessions->listOwn($request->session());
             }
+            if ($view === 'departments') {
+                $data['departments'] = app(Departments::class)->listForOwner($request->session());
+            }
+            if ($view === 'accounts') {
+                $data['pageTitle'] = __('owner_accounts.title');
+                $data['languageUrl'] = route('owner.accounts', ['lang' => $locale === 'ar' ? 'en' : 'ar']);
+            }
+            if ($view === 'accounts') {
+                $accounts = app(StaffAccountCreation::class);
+                $data['accounts'] = $accounts->listForOwner($request->session());
+                $data['departments'] = $accounts->departmentsForOwner($request->session());
+                $data['staffRoles'] = StaffAccountPolicy::ROLES;
+            }
 
-            return response()->view('owner.'.$view, $data);
+            return response()->view('owner.'.$view, $data)->header('Cache-Control', 'no-store');
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
         }
+    }
+
+    private function ownerPageData(Request $request, string $current, object $owner): array
+    {
+        $locale = $this->locale($request);
+        $presentation = [
+            'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner, 'current' => $current,
+            'overviewUrl' => route('owner.home', ['lang' => $locale]), 'sessionsUrl' => route('owner.sessions', ['lang' => $locale]),
+            'departmentsUrl' => route('owner.departments', ['lang' => $locale]), 'workspaceUrls' => [],
+        ];
+        foreach (array_merge(...array_values(config('owner_workspace'))) as $pageKey) {
+            $presentation['workspaceUrls'][$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
+        }
+        $presentation['workspaceUrls']['employees'] = route('owner.accounts', ['lang' => $locale]);
+
+        return $presentation;
     }
 
     private function locale(Request $request): string

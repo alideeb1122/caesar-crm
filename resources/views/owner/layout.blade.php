@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current)) }} | Caesar CRM</title>
+    <title>{{ $pageTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current)))) }} | Caesar CRM</title>
     <link rel="stylesheet" href="{{ asset('css/owner-preview.css') }}">
     <script src="{{ asset('js/owner-navigation.js') }}" defer></script>
     <script src="{{ asset('js/owner-session.js') }}" defer></script>
@@ -16,24 +16,20 @@
     <header class="topbar">
         <div class="brand">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></div>
         <div class="header-tools">
-            <a class="header-link" href="{{ $workspaceUrls['notifications'] }}">{{ __('owner_preview.notifications') }}</a>
-            <nav class="languages" aria-label="{{ __('login.language') }}">
-                @foreach(['ar' => 'العربية', 'en' => 'English'] as $language => $label)
-                    <a href="{{ route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $language]) }}" lang="{{ $language }}" @if($locale === $language) aria-current="page" @endif>{{ $label }}</a>
-                @endforeach
-            </nav>
+            @include('owner.partials.header-tools', ['languageUrl' => $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar'])])
             <form method="post" action="{{ route('owner.logout', ['lang' => $locale]) }}">@csrf<button type="submit">{{ __('owner.logout') }}</button></form>
         </div>
     </header>
     <details class="mobile-navigation">
-        <summary><span class="burger" aria-hidden="true"></span>{{ __('owner_preview.menu') }}<span class="mobile-current">{{ __($current === 'sessions' ? 'owner.sessions' : 'owner_preview.'.$current) }}</span></summary>
+        <summary><span class="burger" aria-hidden="true"></span>{{ __('owner_preview.menu') }}<span class="mobile-current">{{ __($current === 'departments' ? 'owner_departments.title' : ($current === 'sessions' ? 'owner.sessions' : 'owner_preview.'.$current)) }}</span></summary>
         <div class="mobile-navigation-panel">@include('owner.partials.navigation')</div>
     </details>
     <div class="shell">
         <aside class="sidebar">
+            <button class="rail-toggle" type="button" aria-label="{{ __('owner_ui.navigation_toggle') }}" aria-expanded="false" aria-controls="desktop-menu"><x-owner-icon name="menu" /></button>
             <p class="workspace">{{ __('owner_preview.workspace') }}</p>
             <p class="owner-role">{{ __('owner_preview.role') }}</p>
-            <div class="desktop-navigation">@include('owner.partials.navigation')</div>
+            <div class="desktop-navigation"><div id="desktop-menu">@include('owner.partials.navigation')</div></div>
         </aside>
         <main id="content" tabindex="-1">
             <section id="idle-warning" class="idle-warning" role="alert" hidden

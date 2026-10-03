@@ -16,7 +16,7 @@ class OwnerPreviewTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('lang="ar" dir="rtl"', false)
             ->assertSee('معاينة للشكل فقط')
-            ->assertSeeInOrder(['الملخص التنفيذي', 'حركة الشركة', 'أداء الأقسام', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
+            ->assertSeeInOrder(['الملخص التنفيذي', 'أهلًا، حساب المالك', 'أداء الأقسام', 'وصول سريع', 'تفاصيل المتابعة', 'حركة الشركة', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
             ->assertSee('دون جمع عملات مختلفة')
             ->assertSee('لا يعني أن الحركة صفر')
             ->assertSee('page=reservations', false)
