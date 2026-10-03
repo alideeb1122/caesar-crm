@@ -51,6 +51,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
         Route::get('session-status', [OwnerController::class, 'status'])->name('session-status');
         Route::post('activity', [OwnerController::class, 'activity'])->name('activity');
+        Route::get('workspace/{page}', [OwnerController::class, 'workspace'])
+            ->whereIn('page', array_merge(...array_values(config('owner_workspace'))))->name('page');
     });
 }
 
@@ -81,12 +83,15 @@ if (app()->environment(['local', 'testing'])) {
         $locale = $request->query('lang') === 'en' ? 'en' : 'ar';
         $state = $request->query('state');
         $state = in_array($state, ['empty', 'loading', 'failure', 'denied'], true) ? $state : 'empty';
+        $current = $request->query('page', 'overview');
+        abort_unless(is_string($current) && in_array($current, ['overview', ...array_merge(...array_values(config('owner_workspace')))], true), 404);
         app()->setLocale($locale);
 
         return response()->view('owner.preview', [
             'locale' => $locale,
             'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
             'state' => $state,
+            'current' => $current,
         ])->header('Cache-Control', 'no-store');
     })->withoutMiddleware([
         StartSession::class,

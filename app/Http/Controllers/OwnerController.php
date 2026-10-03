@@ -15,12 +15,17 @@ final class OwnerController extends Controller
 
     public function home(Request $request): Response|RedirectResponse
     {
-        return $this->page($request, 'home');
+        return $this->page($request, 'home', 'overview');
     }
 
     public function sessions(Request $request): Response|RedirectResponse
     {
-        return $this->page($request, 'sessions');
+        return $this->page($request, 'sessions', 'sessions');
+    }
+
+    public function workspace(Request $request, string $page): Response|RedirectResponse
+    {
+        return $this->page($request, 'workspace', $page);
     }
 
     public function status(Request $request): JsonResponse
@@ -72,14 +77,20 @@ final class OwnerController extends Controller
         return redirect()->route('login', ['lang' => $this->locale($request)]);
     }
 
-    private function page(Request $request, string $view): Response|RedirectResponse
+    private function page(Request $request, string $view, string $current): Response|RedirectResponse
     {
         $locale = $this->locale($request);
         app()->setLocale($locale);
         try {
             $this->sessions->touch($request->session());
             $owner = $this->sessions->current($request->session());
-            $data = ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner];
+            $data = ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner, 'current' => $current];
+            $data['overviewUrl'] = route('owner.home', ['lang' => $locale]);
+            $data['sessionsUrl'] = route('owner.sessions', ['lang' => $locale]);
+            $data['workspaceUrls'] = [];
+            foreach (array_merge(...array_values(config('owner_workspace'))) as $pageKey) {
+                $data['workspaceUrls'][$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
+            }
             if ($view === 'sessions') {
                 $data['sessions'] = $this->sessions->listOwn($request->session());
             }
