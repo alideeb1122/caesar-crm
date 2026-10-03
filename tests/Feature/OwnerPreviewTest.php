@@ -19,7 +19,7 @@ class OwnerPreviewTest extends TestCase
             ->assertSeeInOrder(['الملخص التنفيذي', 'حركة الشركة', 'أداء الأقسام', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
             ->assertSee('دون جمع عملات مختلفة')
             ->assertSee('لا يعني أن الحركة صفر')
-            ->assertSee('aria-disabled="true"', false)
+            ->assertSee('page=reservations', false)
             ->assertDontSee('<form', false)
             ->assertSee('js/owner-navigation.js', false)
             ->assertDontSee('تسجيل دوامي')
@@ -72,8 +72,8 @@ class OwnerPreviewTest extends TestCase
 
     public function test_language_links_preserve_example_state(): void
     {
-        $this->get('/preview/owner?state=failure')
-            ->assertSee('/preview/owner?lang=en&amp;state=failure', false);
+        $this->get('/preview/owner?state=failure&page=reservations')
+            ->assertSee('/preview/owner?lang=en&amp;state=failure&amp;page=reservations', false);
     }
 
     #[DataProvider('menuLocales')]
@@ -125,7 +125,7 @@ class OwnerPreviewTest extends TestCase
             $queries[] = $query->sql;
         });
 
-        $this->get('/preview/owner')->assertOk()
+        $this->get('/preview/owner?page=conversations')->assertOk()
             ->assertCookieMissing(config('session.cookie'))
             ->assertCookieMissing('XSRF-TOKEN');
         $this->assertSame([], $queries);
@@ -149,11 +149,50 @@ class OwnerPreviewTest extends TestCase
         return [['staging'], ['production']];
     }
 
-    public function test_translations_have_matching_keys_and_unavailable_navigation_has_no_links(): void
+    public function test_preview_navigation_stays_local_and_translations_have_matching_keys(): void
     {
         $arabic = require base_path('lang/ar/owner_preview.php');
         $english = require base_path('lang/en/owner_preview.php');
         $this->assertSame(array_keys($arabic), array_keys($english));
-        $this->get('/preview/owner')->assertOk()->assertDontSee('<a class="nav-item unavailable"', false);
+        $this->assertSame(array_keys(require base_path('lang/ar/owner_workspace.php')), array_keys(require base_path('lang/en/owner_workspace.php')));
+        $html = $this->get('/preview/owner')->assertOk()->getContent();
+        foreach (array_merge(...array_values(config('owner_workspace'))) as $page) {
+            $this->assertStringContainsString(e(route('preview.owner', ['lang' => 'ar', 'state' => 'empty', 'page' => $page])), $html);
+        }
+        $this->assertDoesNotMatchRegularExpression('/href="[^\"]*(?<!preview)\/owner(?:\/|\?|\")/', $html);
+        $this->assertStringNotContainsString('/login/sessions', $html);
+    }
+
+    #[DataProvider('workspaceStates')]
+    public function test_workspace_examples_render_without_business_data_or_live_actions(string $page, string $locale, string $state): void
+    {
+        $html = $this->get('/preview/owner?page='.$page.'&lang='.$locale.'&state='.$state)->assertOk()->getContent();
+        $this->assertStringContainsString('<h1>'.e(trans('owner_preview.'.$page)).'</h1>', $html);
+        preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
+        $this->assertCount(2, $main);
+        $this->assertDoesNotMatchRegularExpression('/[0-9٠-٩]/u', strip_tags($main[1]));
+        $this->assertStringNotContainsString('<form', $html);
+        $this->assertGuest();
+    }
+
+    public static function workspaceStates(): array
+    {
+        $cases = [];
+        foreach (['visa', 'reservations', 'transport', 'hr', 'reports', 'employees', 'announcements', 'assignments', 'files', 'audit', 'conversations', 'notifications', 'settings'] as $page) {
+            foreach (['ar', 'en'] as $locale) {
+                foreach (['empty', 'loading', 'failure', 'denied'] as $state) {
+                    $cases[$page.'-'.$locale.'-'.$state] = [$page, $locale, $state];
+                }
+            }
+        }
+
+        return $cases;
+    }
+
+    public function test_unknown_sensitive_and_non_scalar_preview_pages_are_rejected(): void
+    {
+        foreach (['page=unknown', 'page=sessions', 'page%5B%5D=visa'] as $query) {
+            $this->get('/preview/owner?'.$query)->assertNotFound();
+        }
     }
 }

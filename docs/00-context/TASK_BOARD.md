@@ -4,6 +4,10 @@
 
 ## المهمة التالية
 
+S-02-UI3: منفذة محلياً بعد قبول خطة Claude، بانتظار مراجعة الكود الثابت وCI/MariaDB. Codex على feature/s02-owner-workspace؛ المسارات والقبول في CLAUDE_S02_UI3_REVIEW.md. لوحة مشتركة و13 مساحة تنقل لا وظائف أعمال؛ لا migrations أو فتح auth gates أو حساب حي أو نشر غير مراجع. DB1 محفوظة ومؤجلة وليست شرطاً للمعاينة المحلية.
+
+S-01-D4-DB1: Codex تجهيز/تحقق الإجراء وClaude مراجعة القراءة فقط قبل live migrations، المالك ينفذ طرفية cPanel. المسارات this card S01_D4_DB1_REVIEW.md وPROJECT_STATE/TASK_BOARD/VERIFICATION فقط، لا كود تطبيق أو توسعة SSH. القاعدة الصحيحة الفارغة مثبتة بصورة db:show؛ النسخ الخاص شرط قبل الجداول. لا Owner/SMTP/readiness بهذه الخطوة.
+
 ACT1: Claude قبل الكود النهائي da4f81b بلا مانع؛ Codex تحقق Linux/CI الثمانية وMariaDB، يقفل رأس توثيق PR30 ثم يدمج ويسلم park-old المولد. لا تعديل SSH gate أو حساب حي، المسارات المسجلة فقط. التنفيذ الحي يحتاج نتيجة الطرفية من المالك ثم رفع آلي/manifest/install/HTTP/rollback؛ DB1 لاحقة. السطور أدناه تاريخية.
 
 ACT1: Codex نفذ الأداة/المولد والاختبارات وفق الخطة المصححة المقبولة؛ Claude لمراجعة الكود الثابت وCI/Linux لازمان. لا تشغيل مولد على السيرفر أو upload بعد؛ لا fake auth ولا مهاجرات/SMTP/حساب حي. المسارات في البطاقة فقط، primary dirty محفوظة.

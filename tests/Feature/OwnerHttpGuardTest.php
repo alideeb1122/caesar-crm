@@ -25,7 +25,7 @@ class OwnerHttpGuardTest extends TestCase
         DB::listen(function (QueryExecuted $query) use (&$queries): void {
             $queries[] = $query->sql;
         });
-        foreach (['/login', '/login/verify', '/owner', '/owner/sessions', '/onboarding/login'] as $path) {
+        foreach (['/login', '/login/verify', '/owner', '/owner/sessions', '/owner/workspace/reservations', '/onboarding/login'] as $path) {
             $this->get($path)->assertNotFound()->assertHeader('Referrer-Policy', 'no-referrer')->assertCookieMissing(config('session.cookie'));
         }
         $this->assertSame([], $queries);
