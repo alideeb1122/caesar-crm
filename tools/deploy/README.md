@@ -1,5 +1,22 @@
 # Staging SSH gate — S-01-D1
 
+## Reviewed candidate: existing-release upgrade (LIVE1-UPGRADE)
+
+`build-trusted-bootstrap.php upgrade MANIFEST EXPECTED_COMMIT NEW_OUTPUT`
+generates a trusted cPanel paste using the same reviewed archive/inventory/
+runtime checks as first install. It requires an existing relative current link,
+valid owned published receipts and unchanged PHP8.4 handler, refuses the same
+source or incomplete/next-link residue, and atomically renames a sibling link
+over current. The prior release stays intact and is named in previous_release.
+The existing private shared.env is required and never replaced; upgrade accepts
+log/smtp and identity-off/on while retaining all staging HTTPS/session invariants.
+No migrations, mail delivery, account creation or SSH capability change occurs.
+Before switching, both source artifact and generated tool need review/CI. A failed
+publication may leave private candidate/incomplete or unpublished files: inspect,
+do not delete or rerun first install. Code-only rollback needs its own pinned
+operator command and live checks; it does not undo database changes. Candidate
+implementation/testing is not evidence of a live switch.
+
 ## Current candidate: trusted first install (ACT1)
 
 The deployed SSH key stays protocol2, upload-only. ACT1 is a reviewed-code

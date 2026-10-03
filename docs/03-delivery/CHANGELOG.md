@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+- 2026-10-03 LIVE1-UPGRADE مرشح: أضيف مسار trusted cPanel لتحديث current الموجود بحفظ release السابق وshared.env؛ checks للreceipt/handler/runtime links/Composer ورفض residue/نفس المصدر والتبديل الذري. لا DB/mail/account/SSH mutation. الحزمةbf7ec51 وصلت inbox غير مفعلة؛ الكود يحتاج Claude وLinux CI قبل استخدامه.
+
 - 2026-10-03 LIVE1-READY: إزالة قفلي bootstrap وعامل البريد المؤقتين فقط، مع إبقاء TTY والتأكيد وقاعدة التجربة والحساب الأول pending والبريد/TOTP والجلسات كما هي. أضيف إثبات حدود العامل ورفض log دون تغيير outbox وتسليم challenge عبر حد SMTP والـPTY. محلياً839 اختباراً/367 ناجحة/472 متخطاة/1766 تحققاً؛ MariaDB/Linux ومراجعة Claude مطلوبان. DB1 أنشأ المالك الجداول13 وhealth200؛ لا تحديث release أو إعداد SMTP أو حساب حي بعد.
 
 - 2026-10-03 UI3: إغلاق عطل روابط صفحات runtime الذي كشفه Claude وCI بنقلها إلى بيانات المتحكم قبل عرض child sections. قبول المراجعة وفحوص الكود الثمانية على ad3b0df؛ PR31 مفتوح دون دمج أو نشر.

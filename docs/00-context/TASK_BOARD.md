@@ -4,6 +4,8 @@
 
 ## المهمة التالية
 
+S-02-LIVE1-UPGRADE: Codex للتنفيذ وفق خطة Claude المقبولة في S02_LIVE1_REVIEW، Claude للمراجعة الثابتة. المسارات tools/deploy/TrustedActivation.php وbuild-trusted-bootstrap.php وREADME.md، tests/Feature/TrustedActivationTest.php وTrustedActivationBootstrapTest.php، وبطاقة LIVE1 والحالة والتحقق والتغييرات. قبول: تحديث current الموجود فقط من receipt صحيحة إلى release مراجع، حفظ النسخة/env وعدم DB/SMTP/حساب أو توسعةSSH، تبديل ذري ورفض residue/نفس المصدر، اختباراتLinux وفحوص ومراجعة قبل الأمر الحي. READY مدموجة PR32؛ حزمةbf7ec51 وصلت inbox received-not-activated، لا رفع مكرر. هذه البطاقة ليست منفذة بعد.
+
 S-02-LIVE1-READY مقبولة على d57bec9: Claude بلا must-fix والثمانية ناجحة، MariaDB472/6963 قبل وبعد reset بلا skip في push/PR. PTY يغطي الوصول للسؤال والإيقاف دون حساب، لا فرع الإلغاء النهائي الصريح (O1 اختياري). تغيير S01_D4_DB1_REVIEW من بطاقة DB1 السابقة لتسجيل النتيجة الحية13جدولاً فقط. التالي upgrade ضمن خطة LIVE1؛ لا نشر أو SMTP أو حساب حي بعد.
 
 S-02-LIVE1-READY: Codex ينفذ إزالة أقفال الجاهزية المؤقتة بعد AUTH المراجعة، Claude يراجع immutable commit وCI. المسارات BootstrapFirstOwner.php، DeliverFirstOwnerEmail.php، تعليق FirstOwnerEmailDelivery.php، FirstOwnerBootstrapTest.php، EmailDeliveryCommandTest.php وFirstOwnerEmailDeliveryTest.php لإثبات رفض log دون إرسال/تغييرoutbox، وS02_LIVE1_REVIEW/PROJECT_STATE/VERIFICATION/CHANGELOG. الخطة المسبقة مسجلة في S02_LIVE1_REVIEW. لا تغيير خدمة الدخول/TOTP أو env/unlock/حساب/SMTP حي في هذه البطاقة؛ لا نشر قبل upgrade مراجع. قبول: bootstrap TTY يصل لتأكيد القاعدة دون إنشاء عند إلغاء، pipe/noninteractive يرفضان، حدود عامل البريد ورفضlog دون side effects، اختبارات MariaDB ومراجعة Claude.

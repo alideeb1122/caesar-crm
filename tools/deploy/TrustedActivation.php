@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/ConsumedInbox.php';
 
-/** Trusted first install only. No shell, database, mail or SSH activation. */
+/** Trusted cPanel release publication. No database, mail or SSH activation. */
 final class TrustedActivation
 {
     public const OLD_SHA = 'b7f3d399beaba1cc69404814ad8815f772e01cb1556c6ae84b915a34d148567d';
@@ -82,16 +82,31 @@ final class TrustedActivation
 
     public function install(string $manifestJson, string $expectedCommit): array
     {
+        return $this->activate($manifestJson, $expectedCommit, null);
+    }
+
+    public function upgrade(string $manifestJson, string $expectedCommit): array
+    {
+        $app = $this->home.'/caesar-crm-staging';
+
+        return $this->activate($manifestJson, $expectedCommit, $this->currentRelease($app));
+    }
+
+    private function activate(string $manifestJson, string $expectedCommit, ?array $previous): array
+    {
         $manifest = self::manifest($manifestJson, $expectedCommit);
         $this->webDirectory($this->home);
         $app = $this->home.'/caesar-crm-staging';
         $this->webDirectory($app);
         $this->webDirectory($app.'/public');
-        $this->firstInstall($app);
+        $this->publicationState($app, $previous);
         $lock = $this->activationLock();
         try {
-            $this->firstInstall($app);
-            $handler = $this->handler($app.'/public/.htaccess');
+            $this->publicationState($app, $previous);
+            if ($previous !== null && $previous['source_commit'] === $expectedCommit) {
+                throw new RuntimeException('Current source already installed; no retry or overwrite.');
+            }
+            $handler = $this->handler($previous === null ? $app.'/public/.htaccess' : $app.'/releases/'.$previous['release'].'/public/.htaccess');
             $this->acmeSource($app);
             $private = $this->home.'/.caesar-crm-deploy/candidates';
             $this->ensureDirectory($private, 0700);
@@ -103,7 +118,14 @@ final class TrustedActivation
                 || ($inventory['composer.lock']['hash'] ?? null) !== $manifest['composer_lock_sha256']) {
                 throw new RuntimeException('Release layout or Composer identity unavailable.');
             }
-            $this->environment($app);
+            if ($previous === null) {
+                $this->environment($app);
+            } else {
+                $this->file($app.'/shared/.env', 0600);
+                $this->environment($app, array_replace(self::REQUIRED_ENV, [
+                    'MAIL_MAILER' => ['log', 'smtp'], 'CRM_STAGING_IDENTITY_HTTP' => ['false', 'true'],
+                ]));
+            }
             $candidate = dirname($received) === $private
                 ? $private.'/candidate-'.substr(basename($received), 9, 32)
                 : (new ConsumedInbox)->consume($this->home.'/.caesar-crm-deploy', $private, $manifest['bundle_sha256']);
@@ -127,23 +149,116 @@ final class TrustedActivation
                 'release' => $name, 'handler_sha256' => hash('sha256', $handler),
                 'environment_checks' => 'passed', 'installed_at' => gmdate('Y-m-d\TH:i:s\Z'),
             ];
+            if ($previous !== null) {
+                $receipt['previous_release'] = $previous['release'];
+            }
             $receiptJson = json_encode($receipt, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";
             $this->writeNew($incomplete.'/release.json', $receiptJson);
             $this->postcheck($incomplete, $this->runtimeInventory($app, $inventory, $combined, $receiptJson));
             $this->archive($archive, $manifest);
             $this->directory($candidate, 0700);
-            $this->firstInstall($app, $incomplete);
+            $this->publicationState($app, $previous, $incomplete);
             if (! rename($incomplete, $app.'/releases/'.$name)) {
                 throw new RuntimeException('Release publication failed; inspect incomplete state.');
             }
-            if (! @symlink('releases/'.$name, $app.'/current')) {
-                throw new RuntimeException('Current link unavailable; old document root unchanged.');
-            }
+            $this->publishLink($app, $name, $previous);
 
             return $receipt + ['document_root' => $app.'/current/public'];
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
+        }
+    }
+
+    private function publicationState(string $app, ?array $previous, ?string $allowedIncomplete = null): void
+    {
+        if ($previous === null) {
+            $this->firstInstall($app, $allowedIncomplete);
+
+            return;
+        }
+        if ($this->currentRelease($app, $allowedIncomplete) !== $previous) {
+            throw new RuntimeException('Current release changed during upgrade.');
+        }
+    }
+
+    private function currentRelease(string $app, ?string $allowedIncomplete = null): array
+    {
+        $this->directory($app);
+        $this->directory($app.'/releases', 0711);
+        if (! is_link($app.'/current') || lstat($app.'/current')['uid'] !== posix_geteuid()
+            || file_exists($app.'/.current-next') || is_link($app.'/.current-next')) {
+            throw new RuntimeException('Current link or publication residue requires inspection.');
+        }
+        $target = readlink($app.'/current');
+        if (! preg_match('/\Areleases\/([a-f0-9]{12}-[a-f0-9]{32})\z/D', $target, $match)) {
+            throw new RuntimeException('Current link must target a published local release.');
+        }
+        $receipt = $this->publishedReceipt($app, $match[1]);
+        foreach (new DirectoryIterator($app.'/releases') as $entry) {
+            if (! $entry->isDot() && $entry->getPathname() !== $allowedIncomplete) {
+                $this->publishedReceipt($app, $entry->getFilename());
+            }
+        }
+
+        return $receipt;
+    }
+
+    private function publishedReceipt(string $app, string $name): array
+    {
+        if (! preg_match('/\A([a-f0-9]{12})-([a-f0-9]{32})\z/D', $name, $match)) {
+            throw new RuntimeException('Unpublished release residue requires inspection.');
+        }
+        $path = $app.'/releases/'.$name;
+        $this->directory($path, 0711);
+        $stat = $this->file($path.'/release.json', 0600);
+        if ($stat['size'] > 16384) {
+            throw new RuntimeException('Published receipt unavailable.');
+        }
+        $receipt = json_decode(file_get_contents($path.'/release.json'), true, 8, JSON_THROW_ON_ERROR);
+        if (! is_array($receipt) || ($receipt['schema'] ?? null) !== 'caesar-crm-activation.v1'
+            || ($receipt['release'] ?? null) !== $name || ($receipt['candidate_id'] ?? null) !== $match[2]
+            || ! is_string($receipt['source_commit'] ?? null)
+            || ! preg_match('/\A[a-f0-9]{40}\z/D', $receipt['source_commit'])
+            || substr($receipt['source_commit'], 0, 12) !== $match[1]
+            || ($receipt['environment_checks'] ?? null) !== 'passed'
+            || ($receipt['handler_sha256'] ?? null) !== hash('sha256', $this->handler($path.'/public/.htaccess'))) {
+            throw new RuntimeException('Published receipt or handler identity mismatch.');
+        }
+        foreach (['bundle_sha256', 'composer_lock_sha256', 'manifest_sha256', 'handler_sha256'] as $key) {
+            if (! is_string($receipt[$key] ?? null) || ! preg_match('/\A[a-f0-9]{64}\z/D', $receipt[$key])) {
+                throw new RuntimeException('Published receipt digest unavailable.');
+            }
+        }
+        if (! is_int($receipt['bundle_bytes'] ?? null) || $receipt['bundle_bytes'] < 1
+            || $receipt['bundle_bytes'] > 64 * 1024 * 1024) {
+            throw new RuntimeException('Published receipt bundle length unavailable.');
+        }
+        $this->file($path.'/composer.lock', 0600);
+        if (hash_file('sha256', $path.'/composer.lock') !== $receipt['composer_lock_sha256']) {
+            throw new RuntimeException('Published Composer identity mismatch.');
+        }
+        foreach (['.env' => '../../shared/.env', 'storage' => '../../shared/storage', 'public/.well-known' => $app.'/acme/.well-known'] as $link => $target) {
+            if (! is_link($path.'/'.$link) || readlink($path.'/'.$link) !== $target) {
+                throw new RuntimeException('Published runtime link mismatch.');
+            }
+        }
+
+        return $receipt;
+    }
+
+    private function publishLink(string $app, string $name, ?array $previous): void
+    {
+        if ($previous === null) {
+            if (! @symlink('releases/'.$name, $app.'/current')) {
+                throw new RuntimeException('Current link unavailable; old document root unchanged.');
+            }
+
+            return;
+        }
+        $this->publicationState($app, $previous);
+        if (! @symlink('releases/'.$name, $app.'/.current-next') || ! rename($app.'/.current-next', $app.'/current')) {
+            throw new RuntimeException('Atomic current switch failed; inspect publication state.');
         }
     }
 
@@ -249,7 +364,7 @@ final class TrustedActivation
         return $match[0];
     }
 
-    private function environment(string $app): void
+    private function environment(string $app, array $required = self::REQUIRED_ENV): void
     {
         $this->ensureDirectory($app.'/shared', 0700);
         $path = $app.'/shared/.env';
@@ -286,8 +401,8 @@ final class TrustedActivation
             }
             $values[$key] = $value;
         }
-        foreach (self::REQUIRED_ENV as $key => $value) {
-            if (($values[$key] ?? null) !== $value) {
+        foreach ($required as $key => $value) {
+            if (! in_array($values[$key] ?? null, (array) $value, true)) {
                 throw new RuntimeException('Private staging configuration unavailable.');
             }
         }

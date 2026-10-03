@@ -7,12 +7,13 @@ require_once __DIR__.'/TrustedActivation.php';
 // Generated public source only: no downloaded code, server credentials or key values.
 $park = PHP_SAPI === 'cli' && count($argv) === 3 && $argv[1] === 'park-old';
 $install = PHP_SAPI === 'cli' && count($argv) === 5 && $argv[1] === 'install';
-if (! $park && ! $install) {
-    fwrite(STDERR, "Usage: build-trusted-bootstrap.php park-old NEW_OUTPUT\n       build-trusted-bootstrap.php install MANIFEST EXPECTED_COMMIT NEW_OUTPUT\n");
+$upgrade = PHP_SAPI === 'cli' && count($argv) === 5 && $argv[1] === 'upgrade';
+if (! $park && ! $install && ! $upgrade) {
+    fwrite(STDERR, "Usage: build-trusted-bootstrap.php park-old NEW_OUTPUT\n       build-trusted-bootstrap.php install|upgrade MANIFEST EXPECTED_COMMIT NEW_OUTPUT\n");
     exit(64);
 }
 $manifest = null;
-if ($install) {
+if ($install || $upgrade) {
     $manifest = file_get_contents($argv[2]);
     if (! is_string($manifest) || strlen($manifest) > 16384) {
         throw new RuntimeException('Release manifest unavailable.');
@@ -42,9 +43,10 @@ try {
     umask(0077);
     $tool = new TrustedActivation;
 PHP;
+$method = $upgrade ? 'upgrade' : 'install';
 $source .= $park
     ? "\n    \$result = \$tool->park(TrustedActivation::OLD_SHA);\n"
-    : "\n    \$manifest = base64_decode(".var_export(base64_encode($manifest), true).", true);\n    \$result = \$tool->install(\$manifest, ".var_export($argv[3], true).");\n";
+    : "\n    \$manifest = base64_decode(".var_export(base64_encode($manifest), true).", true);\n    \$result = \$tool->".$method.'($manifest, '.var_export($argv[3], true).");\n";
 $source .= <<<'PHP'
     echo json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";
 } catch (Throwable $error) {
@@ -70,7 +72,7 @@ try {
     fclose($output);
 }
 echo json_encode([
-    'mode' => $park ? 'park-old' : 'install', 'command_sha256' => hash('sha256', $command),
+    'mode' => $park ? 'park-old' : $method, 'command_sha256' => hash('sha256', $command),
     'tool_sha256' => hash('sha256', $source),
     'manifest_sha256' => $manifest === null ? null : hash('sha256', $manifest),
 ], JSON_THROW_ON_ERROR)."\n";

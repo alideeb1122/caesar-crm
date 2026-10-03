@@ -59,13 +59,13 @@ final class TrustedActivationBootstrapTest extends TestCase
             self::assertNull($metadata['manifest_sha256']);
         } else {
             self::assertSame(hash_file('sha256', $this->directory.'/manifest.json'), $metadata['manifest_sha256']);
-            self::assertStringContainsString('$tool->install($manifest, ', $php);
+            self::assertStringContainsString('$tool->'.$mode.'($manifest, ', $php);
         }
     }
 
     public static function modes(): array
     {
-        return [['park-old'], ['install']];
+        return [['park-old'], ['install'], ['upgrade']];
     }
 
     public function test_existing_command_output_is_never_overwritten(): void
@@ -126,7 +126,7 @@ final class TrustedActivationBootstrapTest extends TestCase
     private function arguments(string $mode): array
     {
         $args = [PHP_BINARY, dirname(__DIR__, 2).'/tools/deploy/build-trusted-bootstrap.php', $mode];
-        if ($mode === 'install') {
+        if ($mode === 'install' || $mode === 'upgrade') {
             file_put_contents($this->directory.'/manifest.json', json_encode($this->manifest(), JSON_THROW_ON_ERROR));
             $args[] = $this->directory.'/manifest.json';
             $args[] = str_repeat('a', 40);
