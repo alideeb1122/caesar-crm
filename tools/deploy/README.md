@@ -1,5 +1,12 @@
 # Staging SSH gate — S-01-D1
 
+Existing published releases accept only 0711, or 0750 with the actual `nobody`
+group. Owner/canonical-directory/no-symlink/no-group-or-world-write checks remain
+mandatory; receipts and private-file identities are unchanged. Upgrade does not
+chmod or chown an existing release. New release layout remains 0711. The Linux
+regression fixture needs a real `nobody` group and passwordless `sudo chgrp` on
+one owned temporary directory; CI provisions the group on its disposable runner.
+
 ## Reviewed candidate: existing-release upgrade (LIVE1-UPGRADE)
 
 `build-trusted-bootstrap.php upgrade MANIFEST EXPECTED_COMMIT NEW_OUTPUT`

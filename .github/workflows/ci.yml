@@ -91,7 +91,10 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: Run automated tests
-        run: php artisan test --fail-on-warning
+        # Real cPanel 0750/nobody fixture; never change production groups or modes.
+        run: |
+          getent group nobody || sudo groupadd --system nobody
+          php artisan test --fail-on-warning
 
       - name: Audit Composer dependencies
         run: composer audit --locked

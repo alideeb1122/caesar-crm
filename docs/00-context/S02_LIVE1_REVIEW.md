@@ -1,6 +1,37 @@
 # S-02-LIVE1 — Owner staging operation
 
+## UPGRADE-MODE incident and review
+
+Owner screenshot 2026-10-03: uid2062; current still targets
+releases/f5081cca40fd-14878b3093a6c842b2c07f8deec0c1d0, releases0711,
+published release0750 caesar:nobody. The 04 paste stops at publishedReceipt's
+exact0711 guard before activation lock/consume. Do not retry04 or change live
+permissions. PR33 merged6ce1dec; appbf7ec51 upload is still the same target.
+Claude read-only plan accepted a narrow publishedDirectory check:0711 or
+0750/nobody only, retaining common owner/canonical/no-links/no-writes guards.
+No first-install/new-layout/env/DB/mail/SSH changes. Tests use a real cPanel
+group fixture via argv-only sudo chgrp on one validated owned temp release,
+plus refusal of wrong-group750,755,751,700,710,group-write and linked releases.
+CI provisions missing nobody group on disposable runner only. Paths/acceptance
+are registered as S-02-LIVE1-UPGRADE-MODE in TASK_BOARD; base6ce1dec,
+branchfeature/s02-staging-release-mode. Local focused78/15passed/63Linuxskipped/
+59assertions, Pint/diff passed. Linux results and immutable Claude review pending.
+No corrected paste may be handed off until those gates pass.
+
 ## UPGRADE implementation checkpoint
+
+Accepted final tool source736ea2af245835563624baea9f66d190788c978a: Claude targeted
+re-review found no must-fix, all eight push/PR checks successful, Linux quality
+450 passed/399 skipped/3643 assertions with no lstat warning. Local full suite
+849/368passed/481skipped/1781assertions. Generated trusted paste targets the
+already uploaded applicationbf7ec51 (not tool commit); Bash syntax passed.
+Artifact04-upgrade-bf7ec510.sh (52000bytes), command_sha256
+318f5a363adb12cb35cf333af9c74dd50756649255b93c3bafb271950e303a25,
+tool_sha2562668f56099372878a5152f082514c7aa4912a1850a42243ec9667bcd27978282,
+manifest_sha25620b7da04fd3f3f7c19ede28afdd2f025dfc04b3d28e5e2d587775c0b7ec3c38c.
+Only the owner runs this through trusted cPanel. No live switch claimed until
+receipt/current/HTTPS evidence; never paste first-install or rerun DB1. Mail/
+identity settings remain unchanged by upgrade; private configuration comes next.
 
 Claude accepted75754d2 with CI condition, no must-fix; optional O1 clarified:
 never blindly rerun upgrade after failed publication, inspect exact residue.
