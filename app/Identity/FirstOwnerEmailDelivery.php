@@ -65,7 +65,6 @@ final class FirstOwnerEmailDelivery
             }
             $state = 'unknown';
             try {
-                // HTTP receiver is a future reviewed card; the console command remains hard-disabled.
                 $link = rtrim($origin, '/').'/onboarding/email/verify#token='.$claim['token'];
                 $body = trans('email_verification.message', ['link' => $link], $claim['locale']);
                 $sent = $mailer->raw($body, function (Message $message) use ($claim): void {
