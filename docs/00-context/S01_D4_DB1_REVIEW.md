@@ -1,11 +1,35 @@
 # S-01-D4-DB1 — first staging schema
 
 Operational plan reviewed read-only by Claude; not executed.
-Conditional acceptance: resolve the approved runtime/migration-user separation
-before execution. Current runtime user was given all privileges by the owner.
-cPanel supports multiple database users; S01_ACCEPTANCE_CRITERIA.md requires
-separation where supported. Owner direction is pending: implement separation
-now or explicitly approve a staging-only deferral. No deferral is inferred.
+Runtime separation verified by user terminal screenshot 2026-10-03:
+caesar_crm_stg schema privileges are SELECT, INSERT, UPDATE, DELETE only.
+Earlier diagnostic screenshot showed global USAGE and the dedicated database
+with zero tables; config cache absent and mysql/mysqldump available. User
+confirmed caesar_crm_migrate linked separately with schema privileges and
+successful authentication. No deferral inferred. Private backup still required
+before any migrations; no schema operation has happened yet.
+
+User terminal evidence: BACKUP_OK received. Private directory
+/home/caesar/.caesar-crm-db1-backup.CJJozulF has mode700, before.sql mode600,
+1542 bytes, SHA256194fbe868ed69f38fc3e2dba790238483e376fa7fb1b9f97bbf4271d2c90856e.
+No dump content or password was shared. This is an empty-schema backup, not a
+populated application data backup. Exact 03-migrate-database.sh command is now
+under Claude review; checks backup bytes/owner/modes, source receipt/config,
+isolated migration credentials and zero tables before any schema creation.
+Shell/PHP syntax checked locally; existing migrations unchanged from f5081cc.
+Do not claim migrations executed until user supplies the live result.
+Claude accepted the exact 03-migrate-database.sh with no must-fix after reading
+the existing 13 migrations and config. Expected-host/source guards may stop on
+a mismatch; inspect, never bypass or automatically retry. No schema dump exists
+in database/schema, so migrate will not launch a mysql CLI with credentials.
+Post-run evidence required: 13 Ran, 14 tables, runtime username, HEALTH_HTTP200.
+
+Claude accepted exact private backup artifact 02-backup-database.sh read-only.
+Codex adopted review improvements: pin /bin/mysqldump, no-defaults first,
+utf8mb4, print private directory identity before dump, silently check completion
+footer, and emit BACKUP_OK only after metadata/SHA checks. Bash syntax passes;
+live execution/result pending. Password prompt via /dev/tty; no dump contents
+or secrets displayed. A failed attempt stays preserved, never auto-deleted.
 Local migration sources are identical between HEAD a1eb963 and origin/main
 f5081cc (git diff returned no changes). Expected successful first migration:
 13 migration records in batch 1 and 14 tables including migrations; account-code

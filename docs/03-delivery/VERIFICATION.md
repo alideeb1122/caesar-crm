@@ -1,5 +1,11 @@
 # سجل التحقق
 
+- DB1 exact command03-migrate-database.sh: Claude accepted no must-fix; only existing migrate with database/force/no-interaction, source/target/backup/empty guards. Bash/PHP syntax passed; existing migration source comparison empty diff. Live results pending, no automatic rollback/retry on partial DDL failure.
+
+- 2026-10-03 DB1 screenshot9ed0c78c: BACKUP_OK، /home/caesar/.caesar-crm-db1-backup.CJJozulF mode700، before.sql mode600/1542bytes، SHA256194fbe868ed69f38fc3e2dba790238483e376fa7fb1b9f97bbf4271d2c90856e. النسخة الخاصة من القاعدة الفارغة مثبتة بنتيجة أمر المالك؛ لا أسرار/محتوىdump أو migration حي بعد. 03-migrate-database.sh: Bash-n وPHP-l ناجحان؛ مصادر migrations مطابقة installed f5081cc، مراجعة Claude قيد الانتظار.
+
+- 2026-10-03 DB1 دليل المالك: screenshot996e56c3 يظهر أمر اتصال caesar_crm_stg بقاعدة caesar_crm_staging ونتيجة schema privileges SELECT/INSERT/UPDATE/DELETE فقط. screenshot745aec61 سابقاً كشف CREATE بدل SELECT؛ عدله المالك ثم تحققنا من النتيجة المصححة. نفس الفحص السابق أظهر globalUSAGE وtable_count0، وconfigcacheabsent/mysql/mysqldump ثبتت بالصورة السابقة. لا migration أو dump ناجح بعد؛ يجري مراجعة أمر backup خاص دون عرض المحتوى/الأسرار.
+
 - 2026-10-03 LIVE1: API أكد دمج PR31 إلى main14c9f5a ونجاح فحوصه الأربعة. probe عبر SSH بالمفتاح الحالي وStrictHostKeyChecking وknown_hosts المحدد نجح protocol2/upload-only/readytrue/PHP8.4.26/missing_extensions[]. لا shell أو upload بهذه الخطوة. المالك أكد مستخدم migrations وSMTP دون أسرار؛ الصلاحيات والقاعدة الحية وتهيئة البريد تحتاج تحققاً ولا يفترض التخطيط تشغيلها.
 
 - 2026-10-03 UI3 ad3b0df: Claude أغلق M1 الخاص بترتيب عرض Blade بعدما نقلت روابط runtime إلى بيانات المتحكم قبل العرض. فحوص push/PR الثمانية ناجحة؛ MariaDB470 اختباراً/6940 تحققاً قبل وبعد full reset في job111167415389 وjob111167405112 بلا skip. المحلي النهائي835/365ناجحة/470متخطاة/1758تحققاً، focused183/155ناجحة/28متخطاة/853تحققاً. Pint/diff ناجحان. لا تحقق حساب حي أو نشر؛ PR31 مفتوح. التخطي المحلي لا يعوض CI، وصار إثبات runtime عبر CI الفعلي.

@@ -1,5 +1,11 @@
 # حالة المشروع
 
+2026-10-03 DB1: Claude قبل أمر03-migrate-database.sh المحدد دون مانع بعد تثبيت backupOK وفصل المستخدمين. المالك ينفذه بطرفية cPanel؛ يحرس sourcef5081cc والقاعدة الفارغة وbackupSHA قبل أول migrations. انتظار نتيجة Ran/14tables/health200؛ لا جداول أو حساب حي مدعى بهذه النقطة.
+
+2026-10-03 DB1: المالك نفذ dump وشارك BACKUP_OK؛ before.sql خاص600/1542bytes في مجلد700، بصمته في S01_D4_DB1_REVIEW.md. التالي أمر أول migrations بمستخدم caesar_crm_migrate والتحقق من Ran/14tables/health؛ الأمر المحدد لدى Claude، لا تنفيذ جداول أو حساب بعد.
+
+2026-10-03 DB1: آخر صورة المالك تثبت SELECT/INSERT/UPDATE/DELETE فقط لمستخدم caesar_crm_stg على قاعدة التجربة؛ CREATE أزيلت بعد تصحيح الإعداد. فحص الطرفية السابق أكد config-cache غائب والأدوات متاحة والقاعدة0جداول، ومستخدم الجداول المنفصل أكده المالك. التالي أمر dump خاص مراجع ثم migrations؛ لا backup ناجح أو جداول أو حساب حي مثبت حتى الآن.
+
 2026-10-03 LIVE1: PR31 مدموجة main14c9f5a وفحوص main الأربعة ناجحة؛ probe حي pinned ناجح protocol2/upload-only/PHP8.4.26. المالك أكد caesar_crm_migrate مربوطاً بقاعدة التجربة وSMTP mail.caesar-road.com:465؛ لا أسرار. Claude خطط DB1 ثم upgrade للنسخة القائمة ثم readiness المراجعة وتفعيل حساب حقيقي. لا جداول أو رفع جديد أو حساب أو إعداد SMTP حي منفذ. التالي نتائج فحص الطرفية وأقل صلاحيات runtime ثم النسخة الخاصة/migrations، وتطوير upgrade/فتح readiness ببطاقات محددة.
 
 2026-10-03: طلب المالك تشغيل الأونر لايف؛ S-02-LIVE1 مسجلة للتخطيط والتنفيذ المراجع على staging فقط. UI3 الرأس5bcc24c فحوصه الثمانية ناجحة، يبدأ دمجها. DB1 فصل المستخدمين وSMTP مدخلات خاصة لازمة؛ لا عمليات خادم أو جداول أو حساب بهذه النقطة. التالي خطة Claude المحددة وخطوة cPanel لفصل مستخدم الجداول، لا تجاوز ACT1 first-install أو readiness.
