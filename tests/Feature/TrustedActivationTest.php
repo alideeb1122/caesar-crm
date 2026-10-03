@@ -8,6 +8,7 @@ use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use ZipArchive;
 
 require_once dirname(__DIR__, 2).'/tools/deploy/TrustedActivation.php';
@@ -395,10 +396,26 @@ final class TrustedActivationTest extends TestCase
         self::assertDirectoryDoesNotExist($this->app.'/acme');
     }
 
-    public function test_upgrade_switches_atomically_and_preserves_previous_release_and_private_configuration(): void
+    #[DataProvider('publishedModes')]
+    public function test_upgrade_switches_atomically_and_preserves_previous_release_and_private_configuration(int $mode): void
     {
         $old = $this->install();
         $oldPath = $this->app.'/releases/'.$old['release'];
+        if ($mode === 0750) {
+            self::assertSame($this->app.'/releases', dirname($oldPath));
+            self::assertSame($oldPath, realpath($oldPath));
+            self::assertStringStartsWith(sys_get_temp_dir().'/crm-trusted-install-', $oldPath);
+            $group = posix_getgrnam('nobody');
+            self::assertIsArray($group, 'Linux fixture requires the nobody group.');
+            $process = new Process(['sudo', '-n', 'chgrp', '--', 'nobody', $oldPath]);
+            $process->mustRun();
+            chmod($oldPath, $mode);
+        }
+        clearstatcache(true, $oldPath);
+        $oldGroup = filegroup($oldPath);
+        if ($mode === 0750) {
+            self::assertSame($group['gid'], $oldGroup);
+        }
         $oldReceipt = file_get_contents($oldPath.'/release.json');
         $oldCss = file_get_contents($oldPath.'/public/css/app.css');
         $env = file_get_contents($this->app.'/shared/.env');
@@ -414,6 +431,15 @@ final class TrustedActivationTest extends TestCase
         self::assertFalse(is_link($this->app.'/.current-next'));
         self::assertCount(2, glob($this->app.'/releases/*'));
         self::assertFileDoesNotExist($this->deploy.'/inbox/bundle.zip');
+        clearstatcache(true, $oldPath);
+        self::assertSame($mode, fileperms($oldPath) & 0777);
+        self::assertSame($oldGroup, filegroup($oldPath));
+        self::assertSame(0711, fileperms($this->app.'/releases/'.$receipt['release']) & 0777);
+    }
+
+    public static function publishedModes(): array
+    {
+        return ['original layout' => [0711], 'cPanel published release' => [0750]];
     }
 
     #[DataProvider('unsafeUpgrades')]
@@ -439,6 +465,23 @@ final class TrustedActivationTest extends TestCase
                 break;
             case 'unsafe env': file_put_contents($this->app.'/shared/.env', str_replace('APP_DEBUG=false', 'APP_DEBUG=true', file_get_contents($this->app.'/shared/.env')));
                 break;
+            case 'wrong group':
+                self::assertNotSame(posix_getgrnam('nobody')['gid'], filegroup($oldPath));
+                chmod($oldPath, 0750);
+                break;
+            case 'world listing': chmod($oldPath, 0755);
+                break;
+            case 'mixed access': chmod($oldPath, 0751);
+                break;
+            case 'no web traversal': chmod($oldPath, 0700);
+                break;
+            case 'group traversal only': chmod($oldPath, 0710);
+                break;
+            case 'group writable': chmod($oldPath, 0731);
+                break;
+            case 'release link': rename($oldPath, $oldPath.'.saved');
+                symlink($oldPath.'.saved', $oldPath);
+                break;
         }
         try {
             $this->upgrade();
@@ -452,7 +495,7 @@ final class TrustedActivationTest extends TestCase
 
     public static function unsafeUpgrades(): array
     {
-        return array_map(fn (string $change): array => [$change], ['same source', 'missing env', 'next residue', 'release residue', 'bad receipt', 'bad handler', 'unsafe env']);
+        return array_map(fn (string $change): array => [$change], ['same source', 'missing env', 'next residue', 'release residue', 'bad receipt', 'bad handler', 'unsafe env', 'wrong group', 'world listing', 'mixed access', 'no web traversal', 'group traversal only', 'group writable', 'release link']);
     }
 
     public function test_upgrade_accepts_existing_smtp_identity_configuration_without_changing_it(): void

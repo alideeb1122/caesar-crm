@@ -1,8 +1,12 @@
 # لوحة مهام التعاون
 
+2026-10-03 S-02-LIVE1-UPGRADE-MODE: Claude قبل خطة helper ضيق0711 أو0750/nobody للنسخة المنشورة فقط؛ Codex ينفذ ثم Claude يراجع. أضيف ci.yml للنطاق لإعداد مجموعة nobody على runner مؤقت، لا خادم. current=f5081cc وreleases=711 والنسخة caesar:nobody=750؛ شرط711 رفضها قبل استهلاك inbox. المسارات TrustedActivation.php وTrustedActivationTest.php وci.yml وtools/deploy/README.md وS02_LIVE1_REVIEW.md وPROJECT_STATE/TASK_BOARD/VERIFICATION/CHANGELOG. القبول دون chmod/chown حي، إبقاء الملكية/canonical/no-link/no-writes والـreceipt والروابط والهوية، اختبار750/nobody حقيقي ورفض الأوضاع الأخرى قبل الاستهلاك، وعدم تغيير التطبيق/env/DB أو إعادة رفع الحزمة.
+
 هذه اللوحة هي المرجع الوحيد لتوزيع المهام بين Codex وClaude ومنع تداخل العمل.
 
 ## المهمة التالية
+
+S-02-LIVE1-UPGRADE كود736ea2a مقبول من Claude والثمانية ناجحة بعد إصلاح تحذير missing-env دون تخفيف الاختبار. الأمر04-upgrade-bf7ec510.sh جاهز من المصدر المراجع للحزمةbf7ec51 الموجودة؛ ينتظر تنفيذ cPanel وreceipt/HTTP. لا نسخة حيّة محدثة أو SMTP/حساب مدعى؛ الكود السابق «غير منفذ» سجل تاريخي.
 
 S-02-LIVE1-UPGRADE: Codex للتنفيذ وفق خطة Claude المقبولة في S02_LIVE1_REVIEW، Claude للمراجعة الثابتة. المسارات tools/deploy/TrustedActivation.php وbuild-trusted-bootstrap.php وREADME.md، tests/Feature/TrustedActivationTest.php وTrustedActivationBootstrapTest.php، وبطاقة LIVE1 والحالة والتحقق والتغييرات. قبول: تحديث current الموجود فقط من receipt صحيحة إلى release مراجع، حفظ النسخة/env وعدم DB/SMTP/حساب أو توسعةSSH، تبديل ذري ورفض residue/نفس المصدر، اختباراتLinux وفحوص ومراجعة قبل الأمر الحي. READY مدموجة PR32؛ حزمةbf7ec51 وصلت inbox received-not-activated، لا رفع مكرر. هذه البطاقة ليست منفذة بعد.
 

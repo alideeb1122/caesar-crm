@@ -1,5 +1,13 @@
 # سجل التحقق
 
+2026-10-03 UPGRADE-MODE: screenshot confirms current=f5081cc and existing release750/nobody, incompatible with exact711. Failure is before activation/consume; no live chmod/chown/DB retry. Local focused78tests/15passed/63Linuxskipped/59assertions; Pint/diff passed. Native750/nobody and denial cases await Linux CI; Claude immutable review required before05 paste.
+
+2026-10-03 UPGRADE736ea2a: Claude accepted targeted correction, all8checks passed.
+Linux450passed/399skipped/3643assertions, previous missing-env lstat warning gone;
+local849/368passed/481skipped/1781assertions. Generated52KB upgrade paste checked
+Bash syntax; exact command/tool/manifest SHA recorded in S02_LIVE1_REVIEW.
+Await owner cPanel execution, no live current/HTTP/SMTP/account proof yet.
+
 2026-10-03 LIVE1 transfer: final-headbf7ec51 eightchecks passed; PR32 merged02219fa.
 GitHub artifact11270618840 digest and manifest/source/bundle verified, private
 roundtrip passed. SSH pinned probe ready protocol2/PHP8.4.26. Upload receipt

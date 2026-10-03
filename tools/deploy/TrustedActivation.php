@@ -213,7 +213,7 @@ final class TrustedActivation
             throw new RuntimeException('Unpublished release residue requires inspection.');
         }
         $path = $app.'/releases/'.$name;
-        $this->directory($path, 0711);
+        $this->publishedDirectory($path);
         $stat = $this->file($path.'/release.json', 0600);
         if ($stat['size'] > 16384) {
             throw new RuntimeException('Published receipt unavailable.');
@@ -630,6 +630,17 @@ final class TrustedActivation
         if ($stat === false || is_link($path) || ! is_dir($path) || realpath($path) !== $path
             || $stat['uid'] !== posix_geteuid() || ($stat['mode'] & 0022) !== 0
             || ($mode !== null && ($stat['mode'] & 0777) !== $mode)) {
+            throw new RuntimeException('Unsafe directory ownership, path or mode.');
+        }
+    }
+
+    private function publishedDirectory(string $path): void
+    {
+        $this->directory($path);
+        $stat = lstat($path);
+        $nobody = posix_getgrnam('nobody');
+        if (($stat['mode'] & 0777) !== 0711
+            && ! (($stat['mode'] & 0777) === 0750 && $nobody !== false && $stat['gid'] === $nobody['gid'])) {
             throw new RuntimeException('Unsafe directory ownership, path or mode.');
         }
     }
