@@ -1,5 +1,9 @@
 # سجل التحقق
 
+2026-10-03 READY d57bec9: Claude accepted without must-fix; all8 checks successful.
+MariaDB jobs111177666308/111177770071:472tests/6963assertions before and after
+full recreation, no skips. PTY ran on Linux. Live mail/account not exercised.
+
 2026-10-03 LIVE1-READY local: full suite839/367passed/472skipped/1766assertions;
 focused commands45/5passed/40skipped/18assertions, Pint passed. MariaDB and
 Linux PTY cases require CI; no live SMTP/account or new release verified here.

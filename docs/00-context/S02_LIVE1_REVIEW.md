@@ -2,6 +2,17 @@
 
 ## READY implementation slice
 
+Final code review: Claude accepted fixed d57bec9762ab580aac0ebc0062269a2cf13e6e59
+without must-fix. All eight push/PR checks passed. MariaDB jobs111177666308 and
+111177770071 each ran472 tests/6963 assertions before and after full recreation,
+without skips; Linux PTY test included in fail-on-skipped filter. Optional O1:
+explicit final cancellation branch not exercised by PTY (interruption at first
+prompt is covered); O2 existing generic safe email error remains for now; O3
+historical docs retain old readiness/count statements, superseded by this
+current checkpoint. DB1 evidence file change belongs to the prior registered
+DB1 documentation card, not additional READY runtime scope. No deployment or
+account creation: reviewed upgrade remains next.
+
 Base: main 14c9f5a38539a76991d55f22bb10d0dab3f1ce30. Review the fixed
 HEAD supplied to Claude, including only the registered READY paths. Local full
 suite: 839 tests, 367 passed, 472 skipped, 1766 assertions; focused commands:
