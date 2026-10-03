@@ -1,5 +1,7 @@
 # سجل التحقق
 
+- 2026-10-03 LIVE1: API أكد دمج PR31 إلى main14c9f5a ونجاح فحوصه الأربعة. probe عبر SSH بالمفتاح الحالي وStrictHostKeyChecking وknown_hosts المحدد نجح protocol2/upload-only/readytrue/PHP8.4.26/missing_extensions[]. لا shell أو upload بهذه الخطوة. المالك أكد مستخدم migrations وSMTP دون أسرار؛ الصلاحيات والقاعدة الحية وتهيئة البريد تحتاج تحققاً ولا يفترض التخطيط تشغيلها.
+
 - 2026-10-03 UI3 ad3b0df: Claude أغلق M1 الخاص بترتيب عرض Blade بعدما نقلت روابط runtime إلى بيانات المتحكم قبل العرض. فحوص push/PR الثمانية ناجحة؛ MariaDB470 اختباراً/6940 تحققاً قبل وبعد full reset في job111167415389 وjob111167405112 بلا skip. المحلي النهائي835/365ناجحة/470متخطاة/1758تحققاً، focused183/155ناجحة/28متخطاة/853تحققاً. Pint/diff ناجحان. لا تحقق حساب حي أو نشر؛ PR31 مفتوح. التخطي المحلي لا يعوض CI، وصار إثبات runtime عبر CI الفعلي.
 
 - 2026-10-03: UI3 المحلي الكامل835 اختباراً/365ناجحة/470 متخطاة لمنصةLinux/MariaDB/1758تحققاً؛ focused183/155ناجحة/28MariaDBمتخطاة/849تحققاً. Pint/diff ناجحان. المتصفح desktopAR و320pxAR/EN بلا overflow (scrollWidth305/viewport320)، فتح القائمة والانتقال للحجوزات وحفظ الصفحة بتبديل اللغة، loading skeleton وEnter/Escape مع SUMMARY focus. لا إثبات runtimeMariaDB محلي أو دخول حي/نشر؛ الفحوص المخصصة أضيفت إلى مرشحي CI الفعليين قبل وبعدreset. مراجعة Claude قادمة.
