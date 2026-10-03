@@ -2,6 +2,14 @@
 
 ## UPGRADE implementation checkpoint
 
+Claude accepted75754d2 with CI condition, no must-fix; optional O1 clarified:
+never blindly rerun upgrade after failed publication, inspect exact residue.
+Linux CI exposed one warning for the missing-env refusal scenario despite green
+job status: avoid lstat on a known missing env before existing regular-file check.
+This is fixed without suppressing/changing the test. New head needs CI and
+targeted review. Local full849/368passed/481skipped/1781assertions; MariaDB
+472/6963 before and after full recreation in push/PR. No live activation yet.
+
 Base02219fab9f6b19c45ba867b9e883f87d7c63300d; Codex branchfeature/s02-staging-upgrade.
 Registered deployment paths only. Shared activation pipeline retains first-install
 guards; upgrade validates current/receipts/runtime links/Composer/handler, rejects

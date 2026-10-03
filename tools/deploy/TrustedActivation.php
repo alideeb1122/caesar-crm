@@ -121,6 +121,9 @@ final class TrustedActivation
             if ($previous === null) {
                 $this->environment($app);
             } else {
+                if (! is_file($app.'/shared/.env') || is_link($app.'/shared/.env')) {
+                    throw new RuntimeException('Existing private staging configuration required.');
+                }
                 $this->file($app.'/shared/.env', 0600);
                 $this->environment($app, array_replace(self::REQUIRED_ENV, [
                     'MAIL_MAILER' => ['log', 'smtp'], 'CRM_STAGING_IDENTITY_HTTP' => ['false', 'true'],

@@ -13,7 +13,7 @@ log/smtp and identity-off/on while retaining all staging HTTPS/session invariant
 No migrations, mail delivery, account creation or SSH capability change occurs.
 Before switching, both source artifact and generated tool need review/CI. A failed
 publication may leave private candidate/incomplete or unpublished files: inspect,
-do not delete or rerun first install. Code-only rollback needs its own pinned
+do not delete or rerun first install or upgrade. Code-only rollback needs its own pinned
 operator command and live checks; it does not undo database changes. Candidate
 implementation/testing is not evidence of a live switch.
 
