@@ -223,6 +223,11 @@ final class OwnerSessions
     }
 
     /** All writers serialize on user -> TOTP -> session and use current locking reads. */
+    public function transactionAsCurrent(Session $session, callable $action): mixed
+    {
+        return $this->withCurrent($session, $action);
+    }
+
     private function withCurrent(Session $session, callable $action): mixed
     {
         $this->assertServerSide($session);

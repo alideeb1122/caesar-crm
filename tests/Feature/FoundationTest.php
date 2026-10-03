@@ -7,26 +7,19 @@ use Tests\TestCase;
 
 class FoundationTest extends TestCase
 {
-    public function test_the_foundation_page_defaults_to_arabic_and_rtl(): void
+    public function test_domain_entry_opens_login_in_arabic_by_default(): void
     {
         $response = $this->get('/');
 
-        $response
-            ->assertOk()
-            ->assertSee('lang="ar"', false)
-            ->assertSee('dir="rtl"', false)
-            ->assertSee('صفحة تحقق مؤقتة');
+        $response->assertRedirect(route('login', ['lang' => 'ar']))
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
-    public function test_the_foundation_page_supports_english_and_ltr(): void
+    public function test_domain_entry_preserves_english_login_language(): void
     {
         $response = $this->get('/?lang=en');
 
-        $response
-            ->assertOk()
-            ->assertSee('lang="en"', false)
-            ->assertSee('dir="ltr"', false)
-            ->assertSee('temporary verification page');
+        $response->assertRedirect(route('login', ['lang' => 'en']));
     }
 
     public function test_the_health_endpoint_is_available_without_sensitive_details(): void

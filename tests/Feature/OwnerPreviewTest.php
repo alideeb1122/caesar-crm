@@ -16,7 +16,7 @@ class OwnerPreviewTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('lang="ar" dir="rtl"', false)
             ->assertSee('معاينة للشكل فقط')
-            ->assertSeeInOrder(['الملخص التنفيذي', 'حركة الشركة', 'أداء الأقسام', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
+            ->assertSeeInOrder(['الملخص التنفيذي', 'أهلًا، حساب المالك', 'أداء الأقسام', 'وصول سريع', 'تفاصيل المتابعة', 'حركة الشركة', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
             ->assertSee('دون جمع عملات مختلفة')
             ->assertSee('لا يعني أن الحركة صفر')
             ->assertSee('page=reservations', false)
@@ -84,7 +84,8 @@ class OwnerPreviewTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<details[^>]*\bopen\b/', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/', $html);
         $this->assertSame(1, substr_count($html, '<script '));
-        $this->assertStringContainsString('<script src="'.e(asset('js/owner-navigation.js')).'" defer></script>', $html);
+        $this->assertStringContainsString('<script src="'.e(asset('js/owner-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/owner-navigation.js')), 0, 12)).'" defer></script>', $html);
+        $this->assertStringContainsString(e(asset('css/owner-preview.css').'?v='.substr(hash_file('sha256', public_path('css/owner-preview.css')), 0, 12)), $html);
         $this->assertStringContainsString('class="desktop-navigation"', $html);
     }
 

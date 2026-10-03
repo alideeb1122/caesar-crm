@@ -1,5 +1,15 @@
 # سجل التغييرات
 
+2026-10-04 PUBLISH1: domain root in local/testing/staging redirects to existing normal login with ar/en and no-store; valid Owner session continues through existing verifier to dashboard. Added domain/session regression coverage and departments/accounts to strict real-MariaDB CI filters. No staff authentication or schema/env/credential change. Includes locally accepted UI4 and ORG1a/b for the authorized staging release.
+
+- 2026-10-04 ORG1b بعد المراجعة: بيانات صفحة التسليم تجهز قبل الحفظ، والرد يعرض الكلمة دون قراءات DB/جلسة بعد commit. قفل current-read لدور النظام عند أول إنشاء، وفحص ملفات الجلسة الفعلية واختبار انقطاع القراءة بعد تدقيق الإنشاء. Claude قبل الإصلاحات؛ لا قبول MariaDB أو نشر بعد.
+
+- 2026-10-03 ORG1b محلي: قائمة وإنشاء حسابات الفريق للأونر، قسم ودور ثابتان، رمز CR/HR دائم وكلمة مؤقتة مجزأة لمدة 24 ساعة تظهر في رد POST فقط. يمنع منح Owner وHR خارج قسمه وحقول الحالة/الدور الداخلية، مع تدقيق ذري. الحساب pending بلا جلسة أو TOTP. الواجهة توضح أن دخول الفريق لم يفتح بعد؛ لا نشر أو حساب حي. اختبار MariaDB والمراجعة المستقلة مطلوبان.
+
+- 2026-10-03 ORG1a محلي: إضافة إدارة الأقسام للأونر، عرض مقسم إلى صفحات ونموذج عربي/إنجليزي. الحفظ ينشئ قسماً غير نشط ورمزاً فريداً، مع إعادة فحص جلسة الأونر داخل معاملة وتدقيق ذري. لا تفعيل/حذف أو حسابات موظفين أو نشر؛ مراجعة مستقلة واختبارات MariaDB ما زالت مطلوبة.
+
+- 2026-10-03 UI4 محلي: أيقونات SVG مشتركة للأقسام، قائمة مصغرة قابلة للتوسعة، ترحيب باسم Owner، جرس إشعارات بلا علامة وهمية، لغة واحدة تحفظ الصفحة، ملخص عمليات وروابط أقسام وتفاصيل مطوية. حركة خفيفة مع reduced-motion، ونسختا AR/EN. لا تغييرات مصادقة/قاعدة/حساب أو نشر؛ العدادات غير متاحة إلى حين ربط الوحدات.
+
 - 2026-10-03 UPGRADE-MODE مرشح: دعم0711 أو0750/nobody للنسخ المنشورة فقط بعد واقعة الاستضافة؛ لا تغيير صلاحيات النسخة الحية ولا بيانات/بريد/مفتاح SSH. اختبارات حقيقية للمجموعة والصلاحيات والرفض قبل استهلاك inbox؛ CI runner فقط يجهز مجموعة nobody. ينتظر Linux CI وClaude قبل مولد مصحح.
 
 - 2026-10-03 LIVE1-UPGRADE مرشح: أضيف مسار trusted cPanel لتحديث current الموجود بحفظ release السابق وshared.env؛ checks للreceipt/handler/runtime links/Composer ورفض residue/نفس المصدر والتبديل الذري. لا DB/mail/account/SSH mutation. الحزمةbf7ec51 وصلت inbox غير مفعلة؛ الكود يحتاج Claude وLinux CI قبل استخدامه.

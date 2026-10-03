@@ -13,6 +13,10 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 Route::get('/', function (Request $request) {
     $locale = $request->query('lang') === 'en' ? 'en' : 'ar';
 
+    if (app()->environment(['local', 'testing', 'staging'])) {
+        return redirect()->route('login', ['lang' => $locale])->header('Cache-Control', 'no-store');
+    }
+
     return view('welcome', [
         'locale' => $locale,
         'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
@@ -47,6 +51,10 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     Route::prefix('owner')->name('owner.')->middleware(EnsureOwnerSession::class)->group(function (): void {
         Route::get('/', [OwnerController::class, 'home'])->name('home');
         Route::get('sessions', [OwnerController::class, 'sessions'])->name('sessions');
+        Route::get('departments', [OwnerController::class, 'departments'])->name('departments');
+        Route::post('departments', [OwnerController::class, 'createDepartment'])->name('departments.create');
+        Route::get('accounts', [OwnerController::class, 'accounts'])->name('accounts');
+        Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
         Route::get('session-status', [OwnerController::class, 'status'])->name('session-status');

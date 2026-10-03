@@ -1,6 +1,65 @@
 # S-02-LIVE1 — Owner staging operation
 
+## Reviewed pending credential reissue — D-236
+
+06 actual owner output: PASSWORD_BYTES=32/PASSWORD_NO_MATCH, not proof of corrupted hash. Old credential exposed in chat, never copied here. Claude prepared07 and Codex independently reviewed its full source against actual schema/hash APIs/locking/proof invalidation. D-236 authorizes only same untouched pendingOWN-0001, no bootstrap reopening or attempts/lock reset or activation bypass. FinalSHA47c0d7fc1207cee4cc110502002d0ad663809e28115f49cd941996d3f2e3f205. Bash-n, fullPHP file-lint, nonTTYrefusal and localLaravelhash selfverify pass. LargePowerShellstdin lint truncation was fixed by public-sourcefile; no sourceerror or false gate accepted. MariaDB rehearsal NOT available and transaction/audit execution remains unverified; operator receipt needed. No live reset/SMTP/session executed. Use /onboarding/login after reissue, not domainroot welcome. Share only nonsecret refusal/result, never screenshot newly displayed password; uncertainCOMMIT/display failure requires inspection before retry.
+
+## Credential mismatch diagnosis
+
+Live06 failed before execution: Could not open input file:/dev/fd/3. No password
+comparison or counter increment from this diagnostic. Corrected same06 artifact
+uses quoted public-code heredoc into a Bash variable (EOF handled with test-n),
+PHP-r argument holds public code only, stdin/dev/tty remains available for stty
+and hidden input. No FD3 dependency. Claude accepted launch repair without a
+must-fix; Bash-n andPHP-l on source with<?php added tostdin both passed. SHA
+33eb796b2860615cd6c1ff5e82b9b942837437e8073b22c56e47f6e7a602bc64.
+Await actual safe output; do not retry HTTP/bootstrap or reset counters. Earlier
+FD3/hash checkpoints below are historical and superseded.
+
+User configured mail and cleared config cache; identity host was omitted in the
+initial operator instructions, then supplied asCRM_STAGING_IDENTITY_HOST. Real
+onboarding form now loads. User confirms bootstrap; SELECT screenshot shows
+OWN-0001 pending_first_login/must_change1/unexpired temporary password. Latest
+SELECT shows failures4/locked_untilNULL, so no current lock. No further HTTP
+attempts requested. User supplied a credential screenshot; never persist its
+password in artifacts/docs/review prompts. It needs replacement after entry or a
+separately reviewed recovery if comparison fails.
+06-check-owner-credential.sh is public code only, sourcebf7ec51+staging DBguard,
+SELECT/hash comparison without login/reset/counter writes. Secret is entered
+through hiddenTTY, no argv/env/history/log; output bytes andMATCH/NO_MATCH only.
+Claude closed M1(sourceFD3 andstdinTTY+stty availability guard) andM2(remove one
+LF/CRLF, preserve spaces). Bash-n andPHP-l passed; live execution pending.
+SHA343cea3cde66ee8aa3b95eeb5863b6bf69ecbc1bc53e3c61a6a823b43b8fe33b.
+If aborted and echo remains disabled, operator may use stty sane. No native
+server result claimed. Do not retry bootstrap or reset guards/counters.
+
+## Live upgrade receipt, 2026-10-03
+
+Owner screenshot confirms05 succeeded: sourcebf7ec510b7cac089efc0733f36a808ce5a32451d,
+bundle0871a9129d64a4e22daa6b72d338464ab85dc946c0b2265dabae234d5afdcdf2,
+8231484bytes, releasebf7ec510b7ca-fbddf1d241164286bd499add0c4ee2c6,
+previous_releasef5081cca40fd-14878b3093a6c842b2c07f8deec0c1d0,
+environment_checks passed, document_root/home/caesar/caesar-crm-staging/current/public.
+Independent live GET / and/up return200, titleCaesar CRM. These prove release
+publication and HTTP health, not configured SMTP or an activated Owner session.
+Next private mail/identity configuration and trusted bootstrap; no repeat05,
+upload or DB1 migrations. Full Owner login and rollback remain unverified.
+
 ## UPGRADE-MODE incident and review
+
+Final41a4edfecdb4a9e5c277b4123564c3795e3fd97c accepted by Claude without blockers;
+all eight checks succeeded. Linux quality458passed/399MariaDBskipped/4037assertions;
+native positive0750/nobody and seven denial cases ran. Local full857/368passed/
+489skipped/1781assertions. PR34 mergedb6119a73191b5fd34ba92cc0c7f13dc591dd1e42.
+Corrected paste05-upgrade-bf7ec510.sh replaces04, not a second application upload:
+52432bytes; Bash-n passed; command_sha256
+28fa92eea726e0a788339f8f5d1acef54b230ecb453ccb50c89279a844905d30,
+tool_sha256cefe753d208081c5471e18443f953dc7a4e186fd6aa8f99c1d679da1df91cf87.
+Manifest/app identities unchanged. Do not rerun04. Wait for05 receipt and live
+current/HTTP evidence; SMTP/identity configuration and account remain next steps.
+Claude L1 stale04 references superseded here and at state/task/verification tops;
+O1 missing fixture group diagnostic is optional and CI provides actual group.
+The pending sentences below record pre-review state, not current acceptance.
 
 Owner screenshot 2026-10-03: uid2062; current still targets
 releases/f5081cca40fd-14878b3093a6c842b2c07f8deec0c1d0, releases0711,

@@ -27,6 +27,8 @@ class OwnerLoginHttpTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $payload = session('owner_session');
+        $this->httpRequest('/?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
+        $this->httpRequest('/login?lang=en')->assertRedirect(route('owner.home', ['lang' => 'en']));
         $this->database->table('users')->update(['failed_login_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE')]);
         $this->database->table('user_totp_credentials')->update(['failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE')]);
         $this->httpRequest('/login')->assertRedirect(route('owner.home', ['lang' => 'ar']));

@@ -1,0 +1,51 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class OwnerDepartmentsPresentationTest extends TestCase
+{
+    #[DataProvider('locales')]
+    public function test_department_form_uses_bilingual_names_escaped_records_and_no_activation_controls(string $locale): void
+    {
+        app()->setLocale($locale);
+        $this->get('/preview/owner?lang='.$locale)->assertOk();
+        $html = view('owner.departments', [
+            'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'current' => 'departments',
+            'overviewUrl' => '/owner', 'departmentsUrl' => '/owner/departments',
+            'workspaceUrls' => array_fill_keys(array_merge(...array_values(config('owner_workspace'))), '/owner'),
+            'errors' => (new ViewErrorBag)->put('default', new MessageBag(['name_ar' => '<b>Required</b>'])),
+            'departments' => new LengthAwarePaginator([(object) ['name_ar' => '<script>bad</script>', 'name_en' => '<script>bad</script>', 'code' => 'VISA', 'status' => 'inactive']], 1, 25),
+        ])->render();
+        $this->assertStringContainsString(__('owner_departments.title'), $html);
+        $this->assertStringContainsString('&lt;script&gt;bad&lt;/script&gt;', $html);
+        foreach (['code', 'name_ar', 'name_en', 'display_order'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'"', $html);
+        }
+        $this->assertStringContainsString(__('owner_departments.inactive'), $html);
+        $this->assertStringNotContainsString('name="status"', $html);
+        $this->assertStringNotContainsString('/activate', $html);
+        $this->assertStringContainsString('aria-describedby="department-name_ar-error"', $html);
+        $this->assertStringContainsString('&lt;b&gt;Required&lt;/b&gt;', $html);
+    }
+
+    public function test_department_page_requires_owner_session_before_reading_database(): void
+    {
+        config()->set('onboarding.http_enabled', true);
+        config()->set('app.debug', false);
+        config()->set('session.http_only', true);
+        config()->set('session.driver', 'file');
+        $this->app->instance('env', 'local');
+        $this->get('/owner/departments?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
+    }
+
+    public static function locales(): array
+    {
+        return [['ar'], ['en']];
+    }
+}

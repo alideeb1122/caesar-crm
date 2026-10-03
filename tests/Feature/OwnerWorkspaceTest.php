@@ -28,7 +28,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     public static function pages(): array
     {
         $cases = [];
-        foreach (['visa', 'reservations', 'transport', 'hr', 'reports', 'employees', 'announcements', 'assignments', 'files', 'audit', 'conversations', 'notifications', 'settings'] as $page) {
+        foreach (['visa', 'reservations', 'transport', 'hr', 'reports', 'announcements', 'assignments', 'files', 'audit', 'conversations', 'notifications', 'settings'] as $page) {
             foreach (['ar', 'en'] as $locale) {
                 $cases[$page.'-'.$locale] = [$page, $locale];
             }
@@ -42,6 +42,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $this->enableHttp();
         $this->httpRequest('/owner/workspace/reservations')->assertRedirect(route('login', ['lang' => 'ar']));
         $this->signInHttp();
+        $this->httpRequest('/owner/workspace/employees?lang=en')->assertRedirect(route('owner.accounts', ['lang' => 'en']));
         $this->httpRequest('/owner/workspace/sessions')->assertNotFound();
         $this->httpRequest('/owner/workspace/reservations', [])->assertStatus(405);
     }
@@ -50,7 +51,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['الملخص التنفيذي', 'حركة الشركة', 'أداء الأقسام', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
+            ->assertSeeInOrder(['الملخص التنفيذي', 'أداء الأقسام', 'وصول سريع', 'تفاصيل المتابعة', 'حركة الشركة', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
             ->assertSee('دون جمع عملات مختلفة')
             ->assertDontSee('أمثلة حالات العرض')
             ->assertDontSee('/preview/owner');
