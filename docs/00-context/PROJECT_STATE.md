@@ -1,5 +1,7 @@
 # حالة المشروع
 
+PUBLISH1 follow-up: MariaDB first run488 tests found only two missing-code UI assertions; restored escaped actual account code without weakening tests. Live asset cache604800 seconds addressed by content-hash query versions. Claude targeted follow-up ACCEPT; local899 tests/394 passed/505 environment skips/1981 assertions and Pint pass. PR35 open; rerunning strict MariaDB before transfer. CPanel tab discovered but browser header-policy requests intermittent; no activation yet.
+
 2026-10-04 PUBLISH1: owner authorized staging upload of completed UI4/ORG1a/b plus root login routing (D-239). Claude delta review ACCEPT/no must-fix (81ba971b); local suite394 passed/505 environment skips/1978 assertions, Pint/diff pass. Real MariaDB workflow now includes account/department persistence before and after recreation. Preparing immutable branch/CI artifact. SSH probe protocol2 upload-only ready/PHP8.4.26; activation requires trusted cPanel Terminal, no authenticated browser access confirmed. No live upload/switch yet, no staff auth/activation (ORG1c/d), no schema/env/Owner credential changes.
 
 ORG1b final local post-fix suite: 394 passed, 505 environment skips, 1980 assertions; Claude source review accepted. Runtime MariaDB and staff activation/login remain outstanding, not silently treated as complete.

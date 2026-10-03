@@ -1,5 +1,7 @@
 # سجل التحقق
 
+PUBLISH1 follow-up: actual MariaDB488 tests/7272 assertions exposed two missing-account-code homepage assertions; restored escaped code, not altered tests. Live CSS max-age604800 prompted hashed asset URLs. Targeted presentation150/952 pass; full local899/394 pass/505 environment skips/1981 assertions, Pint/diff pass. Claude targeted ACCEPT; revised CI required, original515a7db bundle must not be uploaded.
+
 2026-10-04 PUBLISH1: local PHPUnit899 tests/394 passed/505 platform-or-MariaDB skips/1978 assertions, Pint and diff checks pass. Foundation4 tests/13 assertions; active-session root path added to MariaDB HTTP regression. Claude reviewed routing/CI delta ACCEPT/no must-fix; does not attest runtime. Pinned SSH probe ready protocol2 upload-only/PHP8.4.26. Await isolated MariaDB CI before upload; no activation or live account mutation performed.
 
 2026-10-04 ORG1b final full local post-fix run: 899 tests, 394 passed, 505 environment skips, 1980 assertions. Added outage regression is among isolated-MariaDB skips, not proven locally. Final diff check clean.

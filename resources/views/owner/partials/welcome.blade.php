@@ -7,6 +7,7 @@
     <div>
         <p class="eyebrow">{{ __('owner_preview.executive') }}</p>
         <h1>{{ __('owner_ui.welcome', ['name' => $welcomeName]) }}</h1>
+        @isset($owner->account_code)<p><span dir="ltr">{{ $owner->account_code }}</span></p>@endisset
         <p>{{ __('owner_ui.welcome_hint') }}</p>
     </div>
     @include('owner.partials.period')

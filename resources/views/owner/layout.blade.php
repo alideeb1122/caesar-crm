@@ -7,8 +7,8 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current)))) }} | Caesar CRM</title>
-    <link rel="stylesheet" href="{{ asset('css/owner-preview.css') }}">
-    <script src="{{ asset('js/owner-navigation.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/owner-preview.css').'?v='.substr(hash_file('sha256', public_path('css/owner-preview.css')), 0, 12) }}">
+    <script src="{{ asset('js/owner-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/owner-navigation.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/owner-session.js') }}" defer></script>
 </head>
 <body class="runtime">
