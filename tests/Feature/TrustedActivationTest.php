@@ -395,6 +395,82 @@ final class TrustedActivationTest extends TestCase
         self::assertDirectoryDoesNotExist($this->app.'/acme');
     }
 
+    public function test_upgrade_switches_atomically_and_preserves_previous_release_and_private_configuration(): void
+    {
+        $old = $this->install();
+        $oldPath = $this->app.'/releases/'.$old['release'];
+        $oldReceipt = file_get_contents($oldPath.'/release.json');
+        $oldCss = file_get_contents($oldPath.'/public/css/app.css');
+        $env = file_get_contents($this->app.'/shared/.env');
+        $this->bundle('body{color:blue}');
+        $this->manifest['source_commit'] = str_repeat('b', 40);
+        $receipt = $this->upgrade();
+        self::assertSame($old['release'], $receipt['previous_release']);
+        self::assertSame('releases/'.$receipt['release'], readlink($this->app.'/current'));
+        self::assertSame($env, file_get_contents($this->app.'/shared/.env'));
+        self::assertSame($oldReceipt, file_get_contents($oldPath.'/release.json'));
+        self::assertSame($oldCss, file_get_contents($oldPath.'/public/css/app.css'));
+        self::assertSame('body{color:blue}', file_get_contents($this->app.'/current/public/css/app.css'));
+        self::assertFalse(is_link($this->app.'/.current-next'));
+        self::assertCount(2, glob($this->app.'/releases/*'));
+        self::assertFileDoesNotExist($this->deploy.'/inbox/bundle.zip');
+    }
+
+    #[DataProvider('unsafeUpgrades')]
+    public function test_unsafe_upgrade_refuses_before_consuming_inbox_and_keeps_current(string $change): void
+    {
+        $old = $this->install();
+        $this->bundle('body{color:blue}');
+        $this->manifest['source_commit'] = str_repeat('b', 40);
+        $current = readlink($this->app.'/current');
+        $oldPath = $this->app.'/releases/'.$old['release'];
+        switch ($change) {
+            case 'same source': $this->manifest['source_commit'] = $old['source_commit'];
+                break;
+            case 'missing env': unlink($this->app.'/shared/.env');
+                break;
+            case 'next residue': symlink($current, $this->app.'/.current-next');
+                break;
+            case 'release residue': mkdir($this->app.'/releases/.incomplete-unknown', 0700);
+                break;
+            case 'bad receipt': file_put_contents($oldPath.'/release.json', '{}');
+                break;
+            case 'bad handler': file_put_contents($oldPath.'/public/.htaccess', 'bad');
+                break;
+            case 'unsafe env': file_put_contents($this->app.'/shared/.env', str_replace('APP_DEBUG=false', 'APP_DEBUG=true', file_get_contents($this->app.'/shared/.env')));
+                break;
+        }
+        try {
+            $this->upgrade();
+            self::fail('Unsafe upgrade accepted.');
+        } catch (RuntimeException) {
+            self::assertSame($current, readlink($this->app.'/current'));
+            self::assertSame($this->manifest['bundle_sha256'], hash_file('sha256', $this->deploy.'/inbox/bundle.zip'));
+            self::assertDirectoryExists($oldPath);
+        }
+    }
+
+    public static function unsafeUpgrades(): array
+    {
+        return array_map(fn (string $change): array => [$change], ['same source', 'missing env', 'next residue', 'release residue', 'bad receipt', 'bad handler', 'unsafe env']);
+    }
+
+    public function test_upgrade_accepts_existing_smtp_identity_configuration_without_changing_it(): void
+    {
+        $this->install();
+        $env = str_replace(['MAIL_MAILER=log', 'CRM_STAGING_IDENTITY_HTTP=false'], ['MAIL_MAILER=smtp', 'CRM_STAGING_IDENTITY_HTTP=true'], file_get_contents($this->app.'/shared/.env'));
+        file_put_contents($this->app.'/shared/.env', $env);
+        $this->bundle('body{color:blue}');
+        $this->manifest['source_commit'] = str_repeat('b', 40);
+        $this->upgrade();
+        self::assertSame($env, file_get_contents($this->app.'/shared/.env'));
+    }
+
+    private function upgrade(): array
+    {
+        return (new \TrustedActivation($this->home))->upgrade(json_encode($this->manifest, JSON_THROW_ON_ERROR), $this->manifest['source_commit']);
+    }
+
     private function install(): array
     {
         return (new \TrustedActivation($this->home))->install(json_encode($this->manifest, JSON_THROW_ON_ERROR), str_repeat('a', 40));

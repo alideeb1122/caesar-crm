@@ -1,5 +1,43 @@
 # S-02-LIVE1 — Owner staging operation
 
+## UPGRADE implementation checkpoint
+
+Claude accepted75754d2 with CI condition, no must-fix; optional O1 clarified:
+never blindly rerun upgrade after failed publication, inspect exact residue.
+Linux CI exposed one warning for the missing-env refusal scenario despite green
+job status: avoid lstat on a known missing env before existing regular-file check.
+This is fixed without suppressing/changing the test. New head needs CI and
+targeted review. Local full849/368passed/481skipped/1781assertions; MariaDB
+472/6963 before and after full recreation in push/PR. No live activation yet.
+
+Base02219fab9f6b19c45ba867b9e883f87d7c63300d; Codex branchfeature/s02-staging-upgrade.
+Registered deployment paths only. Shared activation pipeline retains first-install
+guards; upgrade validates current/receipts/runtime links/Composer/handler, rejects
+same source/residue, requires existing private env, preserves old releases and
+atomically replaces current via .current-next. No DB/account/mail/unlock mutation.
+Local focused70tests/15passed/55Linuxskipped/59assertions; Linux CI still required.
+Claude immutable review required before generating the live upgrade paste.
+Already uploaded artifactbf7ec51 remains the application target: do not re-upload.
+Code-only rollback operator command remains a separate pinned review; preserving
+the previous release is not proof of a successful live rollback.
+
+## Private upload checkpoint, 2026-10-03
+
+PR32 merged after all eight final-head checks passed, merge02219fab9f6b19c45ba867b9e883f87d7c63300d.
+Uploaded exact reviewed source bf7ec510b7cac089efc0733f36a808ce5a32451d,
+GitHub artifact11270618840 from push run37114494179. Downloaded artifact digest
+a6eab509f2875403027e8f0d3bbd5e86601e7363c5fdfc58b02d27a6e815c718 verified;
+manifest/source and bundle bytes/hash verified; private scratch roundtrip passed.
+Bundle8231484 bytes, SHA2560871a9129d64a4e22daa6b72d338464ab85dc946c0b2265dabae234d5afdcdf2.
+Pinned SSH probe protocol2/upload-only/PHP8.4.26/no missing extensions succeeded.
+Binary stdin upload returned received-not-activated with the same bundle SHA.
+The server inbox is now occupied: do not upload again or overwrite/delete it.
+No current link, shared.env, SMTP, schema or account changed by this transfer.
+Next: reviewed upgrade implementation and trusted cPanel activation, preserving
+the existing release and configuration; never rerun first-install or remove
+current to bypass its guard. Local verified artifacts:
+C:/Users/DELL/Documents/Codex/2026-09-09/new-chat/artifacts/owner-live1/ready-bf7ec510/.
+
 ## READY implementation slice
 
 Final code review: Claude accepted fixed d57bec9762ab580aac0ebc0062269a2cf13e6e59

@@ -1,5 +1,11 @@
 # سجل التحقق
 
+2026-10-03 LIVE1 transfer: final-headbf7ec51 eightchecks passed; PR32 merged02219fa.
+GitHub artifact11270618840 digest and manifest/source/bundle verified, private
+roundtrip passed. SSH pinned probe ready protocol2/PHP8.4.26. Upload receipt
+received-not-activated SHA0871a9129d64a4e22daa6b72d338464ab85dc946c0b2265dabae234d5afdcdf2,
+8231484bytes. No live upgrade/env/SMTP/account done; inbox occupied, no retry.
+
 2026-10-03 READY d57bec9: Claude accepted without must-fix; all8 checks successful.
 MariaDB jobs111177666308/111177770071:472tests/6963assertions before and after
 full recreation, no skips. PTY ran on Linux. Live mail/account not exercised.
