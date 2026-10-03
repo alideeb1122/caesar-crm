@@ -55,8 +55,8 @@ links preserve page. Navigation receives caller-built URL maps and never
 chooses runtime URLs itself. Runtime ignores preview states. Implementation
 uses /owner/workspace/{page} to avoid shadowing fixed session routes.
 
-Pending: implementation, tests, fixed-commit review,
-browser evidence. This is UI completeness, not business feature completeness.
+Implementation and local browser evidence are recorded below. This is UI
+completeness, not business feature completeness.
 
 ## Implementation evidence
 
@@ -83,3 +83,18 @@ session service; flat presentation config, no new domain service. test-guard
 uses real existing HTTP/DB fixtures, data-driven locale/page/state variants,
 and extends existing disabled-guard regression. docs-guard keeps UI navigation
 separate from business functionality and live deployment status.
+
+## Fixed-commit review and correction
+
+Claude rejected 9bb3ff6 for M1: child Blade sections rendered before the
+layout-defined URL map, causing authenticated home/workspace rendering errors.
+MariaDB CI reproduced the failure; the stateless preview was unaffected.
+Codex moved all runtime URL values into OwnerController::page() before rendering
+and removed the layout definitions in ad3b0df. Claude's targeted read-only
+re-review accepted the correction with no remaining must-fix findings.
+Final local full suite: 835 tests, 365 passed, 470 platform/MariaDB skips,
+1758 assertions; focused suite: 183 tests, 155 passed, 28 MariaDB skips,
+853 assertions. Pint/diff passed. All eight push/PR checks passed for ad3b0df.
+MariaDB jobs 111167415389 and 111167405112 each passed 470 tests / 6940
+assertions before and after the full schema reset, without skips. M1 is closed.
+No live deployment, schema operation, gate unlock or account creation occurred.

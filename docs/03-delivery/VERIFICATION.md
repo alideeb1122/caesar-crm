@@ -1,5 +1,7 @@
 # سجل التحقق
 
+- 2026-10-03 UI3 ad3b0df: Claude أغلق M1 الخاص بترتيب عرض Blade بعدما نقلت روابط runtime إلى بيانات المتحكم قبل العرض. فحوص push/PR الثمانية ناجحة؛ MariaDB470 اختباراً/6940 تحققاً قبل وبعد full reset في job111167415389 وjob111167405112 بلا skip. المحلي النهائي835/365ناجحة/470متخطاة/1758تحققاً، focused183/155ناجحة/28متخطاة/853تحققاً. Pint/diff ناجحان. لا تحقق حساب حي أو نشر؛ PR31 مفتوح. التخطي المحلي لا يعوض CI، وصار إثبات runtime عبر CI الفعلي.
+
 - 2026-10-03: UI3 المحلي الكامل835 اختباراً/365ناجحة/470 متخطاة لمنصةLinux/MariaDB/1758تحققاً؛ focused183/155ناجحة/28MariaDBمتخطاة/849تحققاً. Pint/diff ناجحان. المتصفح desktopAR و320pxAR/EN بلا overflow (scrollWidth305/viewport320)، فتح القائمة والانتقال للحجوزات وحفظ الصفحة بتبديل اللغة، loading skeleton وEnter/Escape مع SUMMARY focus. لا إثبات runtimeMariaDB محلي أو دخول حي/نشر؛ الفحوص المخصصة أضيفت إلى مرشحي CI الفعليين قبل وبعدreset. مراجعة Claude قادمة.
 
 - 2026-10-03 — ACT1 حي: receipt من طرفية المالك يطابق source f5081cc وبصمة bundle43c3889be8db8f66b8819ba4acca9de52c05bf380c5b15b45c568c270a79b3dc و8227567bytes، environment_checks passed ومسارcurrent/public. cPanel أكد تغيير نطاق التجربة للمسار، GET HTTPS الصفحة200/Caesar CRM وup503/login404 قبل DB. بعد إعداد القاعدة الخاص من المالك GETup200/statusok، لا أسرار عرضت. صورة db:show تثبت MariaDB10.11.19/قاعدةcaesar_crm_staging/يوزرcaesar_crm_stg/host127.0.0.1:3306/Tables0. DB1 لم ينفذ migrations أو Owner/SMTP/readiness. لا اختبار AutoSSL renewal أو الرجوع الحي بعد.
