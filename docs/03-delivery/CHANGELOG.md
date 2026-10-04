@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-04 staging release ea4230e activated: UI4, Owner department creation/list and staff account creation/list (ORG1a/b), domain entry redirects to normal login. Removed earlier duplicate MAIL_MAILER/CRM_STAGING_IDENTITY_HTTP lines from private configuration with effective values unchanged and private backup saved. Existing Owner credentials, SMTP credentials, TOTP and database preserved; staff login/activation and operational metrics remain outstanding.
+
 2026-10-04 PUBLISH1: domain root in local/testing/staging redirects to existing normal login with ar/en and no-store; valid Owner session continues through existing verifier to dashboard. Added domain/session regression coverage and departments/accounts to strict real-MariaDB CI filters. No staff authentication or schema/env/credential change. Includes locally accepted UI4 and ORG1a/b for the authorized staging release.
 
 - 2026-10-04 ORG1b بعد المراجعة: بيانات صفحة التسليم تجهز قبل الحفظ، والرد يعرض الكلمة دون قراءات DB/جلسة بعد commit. قفل current-read لدور النظام عند أول إنشاء، وفحص ملفات الجلسة الفعلية واختبار انقطاع القراءة بعد تدقيق الإنشاء. Claude قبل الإصلاحات؛ لا قبول MariaDB أو نشر بعد.
