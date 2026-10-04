@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'saving' => 'Creating account…',
     'title' => 'Team accounts', 'help' => 'Assign a department and a role. Department membership alone grants no extra permissions.',
     'add' => 'Create account', 'list' => 'Team accounts', 'display_name_ar' => 'Arabic name', 'display_name_en' => 'English name',
     'recovery_email' => 'Personal recovery email', 'email_help' => 'An email owned by the employee, verified before activation. This is not the system sender address.',

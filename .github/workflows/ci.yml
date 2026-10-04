@@ -99,6 +99,9 @@ jobs:
       - name: Audit Composer dependencies
         run: composer audit --locked
 
+      - name: Test Owner form feedback and polling requests
+        run: node --test tests/js/owner-feedback.test.cjs
+
   bundle:
     name: Build production bundle (no deployment)
     needs: [secrets, php]

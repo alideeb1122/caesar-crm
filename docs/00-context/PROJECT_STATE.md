@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-04 UI5 implementation in progress under D-240. Claude bounded plan accepted with typed reauthentication distinction; no input is copied on expiry, ordinary validation has deterministic localized form destination and field whitelist. Session fetch is AJAX, changed JS is content-hashed. Native-submit feedback/icons/padded panel headings/compact form groups implemented; tests, independent code review and immutable CI staging artifact remain pending. Live browser shows TEST_DEPT_01 already exists; preserve it and do not create additional accounts. No schema/SMTP/credential/security-policy changes; ORG1c/d remain separate. See S02_UI5_REVIEW.md.
+
 The completed authenticated-smoke entry below supersedes older awaiting-login notes. Operating boundary: do not create real staff accounts until ORG1c provides first login and recovery; temporary credentials expire after24h and staff login is not shipped.
 
 PUBLISH1 authenticated staging smoke complete: human signed in through normal Owner login/TOTP. Actual Owner greeting/account code rendered; department list/create form and team accounts page opened successfully (both lists empty, no test data inserted). English account page rendered correctly. Navigating the domain root with the valid session reached /owner?lang=ar. Screenshot evidence saved outside repository as publish1-live-owner.jpg. Staff login/activation and operational counters/charts remain explicitly unfinished.

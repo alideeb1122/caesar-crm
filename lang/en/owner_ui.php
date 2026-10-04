@@ -14,4 +14,8 @@ return [
     'notification_none' => 'Notification centre, no unread notifications',
     'notification_unavailable' => 'Notification centre, source is not connected yet',
     'account' => 'Owner account',
+    'check_fields' => 'Check the details below and try again.',
+    'logging_out' => 'Signing out…',
+    'revoking' => 'Ending session…',
+    'revoking_all' => 'Ending sessions…',
 ];

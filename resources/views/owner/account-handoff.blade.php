@@ -1,6 +1,6 @@
 @extends('owner.layout')
 @section('content')
-<div class="page-heading"><div><h1>{{ __('owner_accounts.handoff_title') }}</h1><p>{{ __('owner_accounts.handoff_help') }}</p></div></div>
+<div class="page-heading"><div><h1 class="icon-heading"><x-owner-icon name="success" />{{ __('owner_accounts.handoff_title') }}</h1><p>{{ __('owner_accounts.handoff_help') }}</p></div></div>
 <section class="panel account-handoff">
     <dl>
         <dt>{{ __('owner_accounts.account_code') }}</dt><dd><code dir="ltr">{{ $temporaryCredentials['account_code'] }}</code></dd>

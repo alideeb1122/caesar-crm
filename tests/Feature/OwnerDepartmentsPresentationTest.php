@@ -32,6 +32,13 @@ class OwnerDepartmentsPresentationTest extends TestCase
         $this->assertStringNotContainsString('/activate', $html);
         $this->assertStringContainsString('aria-describedby="department-name_ar-error"', $html);
         $this->assertStringContainsString('&lt;b&gt;Required&lt;/b&gt;', $html);
+        $this->assertStringContainsString('class="panel-heading"', $html);
+        $this->assertStringContainsString('data-busy-form', $html);
+        $this->assertStringContainsString('data-busy-label="'.__('owner_departments.saving').'"', $html);
+        $this->assertStringContainsString('data-submit-spinner', $html);
+        $this->assertStringContainsString('role="status" aria-live="polite"', $html);
+        $this->assertStringContainsString('js/owner-session.js?v='.substr(hash_file('sha256', public_path('js/owner-session.js')), 0, 12), $html);
+        $this->assertStringContainsString('js/form-feedback.js?v='.substr(hash_file('sha256', public_path('js/form-feedback.js')), 0, 12), $html);
     }
 
     public function test_department_page_requires_owner_session_before_reading_database(): void

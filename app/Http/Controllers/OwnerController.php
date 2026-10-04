@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\OwnerReauthenticationRequired;
 use App\Identity\OwnerSessions;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
@@ -39,8 +40,17 @@ final class OwnerController extends Controller
     public function createAccount(Request $request, StaffAccountCreation $accounts): Response|RedirectResponse
     {
         app()->setLocale($this->locale($request));
-        $presentation = $this->ownerPageData($request, 'employees', $this->sessions->current($request->session()));
-        $credentials = $accounts->createForOwner($request->session(), $request->all());
+        try {
+            $presentation = $this->ownerPageData($request, 'employees', $this->sessions->current($request->session()));
+            $credentials = $accounts->createForOwner($request->session(), $request->all());
+        } catch (OwnerReauthenticationRequired) {
+            return redirect()->route('login', ['lang' => $this->locale($request)]);
+        } catch (ValidationException $error) {
+            return redirect()->route('owner.accounts', ['lang' => $this->locale($request)])
+                ->withErrors($error->errors())->withInput($request->only([
+                    'display_name_ar', 'display_name_en', 'recovery_email', 'department_id', 'role', 'preferred_locale',
+                ]));
+        }
 
         // No post-commit database reads: a saved one-time credential must reach the handoff response.
         return response()->view('owner.account-handoff', $presentation + [
@@ -53,7 +63,14 @@ final class OwnerController extends Controller
     {
         $locale = $this->locale($request);
         app()->setLocale($locale);
-        $departments->createForOwner($request->session(), $request->only(['code', 'name_ar', 'name_en', 'display_order']));
+        $input = $request->only(['code', 'name_ar', 'name_en', 'display_order']);
+        try {
+            $departments->createForOwner($request->session(), $input);
+        } catch (OwnerReauthenticationRequired) {
+            return redirect()->route('login', ['lang' => $locale]);
+        } catch (ValidationException $error) {
+            return redirect()->route('owner.departments', ['lang' => $locale])->withErrors($error->errors())->withInput($input);
+        }
 
         return redirect()->route('owner.departments', ['lang' => $locale])->with('status', __('owner_departments.created'));
     }

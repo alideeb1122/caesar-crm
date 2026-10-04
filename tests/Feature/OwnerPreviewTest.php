@@ -168,7 +168,9 @@ class OwnerPreviewTest extends TestCase
     public function test_workspace_examples_render_without_business_data_or_live_actions(string $page, string $locale, string $state): void
     {
         $html = $this->get('/preview/owner?page='.$page.'&lang='.$locale.'&state='.$state)->assertOk()->getContent();
-        $this->assertStringContainsString('<h1>'.e(trans('owner_preview.'.$page)).'</h1>', $html);
+        preg_match('/<h1\b[^>]*>(.*?)<\/h1>/s', $html, $heading);
+        $this->assertCount(2, $heading);
+        $this->assertSame(trans('owner_preview.'.$page), html_entity_decode(trim(strip_tags($heading[1])), ENT_QUOTES, 'UTF-8'));
         preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
         $this->assertCount(2, $main);
         $this->assertDoesNotMatchRegularExpression('/[0-9٠-٩]/u', strip_tags($main[1]));

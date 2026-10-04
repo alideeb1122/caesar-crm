@@ -4,7 +4,7 @@
         <a class="nav-item {{ $current === 'sessions' ? 'selected' : '' }}" href="{{ $sessionsUrl }}" title="{{ __('owner.sessions') }}" @if($current === 'sessions') aria-current="page" @endif><x-owner-icon name="sessions" /><span class="nav-label">{{ __('owner.sessions') }}</span></a>
     @endif
     @if(isset($departmentsUrl))
-        <a class="nav-item {{ $current === 'departments' ? 'selected' : '' }}" href="{{ $departmentsUrl }}" title="{{ __('owner_departments.title') }}" @if($current === 'departments') aria-current="page" @endif><x-owner-icon name="employees" /><span class="nav-label">{{ __('owner_departments.title') }}</span></a>
+        <a class="nav-item {{ $current === 'departments' ? 'selected' : '' }}" href="{{ $departmentsUrl }}" title="{{ __('owner_departments.title') }}" @if($current === 'departments') aria-current="page" @endif><x-owner-icon name="departments" /><span class="nav-label">{{ __('owner_departments.title') }}</span></a>
     @endif
     @foreach (config('owner_workspace') as $group => $pages)
         <p class="nav-heading">{{ __('owner_preview.'.$group) }}</p>

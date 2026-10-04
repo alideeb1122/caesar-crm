@@ -298,6 +298,6 @@ final class OwnerSessions
     {
         $session->invalidate();
         $session->regenerateToken();
-        throw ValidationException::withMessages(['login' => __('login.reauthenticate')]);
+        throw OwnerReauthenticationRequired::withMessages(['login' => __('login.reauthenticate')]);
     }
 }

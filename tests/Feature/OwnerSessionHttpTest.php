@@ -4,11 +4,45 @@ namespace Tests\Feature;
 
 use App\Identity\OwnerSessions;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ActiveOwnerTestCase;
 
 class OwnerSessionHttpTest extends ActiveOwnerTestCase
 {
+    #[DataProvider('creationForms')]
+    public function test_session_revoked_after_middleware_redirects_creation_to_login_without_copying_input(string $path, string $locale): void
+    {
+        $this->signInHttp();
+        $armed = true;
+        $revoked = false;
+        // A real revocation after middleware reads its active row, before controller revalidation.
+        DB::listen(function (QueryExecuted $query) use (&$armed, &$revoked): void {
+            if ($armed && $query->connectionName === 'mariadb'
+                && str_starts_with($query->sql, 'select') && str_contains($query->sql, '`user_sessions` where `user_id`')) {
+                $armed = false;
+                $this->database->table('user_sessions')->update(['revoked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+                $revoked = true;
+            }
+        });
+        try {
+            $this->httpRequest($path.'?lang='.$locale, ['code' => 'TEST', 'name_en' => 'Private draft', 'recovery_email' => 'draft@example.test'])
+                ->assertRedirect(route('login', ['lang' => $locale]))->assertSessionMissing('_old_input')->assertSessionMissing('errors');
+        } finally {
+            $armed = false;
+        }
+        $this->assertTrue($revoked);
+        $this->assertSame(0, $this->database->table('departments')->count());
+        $this->assertSame(1, $this->database->table('users')->count());
+        $this->assertSame(0, $this->database->table('audit_events')->whereIn('event_type', ['department.created', 'user.created'])->count());
+    }
+
+    public static function creationForms(): array
+    {
+        return [['/owner/departments', 'ar'], ['/owner/departments', 'en'], ['/owner/accounts', 'ar'], ['/owner/accounts', 'en']];
+    }
+
     public function test_status_does_not_touch_warning_and_expiry_require_new_login(): void
     {
         $this->signInHttp();

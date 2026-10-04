@@ -20,6 +20,12 @@
         'logout' => 'M9 3H3v18h6M9 12h12M17 8l4 4-4 4',
         'arrow' => 'M5 12h14M14 7l5 5-5 5',
         'menu' => 'M4 6h16M4 12h16M4 18h16',
+        'departments' => 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+        'add' => 'M12 5v14M5 12h14',
+        'save' => 'M4 3h13l3 3v15H4V3ZM8 3v6h8V3M8 21v-7h8v7',
+        'success' => 'M20 11a8 8 0 1 1-5-7M8 11l4 4L21 5',
+        'error' => 'M12 3 2 21h20L12 3ZM12 9v5M12 17h.01',
+        'pending' => 'M9 5v14M15 5v14',
     ];
 @endphp
-<svg {{ $attributes->class(['owner-icon']) }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ $paths[$name] ?? $paths['overview'] }}"/></svg>
+<svg {{ $attributes->class(['owner-icon']) }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ $paths[$name] ?? $paths['overview'] }}"/></svg>

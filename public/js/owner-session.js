@@ -12,7 +12,7 @@
         try {
             const response = await fetch(stay ? warning.dataset.activityUrl : warning.dataset.statusUrl, {
                 method: stay ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-                headers: { Accept: 'application/json', ...(stay ? { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content } : {}) }
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(stay ? { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content } : {}) }
             });
             if (response.status === 401 || response.status === 419) {
                 window.location.assign(warning.dataset.loginUrl);
