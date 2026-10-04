@@ -1,5 +1,7 @@
 # لوحة مهام التعاون
 
+UI5 complete on staging 2026-10-04: final Claude ACCEPT, eight green checks, MariaDB500/7590 before/after recreation, PR36 merged. Reviewed runtime2b78606 activated and actual web verified after Owner-approved LiteSpeed detached-PHP restart. AR/EN duplicate department and inactive employee errors retain input on correct forms; TEST_DEPT_01 unchanged and zero new accounts. Shared busy/icons/typography verified desktop. Live mobile remains unverified because viewport override did not apply; no false acceptance. Receipt/evidence in S02_UI5_REVIEW.md. ORG1c/d and operational modules remain separate.
+
 UI5 scope extension: .github/workflows/ci.yml adds execution of the new Node-native JS unit tests on the existing Linux runner; no new runtime dependency or deployment configuration. PHP tests retain meaningful heading text assertions while allowing decorative SVG markup.
 
 UI5 plan accepted by Claude (81ba971b), with corrections adopted: add OwnerReauthenticationRequired.php and change only OwnerSessions::reject() exception subtype (all existing ValidationException catches remain compatible). These two Identity paths and typed-expiry regression tests extend scope before edits; no authorization rule change. Catch it separately with login/no input; ordinary validation flashes only allowed fields. Handoff response stays outside try and has no postcommit reads. Actual branch feature/s02-owner-forms-feedback to match existing CI push filter.
