@@ -233,3 +233,5 @@ S-02-DB0: فرع فحص MariaDB الوسيط الموجود سابقاً، 99b5a
 Claude implements only the mechanical shared-engine extraction in app/Identity/{PasswordCredentials,FirstPasswordChange,FirstOwnerCredentials,FirstOwnerPassword}.php; Codex reviews and runs existing Owner regressions. Codex owns all staff service/HTTP/view/test/CI paths described in S02_ORG1C_REVIEW.md. Do not touch tools/ops or other active work. No commit/push by Claude. Independent final review required before land.
 
 ORG1c-1 runtime follow-up: Codex scope expanded to tests/Feature/FirstOwnerCredentialsTest.php single embedded worker construction: container resolve after engine extraction, all concurrency assertions unchanged. Claude targeted independent review, CI rerun535 before/after recreation required.
+
+ORG1c-1 accepted code92432e9, draft PR37: Claude review/follow-ups ACCEPT, all eight checks green, strict MariaDB535/8273 before and after recreation. No merge/live deployment/users. Next separate ORG1c-2 email verification then normal staff session/dept activation; recovery-policy reply pending. Claude extraction ownership closed; Codex owns final checkpoint documentation (local-only commit).
