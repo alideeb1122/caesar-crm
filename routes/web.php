@@ -3,6 +3,7 @@
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
+use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Middleware\EnsureOwnerSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
@@ -24,6 +25,13 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 if (app()->environment(['local', 'testing', 'staging'])) {
+    Route::prefix('staff/first-login')->name('staff-first-login.')->group(function (): void {
+        Route::get('/', [StaffFirstLoginController::class, 'login'])->name('login');
+        Route::post('/', [StaffFirstLoginController::class, 'start']);
+        Route::get('step', [StaffFirstLoginController::class, 'step'])->name('step');
+        Route::post('password', [StaffFirstLoginController::class, 'changePassword'])->name('password');
+        Route::post('logout', [StaffFirstLoginController::class, 'logout'])->name('logout');
+    });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
         Route::get('login', [FirstOwnerOnboardingController::class, 'login'])->name('login');
         Route::post('login', [FirstOwnerOnboardingController::class, 'start']);

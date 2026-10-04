@@ -12,4 +12,5 @@
     <button type="submit">{{ __('login.continue') }}</button>
 </form>
 <p><a href="{{ route('onboarding.login', ['lang' => $locale]) }}">{{ __('login.first_activation') }}</a></p>
+<p><a href="{{ route('staff-first-login.login', ['lang' => $locale]) }}">{{ __('staff_first_login.title') }}</a></p>
 @endsection

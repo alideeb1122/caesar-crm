@@ -10,7 +10,7 @@ final class EnsureIdentityHttp
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('onboarding', 'onboarding/*', 'login', 'login/*', 'owner', 'owner/*')) {
+        if (! $request->is('onboarding', 'onboarding/*', 'login', 'login/*', 'owner', 'owner/*', 'staff/first-login', 'staff/first-login/*')) {
             return $next($request);
         }
         $rawHost = strtolower((string) $request->headers->get('host'));
