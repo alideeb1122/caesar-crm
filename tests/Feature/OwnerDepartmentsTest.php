@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\OwnerSessions;
 use App\Organization\Departments;
 use Illuminate\Database\QueryException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ActiveOwnerTestCase;
 
 class OwnerDepartmentsTest extends ActiveOwnerTestCase
@@ -66,5 +67,31 @@ class OwnerDepartmentsTest extends ActiveOwnerTestCase
         $this->httpRequest('/owner/departments?lang=en')->assertOk()->assertSee('Visa')->assertHeader('Cache-Control', 'no-store, private');
         $this->httpRequest('/owner/departments?lang=en', array_replace($this->departmentInput(), ['code' => 'visa']))->assertSessionHasErrors('code')->assertSessionHasInput('name_en', 'Visa');
         $this->assertSame(1, $this->database->table('departments')->count());
+    }
+
+    #[DataProvider('pollScenarios')]
+    public function test_duplicate_after_session_poll_returns_to_form_without_referer_and_keeps_only_safe_input(string $locale, bool $ajax): void
+    {
+        $this->signInHttp();
+        $path = '/owner/departments?lang='.$locale;
+        $this->httpRequest($path, $this->departmentInput())->assertRedirect();
+        $this->httpRequest($path)->assertOk();
+        if ($ajax) {
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        }
+        $this->httpRequest('/owner/session-status')->assertOk();
+        $this->flushHeaders();
+        $input = array_replace($this->departmentInput(), ['name_en' => 'Retained name', 'password' => 'test-only-not-flashed']);
+        $this->httpRequest($path, $input)->assertRedirect(route('owner.departments', ['lang' => $locale]))
+            ->assertSessionHasErrors('code')->assertSessionHasInput('name_en', 'Retained name')
+            ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input._token');
+        $this->httpRequest($path)->assertOk()->assertSee(__('owner_departments.duplicate'))->assertSee('Retained name');
+        $this->assertSame(1, $this->database->table('departments')->count());
+        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'department.created')->count());
+    }
+
+    public static function pollScenarios(): array
+    {
+        return [['ar', false], ['en', false], ['ar', true], ['en', true]];
     }
 }

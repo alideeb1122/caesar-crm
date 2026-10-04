@@ -1,6 +1,6 @@
 @extends('owner.layout')
 @section('content')
-<div class="page-heading"><div><h1>{{ __('owner.sessions') }}</h1><p>{{ __('owner.sessions_help') }}</p></div></div>
+<div class="page-heading"><div><h1 class="icon-heading"><x-owner-icon name="sessions" />{{ __('owner.sessions') }}</h1><p>{{ __('owner.sessions_help') }}</p></div></div>
 <section class="panel session-list">
     @foreach($sessions as $session)
         <article>
@@ -12,8 +12,8 @@
                 <dt>{{ __('owner.last_activity') }}</dt><dd dir="ltr">{{ $session['last_activity_at'] }} UTC</dd>
             </dl>
             @unless($session['current'])
-                <form method="post" action="{{ route('owner.sessions.revoke', ['id' => $session['id'], 'lang' => $locale]) }}">
-                    @csrf<button type="submit">{{ __('owner.revoke') }}</button>
+                <form method="post" data-busy-form action="{{ route('owner.sessions.revoke', ['id' => $session['id'], 'lang' => $locale]) }}">
+                    @csrf<x-submit-button :label="__('owner.revoke')" :busy-label="__('owner_ui.revoking')" icon="logout" />
                 </form>
             @endunless
         </article>
@@ -22,6 +22,6 @@
 <details>
     <summary>{{ __('owner.revoke_all') }}</summary>
     <p>{{ __('owner.revoke_all_help') }}</p>
-    <form method="post" action="{{ route('owner.sessions.revoke-all', ['lang' => $locale]) }}">@csrf<button type="submit">{{ __('owner.confirm_revoke_all') }}</button></form>
+    <form method="post" data-busy-form action="{{ route('owner.sessions.revoke-all', ['lang' => $locale]) }}">@csrf<x-submit-button :label="__('owner.confirm_revoke_all')" :busy-label="__('owner_ui.revoking_all')" icon="logout" /></form>
 </details>
 @endsection

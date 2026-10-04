@@ -10,6 +10,7 @@ return [
     'name_en' => 'English department name',
     'display_order' => 'Display order',
     'save' => 'Save department',
+    'saving' => 'Creating department…',
     'created' => 'Department created as inactive. Next, appoint its leader and activate it.',
     'duplicate' => 'This code is already in use. Choose another code or check the existing department.',
     'empty' => 'No departments yet. Add your first department using the form.',

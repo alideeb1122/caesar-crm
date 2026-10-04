@@ -36,6 +36,9 @@ class OwnerAccountsPresentationTest extends TestCase
         $this->assertStringContainsString('&lt;b&gt;name&lt;/b&gt;', $html);
         $this->assertStringNotContainsString('value="owner"', $html);
         $this->assertStringNotContainsString('name="password"', $html);
+        $this->assertStringContainsString('data-busy-label="'.__('owner_accounts.saving').'"', $html);
+        $this->assertStringContainsString('class="form-field"', $html);
+        $this->assertStringContainsString('class="panel-heading"', $html);
         foreach (['display_name_ar', 'display_name_en', 'recovery_email', 'department_id', 'role', 'preferred_locale'] as $field) {
             $this->assertStringContainsString('name="'.$field.'"', $html);
         }

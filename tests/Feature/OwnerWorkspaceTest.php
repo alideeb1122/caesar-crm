@@ -12,7 +12,9 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $html = $this->httpRequest('/owner/workspace/'.$page.'?lang='.$locale.'&state=loading')->assertOk()->getContent();
-        $this->assertStringContainsString('<h1>'.e(trans('owner_preview.'.$page)).'</h1>', $html);
+        preg_match('/<h1\b[^>]*>(.*?)<\/h1>/s', $html, $heading);
+        $this->assertCount(2, $heading);
+        $this->assertSame(trans('owner_preview.'.$page), html_entity_decode(trim(strip_tags($heading[1])), ENT_QUOTES, 'UTF-8'));
         $this->assertStringContainsString(e(route('owner.page', ['page' => $page, 'lang' => $locale === 'ar' ? 'en' : 'ar'])), $html);
         $this->assertStringNotContainsString('/preview/owner', $html);
         $this->assertStringNotContainsString('aria-busy="true"', $html);

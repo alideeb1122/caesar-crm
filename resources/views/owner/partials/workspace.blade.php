@@ -4,7 +4,7 @@
     <span>{{ __('owner_preview.'.$current) }}</span>
 </nav>
 <div class="page-heading">
-    <div><h1>{{ __('owner_preview.'.$current) }}</h1><p>{{ __('owner_workspace.'.$current.'_description') }}</p></div>
+    <div><h1 class="icon-heading"><x-owner-icon :name="$current" />{{ __('owner_preview.'.$current) }}</h1><p>{{ __('owner_workspace.'.$current.'_description') }}</p></div>
     <span class="status">{{ __('owner_preview.not_connected') }}</span>
 </div>
 @if ($state === 'denied')
