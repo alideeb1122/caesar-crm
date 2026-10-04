@@ -24,6 +24,7 @@ class OwnerSessionHttpTest extends ActiveOwnerTestCase
                 $armed = false;
                 $this->database->table('user_sessions')->update([
                     'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'), 'revocation_reason' => 'user_revoked',
+                    'revoked_by_user_id' => DB::raw('user_id'),
                 ]);
                 $revoked = true;
             }
