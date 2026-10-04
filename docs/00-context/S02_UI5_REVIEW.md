@@ -14,7 +14,7 @@ Owner explicitly requested correction and immediate staging publication on 2026-
 
 ## 3. Fixed point
 
-Branch fix/s02-owner-forms-feedback; base e13782a (runtime ea4230e). Review commit pending.
+Branch feature/s02-owner-forms-feedback; base e13782a (runtime ea4230e). First review commit ace2efc.
 
 ## 4. Planned changes
 
@@ -40,8 +40,10 @@ Read only. Review bounded plan first, then immutable delta against this card. Re
 
 ## 8. Review result
 
-Pending.
+Claude reviewed e13782a..ace2efc: application implementation accepted, B1 test expected the wrong error (prohibited password precedes inactive-department policy). Corrected before publication by separate tampered/password and ordinary department_id scenarios in both languages. First real MariaDB CI caught the same test defect; no runtime deployment occurred. O3 addressed with explicit aria-label for collapsed links. O1 blind timed retry after interrupted POST not adopted: a lost credential response must not imply safe automatic re-creation; pageshow/cancel reset is tested. Final code/CI review pending.
 
 Local verification: 909 PHP tests, 394 passed / 515 environment-dependent skips, 2105 assertions, zero failures/errors. Five Node unit tests pass (native submit/duplicate/invalid/cancel/pageshow/AJAX wiring). Pint, git diff --check, JS syntax and Blade compile pass. Existing workspace tests now assert actual heading text rather than exact decoration-free HTML. Real MariaDB tests remain pending CI; local skips are not runtime acceptance.
+
+First MariaDB run37192287672 failed six new test scenarios only: two wrong account error expectations (B1) and four revocation fixtures omitted required revocation_reason. Correct fixture to the actual revocation CHECK pair, not weaken schema or production behavior. Re-review and rerun pending.
 
 Claude plan ACCEPT with required typed reauthentication exception and no postcommit handoff reads; adopted before edits. Extend scope to OwnerSessions::reject() and OwnerReauthenticationRequired.php only; subclass preserves existing ValidationException handling. Browser measured current headers padding 0px; icons have dimensions, but collapsed rail available width/gap can clip them. No claim of broken font asset: current stack exists, typography refinement is visual. No DESIGN.md exists; PRODUCT.md and current approved UI rules guide this focused correction.

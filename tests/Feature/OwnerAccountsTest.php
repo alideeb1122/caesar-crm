@@ -164,25 +164,31 @@ class OwnerAccountsTest extends ActiveOwnerTestCase
     }
 
     #[DataProvider('locales')]
-    public function test_account_validation_after_poll_returns_to_localized_form_and_does_not_flash_secrets(string $locale): void
+    public function test_account_validation_after_poll_returns_to_localized_form_and_does_not_flash_secrets(string $locale, bool $tamperedPassword): void
     {
         $this->signInHttp();
         $this->login($this->session, 1790800060);
-        $input = array_replace($this->accountInput($this->department()), ['role' => 'employee', 'password' => 'test-only-not-flashed']);
+        $input = array_replace($this->accountInput($this->department()), ['role' => 'employee']);
+        if ($tamperedPassword) {
+            $input['password'] = 'test-only-not-flashed';
+        }
         $path = '/owner/accounts?lang='.$locale;
         $this->httpRequest($path)->assertOk();
         // Even a stale cached polling script must not divert validation to a JSON endpoint.
         $this->httpRequest('/owner/session-status')->assertOk();
         $this->httpRequest($path, $input)->assertRedirect(route('owner.accounts', ['lang' => $locale]))
-            ->assertSessionHasErrors('role')->assertSessionHasInput('display_name_en', 'Employee')
+            ->assertSessionHasErrors($tamperedPassword ? 'password' : 'department_id')->assertSessionHasInput('display_name_en', 'Employee')
             ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input._token');
-        $this->httpRequest($path)->assertOk()->assertSee(__('owner_accounts.inactive_department'))->assertSee('Employee');
+        $page = $this->httpRequest($path)->assertOk()->assertSee('Employee');
+        if (! $tamperedPassword) {
+            $page->assertSee(__('owner_accounts.inactive_department'));
+        }
         $this->assertSame(1, $this->database->table('users')->count());
         $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'user.created')->count());
     }
 
     public static function locales(): array
     {
-        return [['ar'], ['en']];
+        return [['ar', false], ['en', false], ['ar', true], ['en', true]];
     }
 }

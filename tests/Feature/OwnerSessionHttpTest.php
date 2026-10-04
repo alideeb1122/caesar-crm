@@ -22,7 +22,9 @@ class OwnerSessionHttpTest extends ActiveOwnerTestCase
             if ($armed && $query->connectionName === 'mariadb'
                 && str_starts_with($query->sql, 'select') && str_contains($query->sql, '`user_sessions` where `user_id`')) {
                 $armed = false;
-                $this->database->table('user_sessions')->update(['revoked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+                $this->database->table('user_sessions')->update([
+                    'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'), 'revocation_reason' => 'user_revoked',
+                ]);
                 $revoked = true;
             }
         });
