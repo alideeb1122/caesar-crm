@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+ORG1c-2 reviewed code13cd887 accepted by Claude and all four CI workflows; verified immutable production bundle uploaded to private inbox, not activated. Browser control unavailable; operator trusted paste/receipt and final web checks remain. No changes to live application/data, credentials or Owner security; staff operational activation remains separate.
+
 2026-10-06 ORG1c-2 email flow complete as candidate: shared locked challenge/delivery engines preserve Owner rules; staff isolated request/consume/SMTP worker and HTTP/UI with same-browser fragment links. AR/EN explain 24h password, separate15m session/link, one use, replacement,60sec/5hour. Shared icons/busy feedback, no staff authenticator/codes or operational activation. Claude review ACCEPT after test-only M1 correction; strict immutable final CI and staging checks pending.
 
 2026-10-06 ORG1c-2a candidate: shared recovery-email challenge operations and restricted staff request/consume/proof refresh, event-isolated from Owner. D-241/D-242 approved; no activation, SMTP, HTTP, migrations or staging changes in this slice. Verification pending independent review and strict MariaDB.
