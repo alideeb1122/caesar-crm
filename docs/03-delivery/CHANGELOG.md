@@ -384,3 +384,6 @@
 - إنشاء `CLAUDE_REVIEW_PROMPT_T001.md` وتسجيل المهمة `T-001` كمراجعة تخطيطية كاملة مجدولة لـClaude، مع منع الكود والتعديلات المباشرة واشتراط تسليم ملاحظات مرقمة يراجعها Codex والمستخدم.
 - إنشاء محادثة مستقلة ومثبتة بعنوان `مراجعة خطة Caesar CRM مع Claude` وتسجيل معرفها في لوحة المهام لتكون نقطة التنسيق والاستئناف للمهمة `T-001`.
 - تصحيح نطاق `T-001` وفق توضيح صاحب المشروع: Claude يقرأ المشروع كاملاً ويفكر ويصحح وثائق الخطة والمعمارية ضمن مسارات محددة، ثم يراجع Codex تعديلاته ويتولى التنفيذ؛ يبقى الكود والقرارات المعتمدة والأنظمة القديمة خارج كتابة Claude.
+# 2026-10-06 ORG1c-2b candidate
+
+Shared RecoveryEmailDelivery now drives unchanged Owner wrapper and isolated staff delivery command. Shared staff setup test fixture and real MariaDB delivery tests added. Claude ACCEPT, strict database acceptance pending. No scheduling or live delivery/publication; HTTP next.

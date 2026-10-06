@@ -13,6 +13,8 @@ Acceptance: real MariaDB throttle boundaries, cancellation, rollback, proof/elig
 Verification and review: pending. Staging unchanged.
 # 2026-10-06 review checkpoint
 
+2a immutable ca4e394 strict MariaDB run37438551928/job112186309950 completed successfully: staff24/331 and unchanged baseline535/8273 before/after full rollback/recreation. 2b shared delivery/Owner and staff wrappers + command implemented; Claude9a9aac1c ACCEPT no must-fix. Codex compared mechanical extraction against git ca4e394, no semantic engine changes beyond parameterized event/eligibility/link; Owner tests unchanged. Local982 total401 passed581 skips2172 assertions, Pint pass. Strict2b CI pending; no real mail/live changes, no HTTP or activation yet.
+
 Claude 2402f292 requested missing postcommit proof-expiry/security-mutation tests (M1); Codex added both. Targeted Claude a9471da9 ACCEPT: no remaining production defect identified, review is not database acceptance. Local full PHPUnit: 968 total, 401 passed, 567 MariaDB skipped, 2172 assertions. Strict MariaDB before/after reset pending CI; do not publish partial 2a.
 
 Fresh authenticated cPanel check: File Usage146902/200000 (73.45%). Server current release2b786066f67e-2a11dafdb218d5aa2d7b50676213c365; previousea4230e24207-d1ac22d34452a382bfb2eb3d49e73a19 retained. staging90M, private deploy106M. Physical df inode availability is not account quota. No deletion or live data change performed.

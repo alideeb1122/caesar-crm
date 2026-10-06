@@ -1319,3 +1319,8 @@ main 9a3d0b2: CI 36844967610 وMariaDB 36844967612 ناجحة. السجل الع
 - اعتمد منع Spaghetti Code والاعتماديات الدائرية وOverengineering والتجريد الاستباقي، مع معيار أبسط حل صحيح قابل للصيانة والتوسع المعلوم.
 - ثُبت واجب Codex وClaude الاعتراض الصريح على أي اقتراح خاطئ أو خطر أو معقد بلا قيمة، مع سبب وأثر وبديل أبسط، وبقاء القرار النهائي لصاحب المشروع.
 - لم يُكتب كود تطبيق ولم تُنشأ قاعدة بيانات ولم يُثبت Laravel ولم تُعدل الأنظمة المرجعية.
+# 2026-10-06 staff email checkpoints
+
+2a ca4e394: Claude initial review2402f292 M1 followed by targeted a9471da9 ACCEPT; strict MariaDB run37438551928/job112186309950 staff24/331 + baseline535/8273 before/after reset passed. Local968 total401passed567skips2172assertions, Node5/5, Pint and diff passed.
+
+2b candidate: Claude9a9aac1c ACCEPT; local982 total401passed581skips2172assertions, Pint pass. StrictCI pending, skipped database tests are not acceptance. Fresh cPanel146902/200000files, current2b786066f67e-2a11dafdb218d5aa2d7b50676213c365/previousea4230e retained, staging90M/private deploy106M. SSH protocol2 upload-only ready/PHP8.4.26, no server writes or mail sent.
