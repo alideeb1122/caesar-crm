@@ -1,5 +1,7 @@
 # لوحة مهام التعاون
 
+ORG1c-2 deployed by human trusted paste, receipt13cd88784bb3-cff12ada033bebc4f6bcb1cf24810417/environment checks passed/previous UI5 preserved. Codex fresh HTTPS verifies staff login/email AR+EN200 and new route/fragment/busy/deadline copy, health200/root302/Owner302/env403/preview404. Live visual and credential/mail smoke not performed, browser detached; no restart/schema/user/cron/deletion. Normal staff activation/session/admin reset remains separate. Pause new features for Owner discussion.
+
 ORG1c-2 source13cd887 all four workflows successful; Claude accepted, strict staff42/735 and baseline539 before/after reset. Immutable artifact/digests verified and SSH upload received-not-activated. Browser policy-loader unavailable repeatedly; operator trusted cPanel paste needed, no browser workaround, live switch or acceptance claimed. Preserve UI5 and tools/ops; final documentation checkpoint local-only, keep exact tested source13cd887 for activation.
 
 ORG1c-2c independent review d0ac23be production accepted; M1 test-only misleading Owner-guard comment corrected with same-session staff proof survival assertion. Targeted72e0f70f ACCEPT, no must-fix remains. Final tests/immutable strict CI pending before staging. 2b95d0e58 all four CI workflows succeeded. Codex owns verification/deployment and same review/state/delivery docs; existing tools/ops excluded.
