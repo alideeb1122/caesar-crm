@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-06 ORG1c-2a candidate: shared recovery-email challenge operations and restricted staff request/consume/proof refresh, event-isolated from Owner. D-241/D-242 approved; no activation, SMTP, HTTP, migrations or staging changes in this slice. Verification pending independent review and strict MariaDB.
+
 2026-10-04 ORG1c-1 runtime acceptance closed: Claude ACCEPT and all eight CI checks green, strict MariaDB535/8273 twice. Shared-engine extraction preserves Owner authentication; existing concurrency worker resolved through container. Restricted first password slice only, draft PR37/not merged/deployed. Email, normal staff sessions and activation are next separate work. Final evidence checkpoint is local-only documentation.
 
 2026-10-04 ORG1c-1: pending staff/head/HR restricted first login and permanent password change, separate staff HTTP/layout/guards, same lockout/password engines as Owner without changing Owner predicates. 15-minute session-bound HMAC, security mutation/dept checks and CAS, no secret flash, own bilingual icons/loading forms. Not staff email verification, normal session, activation or live deployment. Review/tests in S02_ORG1C_REVIEW.md.

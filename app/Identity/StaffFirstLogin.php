@@ -36,10 +36,11 @@ final class StaffFirstLogin
             || $payload['expires_at'] <= Date::now()->getTimestamp()) {
             $this->reject($session);
         }
-        $user = $this->eligible()->where('users.id', $payload['user_id'])->first();
-        if ($user === null || ! hash_equals($payload['stamp'], $this->stamp($session, $user, $payload['expires_at']))) {
+        $user = $this->pendingStaff()->where('users.id', $payload['user_id'])->first();
+        if ($user === null) {
             $this->reject($session);
         }
+        $this->assertProof($session, $user);
 
         return $user;
     }
@@ -48,10 +49,10 @@ final class StaffFirstLogin
     {
         $user = $this->current($session);
         $expiresAt = $session->get(self::SESSION_KEY)['expires_at'];
-        if ($this->credentials->verify($this->eligible(), $user->account_code, $temporaryPassword) !== (int) $user->id) {
+        if ($this->credentials->verify($this->pendingStaff(), $user->account_code, $temporaryPassword) !== (int) $user->id) {
             $this->reject($session);
         }
-        $eligible = $this->eligible()->where('users.id', $user->id)->where('must_change_password', 1);
+        $eligible = $this->pendingStaff()->where('users.id', $user->id)->where('must_change_password', 1);
         // Pin security fields in the CAS too, not only in the preceding proof check.
         foreach (['account_code', 'current_role_id', 'current_department_id', 'recovery_email', 'recovery_email_verified_at', 'temporary_password_expires_at', 'password_changed_at'] as $field) {
             $eligible->where($field, $user->{$field});
@@ -69,11 +70,43 @@ final class StaffFirstLogin
         $session->regenerateToken();
     }
 
+    /** Write guard; callers supply the eligible row held under their user lock. */
+    public function assertProof(Session $session, object $user): void
+    {
+        $this->assertServerSide($session);
+        $payload = $session->get(self::SESSION_KEY);
+        if (! is_array($payload) || ! is_int($payload['user_id'] ?? null)
+            || ! is_int($payload['expires_at'] ?? null) || ! is_string($payload['stamp'] ?? null)
+            || $payload['expires_at'] <= Date::now()->getTimestamp()
+            || $payload['user_id'] !== (int) $user->id
+            || ! hash_equals($payload['stamp'], $this->stamp($session, $user, $payload['expires_at']))) {
+            $this->reject($session);
+        }
+    }
+
+    public function refreshAfterEmailVerification(Session $session, object $before): void
+    {
+        $this->assertProof($session, $before);
+        $expiresAt = $session->get(self::SESSION_KEY)['expires_at'];
+        $after = $this->pendingStaff()->where('users.id', $before->id)->first();
+        if ($after === null || $before->recovery_email_verified_at !== null
+            || $after->recovery_email_verified_at === null || $expiresAt <= Date::now()->getTimestamp()) {
+            $this->reject($session);
+        }
+        $expected = clone $before;
+        $expected->recovery_email_verified_at = $after->recovery_email_verified_at;
+        if ($this->fingerprint($expected) !== $this->fingerprint($after)) {
+            $this->reject($session);
+        }
+        $session->regenerate(true);
+        $session->put(self::SESSION_KEY, ['user_id' => (int) $after->id, 'expires_at' => $expiresAt, 'stamp' => $this->stamp($session, $after, $expiresAt)]);
+    }
+
     private function issue(Session $session, string $accountCode, #[SensitiveParameter] string $password, int $expiresAt): void
     {
-        $before = $this->eligible()->where('account_code', $accountCode)->first();
-        $id = $this->credentials->verify($this->eligible(), $accountCode, $password);
-        $after = $this->eligible()->where('users.id', $id)->first();
+        $before = $this->pendingStaff()->where('account_code', $accountCode)->first();
+        $id = $this->credentials->verify($this->pendingStaff(), $accountCode, $password);
+        $after = $this->pendingStaff()->where('users.id', $id)->first();
         if ($before === null || $after === null || (int) $before->id !== $id
             || $this->fingerprint($before) !== $this->fingerprint($after) || $expiresAt <= Date::now()->getTimestamp()) {
             $this->reject($session);
@@ -82,7 +115,7 @@ final class StaffFirstLogin
         $session->put(self::SESSION_KEY, ['user_id' => $id, 'expires_at' => $expiresAt, 'stamp' => $this->stamp($session, $after, $expiresAt)]);
     }
 
-    private function eligible(): Builder
+    public function pendingStaff(): Builder
     {
         $database = DB::connection('mariadb');
         if ($database->getDriverName() !== 'mariadb' || $database->transactionLevel() !== 0) {
