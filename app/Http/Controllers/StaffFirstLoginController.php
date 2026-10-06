@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\StaffEmailVerification;
 use App\Identity\StaffFirstLogin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use SensitiveParameter;
 
 final class StaffFirstLoginController extends Controller
 {
-    public function __construct(private readonly StaffFirstLogin $setup) {}
+    public function __construct(private readonly StaffFirstLogin $setup, private readonly StaffEmailVerification $email) {}
 
     public function login(Request $request): Response
     {
@@ -31,7 +32,11 @@ final class StaffFirstLoginController extends Controller
         try {
             $user = $this->setup->current($request->session());
 
-            return $this->page($request, 'step', ['needsPassword' => (bool) $user->must_change_password]);
+            return $this->page($request, 'step', [
+                'needsPassword' => (bool) $user->must_change_password,
+                'emailVerified' => $user->recovery_email_verified_at !== null,
+                'emailAddress' => $user->recovery_email,
+            ]);
         } catch (ValidationException $error) {
             return redirect()->route('staff-first-login.login', ['lang' => $this->locale($request)])->withErrors($error->errors());
         }
@@ -49,6 +54,26 @@ final class StaffFirstLoginController extends Controller
         $this->setup->forget($request->session());
 
         return redirect()->route('staff-first-login.login', ['lang' => $this->locale($request)]);
+    }
+
+    public function requestEmail(Request $request): RedirectResponse
+    {
+        return $this->perform($request, function () use ($request): void {
+            $this->email->request($request->session());
+            $request->session()->flash('status', __('staff_first_login.email_queued'));
+        });
+    }
+
+    public function emailForm(Request $request): Response
+    {
+        return $this->page($request, 'verify-email');
+    }
+
+    public function verifyEmail(#[SensitiveParameter] Request $request): RedirectResponse
+    {
+        return $this->perform($request, function () use ($request): void {
+            $this->email->consume($request->session(), $this->input($request, 'token', 128));
+        });
     }
 
     private function perform(#[SensitiveParameter] Request $request, callable $action, bool $login = false): RedirectResponse

@@ -30,6 +30,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('/', [StaffFirstLoginController::class, 'start']);
         Route::get('step', [StaffFirstLoginController::class, 'step'])->name('step');
         Route::post('password', [StaffFirstLoginController::class, 'changePassword'])->name('password');
+        Route::post('email/request', [StaffFirstLoginController::class, 'requestEmail'])->name('email.request');
+        Route::get('email/verify', [StaffFirstLoginController::class, 'emailForm'])->name('email.verify');
+        Route::post('email/verify', [StaffFirstLoginController::class, 'verifyEmail']);
         Route::post('logout', [StaffFirstLoginController::class, 'logout'])->name('logout');
     });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {

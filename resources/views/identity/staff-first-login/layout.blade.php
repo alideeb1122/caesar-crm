@@ -7,16 +7,20 @@
     <link rel="stylesheet" href="{{ asset('css/onboarding.css') }}?v={{ hash_file('sha256', public_path('css/onboarding.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/staff-first-login.css') }}?v={{ hash_file('sha256', public_path('css/staff-first-login.css')) }}">
     <script src="{{ asset('js/form-feedback.js') }}?v={{ hash_file('sha256', public_path('js/form-feedback.js')) }}" defer></script>
+    @yield('scripts')
 </head>
 <body class="staff-first-login">
 <header>
     <span>Caesar CRM</span>
-    <a class="icon-label" href="{{ route(request()->routeIs('staff-first-login.step') ? 'staff-first-login.step' : 'staff-first-login.login', ['lang' => $locale === 'ar' ? 'en' : 'ar']) }}" hreflang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><x-owner-icon name="language" />{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
+    <a class="icon-label" href="{{ route(request()->routeIs('staff-first-login.step') ? 'staff-first-login.step' : (request()->routeIs('staff-first-login.email.verify') ? 'staff-first-login.email.verify' : 'staff-first-login.login'), ['lang' => $locale === 'ar' ? 'en' : 'ar']) }}" hreflang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><x-owner-icon name="language" />{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
 </header>
 <main>
     <p class="notice">{{ __('staff_first_login.notice') }}</p>
     @if ($errors->any())
         <div class="errors" role="alert" tabindex="-1"><x-owner-icon name="error" /><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+    @endif
+    @if (session('status'))
+        <p class="status icon-label" role="status"><x-owner-icon name="success" />{{ session('status') }}</p>
     @endif
     @yield('content')
     @if (request()->routeIs('staff-first-login.step'))

@@ -5,18 +5,15 @@ namespace Tests\Feature;
 use App\Identity\FirstOwnerEmailDelivery;
 use App\Identity\StaffEmailDelivery;
 use App\Identity\StaffEmailVerification;
-use Closure;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
-use Symfony\Component\Mailer\Envelope;
-use Symfony\Component\Mailer\SentMessage;
-use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\RawMessage;
 use Tests\Support\StaffSetupTestCase;
+use Tests\Support\StaffVerificationTransport;
 
 class StaffEmailDeliveryTest extends StaffSetupTestCase
 {
@@ -154,31 +151,5 @@ class StaffEmailDeliveryTest extends StaffSetupTestCase
         config()->set('mail.default', 'smtp');
         $this->artisan('identity:deliver-staff-email-verifications', ['--limit' => 1])->expectsOutputToContain('"completed":1')->assertExitCode(0);
         $this->assertCount(1, $this->transport->messages);
-    }
-}
-
-class StaffVerificationTransport extends EsmtpTransport
-{
-    public array $messages = [];
-
-    public ?Closure $duringSend = null;
-
-    public function __construct()
-    {
-        parent::__construct('127.0.0.1', 2525);
-        $this->getStream()->setTimeout(30);
-    }
-
-    public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
-    {
-        if (DB::connection('mariadb')->transactionLevel() !== 0) {
-            throw new RuntimeException('SMTP inside transaction is forbidden.');
-        }
-        $this->messages[] = $message;
-        if ($this->duringSend !== null) {
-            ($this->duringSend)($message);
-        }
-
-        return new SentMessage($message, $envelope ?? Envelope::create($message));
     }
 }

@@ -44,7 +44,7 @@ class StaffFirstLoginPresentationTest extends TestCase
         DB::listen(function (QueryExecuted $query) use (&$queries): void {
             $queries[] = $query->sql;
         });
-        foreach (['/staff/first-login', '/staff/first-login/step', '/staff/first-login/password', '/staff/first-login/logout'] as $path) {
+        foreach (['/staff/first-login', '/staff/first-login/step', '/staff/first-login/password', '/staff/first-login/logout', '/staff/first-login/email/request', '/staff/first-login/email/verify'] as $path) {
             $this->get($path)->assertNotFound()->assertCookieMissing(config('session.cookie'))->assertHeader('Referrer-Policy', 'no-referrer');
             $this->post($path)->assertNotFound()->assertCookieMissing(config('session.cookie'));
         }
@@ -62,7 +62,21 @@ class StaffFirstLoginPresentationTest extends TestCase
 
     public static function writes(): array
     {
-        return [['/staff/first-login'], ['/staff/first-login/password'], ['/staff/first-login/logout']];
+        return [['/staff/first-login'], ['/staff/first-login/password'], ['/staff/first-login/logout'], ['/staff/first-login/email/request'], ['/staff/first-login/email/verify']];
+    }
+
+    #[DataProvider('locales')]
+    public function test_staff_verification_form_uses_own_route_fragment_script_and_busy_icons(string $locale, string $direction): void
+    {
+        $this->local();
+        $token = bin2hex(random_bytes(32));
+        $response = $this->get('/staff/first-login/email/verify?lang='.$locale.'&token='.$token)->assertOk()
+            ->assertSee('dir="'.$direction.'"', false)->assertSee('js/onboarding-email-token.js', false)
+            ->assertSee('data-busy-form', false)->assertSee('data-submit-spinner', false)
+            ->assertSee('type="password"', false)->assertSee('class="owner-icon"', false)
+            ->assertDontSee($token)->assertDontSee('/onboarding/email/verify', false)->assertDontSee('totp/begin', false);
+        $response->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
     public function test_public_host_and_forwarded_ip_cannot_open_local_staff_setup(): void
