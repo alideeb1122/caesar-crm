@@ -17,6 +17,7 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->enableHttp();
         $query = '?lang='.$locale;
         $credentials = ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD];
+        $this->httpRequest('/staff/first-login'.$query)->assertOk();
         $this->httpRequest('/staff/first-login'.$query, $credentials)->assertRedirect();
         $this->httpRequest('/staff/first-login/step'.$query)->assertOk()->assertSee('/staff/first-login/activate', false);
         $this->httpRequest('/staff'.$query)->assertRedirect(route('staff.login', ['lang' => $locale]));
