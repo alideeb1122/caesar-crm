@@ -213,6 +213,12 @@
 .caesar-owner.runtime button { border-radius: .7rem; transition: background-color 160ms var(--cui-ease); }
 .caesar-owner .department-create input, .caesar-owner .department-create select { min-height: 48px; border-color: var(--cui-field); border-radius: .75rem; background: #fffdfa; }
 .caesar-owner .department-create input:focus-visible, .caesar-owner .department-create select:focus-visible { border-color: var(--cui-navy); outline: 3px solid var(--cui-gold); }
+.caesar-owner .department-activation { padding: 1rem 1.5rem 1.5rem; border-block-start: 1px solid var(--cui-border); }
+.caesar-owner .department-activation > summary { min-height: 44px; color: var(--cui-gold-ink); cursor: pointer; }
+.caesar-owner .department-activation form { display: grid; gap: .75rem; margin-block-start: 1.25rem; }
+.caesar-owner .department-activation input { inline-size: 100%; min-inline-size: 0; min-height: 48px; box-sizing: border-box; padding: .75rem; border: 1px solid var(--cui-field); border-radius: .75rem; background: #fffdfa; color: var(--cui-ink); font: inherit; }
+.caesar-owner .department-activation input:focus-visible { border-color: var(--cui-navy); outline: 3px solid var(--cui-gold); }
+.caesar-owner .department-activation .submit-button { justify-self: start; min-height: 44px; }
 .caesar-owner.runtime .department-create .submit-button { border-radius: .75rem; background: var(--cui-navy); border-color: var(--cui-navy); }
 .caesar-owner.runtime .department-create .submit-button:hover { background: var(--cui-navy-2); }
 .caesar-owner .account-handoff code { padding: .15rem .45rem; border: 1px solid var(--cui-border); border-radius: .4rem; background: var(--cui-sunk); }
