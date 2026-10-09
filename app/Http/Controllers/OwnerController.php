@@ -84,6 +84,24 @@ final class OwnerController extends Controller
         return $this->page($request, 'workspace', $page);
     }
 
+    public function activateDepartment(Request $request, string $id, Departments $departments): RedirectResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        try {
+            $departments->activateForOwner($request->session(), (int) $id, $request->only('reason'));
+        } catch (OwnerReauthenticationRequired) {
+            return redirect()->route('login', ['lang' => $locale]);
+        } catch (ValidationException $error) {
+            $reason = $request->input('reason');
+
+            return redirect()->route('owner.departments', ['lang' => $locale])->withErrors($error->errors())
+                ->withInput(['activation_department_id' => (int) $id, 'activation_reason' => is_string($reason) ? mb_substr($reason, 0, 1000) : '']);
+        }
+
+        return redirect()->route('owner.departments', ['lang' => $locale])->with('status', __('owner_departments.activated'));
+    }
+
     public function status(Request $request): JsonResponse
     {
         try {

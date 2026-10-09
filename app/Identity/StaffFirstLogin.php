@@ -18,7 +18,7 @@ final class StaffFirstLogin
 
     private const LIFETIME_SECONDS = 900;
 
-    public function __construct(private readonly PasswordCredentials $credentials, private readonly FirstPasswordChange $passwords) {}
+    public function __construct(private readonly PasswordCredentials $credentials, private readonly FirstPasswordChange $passwords, private readonly StaffScope $scope) {}
 
     public function start(Session $session, string $accountCode, #[SensitiveParameter] string $password): void
     {
@@ -122,19 +122,12 @@ final class StaffFirstLogin
             throw new RuntimeException('Staff setup requires MariaDB without a surrounding transaction.');
         }
 
-        return $database->table('users')->where('status', 'pending_first_login')->whereNotNull('password_hash')
+        return $this->scope->apply($database->table('users')->where('status', 'pending_first_login')->whereNotNull('password_hash')
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $temporary) => $temporary->where('must_change_password', 1)
                     ->whereRaw('temporary_password_expires_at > UTC_TIMESTAMP(6)'))
                 ->orWhere(fn (Builder $permanent) => $permanent->where('must_change_password', 0)->whereNotNull('password_changed_at')))
-            ->where(fn (Builder $query) => $query->whereNull('locked_until')->orWhereRaw('locked_until <= UTC_TIMESTAMP(6)'))
-            ->whereExists(fn (Builder $query) => $query->selectRaw('1')->from('roles')
-                ->join('departments', 'departments.id', '=', 'users.current_department_id')
-                ->whereColumn('roles.id', 'users.current_role_id')->where('roles.is_system', 1)
-                ->where(fn (Builder $role) => $role
-                    ->where(fn (Builder $employee) => $employee->where('roles.key', 'employee')->where('departments.status', 'active'))
-                    ->orWhere(fn (Builder $head) => $head->where('roles.key', 'department_head')->where('departments.code', '!=', 'HR'))
-                    ->orWhere(fn (Builder $hr) => $hr->where('roles.key', 'hr')->where('departments.code', 'HR'))));
+            ->where(fn (Builder $query) => $query->whereNull('locked_until')->orWhereRaw('locked_until <= UTC_TIMESTAMP(6)')));
     }
 
     private function fingerprint(object $user): string

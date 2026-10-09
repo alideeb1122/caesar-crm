@@ -9,6 +9,18 @@
                 <div><h3>{{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</h3><span dir="ltr">{{ $department->code }}</span></div>
                 <span class="status"><x-owner-icon :name="$department->status === 'active' ? 'success' : 'pending'" />{{ __('owner_departments.'.$department->status) }}</span>
             </article>
+            @if($department->status === 'inactive')
+                <details class="department-activation" @if((int) old('activation_department_id') === (int) $department->id) open @endif>
+                    <summary>{{ __('owner_departments.activate') }}</summary>
+                    <p class="field-help">{{ __('owner_departments.leader_required') }}</p>
+                    <form method="post" data-busy-form action="{{ route('owner.departments.activate', ['id' => $department->id, 'lang' => $locale]) }}">
+                        @csrf
+                        <label for="activation-reason-{{ $department->id }}">{{ __('owner_departments.reason') }}</label>
+                        <input id="activation-reason-{{ $department->id }}" name="reason" maxlength="1000" required value="{{ (int) old('activation_department_id') === (int) $department->id ? old('activation_reason') : '' }}">
+                        <x-submit-button :label="__('owner_departments.activate')" :busy-label="__('owner_departments.activating')" icon="success" />
+                    </form>
+                </details>
+            @endif
         @empty
             <p class="department-empty">{{ __($departments->total() === 0 ? 'owner_departments.empty' : 'owner_departments.empty_page') }}</p>
         @endforelse

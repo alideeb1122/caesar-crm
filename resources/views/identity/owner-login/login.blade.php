@@ -13,4 +13,5 @@
 </form>
 <p><a href="{{ route('onboarding.login', ['lang' => $locale]) }}">{{ __('login.first_activation') }}</a></p>
 <p><a href="{{ route('staff-first-login.login', ['lang' => $locale]) }}">{{ __('staff_first_login.title') }}</a></p>
+<p><a href="{{ route('staff.login', ['lang' => $locale]) }}">{{ __('staff.login_title') }}</a></p>
 @endsection

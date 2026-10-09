@@ -8,15 +8,20 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current)))) }} | Caesar CRM</title>
     <link rel="stylesheet" href="{{ asset('css/owner-preview.css').'?v='.substr(hash_file('sha256', public_path('css/owner-preview.css')), 0, 12) }}">
+    <link rel="stylesheet" href="{{ asset('css/caesar-ui.css').'?v='.substr(hash_file('sha256', public_path('css/caesar-ui.css')), 0, 12) }}">
     <script src="{{ asset('js/owner-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/owner-navigation.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/owner-session.js').'?v='.substr(hash_file('sha256', public_path('js/owner-session.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/form-feedback.js').'?v='.substr(hash_file('sha256', public_path('js/form-feedback.js')), 0, 12) }}" defer></script>
 </head>
-<body class="runtime">
+<body class="runtime caesar-owner">
     <a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
     <header class="topbar">
-        <div class="brand">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></div>
+        <div class="brand"><img class="brand-logo" src="{{ asset('ui/logo.webp') }}" alt=""><span class="brand-name">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></span></div>
         <div class="header-tools">
+            @isset($owner)
+                @php($ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
+                <p class="topbar-identity"><span class="sr-only">{{ __('caesar_ui.signed_in_as') }}</span><strong>{{ $ownerName }}</strong> <span dir="ltr">{{ $owner->account_code }}</span></p>
+            @endisset
             @include('owner.partials.header-tools', ['languageUrl' => $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar'])])
             <form method="post" data-busy-form action="{{ route('owner.logout', ['lang' => $locale]) }}">@csrf<x-submit-button :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form>
         </div>

@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Set up your team account',
-    'notice' => 'This 15-minute setup session is not a workspace login. It grants no permissions and does not activate your account.',
+    'notice' => 'This 15-minute setup session is not a workspace login and grants no permissions. Activate your account only after changing your password and verifying your email.',
     'instructions' => 'Enter the account code and password provided by your administrator. The temporary password lasts 24 hours from creation; after replacing it, return using your new password. Team accounts do not need an authenticator app.',
     'password' => 'Password',
     'account_code' => 'Account code',
@@ -28,7 +28,11 @@ return [
     'verifying_email' => 'Confirming email…',
     'back_to_setup' => 'Back to setup',
     'email_verified' => 'Email verified',
-    'activation_pending' => 'Your password and verified email are saved. Your account is still being set up; account activation and department access are not available in this staging version yet. No authenticator app is needed.',
+    'activation_pending' => 'Your password is ready and email verified. Activate your account, then sign in with your new password. If your department is inactive, you will see a waiting screen. No authenticator app is needed.',
+    'activation_requirements' => 'Change your password and verify your email before activating.',
+    'activate' => 'Activate account and continue to sign in',
+    'activating' => 'Activating account…',
+    'activated' => 'Your account is active. Sign in with your new password.',
     'reauthenticate' => 'Setup expired or your account details changed. Enter your account code and password again.',
     'logout' => 'End setup session',
     'logging_out' => 'Ending session…',

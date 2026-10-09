@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-09 ORG1c-3/UI6 candidate: atomic verified-staff activation, separate non-TOTP login and guarded sessions, prepared-head waiting landing, Owner department activation with reason/audit, bounded staging-only verification schedule. Approved navy/gold/warm-white shared identity shell includes all current auth/setup states and Owner layout; no simulated metrics or operational modules. Existing Owner security preserved. Independent review post-lock expiry finding corrected; strict MariaDB and deployment pending. No live/schema/legacy modification.
+
 2026-10-06 ORG1c-2 source13cd887 activated on staging by human trusted paste; matching receipt and fresh public new staff setup/email routes verified. Previous UI5 retained, Owner policy unchanged. No staff authenticator/codes, operational activation/session or administrative-reset implementation; no live user/schema/cron changes. Pause further feature work for Owner agreement.
 
 ORG1c-2 reviewed code13cd887 accepted by Claude and all four CI workflows; verified immutable production bundle uploaded to private inbox, not activated. Browser control unavailable; operator trusted paste/receipt and final web checks remain. No changes to live application/data, credentials or Owner security; staff operational activation remains separate.

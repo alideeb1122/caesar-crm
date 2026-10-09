@@ -11,7 +11,7 @@ use Tests\TestCase;
 class OwnerDepartmentsPresentationTest extends TestCase
 {
     #[DataProvider('locales')]
-    public function test_department_form_uses_bilingual_names_escaped_records_and_no_activation_controls(string $locale): void
+    public function test_department_form_escapes_records_and_activation_requires_an_explicit_reason(string $locale): void
     {
         app()->setLocale($locale);
         $this->get('/preview/owner?lang='.$locale)->assertOk();
@@ -20,7 +20,7 @@ class OwnerDepartmentsPresentationTest extends TestCase
             'overviewUrl' => '/owner', 'departmentsUrl' => '/owner/departments',
             'workspaceUrls' => array_fill_keys(array_merge(...array_values(config('owner_workspace'))), '/owner'),
             'errors' => (new ViewErrorBag)->put('default', new MessageBag(['name_ar' => '<b>Required</b>'])),
-            'departments' => new LengthAwarePaginator([(object) ['name_ar' => '<script>bad</script>', 'name_en' => '<script>bad</script>', 'code' => 'VISA', 'status' => 'inactive']], 1, 25),
+            'departments' => new LengthAwarePaginator([(object) ['id' => 12, 'name_ar' => '<script>bad</script>', 'name_en' => '<script>bad</script>', 'code' => 'VISA', 'status' => 'inactive']], 1, 25),
         ])->render();
         $this->assertStringContainsString(__('owner_departments.title'), $html);
         $this->assertStringContainsString('&lt;script&gt;bad&lt;/script&gt;', $html);
@@ -29,7 +29,9 @@ class OwnerDepartmentsPresentationTest extends TestCase
         }
         $this->assertStringContainsString(__('owner_departments.inactive'), $html);
         $this->assertStringNotContainsString('name="status"', $html);
-        $this->assertStringNotContainsString('/activate', $html);
+        $this->assertStringContainsString('/owner/departments/12/activate', $html);
+        $this->assertStringContainsString('name="reason"', $html);
+        $this->assertStringContainsString(__('owner_departments.leader_required'), $html);
         $this->assertStringContainsString('aria-describedby="department-name_ar-error"', $html);
         $this->assertStringContainsString('&lt;b&gt;Required&lt;/b&gt;', $html);
         $this->assertStringContainsString('class="panel-heading"', $html);

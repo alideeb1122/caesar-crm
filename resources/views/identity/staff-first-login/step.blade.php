@@ -14,6 +14,10 @@
 @elseif ($emailVerified)
 <h1 class="icon-label"><x-owner-icon name="success" />{{ __('staff_first_login.email_verified') }}</h1>
 <p class="notice">{{ __('staff_first_login.activation_pending') }}</p>
+<form method="post" action="{{ route('staff-first-login.activate', ['lang' => $locale]) }}" data-busy-form>
+    @csrf
+    <x-submit-button :label="__('staff_first_login.activate')" :busy-label="__('staff_first_login.activating')" icon="success" />
+</form>
 @else
 <h1 class="icon-label"><x-owner-icon name="success" />{{ __('staff_first_login.password_saved') }}</h1>
 <h2 class="icon-label"><x-owner-icon name="mail" />{{ __('staff_first_login.email') }}</h2>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\StaffActivation;
 use App\Identity\StaffEmailVerification;
 use App\Identity\StaffFirstLogin;
 use Illuminate\Http\RedirectResponse;
@@ -54,6 +55,18 @@ final class StaffFirstLoginController extends Controller
         $this->setup->forget($request->session());
 
         return redirect()->route('staff-first-login.login', ['lang' => $this->locale($request)]);
+    }
+
+    public function activate(Request $request, StaffActivation $activation): RedirectResponse
+    {
+        app()->setLocale($this->locale($request));
+        try {
+            $activation->activate($request->session());
+        } catch (ValidationException $error) {
+            return redirect()->route(isset($error->errors()['staff_first_login']) ? 'staff-first-login.login' : 'staff-first-login.step', ['lang' => $this->locale($request)])->withErrors($error->errors());
+        }
+
+        return redirect()->route('staff.login', ['lang' => $this->locale($request)])->with('status', __('staff_first_login.activated'));
     }
 
     public function requestEmail(Request $request): RedirectResponse
