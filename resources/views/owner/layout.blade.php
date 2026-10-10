@@ -37,7 +37,7 @@
         <div class="topbar-title"><strong>{{ __('ui_reference.owner_workspace') }}</strong></div>
         <div class="topbar-actions">
             <a class="language" href="{{ $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']) }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}">{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
-            <a class="icon-button notification-bell" href="{{ $workspaceUrls['notifications'] }}" aria-label="{{ __('owner_ui.notification_unavailable') }}" title="{{ __('owner_preview.notifications') }}"><x-reference-icon name="bell" /></a>
+            <a class="icon-button notification-bell" href="{{ $workspaceUrls['notifications'] }}" aria-label="{{ __('owner_ui.notification_unavailable') }}" title="{{ __('owner_preview.notifications') }}" @if($current === 'notifications') aria-current="page" @endif><x-reference-icon name="bell" /></a>
             @php($ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
             <span class="avatar" title="{{ $ownerName }} · {{ $owner->account_code }}"><span aria-hidden="true">{{ mb_substr($ownerName, 0, 1) }}</span><span class="sr-only">{{ __('caesar_ui.signed_in_as').' '.$ownerName.' · '.$owner->account_code }}</span></span>
         </div>

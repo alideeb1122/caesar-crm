@@ -97,6 +97,8 @@ class ReferencePresentationTest extends TestCase
     {
         app()->setLocale($locale);
         config()->set('onboarding.http_enabled', true);
+        config()->set('app.debug', false);
+        config()->set('session.http_only', true);
         $this->get('/staff/login?lang='.$locale)->assertOk();
         $html = view('staff.home', [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
