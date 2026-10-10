@@ -1,0 +1,110 @@
+/* Runtime adapters only. Visual tokens and executive composition come from
+   the unchanged, licensed simulator styles in ui-reference. */
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.skip { position: fixed; inset-inline-start: 16px; top: -100px; z-index: 100; padding: 12px; background: var(--surface); }
+.skip:focus { top: 12px; }
+.reference-runtime .rail a.icon-button { position: relative; margin-bottom: 5px; width: 42px; height: 42px; text-decoration: none; flex-shrink: 0; }
+.reference-runtime .rail a.active { background: var(--navy); color: #eed5a5; }
+.reference-runtime .rail .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.reference-runtime .rail-options { display: flex; flex-direction: column; align-items: center; }
+.reference-runtime .rail-logout { margin: 0; }
+.rail-more { display: none; }
+.reference-runtime .topbar .language, .reference-auth .language { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.reference-runtime .notice, .reference-runtime .idle-warning, .reference-auth .notice, .reference-auth .errors, .reference-auth .status { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-block: 16px; line-height: 1.8; background: var(--surface); }
+.reference-runtime .notice, .reference-auth .errors, .reference-auth .icon-label { display: flex; gap: 12px; align-items: center; }
+.reference-runtime .notice-error, .reference-auth .errors, .field-error { color: #a64635; }
+.reference-runtime .notice-success { color: var(--green); }
+.reference-runtime .notice p, .reference-auth .status { margin: 0; }
+.owner-content .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 28px; }
+.owner-content .page-heading h1 { font-size: 26px; line-height: 1.6; margin: 0; }
+.owner-content .page-heading p, .field-help { color: var(--muted); line-height: 1.8; }
+.owner-content .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; min-width: 0; }
+.owner-content .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 24px; }
+.owner-content .panel-heading h2 { font-size: 17px; line-height: 1.7; margin: 0; }
+.icon-heading, .icon-label { display: flex; align-items: center; gap: 10px; }
+.owner-icon { width: 22px; height: 22px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.owner-content .department-management { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+.owner-content .department-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--border); }
+.owner-content .department-row h3 { margin: 0 0 6px; font-size: 17px; }
+.owner-content .department-row p, .owner-content .department-row span[dir] { color: var(--muted); }
+.owner-content .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+.owner-content .department-activation { border-bottom: 1px solid var(--border); padding-block: 12px; }
+.owner-content .department-pagination { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.owner-content .department-empty { padding: 24px 0; line-height: 1.8; }
+.owner-content .form-field { margin-block: 20px; }
+.owner-content label, .reference-auth label { display: block; font-weight: 600; margin-bottom: 9px; }
+.owner-content input, .owner-content select, .reference-auth input:not([type=checkbox]), .reference-auth select { width: 100%; min-width: 0; height: 54px; padding: 0 16px; border: 1px solid #d9dddf; border-radius: 12px; background: #fffdfa; color: var(--ink); }
+.field-help, .field-error { font-size: 12px; margin: 9px 0 0; }
+.submit-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px solid var(--navy); background: var(--navy); color: var(--surface); border-radius: 12px; padding: 12px 20px; font: inherit; cursor: pointer; }
+.submit-button:hover { background: #2a4057; }
+.submit-spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+.reference-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 140px; color: var(--muted); text-align: center; font-size: 12px; }
+.reference-empty strong { color: var(--ink); font-weight: 500; }
+.reference-chart { position: relative; }
+.reference-chart .reference-empty { position: absolute; inset: 0; }
+.owner-content .breadcrumbs { display: flex; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 22px; }
+.owner-content .workspace-explanation { font-size: 13px; color: var(--muted); line-height: 1.8; }
+.owner-content .session-list article { padding-block: 20px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.owner-content .session-list article:last-child { border: 0; }
+.owner-content .session-list h2 { font-size: 17px; margin: 0; }
+.owner-content .session-list dl { display: grid; grid-template-columns: minmax(100px, .5fr) 1fr; gap: 12px; font-size: 13px; }
+.owner-content .session-list dd { margin: 0; }
+.owner-content .session-list dt { color: var(--muted); }
+.owner-content summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
+.owner-content .button, .owner-content .admin-link, .owner-content .critical-link, .owner-content .activity-link { text-decoration: none; }
+.owner-content .secret, .reference-auth .secret, .reference-auth .configuration { display: block; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: #f6f5f1; overflow-wrap: anywhere; user-select: all; }
+.reference-auth .auth-brand { display: flex; align-items: center; gap: 14px; }
+.reference-auth .auth-logo { display: block; width: 95px; height: 65px; background: url('../ui-reference/assets/logo.webp') center/contain no-repeat; }
+.reference-auth .auth-product { border-inline-start: 1px solid var(--border); padding-inline-start: 15px; font-weight: 700; letter-spacing: 2px; }
+.reference-auth .auth-eyebrow { font-size: 12px; color: var(--gold); letter-spacing: 1.5px; font-weight: 700; }
+.reference-auth .visual-title { font-size: 30px; font-weight: 500; line-height: 1.8; margin: 15px 0; color: var(--surface); }
+.reference-auth .visual-title span { display: block; }
+.reference-auth .visual-eyebrow { color: #e7ca8e; font-size: 12px; letter-spacing: 1.5px; font-weight: 700; }
+.reference-auth .glass-caption p { margin: 0; color: var(--surface); }
+.reference-auth .glass-caption small { display: block; }
+.reference-auth .auth-form > p, .reference-auth .auth-form form > p { color: #64717d; line-height: 1.9; }
+.reference-auth .auth-form form { margin-top: 24px; }
+.reference-auth .auth-form form > input:not([type=checkbox]) { margin-bottom: 20px; }
+.reference-auth .auth-form .field { margin: 20px 0; }
+.reference-auth .input-wrap input { padding-inline: 46px; }
+.reference-auth .input-wrap .icon-button { margin: 0; padding: 0; background: transparent; color: var(--ink); border: 0; min-height: 42px; }
+.reference-auth .remember { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 12px; font-weight: 400; }
+.reference-auth .remember input { width: 18px; height: 18px; min-height: 0; margin: 0; }
+.reference-auth .auth-form form > button, .reference-auth .auth-form form > .submit-button { width: 100%; min-height: 54px; border: 1px solid var(--navy); border-radius: 12px; background: var(--navy); color: var(--surface); margin-top: 12px; padding: 12px 20px; }
+.reference-auth .auth-form .secondary { background: transparent; color: var(--ink); border-color: var(--border); }
+.reference-auth .recovery-codes { font: .85rem/1.8 monospace; overflow-wrap: anywhere; }
+.reference-auth .footer-action { border-top: 1px solid var(--border); margin-block-start: 24px; padding-block-start: 16px; }
+.reference-auth .auth-footer { gap: 12px; }
+@media(min-width:601px) {
+    .reference-runtime .rail-options a.icon-button:hover { transform: translateY(-2px); }
+}
+@media(max-width:760px) {
+    .owner-content .department-management { grid-template-columns: 1fr; }
+}
+@media(max-width:600px) {
+    .reference-runtime .rail { justify-content: stretch; }
+    .reference-runtime .rail-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; flex: 1; gap: 0; }
+    .reference-runtime .rail-options > a.icon-button { width: 100%; height: 44px; margin: 0; }
+    .reference-runtime .rail-options > a:nth-child(n+5), .reference-runtime .rail-logout { display: none; }
+    .reference-runtime .rail-more { display: block; margin: 0; }
+    .reference-runtime .rail-more > summary { list-style: none; width: 48px; height: 44px; padding: 0; }
+    .reference-runtime .rail-more > summary::-webkit-details-marker { display: none; }
+    .reference-runtime .rail-more > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .reference-runtime .rail-more-panel { position: absolute; bottom: 76px; inset-inline: 0; max-height: 65svh; overflow: auto; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 12px 40px #17273920; }
+    .reference-runtime .rail-more-panel > a.icon-button { display: flex; gap: 12px; width: 100%; height: auto; min-height: 44px; padding: 10px; font-size: 13px; justify-content: flex-start; }
+    .reference-runtime .rail-more-panel .nav-label { position: static; width: auto; height: auto; clip-path: none; }
+    .reference-runtime .rail-more-panel .submit-button { margin-top: 16px; width: 100%; }
+    .agreed-owner:not(.tabs-ready) .owner-pane { display: block; }
+    .agreed-owner:not(.tabs-ready) .mobile-owner-tabs { display: none; }
+    .owner-content .panel { padding: 18px; }
+    .owner-content .page-heading { align-items: flex-start; flex-direction: column; }
+    .owner-content .department-row { align-items: flex-start; flex-direction: column; }
+    .owner-content .session-list dl { grid-template-columns: 1fr; gap: 6px; }
+    .owner-content .session-list dd { margin-bottom: 12px; }
+    .reference-auth .auth-logo { width: 75px; height: 48px; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .submit-spinner { animation: none; }
+    .reference-runtime .rail-options a.icon-button:hover { transform: none; }
+}

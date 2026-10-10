@@ -7,48 +7,51 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current)))) }} | Caesar CRM</title>
-    <link rel="stylesheet" href="{{ asset('css/owner-preview.css').'?v='.substr(hash_file('sha256', public_path('css/owner-preview.css')), 0, 12) }}">
-    <link rel="stylesheet" href="{{ asset('css/caesar-ui.css').'?v='.substr(hash_file('sha256', public_path('css/caesar-ui.css')), 0, 12) }}">
-    <script src="{{ asset('js/owner-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/owner-navigation.js')), 0, 12) }}" defer></script>
+    <x-reference-styles />
+    <script src="{{ asset('js/reference-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/reference-navigation.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/owner-session.js').'?v='.substr(hash_file('sha256', public_path('js/owner-session.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/form-feedback.js').'?v='.substr(hash_file('sha256', public_path('js/form-feedback.js')), 0, 12) }}" defer></script>
 </head>
-<body class="runtime caesar-owner">
-    <a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
+<body class="reference-runtime">
+<a class="skip" href="#content">{{ __('owner_preview.skip') }}</a>
+<div class="workspace">
+    <nav class="rail" aria-label="{{ __('owner_preview.navigation') }}">
+        <a class="brand" href="{{ $overviewUrl }}"><img src="{{ asset('ui-reference/assets/logo.webp') }}" width="50" height="48" alt="{{ __('owner_preview.brand') }}"><span>CRM</span></a>
+        <hr>
+        <div class="rail-options">@include('owner.partials.reference-navigation')</div>
+        <details class="rail-more">
+            <summary class="icon-button" aria-label="{{ __('owner_preview.menu') }}"><x-reference-icon name="bars" /><span>{{ __('owner_preview.menu') }}</span></summary>
+            <div class="rail-more-panel">@include('owner.partials.reference-navigation')
+                <form method="post" data-busy-form action="{{ route('owner.logout', ['lang' => $locale]) }}">@csrf<x-submit-button :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form>
+            </div>
+        </details>
+        <div class="spacer"></div>
+        <form class="rail-logout" method="post" data-busy-form action="{{ route('owner.logout', ['lang' => $locale]) }}">
+            @csrf
+            <button class="icon-button" id="signout" type="submit" aria-label="{{ __('owner.logout') }}" title="{{ __('owner.logout') }}" data-submit-button data-busy-label="{{ __('owner_ui.logging_out') }}"><x-reference-icon name="sign-out-alt" data-submit-icon /><span class="submit-spinner" data-submit-spinner aria-hidden="true" hidden></span><span class="sr-only" data-submit-label>{{ __('owner.logout') }}</span></button>
+            <span class="sr-only" data-submit-status role="status" aria-live="polite"></span>
+        </form>
+    </nav>
+    <span id="rail-tip" role="tooltip"></span>
     <header class="topbar">
-        <div class="brand"><img class="brand-logo" src="{{ asset('ui/logo.webp') }}" alt=""><span class="brand-name">{{ __('owner_preview.brand') }} <span dir="ltr">CRM</span></span></div>
-        <div class="header-tools">
-            @isset($owner)
-                @php($ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
-                <p class="topbar-identity"><span class="sr-only">{{ __('caesar_ui.signed_in_as') }}</span><strong>{{ $ownerName }}</strong> <span dir="ltr">{{ $owner->account_code }}</span></p>
-            @endisset
-            @include('owner.partials.header-tools', ['languageUrl' => $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar'])])
-            <form method="post" data-busy-form action="{{ route('owner.logout', ['lang' => $locale]) }}">@csrf<x-submit-button :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form>
+        <div class="topbar-title"><strong>{{ __('ui_reference.owner_workspace') }}</strong></div>
+        <div class="topbar-actions">
+            <a class="language" href="{{ $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']) }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}">{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
+            <a class="icon-button notification-bell" href="{{ $workspaceUrls['notifications'] }}" aria-label="{{ __('owner_ui.notification_unavailable') }}" title="{{ __('owner_preview.notifications') }}"><x-reference-icon name="bell" /></a>
+            @php($ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
+            <span class="avatar" title="{{ $ownerName }} · {{ $owner->account_code }}"><span aria-hidden="true">{{ mb_substr($ownerName, 0, 1) }}</span><span class="sr-only">{{ __('caesar_ui.signed_in_as').' '.$ownerName.' · '.$owner->account_code }}</span></span>
         </div>
     </header>
-    <details class="mobile-navigation">
-        <summary><span class="burger" aria-hidden="true"></span>{{ __('owner_preview.menu') }}<span class="mobile-current">{{ __($current === 'departments' ? 'owner_departments.title' : ($current === 'sessions' ? 'owner.sessions' : 'owner_preview.'.$current)) }}</span></summary>
-        <div class="mobile-navigation-panel">@include('owner.partials.navigation')</div>
-    </details>
-    <div class="shell">
-        <aside class="sidebar">
-            <button class="rail-toggle" type="button" aria-label="{{ __('owner_ui.navigation_toggle') }}" aria-expanded="false" aria-controls="desktop-menu"><x-owner-icon name="menu" /></button>
-            <p class="workspace">{{ __('owner_preview.workspace') }}</p>
-            <p class="owner-role">{{ __('owner_preview.role') }}</p>
-            <div class="desktop-navigation"><div id="desktop-menu">@include('owner.partials.navigation')</div></div>
-        </aside>
-        <main id="content" tabindex="-1">
-            <section id="idle-warning" class="idle-warning" role="alert" hidden
-                data-status-url="{{ route('owner.session-status') }}" data-activity-url="{{ route('owner.activity') }}"
-                data-login-url="{{ route('login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
-                <p>{{ __('owner.idle_warning') }}</p>
-                <button id="stay-active" type="button">{{ __('owner.stay_active') }}</button>
-                <p id="session-feedback" role="status"></p>
-            </section>
-            @if($errors->any())<div class="notice notice-error" role="alert"><x-owner-icon name="error" /><div><strong>{{ __('owner_ui.check_fields') }}</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div></div>@endif
-            @if(session('status'))<div class="notice notice-success" role="status"><x-owner-icon name="success" /><p>{{ session('status') }}</p></div>@endif
-            @yield('content')
-        </main>
-    </div>
+    <main class="owner-content" id="content" tabindex="-1">
+        <section id="idle-warning" class="idle-warning" role="alert" hidden
+            data-status-url="{{ route('owner.session-status') }}" data-activity-url="{{ route('owner.activity') }}"
+            data-login-url="{{ route('login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
+            <p>{{ __('owner.idle_warning') }}</p><button class="button" id="stay-active" type="button">{{ __('owner.stay_active') }}</button><p id="session-feedback" role="status"></p>
+        </section>
+        @if($errors->any())<div class="notice notice-error" role="alert"><x-owner-icon name="error" /><div><strong>{{ __('owner_ui.check_fields') }}</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div></div>@endif
+        @if(session('status'))<div class="notice notice-success" role="status"><x-owner-icon name="success" /><p>{{ session('status') }}</p></div>@endif
+        @yield('content')
+    </main>
+</div>
 </body>
 </html>

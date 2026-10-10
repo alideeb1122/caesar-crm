@@ -5,5 +5,4 @@
 @section('auth_head')
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="{{ asset('css/onboarding.css') }}">
 @endsection

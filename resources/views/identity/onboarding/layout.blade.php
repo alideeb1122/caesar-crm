@@ -4,7 +4,6 @@
 ])
 @section('auth_head')
     <meta name="referrer" content="no-referrer">
-    <link rel="stylesheet" href="{{ asset('css/onboarding.css') }}">
 @endsection
 @section('auth_notice')
     <p class="notice" role="note">{{ __(app()->environment('staging') ? 'onboarding.staging_notice' : 'onboarding.local_notice') }}</p>

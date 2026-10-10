@@ -18,6 +18,8 @@ class OwnerDepartmentsPresentationTest extends TestCase
         $html = view('owner.departments', [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'current' => 'departments',
             'overviewUrl' => '/owner', 'departmentsUrl' => '/owner/departments',
+            'sessionsUrl' => '/owner/sessions',
+            'owner' => (object) ['display_name_ar' => 'حساب اختبار', 'display_name_en' => 'Test account', 'account_code' => 'OWN-TEST'],
             'workspaceUrls' => array_fill_keys(array_merge(...array_values(config('owner_workspace'))), '/owner'),
             'errors' => (new ViewErrorBag)->put('default', new MessageBag(['name_ar' => '<b>Required</b>'])),
             'departments' => new LengthAwarePaginator([(object) ['id' => 12, 'name_ar' => '<script>bad</script>', 'name_en' => '<script>bad</script>', 'code' => 'VISA', 'status' => 'inactive']], 1, 25),

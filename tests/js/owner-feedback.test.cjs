@@ -4,6 +4,34 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
+test('reference password reveal resets on native submit and browser back without cancelling submission', () => {
+    const window = new EventTarget();
+    const form = new EventTarget();
+    const input = { type: 'password', form };
+    const toggle = new EventTarget();
+    const attributes = new Map();
+    toggle.dataset = { passwordToggle: 'password', showLabel: 'Show password', hideLabel: 'Hide password' };
+    toggle.hidden = true;
+    toggle.setAttribute = (key, value) => attributes.set(key, value);
+    runInNewContext(readFileSync(join(__dirname, '../../public/js/reference-navigation.js'), 'utf8'), {
+        window,
+        document: { querySelector: () => null, getElementById: () => input, querySelectorAll: () => [toggle] },
+    });
+    assert.equal(toggle.hidden, false);
+    toggle.dispatchEvent(new Event('click'));
+    assert.equal(input.type, 'text');
+    assert.equal(attributes.get('aria-pressed'), 'true');
+    const submit = new Event('submit', { cancelable: true });
+    form.dispatchEvent(submit);
+    assert.equal(submit.defaultPrevented, false);
+    assert.equal(input.type, 'password');
+    assert.equal(attributes.get('aria-label'), 'Show password');
+    toggle.dispatchEvent(new Event('click'));
+    window.dispatchEvent(new Event('pageshow'));
+    assert.equal(input.type, 'password');
+    assert.equal(attributes.get('aria-pressed'), 'false');
+});
+
 function feedbackFixture() {
     const window = new EventTarget();
     const timers = new Map();

@@ -25,7 +25,8 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/login'.$query)->assertOk()->assertSee(trans('staff_first_login.activated', [], $locale));
         $this->httpRequest('/staff/login'.$query, $credentials + ['remember' => '1'])->assertRedirect(route('staff.home', ['lang' => $locale]));
         $this->httpRequest('/staff'.$query)->assertOk()->assertSee(trans('staff.waiting_title', [], $locale))->assertSee($this->staff['account_code'])
-            ->assertDontSee('totp/begin', false)->assertHeader('Referrer-Policy', 'no-referrer');
+            ->assertDontSee('totp/begin', false)->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('class="reference-runtime staff-workspace"', false)->assertSee('aria-current="page"', false)->assertSee('ui-reference/owner-clean.css', false);
         $this->httpRequest('/owner'.$query)->assertRedirect(route('login', ['lang' => $locale]));
         $this->httpRequest('/staff/sessions'.$query)->assertOk()->assertSee('127.0.0.1');
         $this->httpRequest('/staff/session-status')->assertOk()->assertJson(['idle_seconds' => 3600, 'absolute_seconds' => 43200, 'warning' => false]);
@@ -46,7 +47,7 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect();
         $this->httpRequest('/login/verify', ['code' => $this->code(1790800060)])->assertRedirect(route('owner.home', ['lang' => 'ar']));
         $this->httpRequest('/staff')->assertRedirect(route('staff.login', ['lang' => 'ar']));
-        $this->httpRequest('/owner')->assertOk();
+        $this->httpRequest('/owner')->assertOk()->assertSee('class="agreed-owner"', false)->assertSee('ui-reference/owner-clean.css', false)->assertDontSee('owner-data.js', false);
         $this->httpRequest('/staff/login', ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD])->assertRedirect(route('staff.login', ['lang' => 'ar']));
         $this->httpRequest('/staff')->assertRedirect(route('staff.login', ['lang' => 'ar']));
     }

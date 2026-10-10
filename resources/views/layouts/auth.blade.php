@@ -7,18 +7,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @yield('auth_head')
     <title>{{ $authTitle }} | Caesar CRM</title>
-    <link rel="stylesheet" href="{{ asset('css/caesar-ui.css').'?v='.substr(hash_file('sha256', public_path('css/caesar-ui.css')), 0, 12) }}">
+    <x-reference-styles />
+    <script src="{{ asset('js/reference-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/reference-navigation.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/form-feedback.js').'?v='.substr(hash_file('sha256', public_path('js/form-feedback.js')), 0, 12) }}" defer></script>
     @yield('scripts')
 </head>
-<body class="caesar-auth {{ $authBodyClass ?? '' }}">
+<body class="reference-auth {{ $authBodyClass ?? '' }}">
 <a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
 <div class="auth">
     <div class="auth-form-side">
         <header class="auth-toolbar">
             {{-- Logo is a CSS background: setup pages that show secrets deliberately render no <img>. --}}
             <span class="auth-brand"><span class="auth-logo" role="img" aria-label="{{ __('caesar_ui.brand') }}"></span><span class="auth-product" dir="ltr">CRM</span></span>
-            <a class="auth-language" href="{{ $authLanguageUrl }}" lang="{{ $otherLocale }}" hreflang="{{ $otherLocale }}"><x-owner-icon name="language" /><span>{{ $locale === 'ar' ? 'English' : 'العربية' }}</span></a>
+            <a class="language" href="{{ $authLanguageUrl }}" lang="{{ $otherLocale }}" hreflang="{{ $otherLocale }}"><span>{{ $locale === 'ar' ? 'English' : 'العربية' }}</span></a>
         </header>
         <main id="content" class="auth-form" tabindex="-1">
             <p class="auth-eyebrow">{{ __('caesar_ui.eyebrow') }}</p>

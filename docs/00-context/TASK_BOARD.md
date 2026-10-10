@@ -1,5 +1,11 @@
 # لوحة مهام التعاون
 
+## S-02-UI7: literal simulator presentation parity (2026-10-10)
+
+Local implementation and Claude targeted code review completed (edcc5815, readOnlyViolation=false); final1036/416 passed/620 environment skips/2486 assertions, Node6/6 and local responsive proof. Exact-source CI/MariaDB and staging publication pending. Chromium extension detached during fresh quota follow-up; no upload/deletion. User-owned tools/ops excluded. Evidence/resolved review findings: S02_UI7_REVIEW.md.
+
+Owner rejects UI6 visual acceptance and explicitly requests the approved simulator code, not an inspired redesign. Codex owns implementation in resources/views/{owner,staff,layouts,components}, public/{css,js,ui}, lang/ar/en presentation keys, presentation tests and this board/state/review/delivery docs. Claude owns read-only plan/review; no concurrent edits or commits. Source is read-only caesar-ui-preview/index.html owner shell and linked system.html full simulator, exact bundled styles/icons/assets. Preserve all authentication, CSRF, session, role, audit and database behavior. Unimplemented modules keep the source composition but explicitly unavailable pending integration, never fictional operational data. No new backend features or schema. Acceptance requires desktop/mobile AR/EN rendered side-by-side comparison, forms/error/verification/session states, unchanged functional gates, independent review, strict CI and immutable staging publication. Before upload inspect real hosting quota and prune only validated obsolete CRM deployment artifacts while retaining current, working rollback and private data. UI6 runtime f281621 remains installed; b82ba03 CSS-only publication is superseded by this parity request and not separately deployed.
+
 ## S-02-ORG1c-3 / UI6 (2026-10-09)
 
 Plan c6b500e5 accepted readOnlyViolation=false. Exact Codex and bounded Claude UI6 implementation paths now registered in S02_ORG1C3_REVIEW.md; review file is authoritative ownership/acceptance map. Codex backend/tests/scheduler/assets; Claude shared visual CSS/layouts only. No overlapping edits, no live changes before acceptance.
