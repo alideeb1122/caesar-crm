@@ -82,7 +82,10 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/sessions')->assertOk();
         $this->assertSame($this->at(1790806630), $this->idleExpiry());
         $this->clock(1790806631);
+        // Match owner-session.js polling headers: JSON gets401; ordinary page navigation redirects to login.
+        $this->withHeaders(['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
         $this->httpRequest('/staff/session-status')->assertStatus(401);
+        $this->flushHeaders();
         $this->httpRequest('/staff')->assertRedirect(route('login', ['lang' => 'ar']));
     }
 
