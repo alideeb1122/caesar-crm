@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-16 final Vuexy workspace87ff111a accepted/exact CI38819118510 and MariaDB38819118654 green. CI caught obsolete UI7 assertions in authenticated Owner/staff tests; test-only compatibility corrections independently reviewed, runtime unchanged and no security/skip/filter weakening. Immutable artifact available, no deployment/main merge or recovery implementation. Final evidence S02_VUEXY_WORKSPACE.md.
+
 2026-10-16 S-02-VUEXY-WORKSPACE: shared purchased Vuexy vertical-menu/core/card/form presentation for actual Owner/staff home, Owner departments/accounts/one-time handoff, scoped own sessions and honest unavailable modules. Local font/logo/33 purchased icons, native no-JS mobile menu, RTL/LTR and busy/error/CSRF/session selectors preserved. Backend/routes/schema/config unchanged. Claude implemented four presentation tests, Codex reviewed; independent Claude runtime review and targeted optional fixes accepted. Local full gates pass; exact-source CI and hosted acceptance pending. No recovery/admin reset, operational module or live deployment completion claim. Evidence S02_VUEXY_WORKSPACE.md.
 
 2026-10-15 first auth slice complete at runtime97bc64aa: Claude participated in Identity and HTTP tests; independent review accepted. Real PHP8.4/MariaDB gates now passed, including reconstruction; CI-discovered harness issues corrected without runtime/security/filter weakening. Documentation checkpoint only after tested source. No deployment, schema/account mutation or operational-shell/recovery completion claim. Evidence S02_VUEXY_AUTH.md.

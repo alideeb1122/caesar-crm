@@ -2,6 +2,8 @@
 
 ## S-02-VUEXY-WORKSPACE (2026-10-16)
 
+Final acceptance: exact87ff111a, Claude independent+targeted ACCEPT and Codex delegated-test review, CI38819118510 and strict MariaDB38819118654 SUCCESS. Identity556/8524 and email42/735+activation/session/department34/554 before/after full recreation, all intermediate guards pass. No active writer/reviewer/path locks. No main merge, hosting or sheet changes. Next recovery/admin reset implementation card, not completed; publication has fresh capacity/rollback gates. Immutable artifact/evidence S02_VUEXY_WORKSPACE.md. Supersedes red/pending checkpoints below.
+
 - Owner authorization: continue Vuexy operational Owner/staff/team/departments presentation with Claude; preserve approved database/workflows. Base d3dab52 (tested runtime97bc64aa). Local only, no hosting or real account/data writes.
 - Phase: scoped plan then implementation and independent review. Codex owns views under owner/staff, new shared workspace layout/components, public/css/vuexy-workspace.css, public/js/vuexy-workspace.js, lang/ar/en workspace copy and presentation/JS tests; documentation and integration. No backend/auth/schema changes in this presentation slice.
 - Claude initial assignment: read-only implementation plan covering purchased vertical-menu layout, cards/forms/session management and source asset requirements, existing route/data/security contracts and minimum useful tests. Read S02_VUEXY_WORKSPACE.md. No runtime edits during planning. Codex prepares only task documentation while this read runs.

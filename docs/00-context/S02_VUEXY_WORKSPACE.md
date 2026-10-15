@@ -44,4 +44,15 @@ Claude targeted OwnerWorkspaceTest compatibility review ACCEPT, no security/CSRF
 
 Targeted Claude confirmation accepted both test diffs, read-only; PHP syntax/Pint/diff pass, repeated localfull1063/449passed/614environment-skips3210assertions unchanged. No runtime edits after cb13a55. Next corrected exact commit and strict rerun; no hosting operation.
 
+## Final exact-source acceptance
+
+- Reviewed/tested source: `87ff111a7874696493dc1ad91db68713db7cb252`, private branch `feature/s02-vuexy-team-auth`. Runtime is unchanged from the accepted cb13a55; later correction changes test presentation expectations only. No merge or hosted activation.
+- [CI38819118510](https://github.com/alideeb1122/caesar-crm/actions/runs/38819118510): PHP8.4, secrets and immutable production build SUCCESS.
+- [MariaDB38819118654](https://github.com/alideeb1122/caesar-crm/actions/runs/38819118654), job116711066689 SUCCESS: strict identity556 tests8524assertions before and after full recreation; staff email42/735 and activation/sessions/department34/554 before and after recreation; all intermediate rollback/recreation checks passed with original fail-on-skipped/empty/warning safeguards. Group/rerun counts overlap; do not add as unique tests.
+- Production artifact12012521719: `crm-release-push-87ff111a7874696493dc1ad91db68713db7cb252`,13383072bytes, archive digest `sha256:009bc21f6f07fc54140aca2d3ed73dc20c8a6cc48de2b9534b3f060f8c8ce64d`. Metadata and build gate verified; not independently downloaded/extracted/hashed for a future upload. Artifact/archive digest is not an inner bundle hash.
+- Local full1063/449passed614environment-skips3210assertions; Pint/Node6/Composer validate+audit/config/routes/Blade/diff and64browser render checks remain as recorded above. Local skips are not DB proof; the successful exact-source strict job supplies DB evidence.
+- Read-only plan/reviews report readOnlyViolation=false; test implementation was explicitly separate and reviewed by Codex. No active Claude session ownership remains.
+- All code/documentation captured in Git. Any later docs-only checkpoint records this exact tested runtime and is not a new tested application release. User-owned tools/ops remains untracked/untouched.
+- Recovery/admin reset remains unimplemented and is next; staff administration beyond already existing capabilities and operational visa/bookings/attendance are not claimed complete. Staging needs fresh capacity/current/working rollback and download/verification of this exact artifact or a rebuilt reviewed candidate if expired. No hosting/schema/live account/SMTP/sheet changes made this turn.
+
 Password recovery/admin reset follow as separately scoped security implementation; do not mark that work completed by restyling these pages. After accepted local UI report exact sheet status and cumulative staging candidate; recheck hosting capacity/current/rollback before any later authorized upload.
