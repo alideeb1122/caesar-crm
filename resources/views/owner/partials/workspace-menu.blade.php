@@ -1,0 +1,24 @@
+@php
+    $workspaceNavigation = [
+        ['overview', 'smart-home', $overviewUrl, __('owner_preview.overview')],
+        ['visa', 'e-passport', $workspaceUrls['visa'], __('owner_preview.visa')],
+        ['reservations', 'plane', $workspaceUrls['reservations'], __('owner_preview.reservations')],
+        ['transport', 'bus', $workspaceUrls['transport'], __('owner_preview.transport')],
+        ['hr', 'clock', $workspaceUrls['hr'], __('owner_preview.hr')],
+        ['departments', 'sitemap', $departmentsUrl, __('owner_departments.title')],
+        ['employees', 'users', $workspaceUrls['employees'], __('owner_accounts.title')],
+        ['reports', 'chart-bar', $workspaceUrls['reports'], __('owner_preview.reports')],
+        ['assignments', 'list-check', $workspaceUrls['assignments'], __('owner_preview.assignments')],
+        ['announcements', 'speakerphone', $workspaceUrls['announcements'], __('owner_preview.announcements')],
+        ['files', 'folder', $workspaceUrls['files'], __('owner_preview.files')],
+        ['conversations', 'messages', $workspaceUrls['conversations'], __('owner_preview.conversations')],
+        ['audit', 'history', $workspaceUrls['audit'], __('owner_preview.audit')],
+        ['sessions', 'devices', $sessionsUrl, __('owner.sessions')],
+        ['settings', 'settings', $workspaceUrls['settings'], __('owner_preview.settings')],
+    ];
+@endphp
+<ul class="menu-inner py-1" data-workspace-links="owner">
+    @foreach($workspaceNavigation as [$key, $icon, $url, $label])
+        <li class="menu-item {{ $current === $key ? 'active' : '' }}"><a class="menu-link" href="{{ $url }}" @if($current === $key) aria-current="page" @endif><i class="menu-icon ti tabler-{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span></a></li>
+    @endforeach
+</ul>

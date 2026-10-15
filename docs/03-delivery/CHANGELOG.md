@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-16 S-02-VUEXY-WORKSPACE: shared purchased Vuexy vertical-menu/core/card/form presentation for actual Owner/staff home, Owner departments/accounts/one-time handoff, scoped own sessions and honest unavailable modules. Local font/logo/33 purchased icons, native no-JS mobile menu, RTL/LTR and busy/error/CSRF/session selectors preserved. Backend/routes/schema/config unchanged. Claude implemented four presentation tests, Codex reviewed; independent Claude runtime review and targeted optional fixes accepted. Local full gates pass; exact-source CI and hosted acceptance pending. No recovery/admin reset, operational module or live deployment completion claim. Evidence S02_VUEXY_WORKSPACE.md.
+
 2026-10-15 first auth slice complete at runtime97bc64aa: Claude participated in Identity and HTTP tests; independent review accepted. Real PHP8.4/MariaDB gates now passed, including reconstruction; CI-discovered harness issues corrected without runtime/security/filter weakening. Documentation checkpoint only after tested source. No deployment, schema/account mutation or operational-shell/recovery completion claim. Evidence S02_VUEXY_AUTH.md.
 
 2026-10-15 auth candidate implemented and independently reviewed locally; supersedes in-progress assignments below. Claude implemented Identity and HTTP/CI tests; Codex integrated Vuexy runtime and reviewed tests. Local gates pass with explicit614 environment skips; real MariaDB/exact CI pending. No hosting change or claim that operational Vuexy/team/recovery follow-up is complete.

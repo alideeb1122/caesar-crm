@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
@@ -36,7 +38,20 @@ class OwnerDepartmentsPresentationTest extends TestCase
         $this->assertStringContainsString(__('owner_departments.leader_required'), $html);
         $this->assertStringContainsString('aria-describedby="department-name_ar-error"', $html);
         $this->assertStringContainsString('&lt;b&gt;Required&lt;/b&gt;', $html);
-        $this->assertStringContainsString('class="panel-heading"', $html);
+        $dom = new DOMDocument;
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new DOMXPath($dom);
+        $class = fn (string $name) => 'contains(concat(" ", normalize-space(@class), " "), " '.$name.' ")';
+        foreach (['department-list', 'department-create'] as $section) {
+            $this->assertSame(1, $xpath->query('//section['.$class('card').']['.$class($section).']/*['.$class('card-header').']')->length, $section);
+        }
+        $this->assertSame(4, $xpath->query('//section['.$class('department-create').']//form//*['.$class('mb-5').'][label]')->length);
+        $this->assertSame(1, $xpath->query('//input[@id="department-code"][@dir="ltr"][@maxlength="40"][@pattern="[A-Z0-9_]+"][@required]['.$class('form-control').']')->length);
+        $this->assertSame(1, $xpath->query('//input[@id="department-name_ar"][@dir="rtl"][@maxlength="120"][@aria-invalid="true"][@aria-describedby="department-name_ar-error"]['.$class('form-control').']')->length);
+        $this->assertSame(1, $xpath->query('//input[@id="department-order"][@type="number"][@min="0"][@max="65535"][@value="0"]['.$class('form-control').']')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="department-name_ar-error"]['.$class('invalid-feedback').']['.$class('d-block').']')->length);
+        $this->assertSame(1, $xpath->query('//details[not(@open)]//form[@method="post"][@data-busy-form][input[@name="_token"]]//input[@id="activation-reason-12"][@name="reason"][@maxlength="1000"][@required]')->length);
+        $this->assertSame(2, $xpath->query('//main[@id="content"]//form[@data-busy-form]//button[@type="submit"]['.$class('btn').'][@data-submit-button]')->length);
         $this->assertStringContainsString('data-busy-form', $html);
         $this->assertStringContainsString('data-busy-label="'.__('owner_departments.saving').'"', $html);
         $this->assertStringContainsString('data-submit-spinner', $html);

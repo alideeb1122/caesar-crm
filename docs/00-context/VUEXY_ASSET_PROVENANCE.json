@@ -30,7 +30,29 @@
     "circle-check",
     "alert-circle",
     "logout",
-    "language"
+    "language",
+    "smart-home",
+    "e-passport",
+    "plane",
+    "bus",
+    "clock",
+    "sitemap",
+    "users",
+    "chart-bar",
+    "list-check",
+    "speakerphone",
+    "folder",
+    "messages",
+    "history",
+    "devices",
+    "settings",
+    "menu-2",
+    "chevron-down",
+    "chevron-left",
+    "plug-connected",
+    "bell",
+    "plus",
+    "device-floppy"
   ],
   "files": {
     "core.css": {
@@ -74,8 +96,8 @@
       "bytes": 4456
     },
     "icons.css": {
-      "sha256": "beeb919e49318065fd1d3baf9b0700a5c2ba3bdcc56f910d6fd86ecd5d87a37d",
-      "bytes": 4245
+      "sha256": "1037de56d0931a8b54a535f304101c148355bff24e3b423a93aaec5db4bbcb26",
+      "bytes": 13010
     }
   }
 }
