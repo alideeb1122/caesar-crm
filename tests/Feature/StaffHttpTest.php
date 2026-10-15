@@ -50,7 +50,7 @@ class StaffHttpTest extends StaffSetupTestCase
         // A head of a still-inactive department sees only the waiting state, never operational tools.
         $this->httpRequest('/staff'.$query)->assertOk()->assertSee(trans('staff.waiting_title', [], $locale))->assertSee($this->staff['account_code'])
             ->assertDontSee(trans('staff.ready_title', [], $locale))->assertDontSee('totp/begin', false)->assertHeader('Referrer-Policy', 'no-referrer')
-            ->assertSee('class="reference-runtime staff-workspace"', false)->assertSee('aria-current="page"', false)->assertSee('ui-reference/owner-clean.css', false);
+            ->assertSee('class="vuexy-workspace"', false)->assertSee('aria-current="page"', false)->assertSee('css/vuexy-workspace.css', false)->assertDontSee('ui-reference/', false);
         $this->httpRequest('/owner'.$query)->assertRedirect(route('login', ['lang' => $locale]));
         $this->httpRequest('/staff/sessions'.$query)->assertOk()->assertSee('127.0.0.1');
         $this->httpRequest('/staff/session-status')->assertOk()->assertJson(['idle_seconds' => 3600, 'absolute_seconds' => 43200, 'warning' => false]);
@@ -98,7 +98,7 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect(route('owner.home', ['lang' => 'ar']));
         $owner = session('owner_session');
         $this->httpRequest('/staff')->assertRedirect(route('login', ['lang' => 'ar']));
-        $this->httpRequest('/owner')->assertOk()->assertSee('class="agreed-owner"', false)->assertSee('ui-reference/owner-clean.css', false)->assertDontSee('owner-data.js', false);
+        $this->httpRequest('/owner')->assertOk()->assertSee('class="vuexy-workspace"', false)->assertSee('css/vuexy-workspace.css', false)->assertDontSee('owner-data.js', false)->assertDontSee('ui-reference/', false);
         // An authenticated Owner cannot switch roles through either the canonical form or a legacy alias.
         foreach (['/login', '/staff/login'] as $path) {
             $this->httpRequest($path, $this->credentials())->assertRedirect(route('owner.home', ['lang' => 'ar']));

@@ -36,4 +36,12 @@ Do not automatically edit the native sheet. Recommended task1 (login/recovery/st
 
 Cumulative next staging candidate includes prior unified login/Owner no-TOTP/setup/email plus this real operational presentation. It does not include operational visa/bookings/attendance or recovery/reset, and needs no new migrations. Before any upload recheck real hosting inode/quota/current/working rollback, verify exact immutable artifact and clean only separately approved obsolete CRM releases. Preserve email/private user data. No hosting or sheet write performed here.
 
+## First exact-source CI follow-up
+
+cb13a55ec20c2b4297279aabe9fec2179785b024 pushed to private feature/s02-vuexy-team-auth (not main/hosting). CI38818501398 PHP8.4/secrets/production bundle succeeded. MariaDB38818501427 ran556 tests8371assertions and found25 stale UI7 view expectations in OwnerWorkspaceTest:24 bilingual workspace cases expect two duplicate logout forms/old rail classes, one home case expects superseded simulator executive composition. No runtime/database/skip-filter correction is justified by these failures. Codex updates only those presentation assertions to the accepted Vuexy layout, retaining exact login/session/locale/CSRF/no-workspace-write/unknown-route guards; independent targeted review and new exact-source CI required. First artifact12011143245 is NOT accepted for publication while MariaDB is red.
+
+Claude targeted OwnerWorkspaceTest compatibility review ACCEPT, no security/CSRF/access assertion removed. Proactive test sweep found two stale UI7 body/CSS chains in StaffHttpTest before the later CI group could run; Codex switches only those to Vuexy body/style and adds no-reference-asset assertions. No runtime, database, workflow filter, skip or gate weakened. Both test files require exact-source CI; first red result remains historical evidence, not success.
+
+Targeted Claude confirmation accepted both test diffs, read-only; PHP syntax/Pint/diff pass, repeated localfull1063/449passed/614environment-skips3210assertions unchanged. No runtime edits after cb13a55. Next corrected exact commit and strict rerun; no hosting operation.
+
 Password recovery/admin reset follow as separately scoped security implementation; do not mark that work completed by restyling these pages. After accepted local UI report exact sheet status and cumulative staging candidate; recheck hosting capacity/current/rollback before any later authorized upload.
