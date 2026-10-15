@@ -114,10 +114,11 @@ class OwnerLoginHttpTest extends ActiveOwnerTestCase
         $this->httpRequest('/login/verify')->assertNotFound();
         $this->httpRequest('/login/verify', ['code' => '123456'])->assertNotFound();
         $this->httpRequest('/login/recovery', ['recovery_code' => str_repeat('a', 32)])->assertNotFound();
+        // Missing routes do not run StartSession. Reload through a real route before inspecting the persisted binding.
+        $this->httpRequest('/owner')->assertOk();
         $this->assertSame($payload, session('owner_session'));
         $this->assertSame(1, $this->database->table('user_sessions')->whereNull('revoked_at')->count());
         $this->assertSame($auditCount, $this->database->table('audit_events')->count());
-        $this->httpRequest('/owner')->assertOk();
     }
 
     public function test_cap_choice_revocation_requires_a_fresh_password_login(): void

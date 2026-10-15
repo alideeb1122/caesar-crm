@@ -213,7 +213,10 @@ class FirstOwnerOnboardingHttpTest extends TestCase
         $this->assertSame(0, $this->database->table('recovery_codes')->count());
         $this->getStep()->assertRedirect(route('login', ['lang' => 'en']));
         $this->signIn($this->password)->assertRedirect(route('owner.home', ['lang' => 'en']));
-        $this->readPage('/owner?lang=en')->assertOk()->assertSee($this->credentials['account_code']);
+        // Operational navigation renews session activity; only restricted setup GETs use readPage's no-write guard.
+        $this->withCookie(config('session.cookie'), $this->sessionCookie);
+        $this->resetSessionStore();
+        $this->get('/owner?lang=en')->assertOk()->assertSee($this->credentials['account_code']);
         $this->assertSame(1, $this->database->table('user_sessions')->count());
     }
 
