@@ -1,0 +1,81 @@
+{
+  "template": "Vuexy Bootstrap HTML 10.12.1",
+  "scope": "Internal licensed Caesar Road application; purchased originals untouched",
+  "sources": [
+    {
+      "source": "assets/vendor/css/core.css",
+      "destination": "core.css"
+    },
+    {
+      "source": "assets/vendor/css/pages/page-auth.css",
+      "destination": "page-auth.css"
+    },
+    {
+      "source": "assets/img/illustrations/auth-login-illustration-light.png",
+      "destination": "auth-login.png"
+    },
+    {
+      "source": "assets/img/illustrations/bg-shape-image-light.png",
+      "destination": "auth-background.png"
+    }
+  ],
+  "icons": [
+    "eye",
+    "eye-off",
+    "arrow-left",
+    "arrow-right",
+    "user",
+    "lock",
+    "mail",
+    "circle-check",
+    "alert-circle",
+    "logout",
+    "language"
+  ],
+  "files": {
+    "core.css": {
+      "sha256": "fbbf118f30160db4234a504d705b935bdc6e92f392f39efba7953bb7d85e6e96",
+      "bytes": 828925
+    },
+    "page-auth.css": {
+      "sha256": "5aec1c057a4117b67de2459fed9c81d59da96922effe2edad9a6dc3e69a14e16",
+      "bytes": 4454
+    },
+    "auth-login.png": {
+      "sha256": "0d03addc0c3b8aca0aa9f44c774b60fe1ec4d7e75c02b652007f3b238c4e69a6",
+      "bytes": 55767
+    },
+    "auth-background.png": {
+      "sha256": "dc481ddbaf981ef54f72384b3b89615fb434a6a81e355e2dc372afddb99ca610",
+      "bytes": 3666
+    },
+    "brand/logo.webp": {
+      "sha256": "6aa75e96a3370c01a6c7efe6f8f5e4cc7fce68aaa32bf4b4d2b6156ccf8cd6c7",
+      "bytes": 52116
+    },
+    "brand/IBMPlexSansArabic-Regular.ttf": {
+      "sha256": "6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9",
+      "bytes": 235924
+    },
+    "brand/IBMPlexSansArabic-Medium.ttf": {
+      "sha256": "b8363ab9f733dfa4f8e96b8b2102c24b5cf4110fb96d1d3d9a9412f6fb49cf74",
+      "bytes": 242100
+    },
+    "brand/IBMPlexSansArabic-SemiBold.ttf": {
+      "sha256": "597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467",
+      "bytes": 244616
+    },
+    "brand/IBMPlexSansArabic-Bold.ttf": {
+      "sha256": "691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f",
+      "bytes": 246992
+    },
+    "brand/OFL.txt": {
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "bytes": 4456
+    },
+    "icons.css": {
+      "sha256": "beeb919e49318065fd1d3baf9b0700a5c2ba3bdcc56f910d6fd86ecd5d87a37d",
+      "bytes": 4245
+    }
+  }
+}

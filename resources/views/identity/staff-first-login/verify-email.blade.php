@@ -10,7 +10,7 @@
     @csrf
     <label for="token">{{ __('staff_first_login.token') }}</label>
     <input id="token" name="token" type="password" dir="ltr" autocomplete="off" maxlength="128" aria-describedby="token-help" required>
-    <x-submit-button :label="__('staff_first_login.verify_email')" :busy-label="__('staff_first_login.verifying_email')" icon="success" />
+    <x-vuexy-submit :label="__('staff_first_login.verify_email')" :busy-label="__('staff_first_login.verifying_email')" />
 </form>
 <p><a class="icon-label" href="{{ route('staff-first-login.step', ['lang' => $locale]) }}"><x-owner-icon name="arrow" />{{ __('staff_first_login.back_to_setup') }}</a></p>
 @endsection

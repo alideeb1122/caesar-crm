@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Identity\OwnerLogin;
 use App\Identity\OwnerSessions;
+use App\Identity\UserSessionRows;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ use Tests\Support\ActiveOwnerTestCase;
 
 class OwnerSessionsTest extends ActiveOwnerTestCase
 {
-    public function test_cap_consumes_totp_without_issuing_or_eviction_and_choice_requires_new_login(): void
+    public function test_cap_issues_no_session_or_eviction_and_choice_requires_new_login(): void
     {
         $first = $this->session;
         $second = $this->store();
@@ -21,19 +22,14 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->assertSame('authenticated', $this->login($first, 1790800030));
         $this->assertSame('authenticated', $this->login($second, 1790800060));
         $before = $this->database->table('user_sessions')->orderBy('id')->get()->all();
-        $this->database->table('user_totp_credentials')->update(['failed_attempts' => 3]);
         $this->assertSame('choice', $this->login($third, 1790800090));
         $this->assertFalse($third->has('owner_session'));
+        $this->assertSame(['user_id', 'expires_at', 'stamp'], array_keys($third->get('owner_login')));
         $this->assertEquals($before, $this->database->table('user_sessions')->orderBy('id')->get()->all());
         $this->assertSame(2, $this->database->table('audit_events')->where('event_type', 'user.logged_in')->count());
-        $this->assertSame(intdiv(1790800090, 30), (int) $this->database->table('user_totp_credentials')->value('last_used_timestep'));
-        $this->assertSame(0, (int) $this->database->table('user_totp_credentials')->value('failed_attempts'));
-        $this->assertNull($this->database->table('user_totp_credentials')->value('locked_until'));
         $choices = app(OwnerLogin::class)->choices($third);
         $this->assertCount(2, $choices);
         $this->assertSame(['id', 'device_name', 'user_agent_summary', 'last_activity_at'], array_keys($choices[0]));
-        $this->reject(fn () => app(OwnerLogin::class)->complete($third, $this->code(1790800120), $this->device()));
-        // Stage misuse discarded the proof; the next valid attempt consumes a newer code, not a replay.
         $this->assertSame('choice', $this->login($third, 1790800120));
         app(OwnerLogin::class)->revokeForChoice($third, (int) $choices[0]['id']);
         $this->assertFalse($third->has('owner_login'));
@@ -71,20 +67,56 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->assertSame(3, $this->database->table('user_sessions')->count());
     }
 
-    public function test_choice_deadline_is_new_five_minutes_but_does_not_grant_current_session(): void
+    public function test_choice_deadline_is_five_minutes_and_does_not_grant_current_session(): void
     {
         $this->login($this->session, 1790800030);
         $this->login($this->store(), 1790800060);
         $third = $this->store();
-        app(OwnerLogin::class)->start($third, $this->credentials['account_code'], $this->password);
-        $this->clock(1790800359);
-        $this->assertSame('choice', app(OwnerLogin::class)->complete($third, $this->code(1790800359), $this->device()));
+        $this->assertSame('choice', $this->login($third, 1790800359));
         $this->assertSame(1790800659, $third->get('owner_login')['expires_at']);
+        $this->reject(fn () => app(OwnerSessions::class)->current($third));
+        $third = $this->store();
+        $this->assertSame('choice', $this->login($third, 1790800359));
         $this->clock(1790800658);
         $this->assertCount(2, app(OwnerLogin::class)->choices($third));
         $this->clock(1790800659);
         $this->reject(fn () => app(OwnerLogin::class)->choices($third));
         $this->assertSame(2, $this->database->table('user_sessions')->count());
+    }
+
+    public static function retiredOrForgedProofs(): array
+    {
+        return [['totp_stage'], ['copied_browser'], ['changed_password']];
+    }
+
+    #[DataProvider('retiredOrForgedProofs')]
+    public function test_retired_totp_stage_copied_or_stale_choice_proof_cannot_list_or_revoke(string $state): void
+    {
+        $this->login($this->session, 1790800030);
+        $this->login($this->store(), 1790800060);
+        $choice = $this->store();
+        $this->assertSame('choice', $this->login($choice, 1790800090));
+        $proof = $choice->get('owner_login');
+        switch ($state) {
+            case 'totp_stage': $legacyKey = hash_hmac('sha256', 'caesar:owner-login:v1', app('encrypter')->getKey(), true);
+                $proof = ['user_id' => $proof['user_id'], 'stage' => 'totp', 'expires_at' => $proof['expires_at'], 'remember' => false,
+                    'stamp' => hash_hmac('sha256', json_encode([$choice->getId(), $proof['user_id'], 'totp', $proof['expires_at'], false, 'legacy']), $legacyKey)];
+                $choice->put('owner_login', $proof);
+                break;
+            case 'copied_browser': $copy = $this->store();
+                $copy->put('owner_login', $proof);
+                $choice = $copy;
+                break;
+            case 'changed_password': $this->database->table('users')->update(['password_hash' => 'changed-credential']);
+                break;
+        }
+        $id = (int) $this->database->table('user_sessions')->orderBy('id')->value('id');
+        $before = $this->database->table('user_sessions')->orderBy('id')->get()->all();
+        $this->reject(fn () => app(OwnerLogin::class)->choices($choice));
+        $choice->put('owner_login', $proof);
+        $this->reject(fn () => app(OwnerLogin::class)->revokeForChoice($choice, $id));
+        $this->assertEquals($before, $this->database->table('user_sessions')->orderBy('id')->get()->all());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'session.revoked')->count());
     }
 
     public static function invalidChoiceTargets(): array
@@ -122,12 +154,10 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->login($this->session, 1790800030);
         $before = $this->database->table('user_sessions')->first();
         $this->database->table('users')->update(['failed_login_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE')]);
-        $this->database->table('user_totp_credentials')->update(['failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE')]);
         $this->clock(1790800200);
         $this->assertSame((int) $before->user_id, (int) app(OwnerSessions::class)->current($this->session)->id);
         $this->assertEquals($before, $this->database->table('user_sessions')->first());
-        $other = $this->store();
-        $this->reject(fn () => app(OwnerLogin::class)->start($other, $this->credentials['account_code'], $this->password));
+        $this->reject(fn () => $this->login($this->store(), 1790800200));
     }
 
     public function test_choice_cannot_revoke_a_foreign_users_session(): void
@@ -157,7 +187,7 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
     {
         return array_map(fn (string $state) => [$state], [
             'copied', 'old_id', 'changed_hash', 'changed_email', 'changed_bootstrap', 'changed_role',
-            'suspended', 'disabled_totp', 'changed_secret', 'changed_recovery_version', 'idle_deadline',
+            'suspended', 'idle_deadline', 'v1_stamp',
         ]);
     }
 
@@ -183,13 +213,18 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
                 break;
             case 'suspended': $this->database->table('users')->update(['status' => 'suspended']);
                 break;
-            case 'disabled_totp': $this->database->table('user_totp_credentials')->update(['disabled_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-                break;
-            case 'changed_secret': $this->database->table('user_totp_credentials')->update(['secret_ciphertext' => 'different encrypted secret']);
-                break;
-            case 'changed_recovery_version': $this->database->table('user_totp_credentials')->update(['recovery_set_version' => 2]);
-                break;
             case 'idle_deadline': $this->clock(1790803630);
+                break;
+            case 'v1_stamp': $payload = $this->session->get('owner_session');
+                $row = $this->database->table('user_sessions')->sole();
+                $owner = app(OwnerSessions::class)->owners()->sole();
+                $material = json_encode([
+                    $this->session->getId(), (int) $row->id, (int) $owner->id, $row->absolute_expires_at, app(OwnerSessions::class)->fingerprint($owner),
+                ], JSON_THROW_ON_ERROR);
+                // Control: identical material under the v2 purpose is the accepted stamp; only the purpose differs.
+                $this->assertSame($payload['stamp'], app(UserSessionRows::class)->digest('caesar:owner-session-stamp:v2', $material));
+                $payload['stamp'] = app(UserSessionRows::class)->digest('caesar:owner-session-stamp:v1', $material);
+                $this->session->put('owner_session', $payload);
                 break;
         }
         $before = $this->database->table('user_sessions')->first();
@@ -198,33 +233,36 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         $this->assertEquals($before, $this->database->table('user_sessions')->first());
     }
 
-    public function test_proof_expiring_at_credential_lock_rejects_without_consuming_code(): void
+    public function test_choice_proof_expiring_while_waiting_for_user_lock_cannot_revoke(): void
     {
-        app(OwnerLogin::class)->start($this->session, $this->credentials['account_code'], $this->password);
-        $before = $this->database->table('user_totp_credentials')->first();
+        $this->login($this->session, 1790800030);
+        $this->login($this->store(), 1790800060);
+        $choice = $this->store();
+        $this->assertSame('choice', $this->login($choice, 1790800090));
+        $id = (int) $this->database->table('user_sessions')->orderBy('id')->value('id');
+        $before = $this->database->table('user_sessions')->orderBy('id')->get()->all();
         $waiting = true;
         DB::listen(function (QueryExecuted $query) use (&$waiting): void {
-            if ($waiting && str_contains($query->sql, 'user_totp_credentials') && str_contains($query->sql, 'for update')) {
+            if ($waiting && str_contains($query->sql, 'from `users`') && str_contains($query->sql, 'for update')) {
                 $waiting = false;
-                Date::setTestNow(Date::createFromTimestampUTC(1790800330));
+                Date::setTestNow(Date::createFromTimestampUTC(1790800390));
             }
         });
-        $this->reject(fn () => app(OwnerLogin::class)->complete($this->session, $this->code(1790800030), $this->device()));
+        $this->reject(fn () => app(OwnerLogin::class)->revokeForChoice($choice, $id));
         $this->assertFalse($waiting);
-        $this->assertEquals($before, $this->database->table('user_totp_credentials')->first());
-        $this->assertSame(0, $this->database->table('user_sessions')->count());
+        $this->assertEquals($before, $this->database->table('user_sessions')->orderBy('id')->get()->all());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'session.revoked')->count());
     }
 
-    public function test_two_competing_completions_cannot_issue_a_third_session(): void
+    public function test_two_competing_password_logins_cannot_issue_a_third_session(): void
     {
         $this->login($this->session, 1790800030);
         $this->clock(1790800060);
         $competitors = [];
-        foreach ([1790800060, 1790800090] as $codeTime) {
+        foreach ([1, 2] as $attempt) {
             $session = $this->store();
-            app(OwnerLogin::class)->start($session, $this->credentials['account_code'], $this->password);
             $session->save();
-            $competitors[] = $this->completionProcess($session->getId(), $this->code($codeTime));
+            $competitors[] = $this->completionProcess($session->getId());
         }
         $this->database->beginTransaction();
         $this->database->table('users')->lockForUpdate()->first();
@@ -246,8 +284,8 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
                 $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
                 $outcomes[] = $process->getOutput();
             }
-            $this->assertSame(1, count(array_filter($outcomes, fn (string $outcome) => $outcome === 'authenticated')));
-            $this->assertContains($outcomes[0] === 'authenticated' ? $outcomes[1] : $outcomes[0], ['choice', 'rejected']);
+            sort($outcomes);
+            $this->assertSame(['authenticated', 'choice'], $outcomes);
             $this->assertSame(2, $this->database->table('user_sessions')->count());
             $this->assertSame(2, $this->database->table('audit_events')->where('event_type', 'user.logged_in')->count());
         } finally {
@@ -260,7 +298,7 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
         }
     }
 
-    private function completionProcess(string $sessionId, string $code): Process
+    private function completionProcess(string $sessionId): Process
     {
         $script = <<<'PHP'
             require 'vendor/autoload.php';
@@ -276,13 +314,13 @@ class OwnerSessionsTest extends ActiveOwnerTestCase
             $session = new Illuminate\Session\Store('owner', new Illuminate\Session\FileSessionHandler(new Illuminate\Filesystem\Filesystem, getenv('CRM_LOGIN_SESSION_DIR'), 120), getenv('CRM_LOGIN_SESSION_ID'));
             $session->start();
             try {
-                echo $app->make(App\Identity\OwnerLogin::class)->complete($session, getenv('CRM_LOGIN_CODE'), new App\Identity\LoginDevice(bin2hex(random_bytes(32)), 'Concurrent browser', 'Test', '127.0.0.1'));
+                echo $app->make(App\Identity\OwnerLogin::class)->start($session, getenv('CRM_LOGIN_ACCOUNT'), getenv('CRM_LOGIN_PASSWORD'), new App\Identity\LoginDevice(bin2hex(random_bytes(32)), 'Concurrent browser', 'Test', '127.0.0.1'));
             } catch (Illuminate\Validation\ValidationException) { echo 'rejected'; }
             PHP;
 
         return new Process([PHP_BINARY, '-r', $script], base_path(), [
-            'APP_KEY' => config('app.key'), 'CRM_LOGIN_SESSION_DIR' => $this->sessionDirectory,
-            'CRM_LOGIN_SESSION_ID' => $sessionId, 'CRM_LOGIN_CODE' => $code,
+            'APP_KEY' => config('app.key'), 'CRM_LOGIN_SESSION_DIR' => $this->sessionDirectory, 'CRM_LOGIN_SESSION_ID' => $sessionId,
+            'CRM_LOGIN_ACCOUNT' => $this->credentials['account_code'], 'CRM_LOGIN_PASSWORD' => $this->password,
         ], null, 20);
     }
 }

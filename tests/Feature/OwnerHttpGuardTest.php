@@ -25,7 +25,7 @@ class OwnerHttpGuardTest extends TestCase
         DB::listen(function (QueryExecuted $query) use (&$queries): void {
             $queries[] = $query->sql;
         });
-        foreach (['/login', '/login/verify', '/owner', '/owner/sessions', '/owner/workspace/reservations', '/onboarding/login'] as $path) {
+        foreach (['/login', '/login/sessions', '/owner', '/owner/sessions', '/owner/workspace/reservations', '/onboarding/login', '/staff/login', '/staff/first-login'] as $path) {
             $this->get($path)->assertNotFound()->assertHeader('Referrer-Policy', 'no-referrer')->assertCookieMissing(config('session.cookie'));
         }
         $this->assertSame([], $queries);
@@ -49,7 +49,12 @@ class OwnerHttpGuardTest extends TestCase
 
     public static function postPaths(): array
     {
-        return array_map(fn (string $path): array => [$path], ['/login', '/login/verify', '/login/recovery', '/login/sessions/1/revoke', '/owner/logout', '/owner/activity', '/owner/sessions/1/revoke', '/owner/sessions/revoke-all', '/onboarding/activate']);
+        // Legacy role entry POSTs are compatibility aliases of the same unified start, so they keep real CSRF too.
+        return array_map(fn (string $path): array => [$path], [
+            '/login', '/staff/login', '/staff/first-login', '/onboarding/login', '/login/sessions/1/revoke', '/staff/login/sessions/1/revoke',
+            '/owner/logout', '/owner/activity', '/owner/sessions/1/revoke', '/owner/sessions/revoke-all', '/onboarding/activate',
+            '/staff/logout', '/staff/activity', '/staff/sessions/1/revoke', '/staff/sessions/revoke-all',
+        ]);
     }
 
     #[DataProvider('postPaths')]
@@ -58,6 +63,76 @@ class OwnerHttpGuardTest extends TestCase
         $this->local();
         $this->app->instance('env', 'local');
         $this->post($path)->assertStatus(419)->assertHeader('Referrer-Policy', 'no-referrer');
+    }
+
+    public static function retiredTotpEndpoints(): array
+    {
+        // D-245 removed the Owner authenticator stage; absence of the route is the rejection, not a disabled handler.
+        return [
+            ['GET', '/login/verify'], ['POST', '/login/verify'], ['POST', '/login/recovery'],
+            ['POST', '/onboarding/totp/begin'], ['POST', '/onboarding/totp/confirm'],
+            ['POST', '/onboarding/totp/recovery-codes'], ['POST', '/onboarding/totp/acknowledge'],
+        ];
+    }
+
+    #[DataProvider('retiredTotpEndpoints')]
+    public function test_retired_totp_endpoints_are_absent_and_never_start_a_session(string $method, string $path): void
+    {
+        $this->local();
+        $this->app->instance('env', 'local');
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $this->call($method, $path, ['code' => '123456', 'recovery_code' => str_repeat('a', 32)])
+            ->assertNotFound()->assertHeader('Referrer-Policy', 'no-referrer')->assertCookieMissing(config('session.cookie'));
+        $this->assertSame([], $queries);
+    }
+
+    public static function legacyEntries(): array
+    {
+        return [
+            ['/staff/login', '', 'ar'], ['/staff/login', '?lang=en', 'en'], ['/staff/first-login', '?lang=en', 'en'],
+            ['/onboarding/login', '?lang=ar', 'ar'], ['/onboarding/login', '?lang=fr', 'ar'],
+        ];
+    }
+
+    #[DataProvider('legacyEntries')]
+    public function test_legacy_role_entries_redirect_to_the_single_login_preserving_language(string $path, string $query, string $locale): void
+    {
+        $this->local();
+        $response = $this->get($path.$query)->assertRedirect(route('login', ['lang' => $locale]))->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+    }
+
+    public static function malformedLogins(): array
+    {
+        return [
+            'array code' => [['account_code' => ['OWN-0001'], 'password' => 'secret-value-123456']],
+            'missing password' => [['account_code' => 'OWN-0001']],
+            'empty password' => [['account_code' => 'OWN-0001', 'password' => '']],
+            'array password' => [['account_code' => 'OWN-0001', 'password' => ['secret-value-123456']]],
+            'invalid utf8 code' => [['account_code' => "OWN-\xff", 'password' => 'secret-value-123456']],
+            'invalid utf8 password' => [['account_code' => 'OWN-0001', 'password' => "secret-\xc3\x28-value"]],
+            'long code' => [['account_code' => str_repeat('A', 65), 'password' => 'secret-value-123456']],
+            'long password' => [['account_code' => 'OWN-0001', 'password' => str_repeat('p', 1025)]],
+        ];
+    }
+
+    #[DataProvider('malformedLogins')]
+    public function test_malformed_login_input_is_rejected_before_database_without_flash(array $input): void
+    {
+        $this->local();
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        foreach (['/login', '/staff/login', '/onboarding/login', '/staff/first-login'] as $path) {
+            $this->post($path, $input)->assertRedirect(route('login', ['lang' => 'ar']))->assertSessionHasErrors('input');
+            $this->assertFalse(session()->has('_old_input'));
+            $this->assertStringNotContainsString('secret-value-123456', json_encode(session()->all(), JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+        $this->assertSame([], $queries);
     }
 
     public static function unsafeStaging(): array
@@ -112,6 +187,7 @@ class OwnerHttpGuardTest extends TestCase
             $this->assertNull($cookie->getDomain());
             $this->assertSame('lax', $cookie->getSameSite());
         }
-        $this->get('https://stage.example.test/onboarding/login')->assertOk()->assertSee('إعداد الحساب على النسخة التجريبية');
+        $legacy = $this->get('https://stage.example.test/onboarding/login')->assertRedirect();
+        $this->assertSame('https://stage.example.test/login?lang=ar', $legacy->headers->get('Location'));
     }
 }

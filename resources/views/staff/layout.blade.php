@@ -32,7 +32,7 @@
 <main class="owner-content" id="content" tabindex="-1">
     <section id="idle-warning" class="idle-warning" role="alert" hidden
         data-status-url="{{ route('staff.session-status') }}" data-activity-url="{{ route('staff.activity') }}"
-        data-login-url="{{ route('staff.login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
+        data-login-url="{{ route('login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
         <p>{{ __('owner.idle_warning') }}</p><button class="button" id="stay-active" type="button">{{ __('owner.stay_active') }}</button><p id="session-feedback" role="status"></p>
     </section>
     @if($errors->any())<div class="notice notice-error" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif

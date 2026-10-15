@@ -6,6 +6,7 @@ use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
+use App\Http\Controllers\TeamLoginController;
 use App\Http\Middleware\EnsureOwnerSession;
 use App\Http\Middleware\EnsureStaffSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -29,8 +30,8 @@ Route::get('/', function (Request $request) {
 
 if (app()->environment(['local', 'testing', 'staging'])) {
     Route::prefix('staff/first-login')->name('staff-first-login.')->group(function (): void {
-        Route::get('/', [StaffFirstLoginController::class, 'login'])->name('login');
-        Route::post('/', [StaffFirstLoginController::class, 'start']);
+        Route::get('/', [TeamLoginController::class, 'legacy'])->name('login');
+        Route::post('/', [TeamLoginController::class, 'start']);
         Route::get('step', [StaffFirstLoginController::class, 'step'])->name('step');
         Route::post('password', [StaffFirstLoginController::class, 'changePassword'])->name('password');
         Route::post('email/request', [StaffFirstLoginController::class, 'requestEmail'])->name('email.request');
@@ -39,8 +40,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('logout', [StaffFirstLoginController::class, 'logout'])->name('logout');
         Route::post('activate', [StaffFirstLoginController::class, 'activate'])->name('activate');
     });
-    Route::get('staff/login', [StaffLoginController::class, 'form'])->name('staff.login');
-    Route::post('staff/login', [StaffLoginController::class, 'start']);
+    Route::get('staff/login', [TeamLoginController::class, 'legacy'])->name('staff.login');
+    Route::post('staff/login', [TeamLoginController::class, 'start']);
     Route::get('staff/login/sessions', [StaffLoginController::class, 'choice'])->name('staff.login.sessions');
     Route::post('staff/login/sessions/{id}/revoke', [StaffLoginController::class, 'revokeChoice'])->whereNumber('id')->name('staff.login.sessions.revoke');
     Route::post('staff/logout', [StaffController::class, 'logout'])->name('staff.logout');
@@ -53,26 +54,19 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('activity', [StaffController::class, 'activity'])->name('activity');
     });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
-        Route::get('login', [FirstOwnerOnboardingController::class, 'login'])->name('login');
-        Route::post('login', [FirstOwnerOnboardingController::class, 'start']);
+        Route::get('login', [TeamLoginController::class, 'legacy'])->name('login');
+        Route::post('login', [TeamLoginController::class, 'start']);
         Route::post('logout', [FirstOwnerOnboardingController::class, 'logout'])->name('logout');
         Route::get('/', [FirstOwnerOnboardingController::class, 'step'])->name('step');
         Route::post('password', [FirstOwnerOnboardingController::class, 'changePassword'])->name('password');
         Route::post('email/request', [FirstOwnerOnboardingController::class, 'requestEmail'])->name('email.request');
         Route::get('email/verify', [FirstOwnerOnboardingController::class, 'emailForm'])->name('email.verify');
         Route::post('email/verify', [FirstOwnerOnboardingController::class, 'verifyEmail']);
-        Route::post('totp/begin', [FirstOwnerOnboardingController::class, 'beginTotp'])->name('totp.begin');
-        Route::post('totp/confirm', [FirstOwnerOnboardingController::class, 'confirmTotp'])->name('totp.confirm');
-        Route::post('totp/recovery-codes', [FirstOwnerOnboardingController::class, 'reissueCodes'])->name('totp.reissue');
-        Route::post('totp/acknowledge', [FirstOwnerOnboardingController::class, 'acknowledgeCodes'])->name('totp.acknowledge');
         Route::post('activate', [FirstOwnerOnboardingController::class, 'activate'])->name('activate');
     });
 
-    Route::get('login', [OwnerLoginController::class, 'form'])->name('login');
-    Route::post('login', [OwnerLoginController::class, 'start']);
-    Route::get('login/verify', [OwnerLoginController::class, 'secondFactor'])->name('login.verify');
-    Route::post('login/verify', [OwnerLoginController::class, 'complete']);
-    Route::post('login/recovery', [OwnerLoginController::class, 'recover'])->name('login.recovery');
+    Route::get('login', [TeamLoginController::class, 'form'])->name('login');
+    Route::post('login', [TeamLoginController::class, 'start']);
     Route::get('login/sessions', [OwnerLoginController::class, 'choice'])->name('login.sessions');
     Route::post('login/sessions/{id}/revoke', [OwnerLoginController::class, 'revokeChoice'])->whereNumber('id')->name('login.sessions.revoke');
     Route::post('owner/logout', [OwnerController::class, 'logout'])->name('owner.logout');

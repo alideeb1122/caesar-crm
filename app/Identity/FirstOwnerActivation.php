@@ -31,30 +31,19 @@ final class FirstOwnerActivation
             $this->reject();
         }
         $this->assertPreparedOwner($owner);
-        $this->assertPreparedTotp($database, (int) $owner->id);
-        // Both locks may wait; the original proof must still be valid at the write boundary.
+        // The lock may wait; the original proof must still be valid at the write boundary.
         $this->onboarding->assertProof($session, $owner);
         $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $this->writeStatusHistory($database, $owner, $now);
         $this->writeAudit($database, $owner, $now);
     }
 
+    /** D-245: password and verified email complete Owner setup; no authenticator step. */
     private function assertPreparedOwner(object $owner): void
     {
         if ((int) $owner->must_change_password !== 0 || $owner->password_changed_at === null
             || $owner->recovery_email === null || $owner->recovery_email_verified_at === null) {
             $this->reject();
-        }
-    }
-
-    private function assertPreparedTotp(ConnectionInterface $database, int $ownerId): void
-    {
-        $credential = $database->table('user_totp_credentials')->where('user_id', $ownerId)
-            ->select('*')->selectRaw('locked_until > UTC_TIMESTAMP(6) AS is_locked')->lockForUpdate()->first();
-        if ($credential === null || $credential->confirmed_at === null || $credential->disabled_at !== null
-            || $credential->is_locked || $credential->recovery_codes_acknowledged_at === null
-            || (int) $credential->recovery_set_version < 1) {
-            throw ValidationException::withMessages(['totp' => __('totp.rejected')]);
         }
     }
 

@@ -7,8 +7,8 @@
         <h2>{{ $session['device_name'] }}</h2>
         <p dir="ltr">{{ $session['user_agent_summary'] }}</p>
         <p>{{ __('owner.last_activity') }}: <time dir="ltr">{{ $session['last_activity_at'] }} UTC</time></p>
-        <form method="post" action="{{ route('login.sessions.revoke', ['id' => $session['id'], 'lang' => $locale]) }}">
-            @csrf<button class="secondary" type="submit">{{ __('login.revoke_and_restart') }}</button>
+        <form method="post" action="{{ route('login.sessions.revoke', ['id' => $session['id'], 'lang' => $locale]) }}" data-busy-form>
+            @csrf<x-vuexy-submit :label="__('login.revoke_and_restart')" :busy-label="__('owner_ui.revoking')" icon="logout" class="secondary" />
         </form>
     </section>
 @empty

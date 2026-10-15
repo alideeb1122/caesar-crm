@@ -6,7 +6,6 @@ use App\Identity\FirstOwnerActivation;
 use App\Identity\FirstOwnerBootstrap;
 use App\Identity\FirstOwnerOnboarding;
 use App\Identity\FirstOwnerPassword;
-use App\Identity\FirstOwnerTotp;
 use App\Identity\LoginDevice;
 use App\Identity\OwnerLogin;
 use Illuminate\Database\ConnectionInterface;
@@ -18,9 +17,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
-use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
+/** An active Owner prepared through the real password/email/activation services, without TOTP (D-245). */
 abstract class ActiveOwnerTestCase extends TestCase
 {
     protected ConnectionInterface $database;
@@ -28,10 +27,6 @@ abstract class ActiveOwnerTestCase extends TestCase
     protected array $credentials;
 
     protected string $password;
-
-    protected string $secret;
-
-    protected array $recoveryCodes;
 
     private ?string $httpSessionCookie = null;
 
@@ -74,11 +69,6 @@ abstract class ActiveOwnerTestCase extends TestCase
         mkdir($this->sessionDirectory, 0700);
         $this->session = $this->store();
         app(FirstOwnerOnboarding::class)->start($this->session, $this->credentials['account_code'], $this->password);
-        $totp = app(FirstOwnerTotp::class);
-        $this->secret = $totp->begin($this->session)['secret'];
-        $recovery = $totp->confirm($this->session, $this->code(1790800000));
-        $this->recoveryCodes = $recovery['codes'];
-        $totp->acknowledgeRecoveryCodes($this->session, $recovery['set_version']);
         app(FirstOwnerActivation::class)->activate($this->session);
         $this->clock(1790800030);
     }
@@ -123,22 +113,17 @@ abstract class ActiveOwnerTestCase extends TestCase
         Date::setTestNow(Date::createFromTimestampUTC($seconds));
     }
 
-    protected function code(int $seconds): string
-    {
-        return (new Google2FA)->oathTotp($this->secret, intdiv($seconds, 30));
-    }
-
     protected function device(): LoginDevice
     {
         return new LoginDevice(bin2hex(random_bytes(32)), 'متصفح تجريبي', 'Test browser', '127.0.0.1');
     }
 
+    /** Password-only Owner login; returns 'authenticated' or 'choice'. */
     protected function login(Store $session, int $seconds): string
     {
         $this->clock($seconds);
-        app(OwnerLogin::class)->start($session, $this->credentials['account_code'], $this->password);
 
-        return app(OwnerLogin::class)->complete($session, $this->code($seconds), $this->device());
+        return app(OwnerLogin::class)->start($session, $this->credentials['account_code'], $this->password, $this->device());
     }
 
     protected function reject(callable $action): void
@@ -182,7 +167,7 @@ abstract class ActiveOwnerTestCase extends TestCase
     {
         $this->enableHttp();
         $this->httpRequest('/login')->assertOk();
-        $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password, 'remember' => $remember ? '1' : '0'])->assertRedirect();
-        $this->httpRequest('/login/verify', ['code' => $this->code(1790800030)])->assertRedirect(route('owner.home', ['lang' => 'ar']));
+        $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password, 'remember' => $remember ? '1' : '0'])
+            ->assertRedirect(route('owner.home', ['lang' => 'ar']));
     }
 }

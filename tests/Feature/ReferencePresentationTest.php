@@ -58,26 +58,24 @@ class ReferencePresentationTest extends TestCase
     }
 
     #[DataProvider('locales')]
-    public function test_login_has_reference_fields_and_real_csrf_without_demo_entry(string $locale): void
+    public function test_auth_pages_use_local_vuexy_layout_instead_of_reference_shell(string $locale): void
     {
         config()->set('onboarding.http_enabled', true);
         config()->set('app.debug', false);
         config()->set('session.http_only', true);
-        foreach (['/login', '/staff/login'] as $path) {
+        // D-246: only the authentication layout moved to Vuexy; the Owner/staff operational shells stay UI7 above.
+        $this->get('/staff/login?lang='.$locale)->assertRedirect(route('login', ['lang' => $locale]));
+        foreach (['/login', '/onboarding/email/verify', '/staff/first-login/email/verify'] as $path) {
             $response = $this->get($path.'?lang='.$locale)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
             $html = $response->getContent();
-            $this->assertStringContainsString('class="reference-auth', $html);
-            $this->assertStringContainsString('class="input-wrap"', $html);
-            $this->assertStringContainsString('autocomplete="current-password"', $html);
+            $this->assertStringContainsString('class="vuexy-auth', $html);
             $this->assertStringContainsString('name="_token"', $html);
-            $this->assertStringContainsString('data-password-toggle="password"', $html);
             $this->assertStringContainsString('data-submit-spinner', $html);
-            $this->assertStringNotContainsString('OWN-DEMO', $html);
-            $this->assertStringNotContainsString('demo-button', $html);
-            $this->assertStringNotContainsString('css/onboarding.css', $html);
-            $this->assertStringNotContainsString('<img', $html);
+            foreach (['reference-auth', 'ui-reference/', 'OWN-DEMO', 'demo-button', 'css/onboarding.css', 'css/caesar-ui.css', 'otpauth://'] as $legacy) {
+                $this->assertStringNotContainsString($legacy, $html, $path);
+            }
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $this->assertSeeStylesInSourceOrder($html);
+            $this->assertSeeVuexyAuthStylesInSourceOrder($html);
         }
     }
 
@@ -99,7 +97,7 @@ class ReferencePresentationTest extends TestCase
         config()->set('onboarding.http_enabled', true);
         config()->set('app.debug', false);
         config()->set('session.http_only', true);
-        $this->get('/staff/login?lang='.$locale)->assertOk();
+        $this->get('/login?lang='.$locale)->assertOk();
         $html = view('staff.home', [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
             'user' => (object) ['display_name_ar' => 'موظف الاختبار', 'display_name_en' => 'Test staff', 'account_code' => 'CR-TEST'],
@@ -122,6 +120,16 @@ class ReferencePresentationTest extends TestCase
         $offset = 0;
         foreach (['assets/icons.css', 'style.css', 'owner.css', 'refinements.css', 'owner-agreed.css', 'owner-clean.css'] as $sheet) {
             $position = strpos($html, 'ui-reference/'.$sheet.'?v=', $offset);
+            $this->assertNotFalse($position, $sheet);
+            $offset = $position + 1;
+        }
+    }
+
+    private function assertSeeVuexyAuthStylesInSourceOrder(string $html): void
+    {
+        $offset = 0;
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/page-auth.css', 'ui/vuexy/icons.css', 'css/vuexy-auth.css'] as $sheet) {
+            $position = strpos($html, $sheet.'?v=', $offset);
             $this->assertNotFalse($position, $sheet);
             $offset = $position + 1;
         }

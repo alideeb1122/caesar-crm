@@ -7,9 +7,13 @@ use Illuminate\Validation\ValidationException;
 
 final class FirstOwnerActivationProgress
 {
-    public function __construct(private readonly FirstOwnerOnboarding $onboarding, private readonly FirstOwnerTotp $totp) {}
+    public function __construct(private readonly FirstOwnerOnboarding $onboarding) {}
 
-    /** Display a next step only: POST services independently recheck all requirements. */
+    /**
+     * Display a next step only: POST services independently recheck all requirements.
+     *
+     * @return 'password'|'email'|'complete'
+     */
     public function phase(Session $session): string
     {
         $id = $this->onboarding->ownerId($session);
@@ -22,10 +26,7 @@ final class FirstOwnerActivationProgress
         if ((int) $owner->must_change_password !== 0) {
             return 'password';
         }
-        if ($owner->recovery_email_verified_at === null) {
-            return 'email';
-        }
 
-        return $this->totp->status($session);
+        return $owner->recovery_email_verified_at === null ? 'email' : 'complete';
     }
 }

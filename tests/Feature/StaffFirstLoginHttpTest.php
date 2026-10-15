@@ -23,9 +23,15 @@ class StaffFirstLoginHttpTest extends ActiveOwnerTestCase
         ]);
         $this->enableHttp();
         $query = '?lang='.$locale;
-        $this->httpRequest('/staff/first-login'.$query)->assertOk();
-        $this->httpRequest('/staff/first-login'.$query, ['account_code' => $handoff['account_code'], 'password' => $handoff['temporary_password']])
-            ->assertRedirect(route('staff-first-login.step', ['lang' => $locale]));
+        $this->httpRequest('/staff/first-login/step'.$query)->assertRedirect(route('login', ['lang' => $locale]));
+        $this->httpRequest('/staff/first-login'.$query)->assertRedirect(route('login', ['lang' => $locale]));
+        $this->httpRequest('/login'.$query)->assertOk();
+        // The role-neutral form dispatches the pending staff account to restricted setup only.
+        $this->httpRequest('/login'.$query, ['account_code' => $handoff['account_code'], 'password' => $handoff['temporary_password'], 'remember' => '1'])
+            ->assertRedirect(route('staff-first-login.step', ['lang' => $locale]))->assertCookieMissing('caesar_account_code');
+        $this->assertFalse(session()->has('staff_session'));
+        $this->httpRequest('/staff'.$query)->assertRedirect(route('login', ['lang' => $locale]));
+        $this->httpRequest('/owner'.$query)->assertRedirect(route('login', ['lang' => $locale]));
         $this->httpRequest('/staff/first-login/step'.$query)->assertOk()->assertSee('name="temporary_password"', false);
         $this->httpRequest('/staff/first-login/password'.$query, ['temporary_password' => $handoff['temporary_password'], 'password' => 'short'])
             ->assertRedirect(route('staff-first-login.step', ['lang' => $locale]));
@@ -46,8 +52,13 @@ class StaffFirstLoginHttpTest extends ActiveOwnerTestCase
             $this->assertStringNotContainsString($newPassword, $saved);
             $this->assertStringNotContainsString($handoff['temporary_password'], $saved);
         }
-        $this->httpRequest('/staff/first-login/logout'.$query, [])->assertRedirect(route('staff-first-login.login', ['lang' => $locale]));
-        $this->httpRequest('/staff/first-login/step'.$query)->assertRedirect(route('staff-first-login.login', ['lang' => $locale]));
+        $this->httpRequest('/staff/first-login/logout'.$query, [])->assertRedirect(route('login', ['lang' => $locale]));
+        $this->httpRequest('/staff/first-login/step'.$query)->assertRedirect(route('login', ['lang' => $locale]));
+        // The new permanent password resumes the same restricted setup through the same single entry.
+        $this->httpRequest('/login'.$query, ['account_code' => $handoff['account_code'], 'password' => $newPassword])
+            ->assertRedirect(route('staff-first-login.step', ['lang' => $locale]));
+        $this->assertSame('pending_first_login', $this->database->table('users')->where('id', $user->id)->value('status'));
+        $this->assertSame(0, $this->database->table('user_sessions')->where('user_id', $user->id)->count());
     }
 
     public static function locales(): array

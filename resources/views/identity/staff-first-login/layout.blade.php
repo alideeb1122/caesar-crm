@@ -9,7 +9,7 @@
 @section('auth_actions')
     @if (request()->routeIs('staff-first-login.step'))
         <footer class="footer-action"><form method="post" action="{{ route('staff-first-login.logout', ['lang' => $locale]) }}" data-busy-form>@csrf
-            <x-submit-button :label="__('staff_first_login.logout')" :busy-label="__('staff_first_login.logging_out')" icon="logout" class="secondary" />
+            <x-vuexy-submit :label="__('staff_first_login.logout')" :busy-label="__('staff_first_login.logging_out')" icon="logout" class="secondary" />
         </form></footer>
     @endif
 @endsection
