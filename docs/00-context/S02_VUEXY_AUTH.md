@@ -2,6 +2,8 @@
 
 ## Authority and boundary
 
+**Current result:** first authentication slice implemented and independently reviewed; exact runtime candidate `97bc64aa5383357a26a8b154985c133ef2f7a39e` passed PHP8.4, secret scan, production-bundle build and strict MariaDB10.11 gates. Not deployed. Historical pending/failed checkpoints below are retained as evidence, not the current verdict.
+
 Owner authorized implementation and documentation on 2026-10-15 after D-244/D-245/D-246. Database design and business workflow are settled; inspect implementation conformance, do not redesign them. The purchased Vuexy Bootstrap HTML templates are read-only source references, not an authentication package to replace our existing domain/security logic.
 
 Base: `3663d80`, branch `feature/s02-vuexy-team-auth`. Preserve unrelated untracked `tools/ops/`. Local implementation only until independent review, real database gates, exact build and hosting capacity/rollback checks. No legacy-system writes or live account changes.
@@ -54,3 +56,15 @@ First exact candidate `f60f1ab`: CI38710866284 PHP8.4/secrets/bundle passed. Mar
 Follow-up `d742a93`: targeted Claude90a35fa4 ACCEPT for both test corrections (report `C:/Users/DELL/AppData/Local/Temp/caesar-vuexy-auth-ci-review-20261015/result.json`); runtime unchanged. Read-only tripwire coincided with Codex staging/commit, not an unattributed runtime edit. CI38711384297 PHP8.4/secrets/bundle passed; MariaDB38711384299 passed core identity and staff email, then exposed one new polling-test header mismatch: middleware returns302 for normal HTML and401 for AJAX JSON as designed. Test now sends the exact Accept/X-Requested-With headers used by `owner-session.js`, then clears them and independently checks HTML redirect. No runtime or CI filter/skip relaxed. Final strict rerun remains required.
 
 Additional loopback Chrome check passed keyboard access to the skip link/main,720px effective-width layout and reduced-motion duration. This is not a claim of operating browser zoom controls or live authenticated E2E.
+
+## Final exact-source gates and handoff
+
+- Runtime source: `97bc64aa5383357a26a8b154985c133ef2f7a39e`, private remote branch `feature/s02-vuexy-team-auth`; not merged to main or deployed.
+- [CI38711864903](https://github.com/alideeb1122/caesar-crm/actions/runs/38711864903): PHP8.4 quality gate, secrets scan and immutable production bundle all succeeded.
+- [MariaDB38711864865](https://github.com/alideeb1122/caesar-crm/actions/runs/38711864865), job116344924848: strict identity556 tests/8567 assertions before and after full recreation; staff email42/735 and activation/sessions/department34/551 before and after recreation. All intermediate rollback/recreation checks passed; fail-on-skipped/empty/warning remained enabled. Counts overlap across groups and reruns; do not sum them as unique tests.
+- CI artifact11960567675: `crm-release-push-97bc64aa5383357a26a8b154985c133ef2f7a39e`,13377255 bytes, GitHub artifact archive digest `sha256:3c6725cd4e02af1d91aaa872b993b7d5db0dff0adea11b5f1a38dc6a20e89e8c`. This is the artifact archive digest, not an independently downloaded inner bundle hash; no upload/activation claimed.
+- Final local suite repeated after the first two harness corrections:1057/443 passed/614 environment skips/2936 assertions, zero failures. Last JSON-header correction is exercised by the successful exact-source strict MariaDB suite. Local AR/EN8viewports plus keyboard/reduced-motion checks passed. No protected live/browser account-flow acceptance claimed.
+- Review optional backlog, not blockers: unused historical TOTP copy/dead view fallback/stale comment; password-eye icon variant; per-request stylesheet hashing; rejected Owner activation proof cleanup consistency. No speculative schema/dependency changes were made to address optional items during this slice.
+- Next implementation slice: purchased Vuexy operational Owner/staff shell and current team/departments/handoff screens, preserving approved data/permissions and unavailable pending-integration modules; missing recovery/admin reset remains separately tracked. No new unresolved database/business-flow choice.
+- Before any later staging publication: fresh hosting quota/inode inspection and exact current/rollback targets, scoped separately authorized cleanup only, immutable artifact verification and existing deployment safeguards. Historical quota numbers are not current capacity evidence.
+- Documentation checkpoint after the runtime candidate changes only documentation; ship/test references above intentionally identify the exact tested runtime, not any later documentation-only commit. User-owned untracked `tools/ops/` remains untouched.
