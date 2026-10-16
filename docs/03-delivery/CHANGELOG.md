@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-17 P3N/P3C exactc7f6bb5 accepted after Codex review, independent local gates and successful CI38970314902 + strict MariaDB38970314920. Backend notice delivery and Owner code issuance/count verified; public/Owner reset orchestration and scheduled delivery remain incomplete. No hosted change. Supersedes candidate entry below.
+
 2026-10-17 P3N/P3C candidate: added bounded one-attempt staff password-change security notice delivery (no link/secret; lease fencing and strict current-recipient match) and current-Owner password-reauthenticated10-code issuance/rotation/count with hash-only persistence, retained history and atomic audit. Claude implemented, Codex reviewed and independently ran gates; exact-source MariaDB pending. No schema/HTTP/UI/scheduler/live changes; Owner email+code recovery and first-setup integration remain incomplete; HR/head reset stays deferred D-248. Cards S02_PASSWORD_RECOVERY.md and S02_OWNER_RECOVERY_CODES.md.
 
 2026-10-17 P2 recovery candidate: Claude implemented staff token binding via Laravel authenticated encryption/current key, bounded once-only SMTP delivery, atomic token consumption/password+all-session invalidation/audit and queued security notice. Codex R1-R4 review fixes verified; shared SMTP/origin guard extracted without legacy verification semantics changes. Public routes/UI/commands/scheduler, notice delivery, Owner recovery and admin resets remain unimplemented. Local checks passed, strict MariaDB pending; no deployment or live account changes. S02_PASSWORD_RECOVERY.md.

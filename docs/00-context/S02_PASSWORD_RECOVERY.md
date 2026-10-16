@@ -1,5 +1,7 @@
 # S-02-PASSWORD-RECOVERY (2026-10-16)
 
+2026-10-17 P3N/P3C backend accepted exactc7f6bb5a618b245be74d411be4cbe519b4533435: CI38970314902 + strict MariaDB38970314920/job117206792511 succeeded.136tests/2021assertions passed initially and after isolated/full recreation; all retained identity/email/staff/rollback gates green. Includes24 notice and25 Owner-code cases beyond accepted P1/P2. Explicit recipient comparison is hardening (existing column binary), not a prior proven vulnerability. No public routes/SMTP schedule/Owner email+code reset flow/first-setup code UI yet; no deployment or live data/mail. Next complete remaining approved flows; HR/head administrative resets remain deferred D-248.
+
 2026-10-17 Codex final P2 review: R1-R4 verified in source/tests, including real child lock-wait expiry and lease fencing; no remaining static must-fix. Independent full local rerun1150total/449pass/701environment-skips/3296assertions, Pint+Node11+diff pass.52 new MariaDB tests remain unexercised locally; candidate requires exact-source strict CI before persistence acceptance. SMTP guard extraction preserves existing verification behavior. Still no HTTP/commands/scheduler, security-notice worker or Owner recovery/admin reset. No live changes.
 
 ## P1 implementation assignment
