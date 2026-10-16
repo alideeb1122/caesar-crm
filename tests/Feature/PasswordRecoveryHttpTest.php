@@ -240,6 +240,8 @@ class PasswordRecoveryHttpTest extends StaffSetupTestCase
         $fail = null;
         $this->database->beforeExecuting(function (string $query) use (&$fail): void {
             if ($fail !== null && str_starts_with($query, $fail)) {
+                // One-shot fault: fixture cleanup must not fail after the behavior under test.
+                $fail = null;
                 throw new RuntimeException('injected failure '.$this->staff['account_code']);
             }
         });
@@ -247,7 +249,7 @@ class PasswordRecoveryHttpTest extends StaffSetupTestCase
         $this->requestLink($this->staff['account_code']);
         $this->httpRequest('/password/forgot')->assertSee(trans('password_recovery.request_queued', [], 'ar'));
         $this->assertSame(0, $this->database->table('password_reset_tokens')->count());
-        Log::shouldHaveReceived('warning')->once()->with('password_recovery_request_unavailable', ['exception' => RuntimeException::class]);
+        Log::shouldHaveReceived('warning')->with('password_recovery_request_unavailable', ['exception' => RuntimeException::class])->once();
 
         $fail = null;
         $this->clock(1790800100);
@@ -258,7 +260,7 @@ class PasswordRecoveryHttpTest extends StaffSetupTestCase
             ->assertStatus(503)->assertSee('value="'.$token.'"', false)->assertDontSee('injected failure');
         $this->assertTrue(Hash::check(self::PASSWORD, $this->staffPassword()));
         $this->assertNull($this->database->table('password_reset_tokens')->whereNotNull('token_hash')->value('used_at'));
-        Log::shouldHaveReceived('warning')->once()->with('password_recovery_reset_unavailable', ['exception' => RuntimeException::class]);
+        Log::shouldHaveReceived('warning')->with('password_recovery_reset_unavailable', ['exception' => RuntimeException::class])->once();
         Log::shouldNotHaveReceived('error');
     }
 
