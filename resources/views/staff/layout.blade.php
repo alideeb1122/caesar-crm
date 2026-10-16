@@ -11,7 +11,7 @@
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
-            <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon ti tabler-{{ $icon }}" aria-hidden="true"></i><span>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</span></a></li>
+            <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach
     </ul>
 @endsection

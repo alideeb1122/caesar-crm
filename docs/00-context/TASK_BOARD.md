@@ -1,5 +1,16 @@
 # لوحة مهام التعاون
 
+## S-02-VUEXY-PARITY (2026-10-16)
+
+Local implementation/review accepted after F1-F5; strict CI and publication pending. Codex owns gates/deployment, Claude runtime review complete. Source/evidence S02_VUEXY_PARITY.md. Recovery not implemented.
+
+Owner approved all current UI matching purchased local reference, then recovery. Claude bounded read-only plan/review, Codex implementation/tests/docs; no concurrent writers. Paths, base, acceptance and reference in S02_VUEXY_PARITY.md. Status planning; recovery separate follow-up, no DB/backend/hosting changes, tools/ops excluded.
+
+## S-02-VUEXY-PUBLISH (2026-10-16)
+
+- Owner authorizes staging cleanup/publication only. Codex owns exact artifact/operator generation, fresh quota/inventory, trusted browser cPanel operation and documentation. Scope S02_VUEXY_PUBLISH.md; no app/schema/live user/legacy/mail changes or tools/ops edits.
+- First phase read-only current/rollback/obsolete target inventory. Destructive cleanup requires exact verified archive/current/rollback guards, not historical targets. Claude may review a newly authored bounded operator command after paths/acceptance are registered here. Prior application review remains accepted, not repeated.
+
 ## S-02-VUEXY-WORKSPACE (2026-10-16)
 
 Final acceptance: exact87ff111a, Claude independent+targeted ACCEPT and Codex delegated-test review, CI38819118510 and strict MariaDB38819118654 SUCCESS. Identity556/8524 and email42/735+activation/session/department34/554 before/after full recreation, all intermediate guards pass. No active writer/reviewer/path locks. No main merge, hosting or sheet changes. Next recovery/admin reset implementation card, not completed; publication has fresh capacity/rollback gates. Immutable artifact/evidence S02_VUEXY_WORKSPACE.md. Supersedes red/pending checkpoints below.

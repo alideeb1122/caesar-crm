@@ -19,6 +19,6 @@
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">
     @foreach($workspaceNavigation as [$key, $icon, $url, $label])
-        <li class="menu-item {{ $current === $key ? 'active' : '' }}"><a class="menu-link" href="{{ $url }}" @if($current === $key) aria-current="page" @endif><i class="menu-icon ti tabler-{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span></a></li>
+        <li class="menu-item {{ $current === $key ? 'active' : '' }}"><a class="menu-link" href="{{ $url }}" title="{{ $label }}" @if($current === $key) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ $label }}</div></a></li>
     @endforeach
 </ul>

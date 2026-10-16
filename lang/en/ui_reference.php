@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'toggle_menu' => 'Collapse or expand sidebar',
+    'open_menu' => 'Open menu',
+    'close_menu' => 'Close menu',
+    'filter_menu' => 'Search system sections…',
+    'menu_results' => 'Menu search results',
+    'no_menu_results' => 'No matching section.',
+    'account_menu' => 'Account menu',
     'owner_workspace' => 'Owner workspace',
     'morning' => 'Good morning, :name',
     'evening' => 'Good evening, :name',

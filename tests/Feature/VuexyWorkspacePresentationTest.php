@@ -96,7 +96,20 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $this->assertSame(['form-feedback.js', 'owner-session.js'], $scripts);
+        $this->assertSame(['form-feedback.js', 'owner-session.js', 'vuexy-workspace-menu.js'], $scripts);
+        $this->assertSame(1, $xpath->query('//script[@type="module"][contains(@src,"vuexy-workspace-menu.js?v=")]')->length);
+        $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@aria-label][@aria-expanded]')->length);
+        $this->assertSame(1, $xpath->query('//input[@type="search"][@aria-label][not(@aria-expanded)]')->length);
+        $this->assertSame(1, $xpath->query('//html['.$this->cls('no-js').' and '.$this->cls('layout-navbar-fixed').']')->length);
+        $this->assertSame(1, $xpath->query('//button['.$this->cls('layout-overlay').'][@hidden]')->length);
+        $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@hidden]')->length);
+        $this->assertSame(1, $xpath->query('//*['.$this->cls('workspace-search').'][@role="search"][@hidden]')->length);
+        $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']/summary[not(@aria-label)]/span['.$this->cls('visually-hidden').']')->length);
+        $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']//form[@id="workspace-logout"]')->length);
+        $this->assertSame($links, $xpath->query($this->desktopLinks().'/div')->length);
+        foreach (['template-customizer.js', 'assets/js/main.js', 'apexcharts', 'data-template='] as $demo) {
+            $this->assertStringNotContainsString($demo, $html);
+        }
         foreach (['ui-reference/', 'reference-navigation.js', 'vuexy-workspace.js', 'css/caesar-ui.css', 'owner-preview.css'] as $legacy) {
             $this->assertStringNotContainsString($legacy, $html);
         }

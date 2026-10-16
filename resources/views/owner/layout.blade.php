@@ -12,5 +12,5 @@
     @include('owner.partials.workspace-menu')
 @endsection
 @section('workspace_tools')
-    <a class="btn btn-outline-secondary" href="{{ $workspaceUrls['notifications'] }}" aria-label="{{ __('owner_ui.notification_unavailable') }}" title="{{ __('owner_preview.notifications') }}" @if($current === 'notifications') aria-current="page" @endif><i class="ti tabler-bell" aria-hidden="true"></i></a>
+    <a class="btn btn-icon btn-text-secondary rounded-pill" href="{{ $workspaceUrls['notifications'] }}" aria-label="{{ __('owner_ui.notification_unavailable') }}" title="{{ __('owner_preview.notifications') }}" @if($current === 'notifications') aria-current="page" @endif><i class="ti tabler-bell" aria-hidden="true"></i></a>
 @endsection

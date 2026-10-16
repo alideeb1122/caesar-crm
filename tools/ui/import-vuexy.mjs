@@ -10,6 +10,8 @@ const output = path.join(root, 'public/ui/vuexy');
 const imports = [
   ['assets/vendor/css/core.css', 'core.css'],
   ['assets/vendor/css/pages/page-auth.css', 'page-auth.css'],
+  ['js/helpers.js', 'js/helpers.js'],
+  ['js/menu.js', 'js/menu.js'],
   ['assets/img/illustrations/auth-login-illustration-light.png', 'auth-login.png'],
   ['assets/img/illustrations/bg-shape-image-light.png', 'auth-background.png'],
 ];
@@ -25,7 +27,7 @@ for (const name of ['logo.webp', 'IBMPlexSansArabic-Regular.ttf', 'IBMPlexSansAr
   copyAsset(path.join(brandRoot, name), `brand/${name}`);
 }
 const iconSource = fs.readFileSync(path.join(vendorRoot, 'assets/vendor/fonts/iconify-icons.css'), 'utf8');
-const names = ['eye', 'eye-off', 'arrow-left', 'arrow-right', 'user', 'lock', 'mail', 'circle-check', 'alert-circle', 'logout', 'language', 'smart-home', 'e-passport', 'plane', 'bus', 'clock', 'sitemap', 'users', 'chart-bar', 'list-check', 'speakerphone', 'folder', 'messages', 'history', 'devices', 'settings', 'menu-2', 'chevron-down', 'chevron-left', 'plug-connected', 'bell', 'plus', 'device-floppy'];
+const names = ['eye', 'eye-off', 'arrow-left', 'arrow-right', 'user', 'lock', 'mail', 'circle-check', 'alert-circle', 'logout', 'language', 'smart-home', 'e-passport', 'plane', 'bus', 'clock', 'sitemap', 'users', 'chart-bar', 'list-check', 'speakerphone', 'folder', 'messages', 'history', 'devices', 'settings', 'menu-2', 'chevron-down', 'chevron-left', 'plug-connected', 'bell', 'plus', 'device-floppy', 'x', 'search'];
 const iconRules = [iconSource.match(/\.ti\s*\{[^}]+\}/)[0]];
 for (const name of names) {
   const rule = iconSource.match(new RegExp(`\\.tabler-${name}\\s*\\{[^}]+\\}`));
@@ -39,4 +41,4 @@ fs.writeFileSync(path.join(root, 'docs/00-context/VUEXY_ASSET_PROVENANCE.json'),
   template:'Vuexy Bootstrap HTML 10.12.1', scope:'Internal licensed Caesar Road application; purchased originals untouched',
   sources:imports.map(([source,destination])=>({source,destination})), icons:names, files:hashes,
 },null,2)+'\n');
-console.log(`Imported ${Object.keys(hashes).length} local assets; no vendor runtime JS, demo data or remote font requests.`);
+console.log(`Imported ${Object.keys(hashes).length} local assets; original menu/helpers ES modules only, no demo runtime or remote requests.`);

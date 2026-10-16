@@ -36,7 +36,7 @@ class ReferencePresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//body['.$class('vuexy-workspace').']')->length);
         $this->assertSame(15, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']/li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
         $this->assertSame(1, $xpath->query('//main[@id="content"]')->length);
-        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]/nav[@aria-label]')->length);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"][@role="navigation"][@aria-label]')->length);
         $this->assertSame(1, $xpath->query('//header//a[@href="'.$urls['notifications'].'"][@aria-label]')->length);
         $this->assertSame(1, $xpath->query('//form[@method="post"][@action="'.route('owner.logout', ['lang' => $locale]).'"]/input[@name="_token"]')->length);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.home', ['lang' => $locale]).'"]')->length);

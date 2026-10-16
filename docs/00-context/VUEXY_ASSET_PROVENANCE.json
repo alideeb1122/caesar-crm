@@ -11,6 +11,14 @@
       "destination": "page-auth.css"
     },
     {
+      "source": "js/helpers.js",
+      "destination": "js/helpers.js"
+    },
+    {
+      "source": "js/menu.js",
+      "destination": "js/menu.js"
+    },
+    {
       "source": "assets/img/illustrations/auth-login-illustration-light.png",
       "destination": "auth-login.png"
     },
@@ -52,7 +60,9 @@
     "plug-connected",
     "bell",
     "plus",
-    "device-floppy"
+    "device-floppy",
+    "x",
+    "search"
   ],
   "files": {
     "core.css": {
@@ -62,6 +72,14 @@
     "page-auth.css": {
       "sha256": "5aec1c057a4117b67de2459fed9c81d59da96922effe2edad9a6dc3e69a14e16",
       "bytes": 4454
+    },
+    "js/helpers.js": {
+      "sha256": "0997bf894bde4a20bf8b2fbc6727a6e923097c3838babf196ec89c6583c3a954",
+      "bytes": 38198
+    },
+    "js/menu.js": {
+      "sha256": "dfee269f4ed341d5fa8ff2284a02f3a83148f605f82d79c677e1eabf0bd85b9f",
+      "bytes": 33266
     },
     "auth-login.png": {
       "sha256": "0d03addc0c3b8aca0aa9f44c774b60fe1ec4d7e75c02b652007f3b238c4e69a6",
@@ -96,8 +114,8 @@
       "bytes": 4456
     },
     "icons.css": {
-      "sha256": "1037de56d0931a8b54a535f304101c148355bff24e3b423a93aaec5db4bbcb26",
-      "bytes": 13010
+      "sha256": "94f40bad73a899bb660eecbc2a1150231311a5beaab9f8cc29dbc68052c3a248",
+      "bytes": 13593
     }
   }
 }
