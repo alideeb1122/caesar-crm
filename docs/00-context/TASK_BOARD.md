@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## S-02-PASSWORD-RECOVERY (2026-10-16)
+
+Authorized follow-up after UI parity, Claude bounded read-only plan first; Codex future backend/tests/docs. Scope/matrix/acceptance in S02_PASSWORD_RECOVERY.md, no backend edits yet. UI1bedcfa artifact remains isolated from recovery. tools/ops and legacy systems excluded.
+
 ## S-02-VUEXY-PARITY (2026-10-16)
 
 Local implementation/review accepted after F1-F5; strict CI and publication pending. Codex owns gates/deployment, Claude runtime review complete. Source/evidence S02_VUEXY_PARITY.md. Recovery not implemented.

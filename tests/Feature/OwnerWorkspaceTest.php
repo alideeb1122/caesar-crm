@@ -66,7 +66,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['الملخص التنفيذي', 'حركة الشركة', 'الأقسام والتشغيل', 'مساحة الإدارة'])
+            ->assertSeeInOrder(['الملخص التنفيذي', trans('ui_reference.unavailable', [], 'ar'), 'الأقسام والتشغيل', 'مساحة الإدارة'])
             ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
             ->assertSee('بانتظار ربط البيانات')
             ->assertSee('css/vuexy-workspace.css', false)

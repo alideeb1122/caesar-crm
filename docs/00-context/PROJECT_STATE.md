@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-16 parity exact1bedcfa regular CI38877284292 green; MariaDB38877284271 caught one obsolete home-heading expectation (not runtime/auth/schema). Claude805a4be7 accepted test-only correction to reviewed unavailable-card order, explicit Arabic locale; strict rerun next. Fresh quota156395/200000 leaves43605 slots; no new upload/deploy yet. Claude79e0461a recovery plan delivered only, policy reconciliation before implementation, no backend writes. S02_VUEXY_PARITY.md/S02_PASSWORD_RECOVERY.md.
+
 2026-10-16 S-02-VUEXY-PARITY accepted locally by Claude805a4be7 after F1-F5 corrections/no must-fix; final1063/449pass/614envskip/3296assertions, Node11/Pint/Blade/diff-check,64 viewport cases plus fixed-toolbar AR/EN1440/390 and mobile focus checks. Next private branch strict PHP8.4/MariaDB CI then reviewed staging publication/current quota. Runtime87ff111 still hosted, no fix deployed yet. Recovery next scoped task; no backend/schema changes. S02_VUEXY_PARITY.md.
 
 2026-10-16 S-02-VUEXY-PARITY in progress after owner rejected hosted toolbar/sidebar: original Vuexy source menu/helpers selectively imported, shell/header/sidebar restored across Owner/staff, menu-only search and native account dropdown, approved brand tokens. Local1063/449pass/614envskip/3266 assertions, Node9, Pint/Blade and64 AR/EN viewport renders pass. Independent Claude805a4be7 plan accepted; code review and strict CI pending, no new hosting change. Recovery follows separately, not started. Scope/evidence S02_VUEXY_PARITY.md; tools/ops untouched.
