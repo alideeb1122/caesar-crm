@@ -2,10 +2,12 @@
 
 namespace Tests\Support;
 
+use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use Illuminate\Session\Store;
+use Illuminate\Support\Facades\DB;
 
 abstract class StaffSetupTestCase extends ActiveOwnerTestCase
 {
@@ -18,10 +20,23 @@ abstract class StaffSetupTestCase extends ActiveOwnerTestCase
     protected function tearDown(): void
     {
         if (isset($this->staff)) {
+            while ($this->database->transactionLevel() > 0) {
+                $this->database->rollBack();
+            }
             $this->database->table('outbox_events')->delete();
             $this->database->table('recovery_email_changes')->delete();
+            $this->database->table('password_reset_tokens')->delete();
         }
         parent::tearDown();
+    }
+
+    /** Active staff with a verified recovery email, through the real setup and activation services. */
+    protected function activeStaff(string $role = 'department_head'): void
+    {
+        $this->prepareStaff($role);
+        $this->database->table('users')->where('id', $this->staff['id'])->update(['recovery_email_verified_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        app(StaffFirstLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD);
+        app(StaffActivation::class)->activate($this->staffSession);
     }
 
     protected function prepareStaff(string $role = 'department_head'): void
