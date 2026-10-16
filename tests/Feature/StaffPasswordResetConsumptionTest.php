@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Identity\PasswordResetConsumption;
+use App\Identity\PasswordResetDelivery;
 use App\Identity\PasswordResetRequests;
+use App\Identity\PasswordResetToken;
 use App\Identity\StaffLogin;
-use App\Identity\StaffPasswordResetConsumption;
-use App\Identity\StaffPasswordResetDelivery;
-use App\Identity\StaffPasswordResetToken;
 use App\Identity\StaffSessions;
 use App\Organization\Departments;
 use Illuminate\Database\Query\Builder;
@@ -39,7 +39,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         $transport = new StaffVerificationTransport;
         Mail::mailer('smtp')->setSymfonyTransport($transport);
         app(PasswordResetRequests::class)->request($this->staff['account_code']);
-        $this->assertSame(['completed' => 1, 'cancelled' => 0, 'unknown' => 0], app(StaffPasswordResetDelivery::class)->deliverDue());
+        $this->assertSame(['completed' => 1, 'cancelled' => 0, 'unknown' => 0], app(PasswordResetDelivery::class)->deliverDue());
         $this->assertSame(1, preg_match('/#token=([^\s]+)/', $transport->messages[0]->getTextBody(), $matches));
 
         return rawurldecode($matches[1]);
@@ -47,7 +47,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
 
     private function consume(string $token, string $password = self::NEW_PASSWORD): void
     {
-        app(StaffPasswordResetConsumption::class)->consume($token, $password);
+        app(PasswordResetConsumption::class)->consume($token, $password);
     }
 
     private function assertRejected(string $token, string $password = self::NEW_PASSWORD): void
@@ -113,7 +113,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         ]);
         $sessionsBefore = $this->staffSessions()->count();
         $this->clock(1790800100);
-        $this->assertNull(app(StaffPasswordResetConsumption::class)->consume($token, self::NEW_PASSWORD));
+        $this->assertNull(app(PasswordResetConsumption::class)->consume($token, self::NEW_PASSWORD));
 
         $now = '2026-09-30 20:28:20.000000';
         $user = $this->user();
@@ -152,8 +152,8 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         $this->assertSame('user', $reset->subject_type);
         $this->assertSame($this->staff['id'], (int) $reset->subject_id);
         $this->assertEquals(['password_changed' => true, 'sessions_revoked' => 2, 'reset_tokens_revoked' => 1], json_decode($reset->after_json, true));
-        $notice = $this->database->table('outbox_events')->where('event_type', StaffPasswordResetConsumption::NOTICE_EVENT)->sole();
-        $this->assertSame(StaffPasswordResetConsumption::NOTICE_EVENT.':'.$used->id, $notice->event_key);
+        $notice = $this->database->table('outbox_events')->where('event_type', PasswordResetConsumption::NOTICE_EVENT)->sole();
+        $this->assertSame(PasswordResetConsumption::NOTICE_EVENT.':'.$used->id, $notice->event_key);
         $this->assertSame('password_reset_tokens:'.$used->id, $notice->payload_ref);
         $this->assertSame('queued', $notice->state);
         $persisted = json_encode([$audits, $this->database->table('outbox_events')->get(), $tokens], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -196,7 +196,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         match ($case) {
             'malformed' => $token = 'not a token!',
             'oversized' => $token = str_repeat('A', 1028),
-            'unknown-but-valid-shape' => $token = app(StaffPasswordResetToken::class)->mint($this->user())['token'],
+            'unknown-but-valid-shape' => $token = app(PasswordResetToken::class)->mint('staff', app(StaffSessions::class)->fingerprint($this->user()))['token'],
             'tampered' => $token = substr($token, 0, 20).($token[20] === 'A' ? 'B' : 'A').substr($token, 21),
             // Matching stored hash, but encrypted under a key the application never held.
             'foreign-key' => $tokens->update(['token_hash' => hash('sha256', $token = (new Encrypter(random_bytes(32), 'AES-256-CBC'))->encryptString('{}'))]),
@@ -224,7 +224,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         $before = $this->snapshot();
         $this->assertRejected($token);
         $this->assertEquals($before, $this->snapshot());
-        $this->assertSame(0, $this->database->table('outbox_events')->where('event_type', StaffPasswordResetConsumption::NOTICE_EVENT)->count());
+        $this->assertSame(0, $this->database->table('outbox_events')->where('event_type', PasswordResetConsumption::NOTICE_EVENT)->count());
     }
 
     /** The old key stays available as a previous key, as Laravel rotation allows; links must still fail closed. */
@@ -287,7 +287,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         $this->assertSame(0, $this->database->transactionLevel());
         $this->assertEquals($before, $this->snapshot());
         $this->consume($token);
-        $this->assertSame(1, $this->database->table('outbox_events')->where('event_type', StaffPasswordResetConsumption::NOTICE_EVENT)->count());
+        $this->assertSame(1, $this->database->table('outbox_events')->where('event_type', PasswordResetConsumption::NOTICE_EVENT)->count());
     }
 
     /**
@@ -316,7 +316,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
                 Illuminate\Support\Facades\DB::connection('mariadb')->statement('SET timestamp = '.$clock);
             }
             try {
-                $app->make(App\Identity\StaffPasswordResetConsumption::class)->consume(getenv('CRM_RESET_TOKEN'), getenv('CRM_RESET_PASSWORD'));
+                $app->make(App\Identity\PasswordResetConsumption::class)->consume(getenv('CRM_RESET_TOKEN'), getenv('CRM_RESET_PASSWORD'));
                 echo 'changed';
             } catch (Illuminate\Validation\ValidationException) {
                 echo 'rejected';
@@ -399,7 +399,7 @@ class StaffPasswordResetConsumptionTest extends StaffSetupTestCase
         $hash = $this->user()->password_hash;
         $this->assertCount(1, array_filter($passwords, fn (string $password) => Hash::check($password, $hash)));
         $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'user.password_reset')->count());
-        $this->assertSame(1, $this->database->table('outbox_events')->where('event_type', StaffPasswordResetConsumption::NOTICE_EVENT)->count());
+        $this->assertSame(1, $this->database->table('outbox_events')->where('event_type', PasswordResetConsumption::NOTICE_EVENT)->count());
         $this->assertNotNull($this->database->table('password_reset_tokens')->value('used_at'));
     }
 }

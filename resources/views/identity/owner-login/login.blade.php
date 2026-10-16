@@ -9,5 +9,6 @@
     <label class="remember"><input name="remember" type="checkbox" value="1"> {{ __('login.remember') }}</label>
     <x-vuexy-submit :label="__('vuexy.sign_in')" :busy-label="__('staff_first_login.checking')" :icon="$locale === 'ar' ? 'arrow-left' : 'arrow-right'" />
 </form>
+<p><a href="{{ route('password.forgot', ['lang' => $locale]) }}">{{ __('password_recovery.forgot_link') }}</a></p>
 <p class="small text-body-secondary">{{ __('vuexy.setup_hint') }}</p>
 @endsection

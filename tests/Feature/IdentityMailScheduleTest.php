@@ -13,7 +13,7 @@ class IdentityMailScheduleTest extends TestCase
         $this->app->make(Kernel::class)->bootstrap();
         $events = app(Schedule::class)->events();
         $deliveries = array_values(array_filter($events, fn ($event) => str_contains($event->command ?? '', 'identity:deliver-')));
-        $this->assertCount(2, $deliveries);
+        $this->assertCount(3, $deliveries);
         foreach ($deliveries as $event) {
             $this->assertStringContainsString('--limit=10', $event->command);
             $this->assertSame('* * * * *', $event->expression);

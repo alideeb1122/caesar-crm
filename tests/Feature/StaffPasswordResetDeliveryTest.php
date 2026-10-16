@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Identity\FirstOwnerEmailDelivery;
+use App\Identity\PasswordResetDelivery;
 use App\Identity\PasswordResetRequests;
+use App\Identity\PasswordResetToken;
 use App\Identity\StaffEmailDelivery;
-use App\Identity\StaffPasswordResetDelivery;
-use App\Identity\StaffPasswordResetToken;
 use App\Identity\StaffSessions;
 use App\Organization\Departments;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -40,7 +40,7 @@ class StaffPasswordResetDeliveryTest extends StaffSetupTestCase
 
     private function deliver(): array
     {
-        return app(StaffPasswordResetDelivery::class)->deliverDue();
+        return app(PasswordResetDelivery::class)->deliverDue();
     }
 
     private function event(): Builder
@@ -87,9 +87,11 @@ class StaffPasswordResetDeliveryTest extends StaffSetupTestCase
 
         $user = $this->database->table('users')->where('id', $this->staff['id'])->first();
         $payload = json_decode(Crypt::decryptString($token), true, 2, JSON_THROW_ON_ERROR);
-        $this->assertSame(['nonce', 'fingerprint'], array_keys($payload));
+        $this->assertSame(['purpose', 'nonce', 'fingerprint'], array_keys($payload));
+        $this->assertSame('staff', $payload['purpose']);
         $this->assertSame(hash('sha256', app(StaffSessions::class)->fingerprint($user)), $payload['fingerprint']);
-        $this->assertTrue(app(StaffPasswordResetToken::class)->matches($token, $user));
+        $this->assertTrue(app(PasswordResetToken::class)->matches($token, 'staff', app(StaffSessions::class)->fingerprint($user)));
+        $this->assertFalse(app(PasswordResetToken::class)->matches($token, 'owner', app(StaffSessions::class)->fingerprint($user)));
         $persisted = json_encode([
             $this->database->table('password_reset_tokens')->get(), $this->database->table('outbox_events')->get(),
             $this->database->table('audit_events')->get(),
@@ -305,7 +307,7 @@ class StaffPasswordResetDeliveryTest extends StaffSetupTestCase
         }
         foreach ([0, 101] as $limit) {
             try {
-                app(StaffPasswordResetDelivery::class)->deliverDue($limit);
+                app(PasswordResetDelivery::class)->deliverDue($limit);
                 $this->fail('An unbounded batch must be refused.');
             } catch (RuntimeException $error) {
                 $this->assertSame('email_delivery_invalid_context', $error->getMessage());
@@ -334,7 +336,7 @@ class StaffPasswordResetDeliveryTest extends StaffSetupTestCase
             Illuminate\Support\Facades\Mail::mailer('smtp')->setSymfonyTransport($transport);
             Illuminate\Support\Facades\Date::setTestNow(Illuminate\Support\Facades\Date::createFromTimestampUTC(1790800030));
             Illuminate\Support\Facades\DB::connection('mariadb')->statement('SET timestamp = 1790800030');
-            $counts = $app->make(App\Identity\StaffPasswordResetDelivery::class)->deliverDue();
+            $counts = $app->make(App\Identity\PasswordResetDelivery::class)->deliverDue();
             echo json_encode([$counts['completed'], $counts['cancelled'], $counts['unknown'], count($transport->messages)]);
             PHP;
         $processes = [];

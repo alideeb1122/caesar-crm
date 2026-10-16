@@ -3,6 +3,8 @@
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
+use App\Http\Controllers\OwnerRecoveryCodesController;
+use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
@@ -65,6 +67,14 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('activate', [FirstOwnerOnboardingController::class, 'activate'])->name('activate');
     });
 
+    Route::prefix('password')->name('password.')->group(function (): void {
+        Route::get('forgot', [PasswordRecoveryController::class, 'forgot'])->name('forgot');
+        Route::post('forgot', [PasswordRecoveryController::class, 'request'])->name('request');
+        Route::get('reset', [PasswordRecoveryController::class, 'reset'])->name('reset');
+        Route::post('reset', [PasswordRecoveryController::class, 'update'])->name('update');
+        Route::get('done', [PasswordRecoveryController::class, 'done'])->name('done');
+    });
+
     Route::get('login', [TeamLoginController::class, 'form'])->name('login');
     Route::post('login', [TeamLoginController::class, 'start']);
     Route::get('login/sessions', [OwnerLoginController::class, 'choice'])->name('login.sessions');
@@ -82,6 +92,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
         Route::get('session-status', [OwnerController::class, 'status'])->name('session-status');
         Route::post('activity', [OwnerController::class, 'activity'])->name('activity');
+        Route::get('recovery-codes', [OwnerRecoveryCodesController::class, 'show'])->name('recovery-codes');
+        Route::post('recovery-codes', [OwnerRecoveryCodesController::class, 'issue'])->name('recovery-codes.issue');
+        Route::post('recovery-codes/confirm', [OwnerRecoveryCodesController::class, 'confirm'])->name('recovery-codes.confirm');
         Route::get('workspace/{page}', [OwnerController::class, 'workspace'])
             ->whereIn('page', array_merge(...array_values(config('owner_workspace'))))->name('page');
     });

@@ -3,6 +3,9 @@
 @php($ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
 <div class="page-heading"><div><p class="text-primary fw-medium mb-2">{{ __('owner_preview.executive') }}</p><h1>{{ __(now('Asia/Damascus')->hour < 12 ? 'ui_reference.morning' : 'ui_reference.evening', ['name' => $ownerName]) }}</h1><p class="text-body-secondary mb-0">{{ __('ui_reference.subtitle') }}</p></div></div>
 <p class="alert alert-primary mb-6"><i class="ti tabler-alert-circle me-2" aria-hidden="true"></i>{{ __('ui_reference.source_note') }}</p>
+@if (isset($recoveryCodesRemaining) && $recoveryCodesRemaining === 0)
+    <p class="alert alert-warning mb-6" data-recovery-codes-setup><i class="ti tabler-list-check me-2" aria-hidden="true"></i>{{ __('password_recovery.codes_setup_notice') }} <a href="{{ route('owner.recovery-codes', ['lang' => $locale]) }}">{{ __('password_recovery.codes_setup_action') }}</a></p>
+@endif
 <div class="row g-6 mb-6">
     @foreach(['visa' => 'e-passport', 'reservations' => 'plane', 'transport' => 'bus', 'hr' => 'clock'] as $module => $icon)
         <section class="col-12 col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body">

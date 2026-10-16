@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Identity\FirstOwnerEmailDelivery;
+use App\Identity\PasswordResetConsumption;
+use App\Identity\PasswordResetDelivery;
 use App\Identity\PasswordResetNoticeDelivery;
 use App\Identity\PasswordResetRequests;
 use App\Identity\StaffEmailDelivery;
-use App\Identity\StaffPasswordResetConsumption;
-use App\Identity\StaffPasswordResetDelivery;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -39,13 +39,13 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
         $link = new StaffVerificationTransport;
         Mail::mailer('smtp')->setSymfonyTransport($link);
         app(PasswordResetRequests::class)->request($this->staff['account_code']);
-        $this->assertSame(['completed' => 1, 'cancelled' => 0, 'unknown' => 0], app(StaffPasswordResetDelivery::class)->deliverDue());
+        $this->assertSame(['completed' => 1, 'cancelled' => 0, 'unknown' => 0], app(PasswordResetDelivery::class)->deliverDue());
         $this->assertSame(1, preg_match('/#token=([^\s]+)/', $link->messages[0]->getTextBody(), $matches));
         $this->token = rawurldecode($matches[1]);
         // Nothing is queued or sent before the password actually changes.
         $this->assertSame(0, $this->notice()->count());
         $this->assertSame(['completed' => 0, 'cancelled' => 0, 'unknown' => 0], $this->deliver());
-        app(StaffPasswordResetConsumption::class)->consume($this->token, self::NEW_PASSWORD);
+        app(PasswordResetConsumption::class)->consume($this->token, self::NEW_PASSWORD);
         $this->transport = new StaffVerificationTransport;
         Mail::mailer('smtp')->setSymfonyTransport($this->transport);
     }
@@ -57,7 +57,7 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
 
     private function notice(): Builder
     {
-        return $this->database->table('outbox_events')->where('event_type', StaffPasswordResetConsumption::NOTICE_EVENT);
+        return $this->database->table('outbox_events')->where('event_type', PasswordResetConsumption::NOTICE_EVENT);
     }
 
     private function usedId(): int
@@ -81,7 +81,7 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
         $this->reset($locale);
         $id = $this->usedId();
         $event = $this->notice()->sole();
-        $this->assertSame([StaffPasswordResetConsumption::NOTICE_EVENT.':'.$id, 'password_reset_token', $id, 'password_reset_tokens:'.$id, 'queued'],
+        $this->assertSame([PasswordResetConsumption::NOTICE_EVENT.':'.$id, 'password_reset_token', $id, 'password_reset_tokens:'.$id, 'queued'],
             [$event->event_key, $event->aggregate_kind, (int) $event->aggregate_id, $event->payload_ref, $event->state]);
 
         $this->assertSame(['completed' => 1, 'cancelled' => 0, 'unknown' => 0], $this->deliver());
@@ -127,7 +127,7 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
     public function test_existing_workers_ignore_the_notice_and_notice_worker_ignores_other_types(): void
     {
         $this->reset();
-        foreach ([FirstOwnerEmailDelivery::class, StaffEmailDelivery::class, StaffPasswordResetDelivery::class] as $worker) {
+        foreach ([FirstOwnerEmailDelivery::class, StaffEmailDelivery::class, PasswordResetDelivery::class] as $worker) {
             $this->assertSame(['completed' => 0, 'cancelled' => 0, 'unknown' => 0], app($worker)->deliverDue());
         }
         $this->assertSame('queued', $this->notice()->value('state'));
@@ -151,10 +151,10 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
         $this->reset();
         $users = $this->database->table('users')->where('id', $this->staff['id']);
         $retarget = fn (int $id) => $this->notice()->update([
-            'aggregate_id' => $id, 'event_key' => StaffPasswordResetConsumption::NOTICE_EVENT.':'.$id, 'payload_ref' => 'password_reset_tokens:'.$id,
+            'aggregate_id' => $id, 'event_key' => PasswordResetConsumption::NOTICE_EVENT.':'.$id, 'payload_ref' => 'password_reset_tokens:'.$id,
         ]);
         match ($case) {
-            'wrong-key' => $this->notice()->update(['event_key' => StaffPasswordResetConsumption::NOTICE_EVENT.':999999']),
+            'wrong-key' => $this->notice()->update(['event_key' => PasswordResetConsumption::NOTICE_EVENT.':999999']),
             'wrong-kind' => $this->notice()->update(['aggregate_kind' => 'recovery_email_change']),
             'wrong-ref' => $this->notice()->update(['payload_ref' => 'recovery_email_changes:'.$this->usedId()]),
             // A forged notice for a reset that never changed a password.

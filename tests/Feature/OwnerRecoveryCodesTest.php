@@ -306,10 +306,15 @@ class OwnerRecoveryCodesTest extends StaffSetupTestCase
             fn (ReflectionMethod $method): bool => ! $method->isConstructor());
         $signatures = [];
         foreach ($methods as $method) {
-            $signatures[$method->getName()] = array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $method->getParameters());
+            $signatures[$method->getName()] = array_map(fn (ReflectionParameter $parameter): string => $parameter->getName().':'.$parameter->getType(), $method->getParameters());
         }
         ksort($signatures);
-        $this->assertSame(['issue' => ['session', 'password'], 'remaining' => ['session']], $signatures);
+        // Every method acts on the current session's Owner; none accepts a target user ID.
+        $this->assertSame([
+            'acknowledge' => ['session:Illuminate\Contracts\Session\Session', 'setVersion:int'],
+            'issue' => ['session:Illuminate\Contracts\Session\Session', 'password:string'],
+            'remaining' => ['session:Illuminate\Contracts\Session\Session'],
+        ], $signatures);
     }
 
     private function legacy(int $userId, int $version, ?string $used = null, ?string $revoked = null): array

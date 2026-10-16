@@ -32,7 +32,8 @@ class VuexyAuthPresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//input[@name="account_code"][@autocomplete="username"]')->length);
         $this->assertSame(1, $xpath->query('//input[@name="password"][@type="password"][@autocomplete="current-password"]')->length);
         $this->assertSame(0, $xpath->query('//select[@name="role"] | //input[@name="role"]')->length);
-        $this->assertSame(0, $xpath->query('//main//a[contains(@href,"staff/login") or contains(@href,"onboarding/login") or contains(@href,"forgot") or contains(@href,"register")]')->length);
+        $this->assertSame(0, $xpath->query('//main//a[contains(@href,"staff/login") or contains(@href,"onboarding/login") or contains(@href,"register")]')->length);
+        $this->assertSame(1, $xpath->query('//main//a[contains(@href,"/password/forgot")]')->length);
         $this->assertSame(1, $xpath->query('//div[contains(@class,"authentication-inner")]/div[contains(@class,"authentication-bg")]/following-sibling::aside')->length);
         foreach ($xpath->query('//script[@src]/@src | //link[@rel="stylesheet"]/@href | //img/@src') as $url) {
             $assetPath = parse_url($url->nodeValue, PHP_URL_PATH);

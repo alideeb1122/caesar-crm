@@ -62,4 +62,34 @@ final class OwnerRecoveryCodes
             return $version === null ? 0 : $rows->where('set_version', $version)->whereNull('used_at')->whereNull('revoked_at')->count();
         });
     }
+
+    /**
+     * D-129 confirmation that the newest set was stored: a version/count-only audit, recorded once per set.
+     * A stale, unknown or fully spent set is rejected; the codes themselves are never involved.
+     */
+    public function acknowledge(Session $session, int $setVersion): void
+    {
+        $this->sessions->transactionAsCurrent($session, function (object $owner) use ($setVersion): void {
+            $database = DB::connection('mariadb');
+            $rows = $database->table('recovery_codes')->where('user_id', $owner->id);
+            // Under the user lock, as issuance: a rotation either committed before this read or waits for it.
+            $newest = (clone $rows)->lockForUpdate()->max('set_version');
+            $available = $newest === null ? 0 : (clone $rows)->where('set_version', $newest)->whereNull('used_at')->whereNull('revoked_at')
+                ->lockForUpdate()->pluck('id')->count();
+            if ($newest === null || (int) $newest !== $setVersion || $available === 0) {
+                throw ValidationException::withMessages(['codes' => __('password_recovery.codes_saved_rejected')]);
+            }
+            $audits = $database->table('audit_events')->where('event_type', 'user.recovery_codes_saved')
+                ->where('subject_type', 'user')->where('subject_id', $owner->id);
+            if ($audits->whereRaw("JSON_EXTRACT(after_json, '$.set_version') = ?", [$setVersion])->lockForUpdate()->first(['id']) !== null) {
+                return;
+            }
+            $database->table('audit_events')->insert([
+                'event_type' => 'user.recovery_codes_saved', 'actor_user_id' => $owner->id, 'actor_role_id' => $owner->current_role_id,
+                'actor_department_id' => $owner->current_department_id, 'subject_type' => 'user', 'subject_id' => $owner->id,
+                'after_json' => json_encode(['set_version' => $setVersion, 'codes' => $available], JSON_THROW_ON_ERROR),
+                'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ]);
+        });
+    }
 }
