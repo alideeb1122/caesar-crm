@@ -102,6 +102,8 @@ class PasswordResetTokensSchemaTest extends TestCase
         foreach ($this->database->select("SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'password_reset_tokens' ORDER BY INDEX_NAME, SEQ_IN_INDEX") as $index) {
             $indexes[$index->INDEX_NAME.':'.$index->NON_UNIQUE][] = $index->COLUMN_NAME;
         }
+        // information_schema orders index names by collation; compare keys in byte order.
+        ksort($indexes, SORT_STRING);
         $this->assertSame([
             'PRIMARY:0' => ['id'], 'password_reset_token_hash_unique:0' => ['token_hash'],
             'password_reset_tokens_user_index:1' => ['user_id', 'created_at'],
