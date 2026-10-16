@@ -1,5 +1,9 @@
 # S-02-PASSWORD-RECOVERY (2026-10-16)
 
+Owner responses approved D-247/D-248: Owner self-recovery requires BOTH verified-email link and backup recovery code; ordinary login remains unchanged. HR/head administrative resets remain deferred until internal Owner notifications are connected; do not substitute email or audit alone. Recovery-code issuance/availability must be verified and implemented as needed before exposing Owner recovery. These are policy decisions only, not shipped recovery functionality.
+
+UI parity exact source 1de63d43596c0863e046d1f46d4ed1e1c240d3ec passed CI38878114648 and MariaDB38878114546; publication proceeds separately. No recovery backend/migration is included in that artifact.
+
 Owner authorizes password recovery/admin reset after the Vuexy parity correction. UI runtime1bedcfa is independently accepted locally, strict CI/publication still proceeding. This recovery card starts with bounded Claude plan only; no backend, migrations or live account changes yet.
 
 Scope: verified-email self recovery for staff roles employee/department_head/hr under D-127 as amended D-241, plus administrative reset following existing ROLES_PERMISSIONS matrix (head within own department excluding self; HR company-wide except Owner; Owner within approved lifecycle rules). Preserve schema design/flow, generic non-enumerating request responses, one-use15min hash-only reset token, replacing requests revokes old tokens, success revokes all sessions/tokens and audits/notifies. D-036 temporary password24h/one-use/mandatory change; D-038 immediate session invalidation. No reset by mere code, role mixing, sending passwords by email, bypass of inactive/terminated/last-Owner safeguards, TOTP reinstatement or plaintext token persistence. Owner recovery policy must be checked against D-245 preserving recovery rules; do not silently apply staff simplification to Owner or invent last-Owner recovery.
