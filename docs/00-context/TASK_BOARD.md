@@ -2,6 +2,8 @@
 
 ## S-02-PASSWORD-RECOVERY (2026-10-16)
 
+P1 delegated implementation authorized explicitly by Owner ("حمل كلود الشغل كلو", budget-conscious). Claude owns ONLY new password_reset_tokens migration, app/Identity/PasswordResetRequests.php, their tests/Feature/PasswordReset{TokensSchema,Requests}Test.php, .github/workflows/mariadb-contract.yml registration/rollback accounting, and this recovery card's P1 handoff section. Codex owns review, remaining documentation, gates and commit; no concurrent edits to Claude paths. P1 is schema + staff request enqueue only: no HTTP/delivery/consume/Owner recovery/admin reset exposed. Follow-up slices stay independently reviewable. Model fields fixed; no snapshots/new business columns/notifications invented. No deployment/live DB/mail or tools/ops changes. Base52f2709, existing Codex publication-doc edits preserved. Acceptance in S02_PASSWORD_RECOVERY.md P1 section.
+
 Authorized follow-up after UI parity, Claude bounded read-only plan first; Codex future backend/tests/docs. Scope/matrix/acceptance in S02_PASSWORD_RECOVERY.md, no backend edits yet. UI1bedcfa artifact remains isolated from recovery. tools/ops and legacy systems excluded.
 
 ## S-02-VUEXY-PARITY (2026-10-16)

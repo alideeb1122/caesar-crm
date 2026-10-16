@@ -232,6 +232,8 @@ AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعل�
 
 ### `password_reset_tokens`
 
+P1 candidate (2026-10-16): migration `2026_10_16_000014` adds only the seven fields below (including `id`). `token_hash`/`expires_at` remain NULL together until send-time mint; lowercase SHA256 ASCII binary UNIQUE, RESTRICT user FK, `(user_id, created_at)` index, coherent timestamps and refusal to rollback a populated table. Used/revoked may coexist for retained history. Staff request enqueue is implemented separately; delivery/consume/HTTP and Owner code proof are not implemented or published by P1. Real MariaDB verification remains pending; source and acceptance [S-02-PASSWORD-RECOVERY](../../00-context/S02_PASSWORD_RECOVERY.md).
+
 يحفظ رمز الاسترداد كبصمة فقط مع `user_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at`, `created_at`.
 
 - `UNIQUE(token_hash)`.

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-16 P1 recovery candidate: Claude implemented the seven-field password_reset_tokens migration and eligible-staff request enqueue with generic void outcomes, serialized replacement/cap and reference-only outbox events. Codex static review and local rerun passed; real MariaDB still pending. No public endpoint, mail delivery, token consumption, Owner recovery or administrative reset shipped. D-247/D-248 remain policy, not completed functionality. See S02_PASSWORD_RECOVERY.md.
+
 2026-10-16 Vuexy parity correction accepted locally: restores original licensed sidebar/helpers ES modules, collapse/drawer and fixed56px toolbar, scoped menu suggestions/native account menu, approved brand tokens and honest unavailable cards. Owner/staff presentation only; no backend/schema changes. Claude805a4be7 ACCEPT after F1-F5. Original87ff111 was successfully hosted but rejected visually; this correction still awaits strict CI/publication. S02_VUEXY_PARITY.md and S02_VUEXY_PUBLISH.md.
 
 2026-10-16 final Vuexy workspace87ff111a accepted/exact CI38819118510 and MariaDB38819118654 green. CI caught obsolete UI7 assertions in authenticated Owner/staff tests; test-only compatibility corrections independently reviewed, runtime unchanged and no security/skip/filter weakening. Immutable artifact available, no deployment/main merge or recovery implementation. Final evidence S02_VUEXY_WORKSPACE.md.
