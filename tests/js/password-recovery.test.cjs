@@ -6,7 +6,7 @@ const { runInNewContext } = require('node:vm');
 
 const source = readFileSync(join(__dirname, '../../public/js/password-recovery.js'), 'utf8');
 // Laravel's encrypted payloads are standard base64, so real links carry + / = rawurlencoded.
-const TOKEN = 'eyJpdiI6IkFi+Q/w==';
+const TOKEN = Buffer.from('synthetic-test-only').toString('base64').replace(/=+$/, '') + '+/==';
 
 // Browser DOM, history, clipboard and storage are the boundaries; the script itself runs unmodified.
 function fixture({ url = '/password/reset?lang=en', retained = '', page = 'reset', clipboard } = {}) {
