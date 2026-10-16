@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-17 P4 self-recovery accepted exact163d3e9: CI38975826694 + MariaDB38975826615 all green. Full staff/Owner recovery, Vuexy AR/EN screens, private one-display code issuance/acknowledgement, safe bounded mail command/schedule implemented. Secret-scan synthetic fixture and DB test fault/log assertion corrected without weakening checks. Hosting unchanged; backup/new-table migration/publication is a separate gated step. HR/head admin reset deferred D-248. S02_RECOVERY_FINISH.md.
+
 2026-10-17 P4 recovery candidate: shared purpose-bound staff/Owner reset engine, Owner email+code atomic recovery, private throttled HTTP flow, current-Owner one-display code issuance/save acknowledgement, bounded scheduled link/notice delivery and licensed Vuexy AR/EN recovery screens. Schema/business-role/login-factor unchanged, administrative reset still deferred D-248. Claude implementation + Codex independent integration/review; full local gates pass, actual MariaDB pending. No hosted/live/mail changes. S02_RECOVERY_FINISH.md.
 
 2026-10-17 P3N/P3C exactc7f6bb5 accepted after Codex review, independent local gates and successful CI38970314902 + strict MariaDB38970314920. Backend notice delivery and Owner code issuance/count verified; public/Owner reset orchestration and scheduled delivery remain incomplete. No hosted change. Supersedes candidate entry below.
