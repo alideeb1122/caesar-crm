@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## S-03-VISA-V1-a — مقبولة (2026-10-17)
+
+Exacteae2cd4 accepted after Claude89a8c5c8 implementation and Codex independent review/status-check correction/local gates; CI39020814007 and strictMariaDB39020813980/job117362078909 SUCCESS. Catalog53/265 three passes (initial/isolated/full), all previous identity/staff/recovery/rollback gates retained without skips/warning relaxation. All path locks released, no active implementer/reviewer. Next V1-b is NOT started: catalog service/normalization/authorization/audit, register exact scoped paths/tests before handoff; purchased Vuexy UI separate. No staging/Production/schema-live/mail/legacy changes. Owner recovery reminder at fullvisa close retained. Evidence S03_VISA_DELIVERY.md; final docs checkpoint local-only after tested source, tools/ops untouched.
+
 ## S-03-VISA-V0 (2026-10-17)
 
 V1-a Claude writer completed/released all paths; optional-English fixture uses one explicit parent in final tree. Codex now owns integration/review/gates and made NEW catalog status CHECKs byte-exact with padded/case rejection coverage; no previous test/migration changed. Populated down() refusal retained from000014 convention. Original local php artisan test lacked ZIP (57 deploy-tooling errors); Codex reruns canonical full suite with explicit ZIP, not waiving failures. Strict exact-source MariaDB acceptance remains pending; no V1-b or live work starts automatically.
