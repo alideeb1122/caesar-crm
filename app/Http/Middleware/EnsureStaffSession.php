@@ -22,7 +22,7 @@ final class EnsureStaffSession
         } catch (ValidationException) {
             return $request->expectsJson()
                 ? response()->json(['message' => __('login.reauthenticate')], 401)
-                : redirect()->route('staff.login', ['lang' => $request->query('lang') === 'en' ? 'en' : 'ar']);
+                : redirect()->route('login', ['lang' => $request->query('lang') === 'en' ? 'en' : 'ar']);
         }
 
         return $next($request);

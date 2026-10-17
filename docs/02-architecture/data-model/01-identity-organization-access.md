@@ -1,5 +1,7 @@
 # المخطط التقني — الهوية والتنظيم والوصول
 
+تحديث سياسة المصادقة 2026-10-15: القراران [D-244/D-245](../../00-context/DECISIONS.md) يعتمدان مدخلاً موحداً ويزيلان اشتراط TOTP للمالك. مخطط الجداول والفلو التجاري المعتمدان لا يعاد تصميمهما؛ الجداول التاريخية لا تحذف بهذا القرار. مراجعة توافق التنفيذ وفحوصه تتبع [S-02-VUEXY-AUTH](../../00-context/S02_VUEXY_AUTH.md)، ولا تعني هذه الملاحظة أن الخادم صار بلا TOTP فعلياً. أوصاف اشتراطه التالية تسجل السياسة السابقة.
+
 ### إعادة الإصدار المحدودة على Staging — D-236
 
 الإجراء التشغيلي المراجع لأول حساب pending فقط يسجل `user.temporary_password_reissued` بموضوع `user` ومعرّف الحساب ونتيجة `success` وسبب ثابت. actor trio NULL لعدم وجود منفذ مصادق داخل التطبيق؛ مصدر العملية طرفية الخادم الموثوقة، وليس مستخدماً وهمياً. before/after JSON يحفظان موعد انتهاء الكلمة المؤقتة فقط، دون hash أو كلمة أو بريد. تبديل hash يبطل proof التفعيل القديم، ولا يغير البريد أو TOTP أو حارس bootstrap أو العداد/القفل. لا إضافة جدول أو migration أو مسار HTTP أو استعادة Owner نشط بهذا الإجراء.
@@ -229,6 +231,8 @@ AUTH8a مقبولة ككود c834948 بمراجعة Claude وMariaDB الفعل�
 - فهرس `(user_id, revoked_at, absolute_expires_at, id)`.
 
 ### `password_reset_tokens`
+
+P1 candidate (2026-10-16): migration `2026_10_16_000014` adds only the seven fields below (including `id`). `token_hash`/`expires_at` remain NULL together until send-time mint; lowercase SHA256 ASCII binary UNIQUE, RESTRICT user FK, `(user_id, created_at)` index, coherent timestamps and refusal to rollback a populated table. Used/revoked may coexist for retained history. Staff request enqueue is implemented separately; delivery/consume/HTTP and Owner code proof are not implemented or published by P1. Real MariaDB verification remains pending; source and acceptance [S-02-PASSWORD-RECOVERY](../../00-context/S02_PASSWORD_RECOVERY.md).
 
 يحفظ رمز الاسترداد كبصمة فقط مع `user_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at`, `created_at`.
 

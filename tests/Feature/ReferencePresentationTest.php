@@ -32,18 +32,23 @@ class ReferencePresentationTest extends TestCase
         $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new DOMXPath($dom);
-        $this->assertSame(1, $xpath->query('//div[@class="workspace"]/nav[@class="rail"]')->length);
-        $this->assertSame(1, $xpath->query('//div[@class="workspace"]/header[@class="topbar"]')->length);
-        $this->assertSame(1, $xpath->query('//div[@class="workspace"]/main[@class="owner-content"]')->length);
-        $this->assertSame(15, $xpath->query('//div[@class="rail-options"]/a')->length);
-        $this->assertSame(1, $xpath->query('//details[@class="rail-more"]/div/form/input[@name="_token"]')->length);
-        $this->assertSame(1, $xpath->query('//form[@class="rail-logout"][@method="post"]/input[@name="_token"]')->length);
-        $this->assertSame(4, $xpath->query('//section[@class="card agreed-metric"]')->length);
-        $this->assertSame(3, $xpath->query('//div[@class="mobile-owner-tabs"]/button[@data-owner-tab]')->length);
-        foreach (['pane-overview', 'pane-departments', 'pane-followup', 'company-chart', 'popular-visas', 'attendance-summary', 'followup-card', 'owner-admin-access'] as $section) {
-            $this->assertStringContainsString($section, $html);
+        $class = fn (string $name) => 'contains(concat(" ", normalize-space(@class), " "), " '.$name.' ")';
+        $this->assertSame(1, $xpath->query('//body['.$class('vuexy-workspace').']')->length);
+        $this->assertSame(15, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']/li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
+        $this->assertSame(1, $xpath->query('//main[@id="content"]')->length);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"][@role="navigation"][@aria-label]')->length);
+        $this->assertSame(1, $xpath->query('//header//a[@href="'.$urls['notifications'].'"][@aria-label]')->length);
+        $this->assertSame(1, $xpath->query('//form[@method="post"][@action="'.route('owner.logout', ['lang' => $locale]).'"]/input[@name="_token"]')->length);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.home', ['lang' => $locale]).'"]')->length);
+        $this->assertGreaterThan(0, $xpath->query('//main[@id="content"]//*['.$class('card').']')->length);
+        $content = $xpath->query('//main[@id="content"]')->item(0)?->textContent ?? '';
+        foreach (['visa', 'reservations', 'transport', 'hr'] as $module) {
+            $this->assertStringContainsString(__('owner_preview.'.$module), $content, $module);
+            $this->assertSame(1, $xpath->query('//main[@id="content"]//a[@href="'.$urls[$module].'"]')->length, $module);
         }
+        $this->assertSame(0, $xpath->query('//*[@data-owner-tab] | //*[@role="tablist"] | //*[@role="tab"] | //*['.$class('agreed-metric').'] | //*['.$class('owner-seg').']')->length);
         $this->assertStringContainsString($locale === 'ar' ? '&lt;b&gt;اسم&lt;/b&gt;' : '&lt;b&gt;Name&lt;/b&gt;', $html);
+        $this->assertStringContainsString('OWN-TEST', $html);
         $this->assertStringContainsString(__('ui_reference.pending'), $html);
         $this->assertStringContainsString('data-status-url="'.e(route('owner.session-status')).'"', $html);
         $this->assertStringContainsString('data-activity-url="'.e(route('owner.activity')).'"', $html);
@@ -51,33 +56,31 @@ class ReferencePresentationTest extends TestCase
         $this->assertSame(0, $xpath->query('//span[@class="notification-dot"]')->length);
         $this->assertSame(0, $xpath->query('//details/@open')->length);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)/', $html);
-        foreach (['owner-data.js', 'app.js', 'previewDialog', 'OWN-DEMO', 'data-count=', 'simulation', 'نور', 'بيانات وهمية', 'VIS-0', 'css/caesar-ui.css', 'css/owner-preview.css'] as $fixture) {
+        foreach (['owner-data.js', 'app.js', 'previewDialog', 'OWN-DEMO', 'data-count=', 'simulation', 'نور', 'بيانات وهمية', 'VIS-0', 'css/caesar-ui.css', 'css/owner-preview.css', 'ui-reference/', 'reference-navigation.js'] as $fixture) {
             $this->assertStringNotContainsString($fixture, $html);
         }
         $this->assertSeeStylesInSourceOrder($html);
     }
 
     #[DataProvider('locales')]
-    public function test_login_has_reference_fields_and_real_csrf_without_demo_entry(string $locale): void
+    public function test_auth_pages_use_local_vuexy_layout_instead_of_reference_shell(string $locale): void
     {
         config()->set('onboarding.http_enabled', true);
         config()->set('app.debug', false);
         config()->set('session.http_only', true);
-        foreach (['/login', '/staff/login'] as $path) {
+        // Auth pages keep their own Vuexy auth layout; Owner/staff workspaces use the separate workspace layout above.
+        $this->get('/staff/login?lang='.$locale)->assertRedirect(route('login', ['lang' => $locale]));
+        foreach (['/login', '/onboarding/email/verify', '/staff/first-login/email/verify'] as $path) {
             $response = $this->get($path.'?lang='.$locale)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
             $html = $response->getContent();
-            $this->assertStringContainsString('class="reference-auth', $html);
-            $this->assertStringContainsString('class="input-wrap"', $html);
-            $this->assertStringContainsString('autocomplete="current-password"', $html);
+            $this->assertStringContainsString('class="vuexy-auth', $html);
             $this->assertStringContainsString('name="_token"', $html);
-            $this->assertStringContainsString('data-password-toggle="password"', $html);
             $this->assertStringContainsString('data-submit-spinner', $html);
-            $this->assertStringNotContainsString('OWN-DEMO', $html);
-            $this->assertStringNotContainsString('demo-button', $html);
-            $this->assertStringNotContainsString('css/onboarding.css', $html);
-            $this->assertStringNotContainsString('<img', $html);
+            foreach (['reference-auth', 'ui-reference/', 'OWN-DEMO', 'demo-button', 'css/onboarding.css', 'css/caesar-ui.css', 'otpauth://'] as $legacy) {
+                $this->assertStringNotContainsString($legacy, $html, $path);
+            }
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $this->assertSeeStylesInSourceOrder($html);
+            $this->assertSeeVuexyAuthStylesInSourceOrder($html);
         }
     }
 
@@ -99,7 +102,7 @@ class ReferencePresentationTest extends TestCase
         config()->set('onboarding.http_enabled', true);
         config()->set('app.debug', false);
         config()->set('session.http_only', true);
-        $this->get('/staff/login?lang='.$locale)->assertOk();
+        $this->get('/login?lang='.$locale)->assertOk();
         $html = view('staff.home', [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
             'user' => (object) ['display_name_ar' => 'موظف الاختبار', 'display_name_en' => 'Test staff', 'account_code' => 'CR-TEST'],
@@ -115,13 +118,25 @@ class ReferencePresentationTest extends TestCase
         $this->assertStringContainsString('name="_token"', $html);
         $this->assertDoesNotMatchRegularExpression('~href="https?://[^/]+/owner(?:[/?"]|$)~', $html);
         $this->assertStringNotContainsString('onboarding.css', $html);
+        $this->assertStringNotContainsString('ui-reference/', $html);
+        $this->assertStringContainsString('CR-TEST', $html);
     }
 
     private function assertSeeStylesInSourceOrder(string $html): void
     {
         $offset = 0;
-        foreach (['assets/icons.css', 'style.css', 'owner.css', 'refinements.css', 'owner-agreed.css', 'owner-clean.css'] as $sheet) {
-            $position = strpos($html, 'ui-reference/'.$sheet.'?v=', $offset);
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet) {
+            $position = strpos($html, $sheet.'?v=', $offset);
+            $this->assertNotFalse($position, $sheet);
+            $offset = $position + 1;
+        }
+    }
+
+    private function assertSeeVuexyAuthStylesInSourceOrder(string $html): void
+    {
+        $offset = 0;
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/page-auth.css', 'ui/vuexy/icons.css', 'css/vuexy-auth.css'] as $sheet) {
+            $position = strpos($html, $sheet.'?v=', $offset);
             $this->assertNotFalse($position, $sheet);
             $offset = $position + 1;
         }

@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature;
+
+use DOMDocument;
+use DOMXPath;
+use Illuminate\Support\ViewErrorBag;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class VuexyWorkspacePresentationTest extends TestCase
+{
+    #[DataProvider('locales')]
+    public function test_owner_sessions_render_in_vuexy_shell_with_preserved_session_controls(string $locale): void
+    {
+        $html = view('owner.sessions', $this->owner($locale, 'sessions') + ['sessions' => $this->sessions()])->render();
+        $xpath = $this->xpath($html);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 15);
+        $this->assertSessionControls($xpath, $html, $locale, 'owner');
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.sessions', ['lang' => $locale]).'"]')->length);
+    }
+
+    #[DataProvider('locales')]
+    public function test_staff_sessions_render_only_scoped_navigation_without_owner_capabilities(string $locale): void
+    {
+        app()->setLocale($locale);
+        config()->set('onboarding.http_enabled', true);
+        config()->set('app.debug', false);
+        config()->set('session.http_only', true);
+        $this->get('/login?lang='.$locale)->assertOk();
+        $html = view('staff.sessions', [
+            'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
+            'user' => (object) ['display_name_ar' => '<b>موظف</b>', 'display_name_en' => '<b>Staff</b>', 'account_code' => 'CR-TEST'],
+            'department' => (object) ['name_ar' => 'قسم الاختبار', 'name_en' => 'Test department', 'status' => 'inactive'],
+            'role' => 'department_head', 'sessions' => $this->sessions(), 'errors' => new ViewErrorBag,
+        ])->render();
+        $xpath = $this->xpath($html);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'staff', 2);
+        $this->assertSessionControls($xpath, $html, $locale, 'staff');
+        $hrefs = array_map(fn ($link) => $link->getAttribute('href'), iterator_to_array($xpath->query($this->desktopLinks())));
+        $this->assertSame([route('staff.home', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
+        $this->assertDoesNotMatchRegularExpression('~href="https?://[^/]+/owner(?:[/?"]|$)~', $html);
+        $this->assertStringNotContainsString(e(route('owner.accounts')), $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_unavailable_owner_module_has_no_actions_or_fictional_data(string $locale): void
+    {
+        $presentation = $this->owner($locale, 'visa');
+        $html = view('owner.workspace', $presentation)->render();
+        $xpath = $this->xpath($html);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 15);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.$presentation['workspaceUrls']['visa'].'"]')->length);
+        $this->assertStringContainsString(__('owner_preview.visa'), $xpath->query('//main[@id="content"]//h1')->item(0)?->textContent ?? '');
+        $this->assertStringContainsString(e(__('owner_workspace.unconnected')), $html);
+        $this->assertSame(0, $xpath->query('//main[@id="content"]//form | //main[@id="content"]//input | //main[@id="content"]//select')->length);
+        foreach (['OWN-DEMO', 'data-count=', 'simulation', 'chart-stroke', 'VIS-0'] as $fixture) {
+            $this->assertStringNotContainsString($fixture, $html);
+        }
+    }
+
+    private function assertWorkspaceShell(DOMXPath $xpath, string $html, string $locale, string $role, int $links): void
+    {
+        $this->assertSame(1, $xpath->query('//body['.$this->cls('vuexy-workspace').']')->length);
+        $this->assertSame($links, $xpath->query($this->desktopLinks())->length);
+        $mobile = $xpath->query('//details['.$this->cls('workspace-mobile-menu').']');
+        $this->assertSame(1, $mobile->length);
+        $this->assertFalse($mobile->item(0)->hasAttribute('open'));
+        $hrefs = fn (string $query) => array_map(fn ($link) => $link->getAttribute('href'), iterator_to_array($xpath->query($query)));
+        $this->assertSame($hrefs($this->desktopLinks()), $hrefs('//details['.$this->cls('workspace-mobile-menu').']//a['.$this->cls('menu-link').']'));
+        $this->assertSame(0, $xpath->query('//aside[@id="layout-menu"]//form | //details['.$this->cls('workspace-mobile-menu').']//form')->length);
+        $this->assertSame(1, $xpath->query('//main[@id="content"]')->length);
+
+        $logout = $xpath->query('//form[@action="'.route($role.'.logout', ['lang' => $locale]).'"]');
+        $this->assertSame(1, $logout->length);
+        $this->assertSame('post', strtolower($logout->item(0)->getAttribute('method')));
+        $this->assertSame(1, $xpath->query('.//input[@name="_token"]', $logout->item(0))->length);
+        $this->assertSame(1, $xpath->query('//*[@id="workspace-logout"]')->length);
+        $this->assertSame(1, $xpath->query('self::*[@id="workspace-logout"] | .//*[@id="workspace-logout"]', $logout->item(0))->length);
+        $this->assertSame(1, $xpath->query('//*['.$this->cls('layout-navbar').']//form[@action="'.route($role.'.logout', ['lang' => $locale]).'"]')->length);
+
+        $this->assertSame(1, $xpath->query('//*[@id="idle-warning"][@data-status-url="'.route($role.'.session-status').'"][@data-activity-url="'.route($role.'.activity').'"][@data-login-url="'.route('login', ['lang' => $locale]).'"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="stay-active"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="session-feedback"]')->length);
+
+        $this->assertMatchesRegularExpression('~&lt;b&gt;(اسم|Name|موظف|Staff)&lt;/b&gt;~u', $html);
+        $this->assertDoesNotMatchRegularExpression('~<b>(اسم|Name|موظف|Staff)</b>~u', $html);
+        $code = $role === 'owner' ? 'OWN-TEST' : 'CR-TEST';
+        $this->assertGreaterThan(0, $xpath->query('//*['.$this->cls('layout-navbar').']//text()[contains(., "'.$code.'")][not(ancestor::*['.$this->cls('sr-only').' or '.$this->cls('visually-hidden').'])]')->length);
+
+        $offset = 0;
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet) {
+            $position = strpos($html, $sheet.'?v=', $offset);
+            $this->assertNotFalse($position, $sheet);
+            $offset = $position + 1;
+        }
+        $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
+        sort($scripts);
+        $this->assertSame(['form-feedback.js', 'owner-session.js', 'vuexy-workspace-menu.js'], $scripts);
+        $this->assertSame(1, $xpath->query('//script[@type="module"][contains(@src,"vuexy-workspace-menu.js?v=")]')->length);
+        $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@aria-label][@aria-expanded]')->length);
+        $this->assertSame(1, $xpath->query('//input[@type="search"][@aria-label][not(@aria-expanded)]')->length);
+        $this->assertSame(1, $xpath->query('//html['.$this->cls('no-js').' and '.$this->cls('layout-navbar-fixed').']')->length);
+        $this->assertSame(1, $xpath->query('//button['.$this->cls('layout-overlay').'][@hidden]')->length);
+        $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@hidden]')->length);
+        $this->assertSame(1, $xpath->query('//*['.$this->cls('workspace-search').'][@role="search"][@hidden]')->length);
+        $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']/summary[not(@aria-label)]/span['.$this->cls('visually-hidden').']')->length);
+        $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']//form[@id="workspace-logout"]')->length);
+        $this->assertSame($links, $xpath->query($this->desktopLinks().'/div')->length);
+        foreach (['template-customizer.js', 'assets/js/main.js', 'apexcharts', 'data-template='] as $demo) {
+            $this->assertStringNotContainsString($demo, $html);
+        }
+        foreach (['ui-reference/', 'reference-navigation.js', 'vuexy-workspace.js', 'css/caesar-ui.css', 'owner-preview.css'] as $legacy) {
+            $this->assertStringNotContainsString($legacy, $html);
+        }
+    }
+
+    private function assertSessionControls(DOMXPath $xpath, string $html, string $locale, string $role): void
+    {
+        $this->assertStringContainsString('&lt;i&gt;Laptop&lt;/i&gt;', $html);
+        $this->assertStringContainsString(e(__('owner.current')), $html);
+        $this->assertStringContainsString('203.0.113.8', $html);
+        $revoke = '//main[@id="content"]//*['.$this->cls('card').']//form[@method="post"][@data-busy-form][@action="%s"][input[@name="_token"]]//button[@type="submit"]['.$this->cls('btn').']';
+        $this->assertSame(1, $xpath->query(sprintf($revoke, route($role.'.sessions.revoke', ['id' => 8, 'lang' => $locale])))->length);
+        $this->assertStringNotContainsString(e(route($role.'.sessions.revoke', ['id' => 7, 'lang' => $locale])), $html);
+        $all = $xpath->query('//main[@id="content"]//details[not(@open)]//form[@method="post"][@data-busy-form][@action="'.route($role.'.sessions.revoke-all', ['lang' => $locale]).'"][input[@name="_token"]]');
+        $this->assertSame(1, $all->length);
+        $this->assertStringContainsString(e(__('owner.revoke_all_help')), $html);
+        $this->assertStringContainsString('data-busy-label="'.e(__('owner_ui.revoking_all')).'"', $html);
+    }
+
+    private function owner(string $locale, string $current): array
+    {
+        app()->setLocale($locale);
+        $this->get('/preview/owner?lang='.$locale)->assertOk();
+        $urls = [];
+        foreach (array_merge(...array_values(config('owner_workspace'))) as $page) {
+            $urls[$page] = route('owner.page', ['page' => $page, 'lang' => $locale]);
+        }
+        $urls['employees'] = route('owner.accounts', ['lang' => $locale]);
+
+        return ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'current' => $current,
+            'owner' => (object) ['display_name_ar' => '<b>اسم</b>', 'display_name_en' => '<b>Name</b>', 'account_code' => 'OWN-TEST'],
+            'overviewUrl' => route('owner.home', ['lang' => $locale]), 'sessionsUrl' => route('owner.sessions', ['lang' => $locale]),
+            'departmentsUrl' => route('owner.departments', ['lang' => $locale]),
+            'languageUrl' => route('owner.home', ['lang' => $locale === 'ar' ? 'en' : 'ar']),
+            'workspaceUrls' => $urls, 'errors' => new ViewErrorBag];
+    }
+
+    private function sessions(): array
+    {
+        $session = ['user_agent_summary' => 'Test browser', 'created_at' => '2026-10-16 08:00:00', 'last_activity_at' => '2026-10-16 09:00:00'];
+
+        return [
+            $session + ['id' => 7, 'device_name' => '<i>Laptop</i>', 'current' => true, 'ip_address' => '203.0.113.7'],
+            $session + ['id' => 8, 'device_name' => 'Phone', 'current' => false, 'ip_address' => '203.0.113.8'],
+        ];
+    }
+
+    private function xpath(string $html): DOMXPath
+    {
+        $dom = new DOMDocument;
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+
+        return new DOMXPath($dom);
+    }
+
+    private function desktopLinks(): string
+    {
+        return '//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']/li['.$this->cls('menu-item').']/a['.$this->cls('menu-link').']';
+    }
+
+    private function cls(string $class): string
+    {
+        return 'contains(concat(" ", normalize-space(@class), " "), " '.$class.' ")';
+    }
+
+    public static function locales(): array
+    {
+        return [['ar'], ['en']];
+    }
+}

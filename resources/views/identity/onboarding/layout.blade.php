@@ -10,9 +10,9 @@
 @endsection
 @section('auth_actions')
     @unless(request()->routeIs('onboarding.login'))
-        <form class="footer-action" method="post" action="{{ route('onboarding.logout', ['lang' => $locale]) }}">
+        <form class="footer-action" method="post" action="{{ route('onboarding.logout', ['lang' => $locale]) }}" data-busy-form>
             @csrf
-            <button class="secondary" type="submit">{{ __('onboarding.logout') }}</button>
+            <x-vuexy-submit :label="__('onboarding.logout')" :busy-label="__('staff_first_login.logging_out')" icon="logout" class="secondary" />
         </form>
     @endunless
 @endsection

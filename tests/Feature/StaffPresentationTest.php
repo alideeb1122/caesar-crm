@@ -13,7 +13,8 @@ class StaffPresentationTest extends TestCase
         config()->set('onboarding.http_enabled', true);
         config()->set('app.debug', false);
         config()->set('session.http_only', true);
-        $response = $this->get('/staff/login?lang='.$locale)->assertOk()->assertSee(trans('staff.login_title', [], $locale));
+        $this->get('/staff/login?lang='.$locale)->assertRedirect(route('login', ['lang' => $locale]));
+        $response = $this->get('/login?lang='.$locale)->assertOk()->assertSee(trans('vuexy.welcome', [], $locale));
         $response->assertSee('name="_token"', false)->assertSee('autocomplete="current-password"', false)
             ->assertSee('data-busy-form', false)->assertDontSee('name="code"', false)->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));

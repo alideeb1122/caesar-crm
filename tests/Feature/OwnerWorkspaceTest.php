@@ -24,17 +24,18 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new DOMXPath($dom);
-        // Desktop and native mobile More each expose logout, never workspace mutations.
+        // Vuexy shares one top-bar logout across desktop/mobile, never workspace mutations.
         $forms = $xpath->query('//form');
-        $this->assertSame(2, $forms->length);
+        $this->assertSame(1, $forms->length);
+        $this->assertSame('workspace-logout', $forms->item(0)->getAttribute('id'));
         foreach ($forms as $form) {
             $this->assertSame(route('owner.logout', ['lang' => $locale]), $form->getAttribute('action'));
             $this->assertSame('post', $form->getAttribute('method'));
             $this->assertSame(1, $xpath->query('.//input[@name="_token"]', $form)->length);
         }
         $currentLinks = $xpath->query($page === 'notifications'
-            ? '//header[contains(@class,"topbar")]//a[@aria-current="page"]'
-            : '//div[@class="rail-options"]/a[@aria-current="page"]');
+            ? '//header[contains(@class,"layout-navbar")]//a[@aria-current="page"]'
+            : '//aside[@id="layout-menu"]//a[@aria-current="page"]');
         $this->assertSame(1, $currentLinks->length);
         $this->assertSame(route('owner.page', ['page' => $page, 'lang' => $locale]), $currentLinks->item(0)->getAttribute('href'));
     }
@@ -61,13 +62,18 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $this->httpRequest('/owner/workspace/reservations', [])->assertStatus(405);
     }
 
-    public function test_real_home_contains_the_complete_executive_sections_and_no_preview_tools(): void
+    public function test_real_home_has_vuexy_summary_and_department_links_without_fictional_metrics(): void
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['الملخص التنفيذي', 'اتجاه حركة الشركة', 'الفيز الأكثر طلبًا', 'أداء الأقسام', 'المتابعة التنفيذية', 'الحركة المهمة', 'التقارير والتصدير', 'مساحة الإدارة'])
-            ->assertSee('البيع والتكلفة والنتيجة، لكل عملة بشكل مستقل.')
+            ->assertSeeInOrder(['الملخص التنفيذي', trans('ui_reference.unavailable', [], 'ar'), 'الأقسام والتشغيل', 'مساحة الإدارة'])
+            ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
             ->assertSee('بانتظار ربط البيانات')
+            ->assertSee('css/vuexy-workspace.css', false)
+            ->assertSee(e(route('owner.departments', ['lang' => 'ar'])), false)
+            ->assertSee(e(route('owner.accounts', ['lang' => 'ar'])), false)
+            ->assertDontSee('ui-reference/', false)
+            ->assertDontSee('data-count=', false)
             ->assertDontSee('أمثلة حالات العرض')
             ->assertDontSee('/preview/owner');
     }

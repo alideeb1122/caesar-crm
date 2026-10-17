@@ -56,14 +56,20 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
         return [['app.debug', true], ['session.driver', 'cookie'], ['session.http_only', false]];
     }
 
-    public function test_pages_are_bilingual_local_no_store_and_have_no_external_qr(): void
+    public function test_setup_pages_are_bilingual_local_no_store_and_load_no_remote_resource(): void
     {
         $this->enable();
         foreach (['ar' => 'rtl', 'en' => 'ltr'] as $language => $direction) {
-            $response = $this->get('/onboarding/login?lang='.$language)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
-            $response->assertSee('dir="'.$direction.'"', false)->assertSee('name="_token"', false);
+            $this->get('/onboarding/login?lang='.$language)->assertRedirect(route('login', ['lang' => $language]));
+            $response = $this->get('/onboarding/email/verify?lang='.$language)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+            $response->assertSee('dir="'.$direction.'"', false)->assertSee('name="_token"', false)
+                ->assertDontSee('otpauth://', false)->assertDontSee('totp', false);
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $this->assertStringNotContainsString('<img', $response->getContent());
+            // D-245: no authenticator secret or QR exists, so only decorative same-origin images are allowed.
+            preg_match_all('/<(?:img|script|link)\b[^>]*\b(?:src|href)="([^"]+)"/i', $response->getContent(), $urls);
+            foreach ($urls[1] as $url) {
+                $this->assertContains(parse_url($url, PHP_URL_HOST), ['localhost', null], $url);
+            }
         }
         $arabic = require base_path('lang/ar/onboarding.php');
         $english = require base_path('lang/en/onboarding.php');
@@ -82,7 +88,7 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
     public static function postPaths(): array
     {
         return array_map(fn (string $path): array => ['/onboarding/'.$path],
-            ['login', 'logout', 'password', 'email/request', 'email/verify', 'totp/begin', 'totp/confirm', 'totp/recovery-codes', 'totp/acknowledge']);
+            ['login', 'logout', 'password', 'email/request', 'email/verify', 'activate']);
     }
 
     public function test_malformed_input_is_rejected_without_database_access_or_secret_flash(): void
@@ -93,8 +99,9 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
             $queries[] = $query->sql;
         });
         $raw = 'not-a-real-password-'.bin2hex(random_bytes(12));
+        // The legacy POST is an alias of the unified start, so errors return to the single login form.
         $this->post('/onboarding/login', ['account_code' => ['array'], 'password' => $raw])
-            ->assertRedirect(route('onboarding.login', ['lang' => 'ar']))->assertSessionHasErrors('input');
+            ->assertRedirect(route('login', ['lang' => 'ar']))->assertSessionHasErrors('input');
         $this->assertFalse(session()->has('_old_input'));
         $this->assertStringNotContainsString($raw, json_encode(session()->all()));
         $this->assertSame([], $queries);
@@ -115,14 +122,20 @@ class FirstOwnerOnboardingHttpBoundaryTest extends TestCase
         Route::setRoutes(new RouteCollection);
         require base_path('routes/web.php');
         $this->assertFalse(Route::has('onboarding.login'));
+        $this->assertFalse(Route::has('login'));
         $this->get('/onboarding/login')->assertNotFound();
+        $this->get('/login')->assertNotFound();
     }
 
     public function test_business_post_paths_are_not_get_actions(): void
     {
         $this->enable();
-        foreach (['logout', 'password', 'email/request', 'totp/begin', 'totp/confirm', 'totp/recovery-codes', 'totp/acknowledge'] as $path) {
+        foreach (['logout', 'password', 'email/request', 'activate'] as $path) {
             $this->get('/onboarding/'.$path)->assertStatus(405);
+        }
+        // D-245: the authenticator enrollment paths no longer exist at all.
+        foreach (['totp/begin', 'totp/confirm', 'totp/recovery-codes', 'totp/acknowledge'] as $path) {
+            $this->get('/onboarding/'.$path)->assertNotFound();
         }
         $this->get('/onboarding/email/verify')->assertOk();
     }

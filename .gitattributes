@@ -6,6 +6,10 @@
 *.md diff=markdown
 *.php diff=php
 
+# Preserve licensed asset bytes and provenance hashes across Windows/Linux.
+public/ui/vuexy/** -text
+public/ui/vuexy/brand/OFL.txt whitespace=-blank-at-eol,cr-at-eol
+
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore

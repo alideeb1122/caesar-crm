@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Identity\OwnerReauthenticationRequired;
+use App\Identity\OwnerRecoveryCodes;
 use App\Identity\OwnerSessions;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
@@ -159,6 +160,10 @@ final class OwnerController extends Controller
             $this->sessions->touch($request->session());
             $owner = $this->sessions->current($request->session());
             $data = $this->ownerPageData($request, $current, $owner);
+            if ($view === 'home') {
+                // D-129/D-247 guidance only: zero means no set was issued yet or the newest one is spent.
+                $data['recoveryCodesRemaining'] = app(OwnerRecoveryCodes::class)->remaining($request->session());
+            }
             if ($view === 'sessions') {
                 $data['sessions'] = $this->sessions->listOwn($request->session());
             }

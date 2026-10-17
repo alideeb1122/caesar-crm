@@ -168,6 +168,19 @@ class FirstOwnerCredentialsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_active_owner_password_needs_no_authenticator_and_pending_verifier_rejects_it(): void
+    {
+        $permanent = ' كلمة عربية '.bin2hex(random_bytes(12)).' ';
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response(str_repeat('A', 35).':0')]);
+        app(FirstOwnerPassword::class)->replace($this->credentials['account_code'], $this->credentials['temporary_password'], $permanent);
+        $this->database->table('users')->update(['status' => 'active', 'recovery_email_verified_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->assertSame(0, $this->database->table('user_totp_credentials')->count());
+        $this->assertSame((int) $this->database->table('users')->value('id'), app(FirstOwnerCredentials::class)->verifyActive($this->credentials['account_code'], $permanent));
+        $this->reject($permanent);
+        $this->assertSame('active', $this->database->table('users')->value('status'));
+        $this->assertSame(0, $this->database->table('user_totp_credentials')->count());
+    }
+
     #[DataProvider('ineligibleStates')]
     public function test_ineligible_identity_does_not_change_counters(string $state): void
     {

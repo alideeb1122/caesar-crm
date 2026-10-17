@@ -16,6 +16,6 @@ return [
     'pending_first_login' => 'Awaiting first login', 'active' => 'Active', 'suspended' => 'Suspended', 'terminated' => 'Terminated',
     'handoff_title' => 'Account created', 'account_code' => 'Permanent login code', 'temporary_password' => 'Temporary password',
     'handoff_help' => 'Hand these credentials to the employee privately. The password appears only in this response and expires after 24 hours. Do not screenshot it or share it in chat.',
-    'handoff_next' => 'The account awaits first login and has no active session. Staff login, password change and email verification are the next delivery slice and are not open yet.',
+    'handoff_next' => 'The employee uses the shared sign-in page with this code and temporary password, then changes the password, verifies their email and activates the account before entering the workspace.',
     'back' => 'Back to accounts', 'pages' => 'Account pages', 'previous' => 'Previous', 'next' => 'Next',
 ];

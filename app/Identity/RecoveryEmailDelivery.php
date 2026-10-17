@@ -3,21 +3,18 @@
 namespace App\Identity;
 
 use Illuminate\Database\Query\Builder;
-use Illuminate\Mail\Mailer;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use SensitiveParameter;
-use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Throwable;
 
 /** One SMTP attempt per challenge; an uncertain outcome is never retried. */
 final class RecoveryEmailDelivery
 {
-    private const LEASE_SECONDS = 300;
+    private const LEASE_SECONDS = IdentityEmailTransport::LEASE_SECONDS;
 
-    public function __construct(private readonly RecoveryEmailChallenges $verification) {}
+    public function __construct(private readonly RecoveryEmailChallenges $verification, private readonly IdentityEmailTransport $transport) {}
 
     /** @return array{completed: int, cancelled: int, unknown: int} */
     public function deliverDue(string $eventType, Builder $users, string $verificationPath, int $limit = 10): array
@@ -26,14 +23,8 @@ final class RecoveryEmailDelivery
         if ($database->getDriverName() !== 'mariadb' || $database->transactionLevel() !== 0 || $limit < 1 || $limit > 100) {
             throw new RuntimeException('email_delivery_invalid_context');
         }
-        $mailer = $this->mailer();
-        $origin = (string) config('app.url');
-        $parts = parse_url($origin);
-        if (! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
-            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
-            || ! in_array($parts['path'] ?? '', ['', '/'], true)) {
-            throw new RuntimeException('email_delivery_origin_invalid');
-        }
+        $mailer = $this->transport->mailer();
+        $origin = $this->transport->origin();
         $ids = $database->table('outbox_events')->where('event_type', $eventType)
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $queued) => $queued->where('state', 'queued')->whereRaw('available_at <= UTC_TIMESTAMP(6)'))
@@ -59,7 +50,7 @@ final class RecoveryEmailDelivery
             }
             $state = 'unknown';
             try {
-                $link = rtrim($origin, '/').$verificationPath.'#token='.$claim['token'];
+                $link = $origin.$verificationPath.'#token='.$claim['token'];
                 $body = trans('email_verification.message', ['link' => $link], $claim['locale']);
                 $sent = $mailer->raw($body, function (Message $message) use ($claim): void {
                     $message->to($claim['email'])->subject(trans('email_verification.subject', [], $claim['locale']));
@@ -74,22 +65,6 @@ final class RecoveryEmailDelivery
         }
 
         return $counts;
-    }
-
-    private function mailer(): Mailer
-    {
-        $timeout = config('mail.mailers.smtp.timeout');
-        if (config('mail.default') !== 'smtp' || config('mail.mailers.smtp.transport') !== 'smtp'
-            || ! is_int($timeout) || $timeout < 1 || $timeout >= self::LEASE_SECONDS) {
-            throw new RuntimeException('email_delivery_transport_not_allowed');
-        }
-        $mailer = Mail::mailer('smtp');
-        $transport = $mailer->getSymfonyTransport();
-        if (! $transport instanceof EsmtpTransport || $transport->getStream()->getTimeout() !== (float) $timeout) {
-            throw new RuntimeException('email_delivery_transport_not_allowed');
-        }
-
-        return $mailer;
     }
 
     /** Claim and token mint commit together; the token is never reconstructed after a crash. */

@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'toggle_menu' => 'طي القائمة الجانبية أو توسيعها',
+    'open_menu' => 'فتح القائمة',
+    'close_menu' => 'إغلاق القائمة',
+    'filter_menu' => 'ابحث في أقسام النظام…',
+    'menu_results' => 'نتائج البحث في القائمة',
+    'no_menu_results' => 'لا يوجد قسم مطابق.',
+    'account_menu' => 'قائمة الحساب',
     'owner_workspace' => 'مساحة المالك',
     'morning' => 'طاب صباحك، :name',
     'evening' => 'مساء الخير، :name',

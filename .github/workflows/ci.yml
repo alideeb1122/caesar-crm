@@ -100,7 +100,7 @@ jobs:
         run: composer audit --locked
 
       - name: Test Owner form feedback and polling requests
-        run: node --test tests/js/owner-feedback.test.cjs
+        run: node --test tests/js/*.test.cjs
 
   bundle:
     name: Build production bundle (no deployment)

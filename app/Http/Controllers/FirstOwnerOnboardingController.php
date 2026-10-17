@@ -6,7 +6,6 @@ use App\Identity\FirstOwnerActivation;
 use App\Identity\FirstOwnerActivationProgress;
 use App\Identity\FirstOwnerEmailVerification;
 use App\Identity\FirstOwnerOnboarding;
-use App\Identity\FirstOwnerTotp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,24 +17,9 @@ final class FirstOwnerOnboardingController extends Controller
     public function __construct(
         private readonly FirstOwnerOnboarding $onboarding,
         private readonly FirstOwnerEmailVerification $email,
-        private readonly FirstOwnerTotp $totp,
         private readonly FirstOwnerActivationProgress $progress,
         private readonly FirstOwnerActivation $activation,
     ) {}
-
-    public function login(Request $request): Response
-    {
-        return $this->page($request, 'login');
-    }
-
-    public function start(#[SensitiveParameter] Request $request): Response|RedirectResponse
-    {
-        return $this->perform($request, function () use ($request): RedirectResponse {
-            $this->onboarding->start($request->session(), $this->input($request, 'account_code', 64), $this->input($request, 'password', 1024));
-
-            return $this->stepRedirect($request);
-        }, true);
-    }
 
     public function step(Request $request): Response|RedirectResponse
     {
@@ -74,41 +58,11 @@ final class FirstOwnerOnboardingController extends Controller
         });
     }
 
-    public function beginTotp(Request $request): Response|RedirectResponse
-    {
-        return $this->perform($request, fn (): Response => $this->page($request, 'totp-secret', $this->totp->begin($request->session())));
-    }
-
-    public function confirmTotp(#[SensitiveParameter] Request $request): Response|RedirectResponse
-    {
-        return $this->perform($request, fn (): Response => $this->page($request, 'recovery-codes',
-            $this->totp->confirm($request->session(), $this->input($request, 'code', 6))));
-    }
-
-    public function reissueCodes(#[SensitiveParameter] Request $request): Response|RedirectResponse
-    {
-        return $this->perform($request, fn (): Response => $this->page($request, 'recovery-codes',
-            $this->totp->reissueRecoveryCodes($request->session(), $this->input($request, 'password', 1024), $this->input($request, 'code', 6))));
-    }
-
-    public function acknowledgeCodes(Request $request): Response|RedirectResponse
-    {
-        return $this->perform($request, function () use ($request): RedirectResponse {
-            $version = filter_var($this->input($request, 'set_version', 10), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
-            if ($version === false) {
-                throw ValidationException::withMessages(['input' => __('onboarding.invalid_input')]);
-            }
-            $this->totp->acknowledgeRecoveryCodes($request->session(), $version);
-
-            return $this->stepRedirect($request);
-        });
-    }
-
     public function logout(Request $request): RedirectResponse
     {
         $this->onboarding->forget($request->session());
 
-        return redirect()->route('onboarding.login', ['lang' => $this->locale($request)]);
+        return redirect()->route('login', ['lang' => $this->locale($request)]);
     }
 
     public function activate(Request $request): Response|RedirectResponse
@@ -120,13 +74,13 @@ final class FirstOwnerOnboardingController extends Controller
         });
     }
 
-    private function perform(#[SensitiveParameter] Request $request, callable $action, bool $loginError = false): Response|RedirectResponse
+    private function perform(#[SensitiveParameter] Request $request, callable $action): Response|RedirectResponse
     {
         app()->setLocale($this->locale($request));
         try {
             return $action();
         } catch (ValidationException $error) {
-            $route = $loginError || array_key_exists('onboarding', $error->errors()) ? 'onboarding.login' : 'onboarding.step';
+            $route = array_key_exists('onboarding', $error->errors()) ? 'login' : 'onboarding.step';
 
             // Deliberately never withInput(): secrets must not enter flash/session storage.
             return redirect()->route($route, ['lang' => $this->locale($request)])->withErrors($error->errors());
@@ -136,7 +90,7 @@ final class FirstOwnerOnboardingController extends Controller
     private function input(#[SensitiveParameter] Request $request, string $name, int $limit): string
     {
         $value = $request->input($name);
-        if (! is_string($value) || $value === '' || mb_strlen($value) > $limit) {
+        if (! is_string($value) || $value === '' || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > $limit) {
             throw ValidationException::withMessages(['input' => __('onboarding.invalid_input')]);
         }
 

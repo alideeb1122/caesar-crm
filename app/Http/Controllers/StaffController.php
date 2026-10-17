@@ -28,7 +28,7 @@ final class StaffController extends Controller
     {
         $this->sessions->logout($request->session());
 
-        return redirect()->route('staff.login', ['lang' => $this->locale($request)]);
+        return redirect()->route('login', ['lang' => $this->locale($request)]);
     }
 
     public function revoke(Request $request, string $id): RedirectResponse
@@ -37,7 +37,7 @@ final class StaffController extends Controller
         try {
             $this->sessions->revokeOwn($request->session(), (int) $id);
         } catch (ValidationException $error) {
-            return redirect()->route(isset($error->errors()['login']) ? 'staff.login' : 'staff.sessions', ['lang' => $this->locale($request)])->withErrors($error->errors());
+            return redirect()->route(isset($error->errors()['login']) ? 'login' : 'staff.sessions', ['lang' => $this->locale($request)])->withErrors($error->errors());
         }
 
         return redirect()->route('staff.sessions', ['lang' => $this->locale($request)])->with('status', __('owner.revoked'));
@@ -51,7 +51,7 @@ final class StaffController extends Controller
             // Stale sessions cannot revoke anything; return safely to sign-in.
         }
 
-        return redirect()->route('staff.login', ['lang' => $this->locale($request)]);
+        return redirect()->route('login', ['lang' => $this->locale($request)]);
     }
 
     public function status(Request $request): HttpResponse
@@ -68,7 +68,7 @@ final class StaffController extends Controller
         try {
             $this->sessions->touch($request->session());
 
-            return response()->noContent();
+            return response()->json($this->sessions->status($request->session()));
         } catch (ValidationException) {
             return response()->json(['message' => __('login.reauthenticate')], 401);
         }
@@ -87,8 +87,9 @@ final class StaffController extends Controller
                 ];
             });
             $data['sessions'] = $view === 'sessions' ? $this->sessions->listOwn($request->session()) : [];
+            $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
-            return redirect()->route('staff.login', ['lang' => $locale])->withErrors($error->errors());
+            return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
         }
 
         return response()->view('staff.'.$view, $data + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr']);

@@ -1,7 +1,15 @@
 # S-02-UI7: literal approved simulator presentation
 
-Status: local candidate implemented and independently reviewed; exact-source CI/publication pending. Not deployed or Owner visually accepted.
-Base: b82ba03cdf6e7fc46e078a22ce0ea728ff203535. Installed runtime remains f281621.
+Status: independently reviewed, exact CI passed and staging code published; protected Owner visual acceptance pending normal sign-in. User will try later.
+Base: b82ba03cdf6e7fc46e078a22ce0ea728ff203535. Installed runtime: 6c191781aa84e4e84acb1a711ef4a06238955f35.
+
+## 2026-10-10 staging publication
+
+Exact candidate6c191781: push CI38041068159/MariaDB38041068247 and PR CI38041070801/MariaDB38041070871 all successful. Strict DB log: baseline539/8416 before and after recreation, staff email42/735 and activation/session33/500 before and after. GitHub artifact11666490597/archive digestf3e3a1165edf042a71af1de121dbcf7711d40f26badb9803e93e61eb22894def verified. Bundlecf0973762aa234b8e3fa5f3af2c2cc701329f1d5a12357de0ecef48624a3e9f7/12751349 bytes: private extraction and all approved asset pins match. Trusted generated upgrade command638aef59c815313084fb6150ad49a461877e52ef0539d7dac17e2d5766dad9dd verified; upload receipt received-not-activated then cPanel activation receipt/source/bundle/environment passed, current6c191781aa84-f57c32c65d3ba08c1b2e627c4289f196, previousf28162184eb8-b30ce1931e24ad1cc53e3af4f3e1868c. Current link verified after switch.
+
+Owner authorized exact cleanup at action time: archived and byte-compared only oldea4230e24207 and2b786066f67e (15152 entries), then deleted only their canonical release directories after current/rollback guards. Retained private retired-archives/ui7-obsolete-20261010.tar.gz (SHA256a143b687f5b99516fa8e593dd5a5e52587e5f877cab9b908f85b15d41e679829), current, rollback13cd887, shared env/storage, all databases/mail and cron. Quota177811 before,162668 after cleanup,177976 after new candidate/release publication; capacity remains monitored, not a permanent retention solution. No other deletion.
+
+PHP initially served stale UI6 while static assets matched UI7. Separate fresh Owner approval received; verified caesar-owned lsphp PID3822445 and sent TERM, no unrelated service changes. Fresh actual HTTPS login then includes source CSS/reference-navigation; login/staff login/setup200, /up200, /.env403, /preview/owner404; auth no-store/no-referrer preserved. Live owner-clean.css hash verified. Browser actual anonymous login photo and icons fully loaded; screenshot artifacts/ui7-visual/ui7-live-login.jpg outside Git. No account activation, credentials, mail requests, schema or operational integrations changed. Protected Owner/staff acceptance not claimed: user chose to try later; normal sign-in page remains open.
 
 Owner explicitly rejected UI6 and requests literal coded simulator parity, with unavailable pending-integration states instead of fictional operations. Reference: local caesar-ui-preview/index.html and owner.js executive composition, exact five linked stylesheets and bundled licensed Line Awesome/Noto Arabic assets. system.html supplies the later compact mobile/menu and role presentation, not its fictional engine.
 

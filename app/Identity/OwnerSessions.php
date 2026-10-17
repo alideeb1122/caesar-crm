@@ -26,11 +26,6 @@ final class OwnerSessions
             ->selectSub(fn (Builder $query) => $query->from('owner_bootstrap')->select('completed_at')->where('id', 1), 'bootstrap_completed_at');
     }
 
-    public function credential(int $ownerId): Builder
-    {
-        return DB::connection('mariadb')->table('user_totp_credentials')->where('user_id', $ownerId);
-    }
-
     public function assertServerSide(Session $session): void
     {
         if (config('session.driver') === 'cookie' || $session->getHandler() instanceof CookieSessionHandler) {
@@ -38,29 +33,20 @@ final class OwnerSessions
         }
     }
 
-    public function assertReady(?object $credential): void
-    {
-        if ($credential === null || $credential->confirmed_at === null || $credential->disabled_at !== null
-            || $credential->recovery_codes_acknowledged_at === null || (int) $credential->recovery_set_version < 1) {
-            throw ValidationException::withMessages(['login' => __('login.reauthenticate')]);
-        }
-    }
-
-    public function fingerprint(object $owner, object $credential): string
+    /** Security fields that invalidate a session or proof when changed; D-245 removed authenticator material. */
+    public function fingerprint(object $owner): string
     {
         return json_encode([
             $owner->id, $owner->account_code, $owner->status, $owner->password_hash, $owner->must_change_password,
             $owner->password_changed_at, $owner->current_role_id, $owner->current_department_id,
             $owner->recovery_email, $owner->recovery_email_verified_at, $owner->bootstrap_completed_at,
-            $credential->id, $credential->secret_ciphertext, $credential->confirmed_at, $credential->disabled_at,
-            $credential->recovery_set_version, $credential->recovery_codes_acknowledged_at,
         ], JSON_THROW_ON_ERROR);
     }
 
-    /** User then TOTP locks are held by the caller; null means explicit device choice, not login. */
-    public function issue(object $owner, object $credential, #[SensitiveParameter] LoginDevice $device): ?array
+    /** The user lock is held by the caller; null means explicit device choice, not login. */
+    public function issue(object $owner, #[SensitiveParameter] LoginDevice $device): ?array
     {
-        return $this->rows->issue($owner, $device, $this->fingerprint($owner, $credential));
+        return $this->rows->issue($owner, $device, $this->fingerprint($owner));
     }
 
     public function bind(Session $session, #[SensitiveParameter] array $issued): void
@@ -81,17 +67,16 @@ final class OwnerSessions
         $payload = $this->payload($session);
         $row = DB::connection('mariadb')->table('user_sessions')->where('id', $payload['user_session_id'])->first();
         $owner = $row === null ? null : $this->owners()->where('users.id', $row->user_id)->first();
-        $credential = $owner === null ? null : $this->credential((int) $owner->id)->first();
-        if ($owner === null || $credential === null) {
+        if ($owner === null) {
             $this->reject($session);
         }
-        $this->assertCurrent($session, $owner, $credential);
+        $this->assertCurrent($session, $owner);
 
         return $owner;
     }
 
-    /** Use an eligible owners() row (query built before the transaction); caller holds user/TOTP locks for writes. */
-    public function assertCurrent(Session $session, object $owner, object $credential): object
+    /** Use an eligible owners() row (query built before the transaction); caller holds the user lock for writes. */
+    public function assertCurrent(Session $session, object $owner): object
     {
         $this->assertServerSide($session);
         $payload = $this->payload($session);
@@ -101,14 +86,12 @@ final class OwnerSessions
         }
         $row = $query->first();
         if ($row === null || $owner->status !== 'active' || (int) $owner->must_change_password !== 0
-            || $credential->disabled_at !== null || $credential->confirmed_at === null
-            || $credential->recovery_codes_acknowledged_at === null
             || $row->absolute_expires_at !== $payload['absolute_expires_at']
             || ! hash_equals($row->session_hash, $this->digest('caesar:user-session:v1', $payload['token']))) {
             $this->reject($session);
         }
         $issued = ['user_session_id' => (int) $row->id, 'user_id' => (int) $owner->id,
-            'absolute_expires_at' => $row->absolute_expires_at, 'fingerprint' => $this->fingerprint($owner, $credential)];
+            'absolute_expires_at' => $row->absolute_expires_at, 'fingerprint' => $this->fingerprint($owner)];
         if (! hash_equals($payload['stamp'], $this->stamp($session, $issued))) {
             $this->reject($session);
         }
@@ -192,7 +175,7 @@ final class OwnerSessions
         $session->regenerateToken();
     }
 
-    /** All writers serialize on user -> TOTP -> session and use current locking reads. */
+    /** All writers serialize on user -> session and use current locking reads. */
     public function transactionAsCurrent(Session $session, callable $action): mixed
     {
         return $this->withCurrent($session, $action);
@@ -207,11 +190,10 @@ final class OwnerSessions
 
         return DB::connection('mariadb')->transaction(function () use ($session, $owners, $action): mixed {
             $owner = (clone $owners)->lockForUpdate()->first();
-            $credential = $owner === null ? null : $this->credential((int) $owner->id)->lockForUpdate()->first();
-            if ($owner === null || $credential === null) {
+            if ($owner === null) {
                 $this->reject($session);
             }
-            $current = $this->assertCurrent($session, $owner, $credential);
+            $current = $this->assertCurrent($session, $owner);
 
             return $action($owner, $current);
         }, 3);
@@ -234,9 +216,10 @@ final class OwnerSessions
         return $payload;
     }
 
+    /** v2 (D-245): every pre-policy v1 stamp, which covered TOTP material, is rejected. */
     private function stamp(Session $session, #[SensitiveParameter] array $issued): string
     {
-        return $this->digest('caesar:owner-session-stamp:v1', json_encode([
+        return $this->digest('caesar:owner-session-stamp:v2', json_encode([
             $session->getId(), $issued['user_session_id'], $issued['user_id'], $issued['absolute_expires_at'], $issued['fingerprint'],
         ], JSON_THROW_ON_ERROR));
     }

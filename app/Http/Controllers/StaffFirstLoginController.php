@@ -15,18 +15,6 @@ final class StaffFirstLoginController extends Controller
 {
     public function __construct(private readonly StaffFirstLogin $setup, private readonly StaffEmailVerification $email) {}
 
-    public function login(Request $request): Response
-    {
-        return $this->page($request, 'login');
-    }
-
-    public function start(#[SensitiveParameter] Request $request): RedirectResponse
-    {
-        return $this->perform($request, function () use ($request): void {
-            $this->setup->start($request->session(), $this->input($request, 'account_code', 64), $this->input($request, 'password', 1024));
-        }, true);
-    }
-
     public function step(Request $request): Response|RedirectResponse
     {
         app()->setLocale($this->locale($request));
@@ -39,7 +27,7 @@ final class StaffFirstLoginController extends Controller
                 'emailAddress' => $user->recovery_email,
             ]);
         } catch (ValidationException $error) {
-            return redirect()->route('staff-first-login.login', ['lang' => $this->locale($request)])->withErrors($error->errors());
+            return redirect()->route('login', ['lang' => $this->locale($request)])->withErrors($error->errors());
         }
     }
 
@@ -54,7 +42,7 @@ final class StaffFirstLoginController extends Controller
     {
         $this->setup->forget($request->session());
 
-        return redirect()->route('staff-first-login.login', ['lang' => $this->locale($request)]);
+        return redirect()->route('login', ['lang' => $this->locale($request)]);
     }
 
     public function activate(Request $request, StaffActivation $activation): RedirectResponse
@@ -63,10 +51,10 @@ final class StaffFirstLoginController extends Controller
         try {
             $activation->activate($request->session());
         } catch (ValidationException $error) {
-            return redirect()->route(isset($error->errors()['staff_first_login']) ? 'staff-first-login.login' : 'staff-first-login.step', ['lang' => $this->locale($request)])->withErrors($error->errors());
+            return redirect()->route(isset($error->errors()['staff_first_login']) ? 'login' : 'staff-first-login.step', ['lang' => $this->locale($request)])->withErrors($error->errors());
         }
 
-        return redirect()->route('staff.login', ['lang' => $this->locale($request)])->with('status', __('staff_first_login.activated'));
+        return redirect()->route('login', ['lang' => $this->locale($request)])->with('status', __('staff_first_login.activated'));
     }
 
     public function requestEmail(Request $request): RedirectResponse
@@ -89,7 +77,7 @@ final class StaffFirstLoginController extends Controller
         });
     }
 
-    private function perform(#[SensitiveParameter] Request $request, callable $action, bool $login = false): RedirectResponse
+    private function perform(#[SensitiveParameter] Request $request, callable $action): RedirectResponse
     {
         app()->setLocale($this->locale($request));
         try {
@@ -97,7 +85,7 @@ final class StaffFirstLoginController extends Controller
 
             return redirect()->route('staff-first-login.step', ['lang' => $this->locale($request)]);
         } catch (ValidationException $error) {
-            $route = $login || isset($error->errors()['staff_first_login']) ? 'staff-first-login.login' : 'staff-first-login.step';
+            $route = isset($error->errors()['staff_first_login']) ? 'login' : 'staff-first-login.step';
 
             // Credentials are never flashed, even when validation fails.
             return redirect()->route($route, ['lang' => $this->locale($request)])->withErrors($error->errors());
@@ -107,7 +95,7 @@ final class StaffFirstLoginController extends Controller
     private function input(#[SensitiveParameter] Request $request, string $name, int $limit): string
     {
         $value = $request->input($name);
-        if (! is_string($value) || $value === '' || mb_strlen($value) > $limit) {
+        if (! is_string($value) || $value === '' || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > $limit) {
             throw ValidationException::withMessages(['input' => __('onboarding.invalid_input')]);
         }
 

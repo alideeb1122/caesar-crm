@@ -8,11 +8,11 @@
         <p dir="ltr">{{ $session['user_agent_summary'] }}</p>
         <p>{{ __('owner.last_activity') }}: <time dir="ltr">{{ $session['last_activity_at'] }} UTC</time></p>
         <form method="post" data-busy-form action="{{ route('staff.login.sessions.revoke', ['id' => $session['id'], 'lang' => $locale]) }}">
-            @csrf<x-submit-button :label="__('login.revoke_and_restart')" :busy-label="__('owner_ui.revoking')" icon="logout" />
+            @csrf<x-vuexy-submit :label="__('login.revoke_and_restart')" :busy-label="__('owner_ui.revoking')" icon="logout" />
         </form>
     </section>
 @empty
     <p>{{ __('login.restart_after_choice') }}</p>
 @endforelse
-<p><a href="{{ route('staff.login', ['lang' => $locale]) }}">{{ __('login.restart') }}</a></p>
+<p><a href="{{ route('login', ['lang' => $locale]) }}">{{ __('login.restart') }}</a></p>
 @endsection

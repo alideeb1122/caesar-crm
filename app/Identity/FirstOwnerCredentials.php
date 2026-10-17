@@ -36,6 +36,7 @@ final class FirstOwnerCredentials
                 ->where('id', 1)->whereColumn('owner_user_id', 'users.id')->whereNotNull('completed_at'));
     }
 
+    /** D-245: no authenticator requirement; historical TOTP rows are neither read nor changed. */
     public function activeOwner(ConnectionInterface $database): Builder
     {
         return $database->table('users')->where('status', 'active')->whereNotNull('password_hash')
@@ -44,9 +45,6 @@ final class FirstOwnerCredentials
             ->whereExists(fn (Builder $query) => $query->selectRaw('1')->from('roles')
                 ->whereColumn('roles.id', 'users.current_role_id')->where('key', 'owner')->where('is_system', 1))
             ->whereExists(fn (Builder $query) => $query->selectRaw('1')->from('owner_bootstrap')
-                ->where('id', 1)->whereColumn('owner_user_id', 'users.id')->whereNotNull('completed_at'))
-            ->whereExists(fn (Builder $query) => $query->selectRaw('1')->from('user_totp_credentials')
-                ->whereColumn('user_id', 'users.id')->whereNotNull('confirmed_at')->whereNull('disabled_at')
-                ->whereNotNull('recovery_codes_acknowledged_at')->where('recovery_set_version', '>', 0));
+                ->where('id', 1)->whereColumn('owner_user_id', 'users.id')->whereNotNull('completed_at'));
     }
 }

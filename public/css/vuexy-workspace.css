@@ -1,0 +1,79 @@
+@font-face{font-family:CaesarArabic;src:url('../ui/vuexy/brand/IBMPlexSansArabic-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:CaesarArabic;src:url('../ui/vuexy/brand/IBMPlexSansArabic-Medium.ttf') format('truetype');font-weight:500;font-display:swap}
+@font-face{font-family:CaesarArabic;src:url('../ui/vuexy/brand/IBMPlexSansArabic-SemiBold.ttf') format('truetype');font-weight:600;font-display:swap}
+@font-face{font-family:CaesarArabic;src:url('../ui/vuexy/brand/IBMPlexSansArabic-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+:root,[data-bs-theme=light]{--bs-primary:#a98243;--bs-primary-rgb:169,130,67;--bs-primary-bg-subtle:#eee5d5;--bs-primary-text-emphasis:#705525;--bs-primary-border-subtle:#d7c19b;--bs-body-bg:#f5f3ee;--bs-paper-bg:#fffefa;--bs-body-color:#5e6a78;--bs-heading-color:#1b2d40;--bs-body-color-rgb:94,106,120;--bs-heading-color-rgb:27,45,64;--bs-body-font-family:CaesarArabic,'Segoe UI',sans-serif;--bs-font-sans-serif:CaesarArabic,'Segoe UI',sans-serif;--bs-font-family-base:CaesarArabic,'Segoe UI',sans-serif;--bs-link-color:#8c692f;--bs-link-hover-color:#1b2d40;--bs-border-color:#e2dfd7}
+[hidden]{display:none!important}
+body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;background:var(--bs-body-bg)}
+.vuexy-workspace .layout-menu,.vuexy-workspace .card,.vuexy-workspace .bg-navbar-theme{background:var(--bs-paper-bg)}
+.caesar-logo{height:53px;width:45px;object-fit:contain}
+.app-brand.demo{height:100px}.app-brand-text.demo{text-transform:none!important;font-size:1.12rem}
+.vuexy-workspace .menu-item.active>.menu-link{background:#1b2d40!important;color:#fffefa!important;box-shadow:0 2px 5px #1b2d4022!important}
+.vuexy-workspace button.layout-menu-toggle:not(.layout-overlay){border:0;background:transparent;color:inherit;cursor:pointer;min-width:44px;min-height:44px;justify-content:center}
+.vuexy-workspace button.layout-overlay{border:0;padding:0;cursor:pointer}
+.vuexy-workspace .menu-inner{min-height:0;overflow-y:auto}
+.vuexy-workspace .menu-link{min-height:44px}
+.vuexy-workspace .layout-page{min-width:0}
+.navbar-nav-right{min-width:0;gap:.75rem}.navbar-actions{flex-shrink:0;margin-inline-start:auto}
+.navbar-actions form{margin:0}
+.workspace-identity{display:flex;flex-direction:column;gap:.125rem;max-width:9rem;text-align:start}
+.workspace-identity strong{font-size:.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace-identity span{font-size:.8125rem;color:var(--bs-body-color)}
+.workspace-account{position:relative}.workspace-account>summary{display:flex;align-items:center;gap:.625rem;cursor:pointer;list-style:none;min-height:44px}.workspace-account>summary::-webkit-details-marker{display:none}
+.workspace-account-panel{position:absolute;inset-inline-end:0;top:calc(100% + .75rem);width:17rem;max-width:calc(100vw - 2rem);z-index:1090}
+.workspace-search{position:relative;min-width:0;flex:1;align-items:center;gap:.75rem}.workspace-search:not([hidden]){display:flex}.workspace-search input{min-width:0;background:transparent}
+.workspace-search-results{position:absolute;top:calc(100% + .75rem);inset-inline-start:0;width:100%;min-width:14rem;max-height:65vh;overflow-y:auto;z-index:1090}.workspace-search-results a{display:block;padding:.75rem 1rem}.workspace-search-results a:hover{background:#eee5d5}
+.vuexy-workspace main{min-width:0}
+.vuexy-workspace h1{font-size:1.5rem;font-weight:600;line-height:1.5;margin-bottom:.5rem}
+.vuexy-workspace h2{font-size:1.125rem;font-weight:600;line-height:1.5}
+.vuexy-workspace h3{font-size:1rem;font-weight:600;line-height:1.5}
+.page-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.75rem}
+.page-heading p{margin-bottom:0;line-height:1.7}
+.icon-heading{display:flex;gap:.625rem;align-items:center}
+.vuexy-workspace .card{overflow-wrap:anywhere}
+.vuexy-workspace .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;font:inherit;font-weight:500;white-space:normal}
+.vuexy-workspace .btn-primary{--bs-btn-bg:#1b2d40;--bs-btn-border-color:#1b2d40;--bs-btn-hover-bg:#2b435b;--bs-btn-hover-border-color:#2b435b;--bs-btn-disabled-bg:#1b2d40;--bs-btn-disabled-border-color:#1b2d40;--bs-btn-color:#fffefa;--bs-btn-hover-color:#fffefa}
+.vuexy-workspace .btn-outline-secondary{--bs-btn-color:#526273;--bs-btn-border-color:#c8c2b6}
+.vuexy-workspace .text-primary{color:var(--bs-primary)!important}
+.vuexy-workspace .bg-label-primary{background:#eee5d5!important;color:#705525!important}
+.vuexy-workspace .alert-primary{background:#eee5d5;color:#705525}
+.vuexy-workspace .text-body-secondary{color:#647181!important}
+.vuexy-workspace .ti{width:1.25rem;height:1.25rem;flex-shrink:0;vertical-align:middle}
+.vuexy-workspace .avatar{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px}
+.module-link{display:flex;align-items:center;gap:1rem;padding:1rem 1.5rem;min-height:72px}
+.module-link>span{flex:1;min-width:0}
+.module-link small{display:block;margin-top:.25rem;color:#647181}
+[dir=ltr] .direction-arrow{transform:rotate(180deg)}
+.department-management{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:1.5rem;align-items:start}
+.department-create>form{padding:1.5rem}
+.department-row{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;padding:1.25rem 1.5rem;border-bottom:1px solid var(--bs-border-color)}
+.department-row>div{min-width:0}.department-row h3{margin-bottom:.375rem}.department-row p{font-size:.875rem;margin:.5rem 0 0}
+.record-status{display:inline-flex;align-items:center;gap:.375rem;flex-shrink:0;font-size:.8125rem;color:#526273;padding-top:.25rem}
+.department-activation{padding:1rem 1.5rem;border-bottom:1px solid var(--bs-border-color)}
+.department-activation form{display:grid;gap:.75rem;margin-top:1rem}
+.department-empty{padding:1.5rem;margin:0;line-height:1.7}
+.department-pagination{display:flex;gap:1rem;justify-content:space-between;padding:1rem 1.5rem}.department-pagination:empty{display:none}
+.vuexy-workspace .form-control,.vuexy-workspace .form-select{min-height:44px;font:inherit;background-color:var(--bs-paper-bg);color:var(--bs-heading-color);border-color:var(--bs-border-color);max-width:100%}
+.vuexy-workspace .form-label{font-weight:500;margin-bottom:.625rem;color:var(--bs-heading-color)}
+.vuexy-workspace .form-text{font-size:.8125rem;line-height:1.7;color:#647181}
+.vuexy-workspace .form-control:focus,.vuexy-workspace .form-select:focus{border-color:#a98243;box-shadow:0 0 0 .2rem #a9824322}
+.vuexy-workspace [aria-invalid=true]{border-color:#b54535}
+.vuexy-workspace .invalid-feedback{font-size:.875rem;color:#a53125}
+.session-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem;margin-bottom:1.5rem}
+.session-grid dl{display:grid;grid-template-columns:1fr 2fr;gap:.75rem 1rem;margin-block:1.5rem}.session-grid dt{font-weight:400}.session-grid dd{margin:0;overflow-wrap:anywhere;text-align:start}
+.session-current{display:block;font-size:.8125rem;font-weight:400;color:#21714c;margin-top:.5rem}
+.session-confirm{padding:1.5rem}.session-confirm summary,.department-activation summary{cursor:pointer;min-height:44px;align-content:center;color:var(--bs-heading-color)}
+.session-confirm p{margin-top:1rem}
+.account-handoff dl{margin:1.5rem 0}.account-handoff dt{font-size:.875rem;margin-bottom:.5rem}.account-handoff dd{margin:0 0 1.5rem}.account-handoff code{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:.75rem 1rem;background:#f0ece3;border-radius:.375rem;color:var(--bs-heading-color);font-size:1.125rem}
+.unavailable-panel{padding-block:3rem!important;max-width:65ch}
+.workspace-mobile-menu{display:none}
+html.workspace-drawer-open{overflow:hidden}
+.submit-spinner{display:inline-block;width:1.125rem;height:1.125rem;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:vuexy-spin .8s linear infinite}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:fixed;inset-inline-start:1rem;top:-100px;z-index:100;padding:.75rem;background:var(--bs-paper-bg)}.skip:focus{top:.75rem}
+:focus-visible{outline:2px solid #a98243;outline-offset:3px}
+@keyframes vuexy-spin{to{transform:rotate(360deg)}}
+@media(max-width:1199.98px){html.no-js .workspace-mobile-menu{display:block;width:calc(100% - 3rem);margin:1rem auto 0;background:var(--bs-paper-bg);border-radius:.375rem}html.no-js .workspace-mobile-menu>summary{cursor:pointer;min-height:48px;padding:.75rem 1rem}html.no-js #layout-menu{display:none}.department-management{grid-template-columns:1fr}.department-create{order:-1}.workspace-identity strong{display:none}}
+@media(max-width:575.98px){.navbar-actions{gap:.25rem!important}.workspace-identity{max-width:5.5rem}.workspace-identity span{font-size:.6875rem}.workspace-account>summary{gap:.375rem}.workspace-search{min-width:36px}.workspace-search input{padding-inline:.25rem;font-size:.8125rem}.workspace-search>.ti{display:none}.workspace-language{padding-inline:.5rem!important}.vuexy-workspace .layout-navbar{padding-inline:.75rem}.workspace-search-results{width:calc(100vw - 3rem);min-width:0}.department-row{flex-direction:column;padding:1.25rem}.record-status{padding:0}.session-grid{grid-template-columns:1fr}.session-grid dl{grid-template-columns:1fr}.session-grid dd{margin-bottom:.5rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media(max-width:575.98px){.workspace-search:focus-within{position:absolute;inset-inline:.75rem;background:var(--bs-paper-bg);z-index:1090;padding:.5rem}.workspace-search:focus-within input{font-size:1rem}.workspace-search:focus-within>.ti{display:inline-block}}

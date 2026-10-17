@@ -23,8 +23,8 @@ class StaffEmailHttpTest extends StaffSetupTestCase
         $this->transport = new StaffVerificationTransport;
         Mail::mailer('smtp')->setSymfonyTransport($this->transport);
         $this->enableHttp();
-        $this->httpRequest('/staff/first-login?lang='.$locale)->assertOk();
-        $this->httpRequest('/staff/first-login?lang='.$locale, [
+        $this->httpRequest('/login?lang='.$locale)->assertOk();
+        $this->httpRequest('/login?lang='.$locale, [
             'account_code' => $this->staff['account_code'], 'password' => self::PASSWORD,
         ])->assertRedirect(route('staff-first-login.step', ['lang' => $locale]));
     }
@@ -76,7 +76,7 @@ class StaffEmailHttpTest extends StaffSetupTestCase
             $this->assertStringNotContainsString(self::PASSWORD, $saved);
         }
         // Starting a new restricted setup session preserves the verified email progress.
-        $this->httpRequest('/staff/first-login?lang='.$locale, [
+        $this->httpRequest('/login?lang='.$locale, [
             'account_code' => $this->staff['account_code'], 'password' => self::PASSWORD,
         ])->assertRedirect();
         $this->httpRequest('/staff/first-login/step?lang='.$locale)->assertOk()
@@ -124,7 +124,7 @@ class StaffEmailHttpTest extends StaffSetupTestCase
 
     public static function expiredStates(): array
     {
-        return [['link', 'staff-first-login.step'], ['setup', 'staff-first-login.login']];
+        return [['link', 'staff-first-login.step'], ['setup', 'login']];
     }
 
     public static function locales(): array

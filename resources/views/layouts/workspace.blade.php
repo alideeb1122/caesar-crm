@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="{{ $locale }}" dir="{{ $direction }}" class="layout-navbar-fixed layout-menu-fixed layout-compact no-js" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $workspaceTitle }} | {{ __('caesar_ui.brand') }}</title>
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet)
+        <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
+    @endforeach
+    <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
+    @foreach(['owner-session.js', 'form-feedback.js'] as $script)
+        <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
+    @endforeach
+</head>
+<body class="vuexy-workspace">
+<a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
+<div class="layout-wrapper layout-content-navbar">
+    <div class="layout-container">
+        <aside id="layout-menu" class="layout-menu menu-vertical menu" role="navigation" aria-label="{{ __('owner_preview.navigation') }}">
+            <div class="app-brand demo">
+                <a class="app-brand-link" href="{{ $workspaceHomeUrl }}">
+                    <img class="caesar-logo" src="{{ asset('ui/vuexy/brand/logo.webp') }}" width="45" height="53" alt="{{ __('caesar_ui.brand') }}">
+                    <span class="app-brand-text demo menu-text fw-bold ms-3">{{ __('caesar_ui.brand') }}</span>
+                </a>
+                <button type="button" class="layout-menu-toggle menu-link text-large ms-auto" aria-label="{{ __('ui_reference.toggle_menu') }}" aria-controls="layout-menu" aria-expanded="true" hidden>
+                    <i class="ti menu-toggle-icon d-none d-xl-block" aria-hidden="true"></i><i class="ti tabler-x d-xl-none" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="menu-inner-shadow"></div>
+            @yield('workspace_menu')
+        </aside>
+        <div class="layout-page">
+            <header id="layout-navbar" class="layout-navbar container-xxl navbar navbar-expand-xl navbar-detached align-items-center bg-navbar-theme" aria-label="{{ $workspaceArea }}">
+                <button type="button" class="layout-menu-toggle workspace-drawer-toggle btn btn-icon btn-text-secondary d-xl-none" aria-label="{{ __('ui_reference.open_menu') }}" aria-controls="layout-menu" aria-expanded="false" hidden><i class="ti tabler-menu-2" aria-hidden="true"></i></button>
+                <div class="navbar-nav-right d-flex align-items-center justify-content-between w-100">
+                    <div class="workspace-search" role="search" hidden>
+                        <i class="ti tabler-search" aria-hidden="true"></i>
+                        <input class="form-control border-0 shadow-none" id="workspace-menu-search" type="search" autocomplete="off" placeholder="{{ __('ui_reference.filter_menu') }}" aria-label="{{ __('ui_reference.filter_menu') }}">
+                        <div id="workspace-search-results" class="workspace-search-results card" aria-live="polite" hidden><ul class="list-unstyled mb-0" aria-label="{{ __('ui_reference.menu_results') }}"></ul><p class="mb-0 p-4" data-search-empty hidden>{{ __('ui_reference.no_menu_results') }}</p></div>
+                    </div>
+                    <span class="workspace-area text-body-secondary small">{{ $workspaceArea }}</span>
+                    <div class="navbar-actions d-flex align-items-center gap-3">
+                    @yield('workspace_tools')
+                    <a class="btn btn-text-secondary workspace-language" href="{{ $workspaceLanguageUrl }}" aria-label="{{ $locale === 'ar' ? 'English' : 'العربية' }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><i class="ti tabler-language" aria-hidden="true"></i><span class="d-none d-md-inline">{{ $locale === 'ar' ? 'English' : 'العربية' }}</span></a>
+                    <details class="workspace-account">
+                        <summary><span class="visually-hidden">{{ __('ui_reference.account_menu') }}</span><span class="avatar"><span class="avatar-initial rounded-circle bg-label-primary">{{ mb_substr($workspaceName, 0, 1) }}</span></span><span class="workspace-identity"><strong>{{ $workspaceName }}</strong><span dir="ltr">{{ $workspaceUser->account_code }}</span></span></summary>
+                        <div class="workspace-account-panel card p-4"><p class="fw-medium mb-1">{{ $workspaceName }}</p><p class="text-body-secondary small" dir="ltr">{{ $workspaceUser->account_code }}</p><form id="workspace-logout" method="post" data-busy-form action="{{ route($workspaceRole.'.logout', ['lang' => $locale]) }}">@csrf<x-vuexy-submit :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form></div>
+                    </details>
+                    </div>
+                </div>
+            </header>
+            <details class="workspace-mobile-menu container-xxl">
+                <summary><i class="ti tabler-menu-2" aria-hidden="true"></i>{{ __('owner_preview.menu') }}<i class="ti tabler-chevron-down" aria-hidden="true"></i></summary>
+                <nav aria-label="{{ __('owner_preview.navigation') }}">@yield('workspace_menu')</nav>
+            </details>
+            <div class="content-wrapper">
+                <main class="container-xxl flex-grow-1 container-p-y" id="content" tabindex="-1">
+                    <section id="idle-warning" class="alert alert-warning" role="alert" hidden
+                        data-status-url="{{ route($workspaceRole.'.session-status') }}" data-activity-url="{{ route($workspaceRole.'.activity') }}"
+                        data-login-url="{{ route('login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
+                        <p>{{ __('owner.idle_warning') }}</p><button class="btn btn-primary" id="stay-active" type="button">{{ __('owner.stay_active') }}</button><p id="session-feedback" role="status"></p>
+                    </section>
+                    @if($errors->any())<div class="alert alert-danger" role="alert" tabindex="-1" data-error-summary><strong>{{ __('owner_ui.check_fields') }}</strong><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+                    @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
+                    @yield('content')
+                </main>
+                <footer class="content-footer footer bg-footer-theme"><div class="container-xxl py-4"><small>{{ __('caesar_ui.copyright', ['year' => now()->year]) }}</small></div></footer>
+                <div class="content-backdrop fade"></div>
+            </div>
+        </div>
+    </div>
+    <button type="button" class="layout-overlay layout-menu-toggle" aria-label="{{ __('ui_reference.close_menu') }}" tabindex="-1" hidden></button>
+</div>
+</body>
+</html>

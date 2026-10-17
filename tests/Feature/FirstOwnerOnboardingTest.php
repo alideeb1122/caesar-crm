@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Identity\FirstOwnerActivationProgress;
 use App\Identity\FirstOwnerBootstrap;
 use App\Identity\FirstOwnerOnboarding;
 use Illuminate\Database\ConnectionInterface;
@@ -134,6 +135,23 @@ class FirstOwnerOnboardingTest extends TestCase
         $this->assertGuest();
         $this->assertSame('pending_first_login', $this->database->table('users')->value('status'));
         Http::assertNothingSent();
+    }
+
+    public function test_progress_is_password_then_email_then_complete_without_authenticator_step(): void
+    {
+        $progress = app(FirstOwnerActivationProgress::class);
+        $this->start();
+        $this->assertSame('password', $progress->phase($this->session));
+        $permanent = ' كلمة عربية '.bin2hex(random_bytes(12)).' ';
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response(str_repeat('A', 35).':0')]);
+        $this->onboarding->changePassword($this->session, $this->credentials['temporary_password'], $permanent);
+        $this->assertSame('email', $progress->phase($this->session));
+        $this->database->table('users')->update(['recovery_email_verified_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->rejected(fn () => $progress->phase($this->session));
+        $this->onboarding->start($this->session, $this->credentials['account_code'], $permanent);
+        $this->assertSame('complete', $progress->phase($this->session));
+        $this->assertSame(0, $this->database->table('user_totp_credentials')->count());
+        $this->assertSame('pending_first_login', $this->database->table('users')->value('status'));
     }
 
     public function test_read_at_899_seconds_does_not_extend_absolute_expiry_at_900(): void

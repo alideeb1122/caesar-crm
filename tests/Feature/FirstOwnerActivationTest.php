@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Identity\FirstOwnerActivation;
+use App\Identity\FirstOwnerActivationProgress;
 use App\Identity\FirstOwnerBootstrap;
 use App\Identity\FirstOwnerCredentials;
 use App\Identity\FirstOwnerOnboarding;
 use App\Identity\FirstOwnerPassword;
-use App\Identity\FirstOwnerTotp;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -76,11 +75,6 @@ class FirstOwnerActivationTest extends TestCase
         $this->session->start();
         $this->onboarding = app(FirstOwnerOnboarding::class);
         $this->onboarding->start($this->session, $this->credentials['account_code'], $this->password);
-        $totp = app(FirstOwnerTotp::class);
-        $enrollment = $totp->begin($this->session);
-        $code = (new Google2FA)->oathTotp($enrollment['secret'], intdiv(1790800000, 30));
-        $recovery = $totp->confirm($this->session, $code);
-        $totp->acknowledgeRecoveryCodes($this->session, $recovery['set_version']);
     }
 
     protected function tearDown(): void
@@ -131,8 +125,7 @@ class FirstOwnerActivationTest extends TestCase
     {
         $before = $this->owner();
         $bootstrap = $this->database->table('owner_bootstrap')->first();
-        $credential = $this->database->table('user_totp_credentials')->first();
-        $codes = $this->database->table('recovery_codes')->orderBy('id')->get()->all();
+        $this->assertSame('complete', app(FirstOwnerActivationProgress::class)->phase($this->session));
         $oldSessionId = $this->session->getId();
         app(FirstOwnerActivation::class)->activate($this->session);
         $after = $this->owner();
@@ -162,8 +155,9 @@ class FirstOwnerActivationTest extends TestCase
             $this->assertNull($audit->$column);
         }
         $this->assertEquals($bootstrap, $this->database->table('owner_bootstrap')->first());
-        $this->assertEquals($credential, $this->database->table('user_totp_credentials')->first());
-        $this->assertEquals($codes, $this->database->table('recovery_codes')->orderBy('id')->get()->all());
+        // D-245: activation neither requires nor creates authenticator material.
+        $this->assertSame(0, $this->database->table('user_totp_credentials')->count());
+        $this->assertSame(0, $this->database->table('recovery_codes')->count());
         unset($before->status, $before->updated_at, $after->status, $after->updated_at);
         $this->assertEquals($before, $after);
         $this->assertFalse($this->session->has('first_owner_onboarding'));
@@ -175,8 +169,7 @@ class FirstOwnerActivationTest extends TestCase
     public static function ineligibleStates(): array
     {
         return array_map(fn (string $state) => [$state], [
-            'temporary_password', 'unchanged_password', 'missing_email', 'unverified_email', 'no_totp',
-            'unconfirmed_totp', 'disabled_totp', 'locked_totp', 'unacknowledged_codes', 'locked_user',
+            'temporary_password', 'unchanged_password', 'missing_email', 'unverified_email', 'locked_user',
             'bootstrap_incomplete', 'wrong_role', 'non_system_role', 'active', 'suspended', 'terminated',
             'expired_proof', 'swapped_session', 'changed_password',
         ]);
@@ -186,7 +179,6 @@ class FirstOwnerActivationTest extends TestCase
     public function test_ineligible_or_stale_activation_writes_nothing(string $state): void
     {
         $users = $this->database->table('users');
-        $totp = $this->database->table('user_totp_credentials');
         switch ($state) {
             case 'temporary_password': $users->update(['must_change_password' => 1, 'temporary_password_expires_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 HOUR')]);
                 break;
@@ -195,17 +187,6 @@ class FirstOwnerActivationTest extends TestCase
             case 'missing_email': $users->update(['recovery_email' => null, 'recovery_email_verified_at' => null]);
                 break;
             case 'unverified_email': $users->update(['recovery_email_verified_at' => null]);
-                break;
-            case 'no_totp': $this->database->table('recovery_codes')->delete();
-                $totp->delete();
-                break;
-            case 'unconfirmed_totp': $totp->update(['confirmed_at' => null, 'last_used_timestep' => null, 'recovery_set_version' => 0, 'recovery_codes_acknowledged_at' => null, 'enrollment_expires_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 HOUR')]);
-                break;
-            case 'disabled_totp': $totp->update(['disabled_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-                break;
-            case 'locked_totp': $totp->update(['failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 HOUR')]);
-                break;
-            case 'unacknowledged_codes': $totp->update(['recovery_codes_acknowledged_at' => null]);
                 break;
             case 'locked_user': $users->update(['failed_login_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 HOUR')]);
                 break;
@@ -236,24 +217,42 @@ class FirstOwnerActivationTest extends TestCase
         $this->assertNoActivation();
     }
 
-    public function test_expired_locks_allow_activation_without_resetting_security_state(): void
+    public function test_expired_lock_allows_activation_without_resetting_security_state(): void
     {
         $this->database->table('users')->update(['failed_login_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6)')]);
-        $this->database->table('user_totp_credentials')->update(['failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6)')]);
-        $credential = $this->database->table('user_totp_credentials')->first();
         app(FirstOwnerActivation::class)->activate($this->session);
         $this->assertSame('active', $this->owner()->status);
         $this->assertSame(5, (int) $this->owner()->failed_login_attempts);
         $this->assertNotNull($this->owner()->locked_until);
-        $this->assertEquals($credential, $this->database->table('user_totp_credentials')->first());
     }
 
-    public function test_proof_expiring_at_credential_lock_prevents_all_activation_writes(): void
+    public function test_historical_authenticator_rows_neither_block_nor_change_activation(): void
+    {
+        $ownerId = (int) $this->owner()->id;
+        // Deliberate non-production fixture: a disabled, locked pre-D-245 credential and a code set.
+        $this->database->table('user_totp_credentials')->insert([
+            'user_id' => $ownerId, 'secret_ciphertext' => 'historical-fixture-ciphertext', 'confirmed_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            'last_used_timestep' => 1, 'failed_attempts' => 5, 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE'),
+            'recovery_set_version' => 1, 'disabled_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+        ]);
+        $this->database->table('recovery_codes')->insert([
+            'user_id' => $ownerId, 'set_version' => 1, 'code_hash' => hash('sha256', 'historical-fixture'), 'created_at' => DB::raw('UTC_TIMESTAMP(6)'),
+        ]);
+        $credential = $this->database->table('user_totp_credentials')->sole();
+        $codes = $this->database->table('recovery_codes')->get()->all();
+        app(FirstOwnerActivation::class)->activate($this->session);
+        $this->assertSame('active', $this->owner()->status);
+        $this->assertEquals($credential, $this->database->table('user_totp_credentials')->sole());
+        $this->assertEquals($codes, $this->database->table('recovery_codes')->get()->all());
+    }
+
+    public function test_proof_expiring_at_user_lock_prevents_all_activation_writes(): void
     {
         $deadline = $this->session->get('first_owner_onboarding')['expires_at'];
         $observed = false;
         DB::listen(function (QueryExecuted $query) use ($deadline, &$observed): void {
-            if (! $observed && str_contains($query->sql, 'from `user_totp_credentials`') && str_contains($query->sql, 'for update')) {
+            if (! $observed && str_contains($query->sql, 'from `users`') && str_contains($query->sql, 'for update')) {
                 $observed = true;
                 Date::setTestNow(Date::createFromTimestampUTC($deadline));
             }
@@ -307,8 +306,7 @@ class FirstOwnerActivationTest extends TestCase
         $this->reject(fn () => app(FirstOwnerActivation::class)->activate($this->session));
         $this->reject(fn () => app(FirstOwnerCredentials::class)->verify($this->credentials['account_code'], $this->password));
         $this->reject(fn () => $this->onboarding->start($this->session, $this->credentials['account_code'], $this->password));
-        $this->reject(fn () => app(FirstOwnerTotp::class)->begin($this->session));
-        $this->reject(fn () => app(FirstOwnerTotp::class)->confirm($this->session, '123456'));
+        $this->reject(fn () => app(FirstOwnerActivationProgress::class)->phase($this->session));
         $this->assertSame(1, $this->database->table('audit_events')->count());
         $this->assertSame(1, $this->database->table('user_status_changes')->count());
         $this->assertSame(0, $this->database->table('user_sessions')->count());
