@@ -2,6 +2,8 @@
 
 ## S-03-GIT2 — Git integration and merged-remote cleanup (2026-10-17)
 
+COMPLETE: #37 mergedeb9c004/#38 merged3ffbd62; head1254627 all4checks success, finalmainCI39021715318/MariaDB39021715322 success. Exact-tree/ancestry proof and fresh no-dependentPR check preceded atomic8remote-ref deletion with expectedSHAleases. Verified remote mainonly/openPRs0/PR37+38mergedclosed. Localmain fast-forward only; all localbranches/worktrees and usertools/ops retained, no live changes. Scope released/no worker; final audit docs local-only. BRANCH_INTEGRATION.md is canonical inventory and recoverability record; V1-b remains not started.
+
 Owner authorized. Codex owns Git operations and BRANCH_INTEGRATION.md/PROJECT_STATE.md/this card, later delivery evidence. No Claude/other active writer. Scope inventoriedPR37 then latestVuexy/recovery/visa-catalog chain, merge commits only, final-head+main checks, expectedSHA/ancestry/no-open-dependent guarded deletion of only8inventoriedremote refs. Preserve all localbranches/worktrees/tools/ops; no runtime/hosting/data/legacy edits. Acceptance exactheadsmerged/reachable, greenmain, no unmerged deletion and documented recoverability. Status planning/inventory complete, no merge/delete yet.
 
 ## S-03-VISA-V1-a — مقبولة (2026-10-17)

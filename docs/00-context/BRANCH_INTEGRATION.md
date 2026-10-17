@@ -8,7 +8,24 @@
 
 الفروع المستهدفة بعد تحقق الدمج: `feature/s02-owner-live`, `feature/s02-owner-workspace`, `feature/s02-staging-upgrade`, `feature/s02-staging-release-mode`, `feature/s02-owner-ui-organization-publish`, `feature/s02-owner-forms-feedback`, `feature/s02-staff-first-login`, `feature/s02-vuexy-team-auth`؛ لا يحذف رأس انتقل عن الجرد أو يحتوي عملاً غير مدموج.
 
-الحالة: جرد مكتمل؛ الدمج/الحذف لم ينفذا عند كتابة هذا السطر. نتيجة العملية تسجل هنا بعد الإثبات، ولا تُقرأ حالات GIT1 الأقدم كجرد حالي.
+الحالة النهائية: **مكتملة ومتحققة**. دُمج #37 عند `eb9c004791c29b6edf655b7b0acde0a2ee778a30` ثم #38 عند `3ffbd628f689a2f7caaff81e384c81316fe7662e` بعد نجاح فحوص رأس `1254627e9e974fe7caa2aff55e374307c10f5387` الأربعة: CI push `39021407227` وPR `39021441099`، وMariaDB push `39021407241` وPR `39021441124`.
+
+فحوص main النهائي ناجحة: CI `39021715318` وMariaDB `39021715322` (job `117364682061`). شجرة main تطابق الرأس المختبر تماماً، ورؤوس الفروع الثمانية أسلاف له. بعد إعادة جرد refs وغياب أي PR مفتوح يعتمد عليها، حذفت الثمانية بعملية push ذرية مع expected-SHA leases؛ رفض الفحص الأول مصفوفة PR فارغة قبل أي حذف، وصحح فكّها دون تخفيف الحماية. لا حذف محلي أو ملفات أو worktrees أو بيانات. آخر `ls-remote --heads` أظهر `main` وحده، وعدد PR المفتوحة صفر، وكلا #37/#38 بحالة merged/closed. `main` المحلي حُدّث fast-forward فقط؛ الفرع العامل المحلي تقدم إلى merge main دون تغيير محتواه. `tools/ops/` بقي غير متتبع ومحفوظاً.
+
+رؤوس الفروع المحذوفة للاسترجاع عند الحاجة (كلها محفوظة داخل تاريخ main):
+
+| الفرع البعيد `feature/…` | الرأس المحفوظ |
+|---|---|
+| `s02-owner-forms-feedback` | `2b786066f67e670e1e0dd332dfae819193fbdd45` |
+| `s02-owner-live` | `bf7ec510b7cac089efc0733f36a808ce5a32451d` |
+| `s02-owner-ui-organization-publish` | `ea4230e24207640a5e7eb252a70fde8972a2c38b` |
+| `s02-owner-workspace` | `5bcc24ce3ae8469f8e6063dcfc56bf14e6c59876` |
+| `s02-staff-first-login` | `6c191781aa84e4e84acb1a711ef4a06238955f35` |
+| `s02-staging-release-mode` | `41a4edfecdb4a9e5c277b4123564c3795e3fd97c` |
+| `s02-staging-upgrade` | `736ea2af245835563624baea9f66d190788c978a` |
+| `s02-vuexy-team-auth` | `1254627e9e974fe7caa2aff55e374307c10f5387` |
+
+إغلاق التوثيق اللاحق محلي فقط، لا push مباشر إلى main ولا إعادة فتح فرع بعيد لهذه الملاحظة. التالي V1-b المحدودة حسب S03_VISA_DELIVERY.md، لا يبدأ تلقائياً. حالات GIT1 التالية سجل تاريخي وليست جرداً حالياً.
 
 تاريخ الجرد: 2026-10-01. وافق المالك على دمج المراجع والناجح إلى main وحذف الفروع المدموجة فقط، بلا نشر.
 
