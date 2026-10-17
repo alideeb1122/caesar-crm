@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## S-03-GIT2 — Git integration and merged-remote cleanup (2026-10-17)
+
+Owner authorized. Codex owns Git operations and BRANCH_INTEGRATION.md/PROJECT_STATE.md/this card, later delivery evidence. No Claude/other active writer. Scope inventoriedPR37 then latestVuexy/recovery/visa-catalog chain, merge commits only, final-head+main checks, expectedSHA/ancestry/no-open-dependent guarded deletion of only8inventoriedremote refs. Preserve all localbranches/worktrees/tools/ops; no runtime/hosting/data/legacy edits. Acceptance exactheadsmerged/reachable, greenmain, no unmerged deletion and documented recoverability. Status planning/inventory complete, no merge/delete yet.
+
 ## S-03-VISA-V1-a — مقبولة (2026-10-17)
 
 Exacteae2cd4 accepted after Claude89a8c5c8 implementation and Codex independent review/status-check correction/local gates; CI39020814007 and strictMariaDB39020813980/job117362078909 SUCCESS. Catalog53/265 three passes (initial/isolated/full), all previous identity/staff/recovery/rollback gates retained without skips/warning relaxation. All path locks released, no active implementer/reviewer. Next V1-b is NOT started: catalog service/normalization/authorization/audit, register exact scoped paths/tests before handoff; purchased Vuexy UI separate. No staging/Production/schema-live/mail/legacy changes. Owner recovery reminder at fullvisa close retained. Evidence S03_VISA_DELIVERY.md; final docs checkpoint local-only after tested source, tools/ops untouched.
