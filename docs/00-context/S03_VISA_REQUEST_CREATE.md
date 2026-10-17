@@ -1,5 +1,11 @@
 # S-03 V2 — employee visa creation
 
+## Accepted checkpoint, 2026-10-18
+
+**V2-a schema ACCEPTED** on exact source `152acf5007d2d2cbace9fd3deab598ef0b173627`: [CI39070127199](https://github.com/alideeb1122/caesar-crm/actions/runs/39070127199) and [MariaDB39070127154](https://github.com/alideeb1122/caesar-crm/actions/runs/39070127154), job117505831770, SUCCESS. Completed-job counts independently read without printing environment/log contents:131new request schema tests/723assertions passed THREE times, initially/after isolated last4 rollback/recreate/after full recreate. Catalog78/1183 three times, identity556/8524 twice,email42/735 twice,staff34/554 twice,recovery198/3282 three times and all historical rollback gates retained. General PHP8.4, secret scan and production bundle build passed; build is not deployment. Earlier e62fb53 failed candidates below are superseded, not waived.
+
+Claude implementation and two targeted read-only reviews completed; Codex complete source/test/workflow/claim review, currency-width regression and exact metadata-order correction. All workers/path locks released. New migrations/tests/workflow are committed/pushed on existing feature/s03-visa-catalog-management, no PR/merge/live migration/upload/account/mail/legacy change. Working runtime matches accepted source; only user tools/ops is untracked and untouched. Acceptance documentation after this source is local-only, not new runtime. No employee-visible create endpoint yet and no fake request stages. Next bounded work: actual idempotent creation/never-reused VIS allocation; real private attachment scanning prerequisite below remains before public operational creation. Full visa completion and Owner-recovery reminder are NOT triggered.
+
 ## V2-a: persistence foundation, 2026-10-17
 
 Base `ae46856`; accepted catalog runtime `af26b97`. Owner requests continuation with Claude implementing the larger share and Codex independent review. This first bounded slice is schema only, not an employee-visible create workflow or deployment. Claude read-only plan `574d564c-b10c-4a00-bded-11d518851137` inspected by Codex; no Git-visible read-only violation. Sources: [visa workflow](../01-planning/VISA_WORKFLOW_SPEC.md), [approved model](../02-architecture/data-model/03-visa-requests.md), D-139–168 and D-195.
