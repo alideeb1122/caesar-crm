@@ -7,3 +7,6 @@
 # Historical prose containing catalog test counts, not a credential; current wording clarified.
 # Exact finding only, no file, rule, or future-history exemption.
 ae4685670790812e98dddd8ad2f4f81abc90a82a:docs/03-delivery/VERIFICATION.md:generic-api-key:3
+# Historical deliberately invalid idempotency-key test input, not a credential; now generated explicitly.
+# Exact finding only; secret scanning remains enabled for this file and future changes.
+1fab8c4e053b95197e078b0feba7f1cd209ee707:tests/Feature/VisaRequestCreateSchemaTest.php:generic-api-key:248

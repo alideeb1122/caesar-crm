@@ -246,7 +246,7 @@ class VisaRequestCreateSchemaTest extends TestCase
             'blank scope' => [['scope_key' => ''], 4025],
             'scope with slash' => [['scope_key' => 'visa/12'], 4025],
             'short key' => [['idempotency_key' => 'short-key-123'], 4025],
-            'key with underscore' => [['idempotency_key' => 'abcdefgh_ijklmnop'], 4025],
+            'key with underscore' => [['idempotency_key' => str_repeat('a', 8).'_'.str_repeat('b', 8)], 4025],
             'key over sixty four' => [['idempotency_key' => str_repeat('a', 65)], 1406],
             'uppercase hash' => [['payload_hash' => strtoupper(self::HASH)], 4025],
             'short hash' => [['payload_hash' => substr(self::HASH, 1)], 4025],
