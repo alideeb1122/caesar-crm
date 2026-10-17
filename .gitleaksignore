@@ -4,3 +4,6 @@
 # Synthetic, non-decryptable browser fixture, replaced with a clearly generated test value.
 # Exact historical finding only; no application credential, path or rule exemption.
 083ac50f0a4560000f4874541bc49ec2ae4898c9:tests/js/password-recovery.test.cjs:generic-api-key:9
+# Historical prose containing catalog test counts, not a credential; current wording clarified.
+# Exact finding only, no file, rule, or future-history exemption.
+ae4685670790812e98dddd8ad2f4f81abc90a82a:docs/03-delivery/VERIFICATION.md:generic-api-key:3

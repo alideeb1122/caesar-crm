@@ -242,7 +242,7 @@ class VisaRequestSchemaTest extends TestCase
             $this->assertSame($expected, $indexes, $table);
         }
 
-        $references = $this->database->select("SELECT k.TABLE_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME WHERE k.TABLE_SCHEMA = 'crm_ci_test' AND k.TABLE_NAME IN ('visa_requests', 'visa_travelers', 'visa_request_versions', 'visa_state_transitions') AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.TABLE_NAME, k.COLUMN_NAME");
+        $references = $this->database->select("SELECT k.TABLE_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME WHERE k.TABLE_SCHEMA = 'crm_ci_test' AND k.TABLE_NAME IN ('visa_requests', 'visa_travelers', 'visa_request_versions', 'visa_state_transitions') AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY BINARY k.TABLE_NAME, BINARY k.COLUMN_NAME");
         $restrict = fn (string $table, string $column, string $target) => [$table, $column, $target, 'id', 'RESTRICT', 'RESTRICT'];
         $this->assertSame([
             $restrict('visa_request_versions', 'approved_by_user_id', 'users'),
@@ -258,7 +258,7 @@ class VisaRequestSchemaTest extends TestCase
             $restrict('visa_travelers', 'visa_request_id', 'visa_requests'),
         ], array_map(fn ($reference) => array_values((array) $reference), $references));
 
-        $checks = $this->database->select("SELECT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('visa_requests', 'visa_travelers', 'visa_request_versions', 'visa_state_transitions') AND CONSTRAINT_NAME LIKE 'chk\\_%' ORDER BY TABLE_NAME, CONSTRAINT_NAME");
+        $checks = $this->database->select("SELECT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('visa_requests', 'visa_travelers', 'visa_request_versions', 'visa_state_transitions') AND CONSTRAINT_NAME LIKE 'chk\\_%' ORDER BY BINARY TABLE_NAME, BINARY CONSTRAINT_NAME");
         $named = [];
         foreach ($checks as $check) {
             $named[$check->TABLE_NAME][] = $check->CONSTRAINT_NAME;
