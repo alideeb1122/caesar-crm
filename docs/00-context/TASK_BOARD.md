@@ -1,5 +1,7 @@
 # لوحة مهام التعاون
 
+2026-10-18 V2-b ACCEPTED exactf5487349, CI39073644662/MariaDB39073644664 SUCCESS. Backend101tests/976assertions three DB passes, previous gates preserved. Claude and Codex paths released, no active worker. V2-c employee Vuexy HTTP/form/list/detail/history remains next separately registered slice, not dispatched. No deployment/fullvisa acceptance; S03_VISA_CREATE_BACKEND.md is canonical. Pending sections below historical.
+
 2026-10-18 V2-b REVIEWED CANDIDATE: Claude paths below released, no active writer. Codex independent guards/local gates complete; exact-source CI/MariaDB required before acceptance. V2-c UI draft outside repo is NOT dispatched. Source/evidence S03_VISA_CREATE_BACKEND.md. tools/ops remains excluded/user-owned.
 
 ## S-03-VISA-V2-b — idempotent creation backend (2026-10-18)

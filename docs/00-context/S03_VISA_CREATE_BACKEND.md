@@ -1,5 +1,13 @@
 # S-03 V2-b: idempotent creation and pending-only upload intake
 
+## Accepted source / current checkpoint
+
+2026-10-18: ACCEPTED exact `f5487349914bc1cb2cf2e92d6db7ce1a8c678fa5`, feature/s03-visa-catalog-management, pushed but not merged or published. [CI39073644662](https://github.com/alideeb1122/caesar-crm/actions/runs/39073644662) and [MariaDB39073644664](https://github.com/alideeb1122/caesar-crm/actions/runs/39073644664), job117516214447, both SUCCESS. New backend101tests/976assertions passed initial/isolated6/full recreation; existing request schema136/758 three passes. Catalog78/1183 three; identity556/8524 twice, staff34/554 twice, email42/735 twice, recovery198/3282 three and every historical rollback gate passed. These are actual isolated DB runs, not local skip-based acceptance.
+
+No active worker, paths released. Runtime backend only: no HTTP form/list/detail/history route, no real scanner/download/ready/manager queue/finance or hosting/live DB change. Next bounded V2-c: purchased Vuexy employee create/upload/own-list/detail/actual request history AR/EN, retaining the same idempotency key across uncertain outcomes and honest pending-file states. Visa remains IN PROGRESS in the plan; Owner recovery reminder waits for full visa completion. Actual create API is `create(Session $session, string $idempotencyKey, array $input, mixed $files): array`; mixed allows proper validation of malformed file input.
+
+First candidate1fab8c4 secret scan flagged only a deliberately invalid idempotency-key fixture; it was replaced with explicitly generated invalid input. `.gitleaksignore` records that exact historical commit/file/rule/line fingerprint only, not a file/rule exclusion. Current full-history secret scan passes. No credential was involved. Earlier candidate/writer reports below are historical; the final commit retains private files on uncertain commit outcomes and the version/audit helpers take four arguments.
+
 2026-10-18, base addfbc0 / accepted schema152acf5. Owner continues create/upload/newVuexy form, Claude larger implementation share, Codex independent review. Claude plan e6182494 read-only initial cap, same-session1turn completed report/readOnlyViolation=false. Codex-reviewed contract below overrides plan. Sources: VISA_WORKFLOW_SPEC, data-model/03 and shared05, D139–168 and D249. No hosting/liveDB/mail/accounts/legacy/tools/ops access or deployment.
 
 ## Schema, six additive migrations2026_10_18_000023–28
