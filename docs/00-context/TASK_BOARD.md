@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## S-02-RECOVERY-PUBLISH (2026-10-17)
+
+Current handoff: Claude accepted narrow actual-engine metadata correction (2turns; readOnlyViolation=false), no active reviewer. Corrected live preflight passed; reviewed02operator is waiting at native hidden DB password prompt. Human credential entry required twice; no completed backup/migration/activation claimed. Codex resumes verification after result;03upgrade remains prohibited before successful migration gate.
+
+Claude7bbc17d3 completed initial operator review20turns and targeted migration review4turns, both ACCEPT/readOnlyViolation=false; no active writer. Codex executed approved archive/compare/cleanup and exact restricted upload; fresh cPanel133670/200000. Current1de63d4 and previous87ff111 preserved; receipt received-not-activated. Next human private password entry for reviewed new backup/only000014 migration, then guarded activation and verification. Not a completed publication. Evidence S02_RECOVERY_PUBLISH.md.
+
+Codex owns deployment operator preparation, outside-repo artifacts, this card, PROJECT_STATE/VERIFICATION/CHANGELOG and S02_RECOVERY_PUBLISH.md. Claude read-only scoped plan/command review after preparation; no edit locks or implementation delegation. Application source163d3e9 frozen/accepted; no application, schema design, tools/ops or legacy edits. Acceptance: exact artifact, fresh capacity, approved archived cleanup, private backup, separately privileged only000014 migration, checked activation/rollback, HTTP/asset/schedule proof and clearly separated human real-account acceptance. No deployment success claim until confirmed receipts. Scope S02_RECOVERY_PUBLISH.md.
+
 ## S-02-PASSWORD-RECOVERY (2026-10-16)
 
 P4 self-recovery accepted exact163d3e9: Claude A/B implementation + scoped deltas, Codex complete review/integration/local/browser checks; CI38975826694 and strict MariaDB38975826615/job117224913552 SUCCESS.198/3282 three times plus every legacy gate. Paths released/no active writer. Vuexy public/Owner recovery and code-save UI/CLI/schedule complete as code, not hosted activation. Next independent authorized staging backup/migration/publication, no old UI-only install shortcut. HR/head administrative reset still deferred D-248. Prior failures corrected without weakening tests/scans: synthetic token fixture historical-only fingerprint, argument-scoped log-spy assertion and one-shot injected fault cleanup.
