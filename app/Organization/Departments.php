@@ -35,6 +35,45 @@ final class Departments
         }
     }
 
+    public function activateForOwner(Session $session, int $id, array $input): void
+    {
+        $this->sessions->current($session);
+        $reason = Validator::make($input, ['reason' => ['required', 'string', 'max:1000']], [], [
+            'reason' => __('owner_departments.reason'),
+        ])->validate()['reason'];
+        $reason = preg_replace('/\A\s+|\s+\z/u', '', $reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => __('owner_departments.reason_required')]);
+        }
+        $this->sessions->transactionAsCurrent($session, function (object $owner) use ($id, $reason): void {
+            $database = DB::connection('mariadb');
+            $department = $database->table('departments')->where('id', $id)->lockForUpdate()->first();
+            if ($department === null || $department->status !== 'inactive') {
+                throw ValidationException::withMessages(['department' => __('owner_departments.activation_unavailable')]);
+            }
+            $leaders = $database->table('users')->where('current_department_id', $id)->where('status', 'active')
+                ->where('must_change_password', 0)->whereNotNull('password_changed_at')->whereNotNull('password_hash')
+                ->whereNotNull('recovery_email')->whereNotNull('recovery_email_verified_at')
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('roles')
+                    ->whereColumn('roles.id', 'users.current_role_id')->where('roles.is_system', 1)
+                    ->where('roles.key', $department->code === 'HR' ? 'hr' : 'department_head'))
+                ->orderBy('id')->lockForUpdate()->get(['id']);
+            if ($leaders->isEmpty()) {
+                throw ValidationException::withMessages(['department' => __('owner_departments.leader_required')]);
+            }
+            $database->table('departments')->where('id', $id)->update([
+                'status' => 'active', 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ]);
+            $database->table('audit_events')->insert([
+                'event_type' => 'department.activated', 'actor_user_id' => $owner->id,
+                'actor_role_id' => $owner->current_role_id, 'actor_department_id' => $owner->current_department_id,
+                'subject_type' => 'department', 'subject_id' => $id, 'department_id' => $id, 'reason' => $reason,
+                'before_json' => '{"status":"inactive"}', 'after_json' => '{"status":"active"}',
+                'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ]);
+        });
+    }
+
     private function validatedDepartment(array $input): array
     {
         $attributes = [];

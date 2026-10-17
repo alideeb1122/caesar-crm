@@ -15,6 +15,7 @@
         'audit' => 'M8 3h8l4 4v14H4V3h4ZM15 3v5h5M8 12h8M8 16h6',
         'conversations' => 'M3 4h18v13H9l-6 4V4ZM7 9h10M7 13h6',
         'notifications' => 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4',
+        'mail' => 'M3 5h18v14H3zM3 5l9 7 9-7',
         'settings' => 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
         'language' => 'M3 5h12M9 3v2M5 5c0 6 5 10 10 11M13 5c0 6-5 10-10 11M14 21l4-10 4 10M16 17h4',
         'logout' => 'M9 3H3v18h6M9 12h12M17 8l4 4-4 4',

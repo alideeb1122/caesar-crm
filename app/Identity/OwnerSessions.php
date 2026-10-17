@@ -13,7 +13,7 @@ use SensitiveParameter;
 
 final class OwnerSessions
 {
-    public function __construct(private readonly FirstOwnerCredentials $credentials) {}
+    public function __construct(private readonly FirstOwnerCredentials $credentials, private readonly UserSessionRows $rows) {}
 
     public function owners(): Builder
     {
@@ -60,25 +60,7 @@ final class OwnerSessions
     /** User then TOTP locks are held by the caller; null means explicit device choice, not login. */
     public function issue(object $owner, object $credential, #[SensitiveParameter] LoginDevice $device): ?array
     {
-        $this->assertTransaction();
-        // A current locking read is required even if eligibility subqueries already opened a read snapshot.
-        if ($this->activeRows((int) $owner->id)->lockForUpdate()->get(['id'])->count() >= 2) {
-            return null;
-        }
-        $token = bin2hex(random_bytes(32));
-        $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
-        $absolute = CarbonImmutable::parse($now, 'UTC')->addSeconds(43200)->format('Y-m-d H:i:s.u');
-        $id = DB::connection('mariadb')->table('user_sessions')->insertGetId([
-            'user_id' => $owner->id, 'session_hash' => $this->digest('caesar:user-session:v1', $token),
-            'device_key_hash' => $this->digest('caesar:user-device:v1', $device->deviceKey),
-            'device_name' => $device->deviceName, 'user_agent_summary' => $device->userAgentSummary, 'ip_address' => $device->ipAddress,
-            'created_at' => $now, 'last_activity_at' => $now, 'absolute_expires_at' => $absolute,
-            'idle_expires_at' => CarbonImmutable::parse($now, 'UTC')->addSeconds(3600)->format('Y-m-d H:i:s.u'),
-        ]);
-        $this->audit($owner, 'user.logged_in', (int) $id);
-
-        return ['user_session_id' => (int) $id, 'user_id' => (int) $owner->id, 'token' => $token,
-            'absolute_expires_at' => $absolute, 'fingerprint' => $this->fingerprint($owner, $credential)];
+        return $this->rows->issue($owner, $device, $this->fingerprint($owner, $credential));
     }
 
     public function bind(Session $session, #[SensitiveParameter] array $issued): void
@@ -136,24 +118,12 @@ final class OwnerSessions
 
     public function choices(int $ownerId): array
     {
-        $this->assertTransaction();
-
-        return $this->activeRows($ownerId)->orderBy('id')->lockForUpdate()
-            ->get(['id', 'device_name', 'user_agent_summary', 'last_activity_at'])
-            ->map(fn (object $row): array => (array) $row)->all();
+        return $this->rows->choices($ownerId);
     }
 
     public function revoke(object $owner, int $sessionId, string $reason = 'user_revoked'): void
     {
-        $this->assertTransaction();
-        $row = $this->activeRows((int) $owner->id)->where('id', $sessionId)->lockForUpdate()->first();
-        if ($row === null) {
-            throw ValidationException::withMessages(['login' => __('login.reauthenticate')]);
-        }
-        DB::connection('mariadb')->table('user_sessions')->where('id', $row->id)->update([
-            'revoked_at' => DB::raw('UTC_TIMESTAMP(6)'), 'revoked_by_user_id' => $owner->id, 'revocation_reason' => $reason,
-        ]);
-        $this->audit($owner, $reason === 'logout' ? 'user.logged_out' : 'session.revoked', (int) $row->id);
+        $this->rows->revoke($owner, $sessionId, $reason);
     }
 
     public function listOwn(Session $session): array
@@ -249,18 +219,7 @@ final class OwnerSessions
 
     private function activeRows(int $ownerId): Builder
     {
-        return DB::connection('mariadb')->table('user_sessions')->where('user_id', $ownerId)->whereNull('revoked_at')
-            ->whereRaw('idle_expires_at > UTC_TIMESTAMP(6) AND absolute_expires_at > UTC_TIMESTAMP(6)');
-    }
-
-    private function audit(object $owner, string $event, int $sessionId): void
-    {
-        DB::connection('mariadb')->table('audit_events')->insert([
-            'event_type' => $event, 'actor_user_id' => $owner->id, 'actor_role_id' => $owner->current_role_id,
-            'actor_department_id' => $owner->current_department_id, 'subject_type' => 'session', 'subject_id' => $sessionId,
-            'after_json' => json_encode(['issued' => $event === 'user.logged_in', 'revoked' => $event !== 'user.logged_in'], JSON_THROW_ON_ERROR),
-            'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
-        ]);
+        return $this->rows->active($ownerId);
     }
 
     private function payload(Session $session): array
@@ -284,14 +243,7 @@ final class OwnerSessions
 
     private function digest(string $purpose, #[SensitiveParameter] string $secret): string
     {
-        return hash_hmac('sha256', $secret, hash_hmac('sha256', $purpose, app('encrypter')->getKey(), true));
-    }
-
-    private function assertTransaction(): void
-    {
-        if (DB::connection('mariadb')->transactionLevel() === 0) {
-            throw new RuntimeException('Session mutation requires the caller\'s user/TOTP transaction.');
-        }
+        return $this->rows->digest($purpose, $secret);
     }
 
     private function reject(Session $session): never

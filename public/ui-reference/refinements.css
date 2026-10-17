@@ -1,0 +1,24 @@
+/* Shared integration refinements after reviewing the delegated content. */
+.rail .brand span{display:none}
+.rail .brand{display:block}
+.button:active,.icon-button:active{transform:translateY(1px)}
+.muted,.local-note,.auth-footer{color:#64717d}
+.auth .intro{color:#64717d}
+.owner-content .owner-seg__btn{min-height:44px}
+.owner-content .owner-approval__btn{min-height:44px}
+.owner-content .owner-chat-entry{min-height:60px}
+.owner-content .owner-card__head p{color:#64717d}
+.language{min-height:44px}
+.owner-content .owner-chart__axis{fill:#64717d}
+@media(max-width:600px){.rail .brand{display:none}.topbar-title strong{font-size:14px}.owner-content .owner-metric__label{font-size:12px}.owner-content .owner-sub{font-size:12px}}
+.owner-content.owner-dialog{padding:0;margin:0;max-width:none}
+.owner-content .owner-greeting{font-size:26px;line-height:1.7}
+.owner-content .owner-sub{font-size:12px;line-height:1.9}
+.owner-content .owner-metric__label{font-size:12px}
+.owner-content .owner-metric__change{font-size:10px}
+.owner-content .owner-card__head p{font-size:11px;line-height:1.9}
+.owner-content .owner-approval__title{font-size:13px}
+.owner-content .owner-approval__btn{padding:8px 12px}
+.owner-content .owner-metric{transition:border-color .2s,box-shadow .2s}
+.owner-content .owner-metric:hover{border-color:#c9bba0;box-shadow:0 5px 18px #17273908}
+@media(max-width:600px){.owner-content .owner-greeting{font-size:23px}.owner-content .owner-sub{font-size:11px}.owner-content .owner-card__head h2{font-size:14px}.owner-content .owner-metric__label{font-size:11px}.owner-content .owner-card__head p{font-size:10px}.owner-content .owner-visa__row{font-size:12px}}

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use DOMDocument;
+use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ActiveOwnerTestCase;
 
@@ -19,12 +21,22 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $this->assertStringNotContainsString('/preview/owner', $html);
         $this->assertStringNotContainsString('aria-busy="true"', $html);
         $this->assertStringNotContainsString('<input name="reason"', $html);
-        $this->assertSame(1, substr_count($html, '<form '));
-        $this->assertStringContainsString('action="'.e(route('owner.logout', ['lang' => $locale])).'"', $html);
-        preg_match('/<div class="desktop-navigation">(.*?)<\/nav>/s', $html, $navigation);
-        $this->assertCount(2, $navigation);
-        $this->assertSame(1, substr_count($navigation[1], 'aria-current="page"'));
-        $this->assertMatchesRegularExpression('/<a[^>]+href="'.preg_quote(e(route('owner.page', ['page' => $page, 'lang' => $locale])), '/').'"[^>]+aria-current="page"/', $navigation[1]);
+        $dom = new DOMDocument;
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new DOMXPath($dom);
+        // Desktop and native mobile More each expose logout, never workspace mutations.
+        $forms = $xpath->query('//form');
+        $this->assertSame(2, $forms->length);
+        foreach ($forms as $form) {
+            $this->assertSame(route('owner.logout', ['lang' => $locale]), $form->getAttribute('action'));
+            $this->assertSame('post', $form->getAttribute('method'));
+            $this->assertSame(1, $xpath->query('.//input[@name="_token"]', $form)->length);
+        }
+        $currentLinks = $xpath->query($page === 'notifications'
+            ? '//header[contains(@class,"topbar")]//a[@aria-current="page"]'
+            : '//div[@class="rail-options"]/a[@aria-current="page"]');
+        $this->assertSame(1, $currentLinks->length);
+        $this->assertSame(route('owner.page', ['page' => $page, 'lang' => $locale]), $currentLinks->item(0)->getAttribute('href'));
     }
 
     public static function pages(): array
@@ -53,8 +65,9 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['الملخص التنفيذي', 'أداء الأقسام', 'وصول سريع', 'تفاصيل المتابعة', 'حركة الشركة', 'التنبيهات الحرجة', 'أحدث الحركة المهمة', 'التقارير الجاهزة'])
-            ->assertSee('دون جمع عملات مختلفة')
+            ->assertSeeInOrder(['الملخص التنفيذي', 'اتجاه حركة الشركة', 'الفيز الأكثر طلبًا', 'أداء الأقسام', 'المتابعة التنفيذية', 'الحركة المهمة', 'التقارير والتصدير', 'مساحة الإدارة'])
+            ->assertSee('البيع والتكلفة والنتيجة، لكل عملة بشكل مستقل.')
+            ->assertSee('بانتظار ربط البيانات')
             ->assertDontSee('أمثلة حالات العرض')
             ->assertDontSee('/preview/owner');
     }

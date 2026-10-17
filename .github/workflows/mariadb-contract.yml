@@ -65,7 +65,13 @@ jobs:
         run: php artisan migrate --force --no-interaction
 
       - name: Verify MariaDB contract and identity constraints
-        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerWorkspaceTest|OwnerHttpGuardTest|RecoveryCodeLoginTest|OwnerDepartmentsTest|OwnerAccountsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerWorkspaceTest|OwnerHttpGuardTest|RecoveryCodeLoginTest|OwnerDepartmentsTest|OwnerAccountsTest|StaffFirstLogin' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify restricted staff email on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='StaffEmailVerificationTest|StaffEmailDeliveryTest|StaffEmailHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify staff activation and sessions and department activation
+        run: php vendor/bin/phpunit --filter='StaffActivationTest|StaffSessionsTest|StaffLoginTest|StaffHttpTest|OwnerDepartmentActivationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated status-history and audit rollback and recreation
         run: |
@@ -147,4 +153,6 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerWorkspaceTest|OwnerHttpGuardTest|RecoveryCodeLoginTest|OwnerDepartmentsTest|OwnerAccountsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='StaffEmailVerificationTest|StaffEmailDeliveryTest|StaffEmailHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='StaffActivationTest|StaffSessionsTest|StaffLoginTest|StaffHttpTest|OwnerDepartmentActivationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='MariaDbContractTest|IdentitySchemaTest|UsersSchemaTest|AccountCodeSequencesSchemaTest|AccountCodeReservationTest|FirstOwnerBootstrapTest|FirstOwnerPasswordTest|FirstOwnerCredentialsTest|FirstOwnerOnboarding|FirstOwnerActivationTest|FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest|TotpSchemaTest|FirstOwnerTotpTest|TotpAlgorithmTest|UserSessionsSchemaTest|AuditEventsSchemaTest|UserStatusChangesSchemaTest|OwnerLoginTest|OwnerSessionsTest|LoginDeviceTest|OwnerLoginHttpTest|OwnerSessionHttpTest|OwnerWorkspaceTest|OwnerHttpGuardTest|RecoveryCodeLoginTest|OwnerDepartmentsTest|OwnerAccountsTest|StaffFirstLogin' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

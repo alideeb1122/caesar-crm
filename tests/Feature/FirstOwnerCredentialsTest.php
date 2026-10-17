@@ -257,7 +257,7 @@ class FirstOwnerCredentialsTest extends TestCase
             config()->set('hashing.argon.time', 1);
             fwrite(STDERR, "READY\n");
             try {
-                (new App\Identity\FirstOwnerCredentials)->verify(getenv('TEST_OWNER_CODE'), bin2hex(random_bytes(24)));
+                app(App\Identity\FirstOwnerCredentials::class)->verify(getenv('TEST_OWNER_CODE'), bin2hex(random_bytes(24)));
                 exit(2);
             } catch (Illuminate\Validation\ValidationException $error) {
                 echo 'rejected';

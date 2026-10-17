@@ -17,6 +17,8 @@ class OwnerAccountsPresentationTest extends TestCase
 
         return ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'current' => 'employees',
             'pageTitle' => __('owner_accounts.title'), 'overviewUrl' => '/owner', 'departmentsUrl' => '/owner/departments',
+            'sessionsUrl' => '/owner/sessions',
+            'owner' => (object) ['display_name_ar' => 'حساب اختبار', 'display_name_en' => 'Test account', 'account_code' => 'OWN-TEST'],
             'languageUrl' => route('owner.accounts', ['lang' => $locale === 'ar' ? 'en' : 'ar']),
             'workspaceUrls' => array_fill_keys(array_merge(...array_values(config('owner_workspace'))), '/owner'),
             'errors' => new ViewErrorBag];

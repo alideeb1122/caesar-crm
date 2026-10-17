@@ -21,4 +21,11 @@ return [
     'pages' => 'Department pages',
     'previous' => 'Previous',
     'next' => 'Next',
+    'activate' => 'Activate department',
+    'activating' => 'Activating department…',
+    'activated' => 'Department activated.',
+    'reason' => 'Activation reason',
+    'reason_required' => 'Enter a reason for activating this department.',
+    'leader_required' => 'An active department head with a permanent password and verified email is required. HR needs an active HR account.',
+    'activation_unavailable' => 'Department not found or already active. Refresh and check its status.',
 ];
