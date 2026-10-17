@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-17 V1-b1 accepted exact0677d27: current VISA-head catalog management, Unicode comparison, bounded search/similarity, parent locking and atomic audit passed CI39062699382 and MariaDB39062699264.70schema+service DBcases/793assertions three passes; full previous identity/recovery/rollback contracts retained. No hosted/UI/request/schema-live changes. Next new Vuexy AR/EN catalog UI V1-c separately; no auto-start. Runtime branch pushed, not merged/no PR; final acceptance documentation local-only.
+
 2026-10-17 V1-b1 catalog backend candidate: explicit current VISA-head authorization, global countries/types/services/suppliers create/update/order/status, Unicode comparison keys, bounded literal search/similar lookup, parent-country serialization and atomic audit. No deletion/country reassignment, schema/HTTP/UI/hosting changes. Claude implementation plus Codex independent review/local gates; strict MariaDB acceptance pending. Existing new Vuexy identity/workspace retained; Vuexy catalog UI is the next separate slice, not yet implemented.
 
 2026-10-17 V1-a catalog schema accepted exacteae2cd4 after successful CI39020814007 and MariaDB39020813980:53new DBcases/265assertions before/after isolated/full recreation, previous identity/recovery/rollback contracts retained. This is catalog foundation only, not a functional visa UI/request flow; no hosting or live migrations. No V1-b started. Delivery plan and conditional Owner-recovery reminder recorded in S03_VISA_DELIVERY.md; local-only final documentation checkpoint after accepted source.
