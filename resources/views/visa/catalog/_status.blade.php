@@ -1,0 +1,1 @@
+<span class="badge {{ $status === 'active' ? 'bg-label-success' : 'bg-label-secondary' }} visa-catalog-status"><i class="ti tabler-{{ $status === 'active' ? 'circle-check' : 'eye-off' }}" aria-hidden="true"></i>{{ __('visa_catalog.statuses.'.($status === 'active' ? 'active' : 'inactive')) }}</span>

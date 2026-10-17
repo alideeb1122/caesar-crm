@@ -12,6 +12,8 @@ const imports = [
   ['assets/vendor/css/pages/page-auth.css', 'page-auth.css'],
   ['js/helpers.js', 'js/helpers.js'],
   ['js/menu.js', 'js/menu.js'],
+  ['assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js', 'perfect-scrollbar.js'],
+  ['assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css', 'perfect-scrollbar.css'],
   ['assets/img/illustrations/auth-login-illustration-light.png', 'auth-login.png'],
   ['assets/img/illustrations/bg-shape-image-light.png', 'auth-background.png'],
 ];
@@ -41,4 +43,4 @@ fs.writeFileSync(path.join(root, 'docs/00-context/VUEXY_ASSET_PROVENANCE.json'),
   template:'Vuexy Bootstrap HTML 10.12.1', scope:'Internal licensed Caesar Road application; purchased originals untouched',
   sources:imports.map(([source,destination])=>({source,destination})), icons:names, files:hashes,
 },null,2)+'\n');
-console.log(`Imported ${Object.keys(hashes).length} local assets; original menu/helpers ES modules only, no demo runtime or remote requests.`);
+console.log(`Imported ${Object.keys(hashes).length} local assets; original menu/helpers and scrollbar dependency, no demo runtime or remote requests.`);

@@ -19,6 +19,14 @@
       "destination": "js/menu.js"
     },
     {
+      "source": "assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js",
+      "destination": "perfect-scrollbar.js"
+    },
+    {
+      "source": "assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css",
+      "destination": "perfect-scrollbar.css"
+    },
+    {
       "source": "assets/img/illustrations/auth-login-illustration-light.png",
       "destination": "auth-login.png"
     },
@@ -80,6 +88,14 @@
     "js/menu.js": {
       "sha256": "dfee269f4ed341d5fa8ff2284a02f3a83148f605f82d79c677e1eabf0bd85b9f",
       "bytes": 33266
+    },
+    "perfect-scrollbar.js": {
+      "sha256": "0fcfeb7ded9e0e46ff88c5794d5b5b6ad71297a53516d54a4c59e7be95d9b697",
+      "bytes": 43283
+    },
+    "perfect-scrollbar.css": {
+      "sha256": "0a8cf49253511ce5ae0de55d4430eca32f27a6a152cae0255ea0d4df4f07ccdb",
+      "bytes": 4195
     },
     "auth-login.png": {
       "sha256": "0d03addc0c3b8aca0aa9f44c774b60fe1ec4d7e75c02b652007f3b238c4e69a6",

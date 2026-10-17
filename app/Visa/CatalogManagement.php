@@ -25,6 +25,9 @@ final class CatalogManagement
 
     private const SIMILAR_LIMIT = 10;
 
+    /** Business fields a change history may show; normalized keys and any other payload data are never returned. */
+    private const HISTORY_FIELDS = ['name_ar', 'name_en', 'status', 'display_order', 'requires_transport_route', 'country_id'];
+
     public function __construct(private readonly StaffSessions $sessions, private readonly CatalogNames $names) {}
 
     public function create(Session $session, string $kind, array $input): int
@@ -136,6 +139,65 @@ final class CatalogManagement
             return $query->orderByRaw('normalized_name = ? DESC', [$key])->orderBy('display_order')->orderBy('id')
                 ->limit(self::SIMILAR_LIMIT)->get()->map(fn (object $row): array => (array) $row)->all();
         });
+    }
+
+    /** One entry by id under the same current-session authorization; missing ids are a validation error, never SQL detail. */
+    public function item(Session $session, string $kind, int $id): object
+    {
+        $table = $this->table($kind);
+
+        return $this->sessions->transactionAsCurrent($session, function (object $user) use ($kind, $table, $id): object {
+            $this->authorize($user);
+
+            return DB::connection('mariadb')->table($table)->where('id', $id)->first($this->columns($kind)) ?? $this->notFound();
+        });
+    }
+
+    /**
+     * Change history of one existing entry: only its own successful visa_{kind}.created/updated events, oldest first, 25 per page.
+     * Payloads are reduced to allowlisted scalar business fields; actors are joined for display names only.
+     */
+    public function activity(Session $session, string $kind, int $id): LengthAwarePaginator
+    {
+        $table = $this->table($kind);
+
+        return $this->sessions->transactionAsCurrent($session, function (object $user) use ($kind, $table, $id): LengthAwarePaginator {
+            $this->authorize($user);
+            $database = DB::connection('mariadb');
+            if ($id < 1 || ! $database->table($table)->where('id', $id)->exists()) {
+                $this->notFound();
+            }
+
+            return $database->table('audit_events')->leftJoin('users', 'users.id', '=', 'audit_events.actor_user_id')
+                ->where('audit_events.subject_type', 'visa_'.$kind)->where('audit_events.subject_id', $id)
+                ->whereIn('audit_events.event_type', ['visa_'.$kind.'.created', 'visa_'.$kind.'.updated'])
+                ->where('audit_events.result', 'success')
+                ->orderBy('audit_events.occurred_at')->orderBy('audit_events.id')
+                ->select(['audit_events.id', 'audit_events.event_type', 'audit_events.occurred_at', 'audit_events.before_json', 'audit_events.after_json',
+                    'users.display_name_ar as actor_name_ar', 'users.display_name_en as actor_name_en'])
+                ->paginate(25)->withQueryString()
+                ->through(fn (object $event): object => $this->historyEntry($event));
+        });
+    }
+
+    private function historyEntry(object $event): object
+    {
+        $before = $event->before_json === null ? [] : json_decode($event->before_json, true, 512, JSON_THROW_ON_ERROR);
+        $after = $event->after_json === null ? [] : json_decode($event->after_json, true, 512, JSON_THROW_ON_ERROR);
+        $changes = [];
+        foreach (self::HISTORY_FIELDS as $field) {
+            $value = $after[$field] ?? null;
+            $previous = $before[$field] ?? null;
+            if (is_array($after) && array_key_exists($field, $after) && (is_scalar($value) || $value === null) && (is_scalar($previous) || $previous === null)) {
+                $changes[$field] = ['before' => $previous, 'after' => $value];
+            }
+        }
+
+        return (object) [
+            'id' => (int) $event->id, 'action' => str_ends_with($event->event_type, '.created') ? 'created' : 'updated',
+            'occurred_at' => $event->occurred_at, 'actor_name_ar' => $event->actor_name_ar, 'actor_name_en' => $event->actor_name_en,
+            'changes' => $changes,
+        ];
     }
 
     private function table(string $kind): string

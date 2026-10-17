@@ -1,0 +1,1 @@
+<span class="fw-medium d-block" lang="ar" dir="rtl">{{ $row->name_ar }}</span>@if($row->name_en !== null && $row->name_en !== '')<span class="d-block text-body-secondary small" lang="en" dir="ltr">{{ $row->name_en }}</span>@endif

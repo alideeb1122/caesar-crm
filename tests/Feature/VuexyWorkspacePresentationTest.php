@@ -89,14 +89,15 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertGreaterThan(0, $xpath->query('//*['.$this->cls('layout-navbar').']//text()[contains(., "'.$code.'")][not(ancestor::*['.$this->cls('sr-only').' or '.$this->cls('visually-hidden').'])]')->length);
 
         $offset = 0;
-        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet) {
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css'] as $sheet) {
             $position = strpos($html, $sheet.'?v=', $offset);
             $this->assertNotFalse($position, $sheet);
             $offset = $position + 1;
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $this->assertSame(['form-feedback.js', 'owner-session.js', 'vuexy-workspace-menu.js'], $scripts);
+        $this->assertSame(['form-feedback.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'], $scripts);
+        $this->assertLessThan(strpos($html, 'js/vuexy-workspace-menu.js?v='), strpos($html, 'ui/vuexy/perfect-scrollbar.js?v='));
         $this->assertSame(1, $xpath->query('//script[@type="module"][contains(@src,"vuexy-workspace-menu.js?v=")]')->length);
         $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@aria-label][@aria-expanded]')->length);
         $this->assertSame(1, $xpath->query('//input[@type="search"][@aria-label][not(@aria-expanded)]')->length);

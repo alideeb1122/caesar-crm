@@ -7,9 +7,10 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $workspaceTitle }} | {{ __('caesar_ui.brand') }}</title>
-    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet)
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css'] as $sheet)
         <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
     @endforeach
+    <script src="{{ asset('ui/vuexy/perfect-scrollbar.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/perfect-scrollbar.js')), 0, 12) }}"></script>
     <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
     @foreach(['owner-session.js', 'form-feedback.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>

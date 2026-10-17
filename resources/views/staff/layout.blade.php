@@ -3,15 +3,21 @@
     $workspaceRole = 'staff';
     $workspaceUser = $user;
     $workspaceName = ($locale === 'ar' ? $user->display_name_ar : $user->display_name_en) ?: ($locale === 'ar' ? $user->display_name_en : $user->display_name_ar);
-    $workspaceTitle = __('staff.home');
+    $workspaceTitle = $catalogTitle ?? __('staff.home');
     $workspaceArea = __('staff.home');
     $workspaceHomeUrl = route('staff.home', ['lang' => $locale]);
-    $workspaceLanguageUrl = route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    // Catalog screens pass a validated language URL that keeps their filter, entry and page context.
+    $workspaceLanguageUrl = $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    // Presentation only: the catalog service independently rejects every other role, department and session.
+    $visaCatalogLink = ($role ?? null) === 'department_head' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
 @endphp
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach
+        @if($visaCatalogLink)
+            <li class="menu-item {{ request()->routeIs('staff.visa-catalog.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}" title="{{ __('visa_catalog.catalog_title') }}" @if(request()->routeIs('staff.visa-catalog.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_catalog.catalog_title') }}</div></a></li>
+        @endif
     </ul>
 @endsection
