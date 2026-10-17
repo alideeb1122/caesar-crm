@@ -89,7 +89,7 @@ class VisaRequestSchemaTest extends TestCase
             'requires_transport_route_snapshot' => 0, 'transport_from' => null, 'transport_to' => null,
             'payment_status' => 'cash_customer', 'customer_type' => 'regular_customer', 'customer_name' => 'عميل', 'phone' => null,
             'submission_date' => '2026-10-17', 'status' => 'submitted', 'currency_code' => 'USD',
-            'sale_amount' => '100.000', 'cost_amount' => '40.000', 'initial_notes' => 'ملاحظة', 'current_version' => 1,
+            'sale_amount' => '100.000', 'cost_amount' => '40.000', 'initial_notes' => 'ملاحظة', 'current_version' => 1, 'preparation_status' => 'preparing',
             'created_at' => self::CREATED, 'updated_at' => self::CREATED,
         ];
         $withoutType = ['visa_type_id' => null, 'visa_type_name_ar_snapshot' => null];
@@ -131,8 +131,21 @@ class VisaRequestSchemaTest extends TestCase
         return array_replace([
             'visa_request_id' => $requestId, 'from_status' => null, 'to_status' => 'submitted', 'event_type' => 'created',
             'source_kind' => null, 'source_id' => null, 'actor_user_id' => $this->ids['user'], 'actor_role_snapshot' => 'employee',
-            'reason' => null, 'occurred_at' => self::CREATED,
+            'reason' => null, 'occurred_at' => self::CREATED, 'command_id' => $this->command(),
         ], $overrides);
+    }
+
+    /** Each transition references its own real completed command (UNIQUE command_id). */
+    private function command(): int
+    {
+        static $sequence = 0;
+        $sequence++;
+
+        return $this->database->table('command_attempts')->insertGetId([
+            'actor_user_id' => $this->ids['user'], 'command_type' => 'visa_request.schema_test', 'scope_key' => 'new',
+            'idempotency_key' => sprintf('schema-test-%012d', $sequence), 'payload_hash' => str_repeat('a', 64), 'state' => 'completed',
+            'result_kind' => 'visa_request', 'result_id' => 1, 'created_at' => self::CREATED, 'completed_at' => self::CREATED,
+        ]);
     }
 
     private function assertRejected(callable $operation, int $expectedCode): void
@@ -170,7 +183,7 @@ class VisaRequestSchemaTest extends TestCase
                 'submission_date' => ['date', 'NO', null], 'status' => ['varchar(32)', 'NO', 'ascii_bin'], 'currency_code' => ['varchar(8)', 'NO', 'ascii_bin'],
                 'sale_amount' => ['decimal(18,3)', 'NO', null], 'cost_amount' => ['decimal(18,3)', 'NO', null],
                 'initial_notes' => ['text', 'NO', 'utf8mb4_unicode_ci'], 'current_version' => ['int(10) unsigned', 'NO', null],
-                'created_at' => $time, 'updated_at' => $time,
+                'preparation_status' => ['varchar(16)', 'NO', 'ascii_bin'], 'created_at' => $time, 'updated_at' => $time,
             ],
             'visa_travelers' => [
                 'id' => $id, 'visa_request_id' => $id, 'passport_number' => ['varchar(80)', 'NO', 'utf8mb4_unicode_ci'],
@@ -186,7 +199,7 @@ class VisaRequestSchemaTest extends TestCase
                 'id' => $id, 'visa_request_id' => $id, 'from_status' => ['varchar(32)', 'YES', 'ascii_bin'], 'to_status' => ['varchar(32)', 'NO', 'ascii_bin'],
                 'event_type' => ['varchar(64)', 'NO', 'ascii_bin'], 'source_kind' => ['varchar(40)', 'YES', 'ascii_bin'], 'source_id' => $ref,
                 'actor_user_id' => $id, 'actor_role_snapshot' => ['varchar(40)', 'NO', 'ascii_bin'], 'reason' => ['text', 'YES', 'utf8mb4_unicode_ci'],
-                'occurred_at' => $time,
+                'occurred_at' => $time, 'command_id' => $id,
             ],
         ];
         foreach ($expected as $table => $columns) {
@@ -229,7 +242,7 @@ class VisaRequestSchemaTest extends TestCase
             ],
             'visa_state_transitions' => [
                 'PRIMARY:0' => ['id'], 'visa_state_transitions_request_occurred_id_index:1' => ['visa_request_id', 'occurred_at', 'id'],
-                'visa_state_transitions_actor_index:1' => ['actor_user_id'],
+                'visa_state_transitions_actor_index:1' => ['actor_user_id'], 'visa_state_transitions_command_unique:0' => ['command_id'],
             ],
         ];
         foreach ($expectedIndexes as $table => $expected) {
@@ -254,6 +267,7 @@ class VisaRequestSchemaTest extends TestCase
             $restrict('visa_requests', 'supplier_id', 'visa_suppliers'),
             $restrict('visa_requests', 'visa_type_id', 'visa_types'),
             $restrict('visa_state_transitions', 'actor_user_id', 'users'),
+            $restrict('visa_state_transitions', 'command_id', 'command_attempts'),
             $restrict('visa_state_transitions', 'visa_request_id', 'visa_requests'),
             $restrict('visa_travelers', 'visa_request_id', 'visa_requests'),
         ], array_map(fn ($reference) => array_values((array) $reference), $references));
@@ -268,7 +282,7 @@ class VisaRequestSchemaTest extends TestCase
             'visa_request_versions' => $prefixed('visa_request_versions', ['approved_snapshot', 'attachments_snapshot', 'number', 'source_id', 'source_kind', 'travelers_snapshot']),
             'visa_requests' => $prefixed('visa_requests', [
                 'amounts', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
-                'mode', 'payment_status', 'phone', 'public_id', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
+                'mode', 'payment_status', 'phone', 'preparation_status', 'public_id', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
             ]),
             'visa_state_transitions' => $prefixed('visa_state_transitions', ['actor_role', 'event_type', 'path', 'reason', 'source', 'to_status']),
             'visa_travelers' => $prefixed('visa_travelers', ['display_order', 'normalized_passport', 'passport_number']),
@@ -285,7 +299,7 @@ class VisaRequestSchemaTest extends TestCase
             'route service' => ['route', ['phone' => '+963 11 000']],
             'other with optional country' => ['other', []],
             'other without country' => ['otherWithoutCountry', []],
-            'installment agent in another currency and later status' => ['visa', ['payment_status' => 'installment', 'customer_type' => 'agent_representative', 'currency_code' => 'JOD', 'status' => 'rejected_non_refundable', 'current_version' => 3]],
+            'installment agent in another currency and later status' => ['visa', ['payment_status' => 'installment', 'customer_type' => 'agent_representative', 'currency_code' => 'JOD', 'status' => 'rejected_non_refundable', 'current_version' => 3, 'preparation_status' => 'ready']],
         ];
     }
 
@@ -295,7 +309,7 @@ class VisaRequestSchemaTest extends TestCase
         $row = $this->request($shape, $overrides);
         $id = $this->database->table('visa_requests')->insertGetId($row);
         $stored = (array) $this->database->table('visa_requests')->find($id);
-        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code'] as $column) {
+        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code', 'preparation_status'] as $column) {
             $this->assertSame($row[$column] === null ? null : (string) $row[$column], $stored[$column] === null ? null : (string) $stored[$column], $column);
         }
     }
@@ -366,6 +380,10 @@ class VisaRequestSchemaTest extends TestCase
             'public id over storage bound' => ['visa', ['public_id' => 'VIS-'.str_repeat('1', 21)], 1406],
             'missing creator' => ['visa', ['creator_user_id' => null], 1048],
             'missing department' => ['visa', ['department_id' => null], 1048],
+            'unknown preparation status' => ['visa', ['preparation_status' => 'scanned'], 4025],
+            'padded preparation status' => ['visa', ['preparation_status' => 'ready '], 4025],
+            'preparation status case' => ['visa', ['preparation_status' => 'Preparing'], 4025],
+            'missing preparation status' => ['visa', ['preparation_status' => null], 1048],
         ];
     }
 
@@ -379,7 +397,7 @@ class VisaRequestSchemaTest extends TestCase
 
     public function test_required_business_values_have_no_implicit_default(): void
     {
-        foreach (['requires_transport_route_snapshot', 'status', 'request_mode', 'currency_code', 'current_version', 'payment_status'] as $column) {
+        foreach (['requires_transport_route_snapshot', 'status', 'request_mode', 'currency_code', 'current_version', 'payment_status', 'preparation_status'] as $column) {
             $row = $this->request();
             unset($row[$column]);
             $this->assertRejected(fn () => $this->database->table('visa_requests')->insert($row), 1364);
@@ -505,6 +523,17 @@ class VisaRequestSchemaTest extends TestCase
         $this->assertSame(7, $this->database->table('visa_state_transitions')->where('visa_request_id', $requestId)->count());
         $this->assertRejected(fn () => $this->database->table('visa_state_transitions')->insert($this->transition($this->missingId('visa_requests'))), 1452);
         $this->assertRejected(fn () => $this->database->table('visa_state_transitions')->insert($this->transition($requestId, ['actor_user_id' => $this->missingId('users')])), 1452);
+    }
+
+    public function test_each_transition_references_one_real_command(): void
+    {
+        $requestId = $this->insertRequest();
+        $command = $this->command();
+        $this->database->table('visa_state_transitions')->insert($this->transition($requestId, ['command_id' => $command]));
+        $this->assertRejected(fn () => $this->database->table('visa_state_transitions')->insert($this->transition($requestId, ['from_status' => 'submitted', 'to_status' => 'issued', 'command_id' => $command])), 1062);
+        $this->assertRejected(fn () => $this->database->table('visa_state_transitions')->insert($this->transition($requestId, ['from_status' => 'submitted', 'to_status' => 'issued', 'command_id' => $this->missingId('command_attempts')])), 1452);
+        $this->assertRejected(fn () => $this->database->table('visa_state_transitions')->insert($this->transition($requestId, ['from_status' => 'submitted', 'to_status' => 'issued', 'command_id' => null])), 1048);
+        $this->assertRejected(fn () => $this->database->table('command_attempts')->where('id', $command)->delete(), 1451);
     }
 
     public static function invalidTransitions(): array

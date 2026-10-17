@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'forbidden' => 'Only an active visa department employee can create visa requests.',
+    'unknown_field' => 'This field is not accepted.',
+    'required' => 'This field is required.',
+    'invalid' => 'The value is not valid.',
+    'not_allowed' => 'This field does not apply to the selected request.',
+    'too_long' => 'Use at most :max characters.',
+    'notes_too_long' => 'The notes are too long.',
+    'date' => 'Enter a real date in YYYY-MM-DD format.',
+    'money' => 'Enter a non-negative amount with up to 15 whole digits and 3 decimals.',
+    'supplier_choice' => 'Choose a listed supplier or enter another supplier name, not both.',
+    'passports_count' => 'Enter between 1 and 20 passport numbers.',
+    'passport_invalid' => 'Passport numbers use Latin letters and digits only, up to 80 characters.',
+    'passport_duplicate' => 'This passport number is already in this request.',
+    'inactive' => 'The selected item is not active.',
+    'wrong_country' => 'The selected item does not belong to the selected country.',
+    'route_same' => 'Departure and destination must be different.',
+    'idempotency_key' => 'The submission key is missing or invalid. Reload the form and try again.',
+    'idempotency_conflict' => 'This submission key was already used with different data. Reload the form to start a new request.',
+    'idempotency_pending' => 'This submission is still being processed.',
+    'files_count' => 'Attach between 1 and :max files.',
+    'file_invalid' => 'The file was not uploaded correctly.',
+    'file_size' => 'Each file must be between 1 byte and 10 MB.',
+    'file_type' => 'Only JPG, PNG, WEBP or PDF files whose content matches their type are accepted.',
+];

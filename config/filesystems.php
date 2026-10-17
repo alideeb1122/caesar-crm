@@ -47,6 +47,16 @@ return [
             'report' => false,
         ],
 
+        // Visa attachments (D-147/D-249): private bytes outside the default local root, never served or linked.
+        'visa_attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/visa-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
