@@ -10,6 +10,7 @@ use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
 use App\Http\Controllers\VisaCatalogController;
+use App\Http\Controllers\VisaRequestController;
 use App\Http\Middleware\EnsureOwnerSession;
 use App\Http\Middleware\EnsureStaffSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -62,6 +63,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}/edit', [VisaCatalogController::class, 'edit'])->where('id', '[1-9][0-9]{0,9}')->name('edit');
             Route::post('{id}', [VisaCatalogController::class, 'update'])->where('id', '[1-9][0-9]{0,9}')->name('update');
             Route::get('{id}/activity', [VisaCatalogController::class, 'activity'])->where('id', '[1-9][0-9]{0,9}')->name('activity');
+        });
+        Route::prefix('visa/requests')->name('visa-requests.')->group(function (): void {
+            Route::get('/', [VisaRequestController::class, 'index'])->name('index');
+            Route::get('create', [VisaRequestController::class, 'create'])->name('create');
+            Route::post('/', [VisaRequestController::class, 'store'])->name('store');
+            Route::get('{publicId}', [VisaRequestController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
         });
     });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {

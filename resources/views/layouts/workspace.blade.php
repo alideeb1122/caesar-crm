@@ -64,7 +64,7 @@
                         data-login-url="{{ route('login', ['lang' => $locale]) }}" data-error-message="{{ __('owner.status_failed') }}">
                         <p>{{ __('owner.idle_warning') }}</p><button class="btn btn-primary" id="stay-active" type="button">{{ __('owner.stay_active') }}</button><p id="session-feedback" role="status"></p>
                     </section>
-                    @if($errors->any())<div class="alert alert-danger" role="alert" tabindex="-1" data-error-summary><strong>{{ __('owner_ui.check_fields') }}</strong><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+                    @if($errors->any() && empty($hasLinkedErrorSummary))<div class="alert alert-danger" role="alert" tabindex="-1" data-error-summary><strong>{{ __('owner_ui.check_fields') }}</strong><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
                     @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
                     @yield('content')
                 </main>

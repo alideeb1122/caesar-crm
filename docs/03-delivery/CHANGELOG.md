@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-18 V2-c reviewed candidate: purchased Vuexy employee request selection/form/ownlist/detail/real status timeline, native+progressive private upload, retained command key on failure, linked inline errors and explicit same-account CSRF renewal without losing draft. Scoped read service,18realDB cases pending strictCI,15presentation+36Node and browser proof pass. No request backend/schema/vendor/live change or scanner/download/ready/finance. S03_VISA_EMPLOYEE_UI.md.
+
 2026-10-18 V2-b ACCEPTED exactf5487349: idempotent VISA employee creation/private pending-only intake/independent VIS numbering/initial version+transition+audit; CI39073644662 and MariaDB39073644664 successful.101new backend cases/976assertions three DB passes, request-schema136/758 three and all previous gates preserved. Codex review findings corrected with Claude, no fake scanner/success or relaxed tests. No HTTP/UI/live schema/deployment yet; next separate purchased Vuexy employee UI. S03_VISA_CREATE_BACKEND.md.
 
 2026-10-18 V2-b reviewed candidate: employee-only VISA create service with canonical input, keyed replay ledger, independent nonreused VIS allocation, private pending-only file intake, initial version/transition and bounded audit. Six additive migrations000023–28; no HTTP/UI/scanner/download/ready/finance path or live writes. Claude implementation and targeted fixes, Codex independent review/gates; exact-source MariaDB CI pending. Canonical S03_VISA_CREATE_BACKEND.md and D249.

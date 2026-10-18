@@ -1,0 +1,2 @@
+{{-- Always rendered so the upload script can fill it; data-error-target names the control the summary links to. --}}
+<p id="request-{{ $field }}-error" class="invalid-feedback d-block" data-error-for="{{ $field }}" data-error-target="{{ $target ?? 'request-'.$field }}" @if(! $errors->has($field)) hidden @endif>@foreach($errors->get($field) as $message)<span class="d-block">{{ $message }}</span>@endforeach</p>

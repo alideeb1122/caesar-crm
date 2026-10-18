@@ -10,6 +10,8 @@
     $workspaceLanguageUrl = $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
     // Presentation only: the catalog service independently rejects every other role, department and session.
     $visaCatalogLink = ($role ?? null) === 'department_head' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
+    // Presentation only: EmployeeVisaRequests independently rejects every role except the active VISA employee.
+    $visaRequestsLink = ($role ?? null) === 'employee' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
 @endphp
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
@@ -18,6 +20,9 @@
         @endforeach
         @if($visaCatalogLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-catalog.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}" title="{{ __('visa_catalog.catalog_title') }}" @if(request()->routeIs('staff.visa-catalog.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_catalog.catalog_title') }}</div></a></li>
+        @endif
+        @if($visaRequestsLink)
+            <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div></a></li>
         @endif
     </ul>
 @endsection
