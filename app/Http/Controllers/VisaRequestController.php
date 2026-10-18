@@ -160,6 +160,9 @@ final class VisaRequestController extends Controller
     private function submission(Request $request): array
     {
         $body = $request->request->all();
+        // Multipart test clients leave an empty body placeholder after separating uploaded files.
+        $unexpectedAttachmentBody = array_key_exists('attachments', $body) && $body['attachments'] !== [];
+        unset($body['attachments']);
         $key = is_string($body['idempotency_key'] ?? null) ? $body['idempotency_key'] : '';
         unset($body['_token'], $body['idempotency_key']);
         $old = array_filter($body, fn (mixed $value, mixed $field): bool => is_string($value) && in_array($field, self::visibleFields(), true), ARRAY_FILTER_USE_BOTH);
@@ -180,7 +183,8 @@ final class VisaRequestController extends Controller
 
         return [
             'input' => $body, 'key' => $key, 'old' => $old, 'hidden' => $hidden, 'state' => $this->state($selection),
-            'attachments' => $request->file('attachments'), 'extraFiles' => array_map('strval', array_keys($files)),
+            'attachments' => $request->file('attachments'),
+            'extraFiles' => [...array_map('strval', array_keys($files)), ...($unexpectedAttachmentBody ? ['attachments'] : [])],
         ];
     }
 

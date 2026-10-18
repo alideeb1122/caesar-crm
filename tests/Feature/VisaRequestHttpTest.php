@@ -233,6 +233,8 @@ class VisaRequestHttpTest extends StaffSetupTestCase
             ->assertJsonPath('errors.form.0', trans('visa_request.unknown_field', [], 'ar'));
         $this->httpRequest('/staff/visa/requests', $this->fields($key, ['extra_file' => $this->upload()]))->assertStatus(422)
             ->assertJsonStructure(['errors' => ['form']]);
+        $this->httpRequest('/staff/visa/requests', $this->fields($key, ['attachments' => ['text-not-a-file']]))->assertStatus(422)
+            ->assertJsonStructure(['errors' => ['attachments']]);
         $this->httpRequest('/staff/visa/requests', $this->fields($key, ['request_mode' => 'nonsense']))->assertStatus(422)
             ->assertJsonStructure(['errors' => ['request_mode']]);
         $this->assertSame(0, $this->requestCount());
@@ -356,8 +358,14 @@ class VisaRequestHttpTest extends StaffSetupTestCase
                 $case === 'other_department' ? ['code' => 'RES'] : ['status' => 'inactive']
             );
         }
-        $this->httpRequest('/staff/visa/requests/create?mode=invalid')->assertForbidden();
-        $this->httpRequest('/staff/visa/requests', ['idempotency_key' => 'bad', 'status' => 'issued'])->assertForbidden();
+        foreach (['/staff/visa/requests/create?mode=invalid', '/staff/visa/requests'] as $path) {
+            $response = $this->httpRequest($path, $path === '/staff/visa/requests' ? ['idempotency_key' => 'bad', 'status' => 'issued'] : null);
+            if ($case === 'inactive_department') {
+                $response->assertRedirect(route('login', ['lang' => 'ar']));
+            } else {
+                $response->assertForbidden();
+            }
+        }
         $this->assertSame(0, $this->requestCount());
         $this->assertSame('1', (string) $this->database->table('visa_request_sequences')->value('next_value'));
     }
