@@ -47,6 +47,8 @@ class StaffEmailDeliveryTest extends StaffSetupTestCase
         $this->assertStringContainsString('https://crm.example.test/staff/first-login/email/verify#token=', $message->getTextBody());
         $this->assertStringNotContainsString('/onboarding/email/verify', $message->getTextBody());
         $this->assertSame(1, preg_match('/#token=([a-f0-9]{64})/', $message->getTextBody(), $matches));
+        $this->assertStringContainsString('https://crm.example.test/staff/first-login/email/verify#token='.$matches[1], $message->getHtmlBody());
+        $this->assertStringContainsString('src="cid:', $message->getHtmlBody());
         $challenge = $this->database->table('recovery_email_changes')->first();
         $event = $this->database->table('outbox_events')->first();
         $this->assertSame(hash('sha256', $matches[1]), $challenge->verification_token_hash);

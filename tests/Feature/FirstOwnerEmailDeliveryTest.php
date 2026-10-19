@@ -132,6 +132,8 @@ class FirstOwnerEmailDeliveryTest extends TestCase
         $message = $this->transport->messages[0];
         $this->assertSame('owner@example.test', $message->getTo()[0]->getAddress());
         $this->assertStringContainsString('https://crm.example.test/onboarding/email/verify#token=', $message->getTextBody());
+        $this->assertStringContainsString('https://crm.example.test/onboarding/email/verify#token='.$token, $message->getHtmlBody());
+        $this->assertStringContainsString('src="cid:', $message->getHtmlBody());
         $this->assertSame(['completed' => 0, 'cancelled' => 0, 'unknown' => 0], $this->delivery->deliverDue());
         $this->assertCount(1, $this->transport->messages);
         $this->email->consume($this->session, $token);

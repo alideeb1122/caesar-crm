@@ -67,6 +67,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('visa/requests')->name('visa-requests.')->group(function (): void {
             Route::get('/', [VisaRequestController::class, 'index'])->name('index');
             Route::get('create', [VisaRequestController::class, 'create'])->name('create');
+            Route::get('options', [VisaRequestController::class, 'options'])->middleware('throttle:visa-options')->name('options');
             Route::post('/', [VisaRequestController::class, 'store'])->name('store');
             Route::get('{publicId}', [VisaRequestController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
         });

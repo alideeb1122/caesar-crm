@@ -39,10 +39,11 @@ class VisaRequestPresentationTest extends TestCase
         unset($data['errors']);
 
         return view('visa.requests.form', array_replace($this->shell($locale), [
-            'state' => ['mode' => 'visa', 'ids' => ['country' => 3, 'type' => 5, 'service' => null, 'supplier' => null], 'picker' => null, 'q' => null, 'stage' => null, 'lang' => $locale],
+            'state' => ['mode' => 'visa', 'ids' => ['country' => 3, 'type' => 5, 'service' => null, 'supplier' => null], 'picker' => null, 'q' => null, 'lang' => $locale],
             'chosen' => ['country' => $this->row(3), 'type' => $this->row(5, ['country_id' => 3]), 'service' => null, 'supplier' => null],
             'key' => 'k'.str_repeat('a', 31), 'hidden' => ['request_mode' => 'visa', 'country_id' => '3', 'visa_type_id' => '5'], 'old' => [],
-            'outcome' => null, 'keyProblem' => false, 'failed' => false, 'route' => false, 'changeUrl' => '/staff/visa/requests/create?mode=visa',
+            'outcome' => null, 'keyProblem' => false, 'failed' => false, 'route' => false, 'notices' => [], 'options' => null, 'searchError' => null,
+            'link' => fn (array $changes = []): string => '/staff/visa/requests/create?'.http_build_query($changes),
             'newUrl' => '/staff/visa/requests/create', 'errors' => (new ViewErrorBag)->put('default', new MessageBag($errors)),
         ], $data))->render();
     }
@@ -61,17 +62,54 @@ class VisaRequestPresentationTest extends TestCase
         foreach (['request_mode' => 'visa', 'country_id' => '3', 'visa_type_id' => '5'] as $field => $value) {
             $this->assertStringContainsString('name="'.$field.'" value="'.$value.'"', $html);
         }
-        $this->assertStringNotContainsString('name="service_id"', $html);
+        // Inapplicable or empty choices are disabled, so they are never posted.
+        $this->assertMatchesRegularExpression('/name="service_id" value="" id="request-service_id"\s+disabled/', $html);
+        $this->assertMatchesRegularExpression('/name="supplier_id" value="" id="request-supplier_id"\s+disabled/', $html);
         $this->assertStringContainsString('id="request-error-summary"', $html);
         $this->assertStringContainsString('id="request-form-alert"', $html);
         $this->assertStringContainsString('data-error-list', $html);
         $this->assertStringContainsString('js/visa-request-form.js?v=', $html);
+        $this->assertStringContainsString('js/visa-request-choices.js?v=', $html);
+        $this->assertStringContainsString('js/visa-request-travelers.js?v=', $html);
+        $this->assertStringContainsString('id="request-traveler-count" data-traveler-count', $html);
+        $this->assertStringContainsString('data-passport-native', $html);
+        $this->assertStringNotContainsString('name="traveler_count"', $html, 'Only the existing passport_lines field is posted.');
         $this->assertStringContainsString('css/visa-request.css?v=', $html);
-        $this->assertStringContainsString(e(__('visa_request_ui.change_warning')), $html);
+        $this->assertStringContainsString(e(__('visa_request_ui.fallback_warning')), $html);
         $this->assertStringContainsString(e(__('visa_request_ui.attachments_help')), $html);
-        // Without a route requirement or submitted route values, no route control is shown.
-        $this->assertStringNotContainsString('name="transport_from"', $html);
+        // Without a route requirement or submitted route values, the route controls are hidden and disabled.
+        $this->assertMatchesRegularExpression('/name="transport_from" value="" maxlength="120"\s+disabled/', $html);
         $this->assertStringNotContainsString('href="/storage', $html);
+        // The four grouped sections in order: request first, then customer/travelers, amounts, attachments/notes.
+        $positions = array_map(fn (string $section): int|false => strpos($html, e(__('visa_request_ui.sections.'.$section))), ['request', 'customer', 'payment', 'files_notes']);
+        $this->assertNotContains(false, $positions);
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions);
+        // The in-place controls name nothing that would be posted; the fallback lives outside the POST form.
+        $this->assertMatchesRegularExpression('/<input class="form-control" type="text" id="choice-country" value="الأردن 3 — Jordan 3"/u', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="choice-[a-z]+"[^>]*\sname=/', $html);
+        $this->assertLessThan(strpos($html, 'data-visa-request-form'), strpos($html, 'data-choices-fallback'));
+        $this->assertStringContainsString('data-profit>—</output>', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="profit/', $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_service_route_and_inactive_supplier_choice_render_on_the_one_page_form(string $locale): void
+    {
+        $html = $this->form($locale, [
+            'state' => ['mode' => 'service', 'ids' => ['country' => 3, 'type' => null, 'service' => 6, 'supplier' => 9], 'picker' => null, 'q' => null, 'lang' => $locale],
+            'chosen' => ['country' => $this->row(3), 'type' => null, 'service' => $this->row(6, ['country_id' => 3, 'requires_transport_route' => 1]),
+                'supplier' => $this->row(9, ['status' => 'inactive', 'name_ar' => self::XSS])],
+            'hidden' => ['request_mode' => 'service', 'country_id' => '3', 'service_id' => '6', 'supplier_id' => '9'], 'route' => true,
+        ]);
+        $this->assertStringNotContainsString(self::XSS, $html);
+        $this->assertStringContainsString('data-combo="service" data-field="service_id" data-min="0"  data-route="1"', $html);
+        $this->assertStringContainsString('data-combo="supplier" data-field="supplier_id" data-min="2"', $html);
+        $this->assertStringContainsString('data-combo-inactive', $html);
+        $this->assertMatchesRegularExpression('/data-combo-cell="type"\s+hidden/', $html);
+        $this->assertMatchesRegularExpression('/name="custom_supplier_name" value="" maxlength="120"\s+disabled/', $html);
+        $this->assertMatchesRegularExpression('/name="transport_to" value="" maxlength="120"\s+required/', $html);
     }
 
     #[DataProvider('locales')]
@@ -108,24 +146,30 @@ class VisaRequestPresentationTest extends TestCase
     }
 
     #[DataProvider('locales')]
-    public function test_selection_step_is_get_only_paginated_and_names_an_inactive_choice(string $locale): void
+    public function test_no_javascript_fallback_picker_is_get_only_outside_the_post_form_paginated_and_names_an_inactive_choice(string $locale): void
     {
         $options = new LengthAwarePaginator([$this->row(7, ['name_ar' => self::XSS])], 60, 25, 2, ['path' => '/staff/visa/requests/create']);
-        $html = view('visa.requests.create', $this->shell($locale) + [
-            'state' => ['mode' => 'visa', 'ids' => ['country' => 3, 'type' => null, 'service' => null, 'supplier' => 9], 'picker' => 'type', 'q' => 'x', 'stage' => null, 'lang' => $locale],
+        $html = $this->form($locale, [
+            'state' => ['mode' => 'visa', 'ids' => ['country' => 3, 'type' => null, 'service' => null, 'supplier' => 9], 'picker' => 'type', 'q' => 'x', 'lang' => $locale],
             'chosen' => ['country' => $this->row(3), 'type' => null, 'service' => null, 'supplier' => $this->row(9, ['status' => 'inactive'])],
-            'notices' => [], 'ready' => false, 'options' => $options, 'searchError' => null,
-            'link' => fn (array $changes = []): string => '/staff/visa/requests/create?'.http_build_query($changes),
-        ])->render();
+            'hidden' => ['request_mode' => 'visa', 'country_id' => '3', 'supplier_id' => '9'], 'options' => $options,
+        ]);
         $this->assertStringNotContainsString(self::XSS, $html);
-        $this->assertDoesNotMatchRegularExpression('/<form method="post"[^>]*visa\/requests/', $html, 'Selection never POSTs.');
-        $this->assertMatchesRegularExpression('/<form method="get" action="[^"]*\/staff\/visa\/requests\/create"/', $html);
+        // The GET picker form closes before the POST form opens, so forms never nest and nothing personal travels by GET.
+        $this->assertSame(1, preg_match('/<form method="get" action="[^"]*\/staff\/visa\/requests\/create"/', $html, $match, PREG_OFFSET_CAPTURE));
+        $get = $match[0][1];
+        $this->assertLessThan(strpos($html, 'data-visa-request-form'), strpos($html, '</form>', $get));
+        $fallback = substr($html, $get, strpos($html, '</form>', $get) - $get);
+        foreach (['customer_name', 'passport', 'phone', 'attachments', 'idempotency_key'] as $personal) {
+            $this->assertStringNotContainsString('name="'.$personal, $fallback);
+        }
         $this->assertStringContainsString(e(__('visa_request_ui.inactive_choice')), $html);
         $this->assertStringContainsString(e(__('visa_request_ui.page_of', ['current' => 2, 'last' => 3, 'total' => 60])), $html);
-        $this->assertStringContainsString(e(__('visa_request_ui.missing_choice')), $html);
-        foreach (['customer_name', 'passport', 'phone', 'attachments'] as $personal) {
-            $this->assertStringNotContainsString('name="'.$personal, $html);
-        }
+        $this->assertSame(1, substr_count($html, 'class="visa-request-option"'));
+        // Usable page links are buttons; an unavailable one is visibly disabled, and the position is plain text.
+        $this->assertStringContainsString('rel="prev"', $html);
+        $this->assertStringContainsString('rel="next"', $html);
+        $this->assertStringNotContainsString('page-item active', $html);
     }
 
     #[DataProvider('locales')]
@@ -196,6 +240,7 @@ class VisaRequestPresentationTest extends TestCase
         }
         $this->post('/staff/visa/requests', ['customer_name' => 'عميل'])->assertStatus(419);
         $this->getJson('/staff/visa/requests')->assertStatus(401);
+        $this->getJson('/staff/visa/requests/options?kind=supplier&q=a')->assertStatus(401)->assertJsonMissingPath('items');
     }
 
     public static function locales(): array

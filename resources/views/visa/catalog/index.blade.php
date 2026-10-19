@@ -48,7 +48,7 @@
             @if($items->isEmpty())
                 <p class="visa-catalog-empty mb-0" role="status">{{ __($filtered ? 'visa_catalog.empty_filtered' : 'visa_catalog.empty') }}</p>
             @else
-                <div class="table-responsive visa-catalog-table-wrap">
+                <div class="visa-catalog-table-wrap">
                     <table class="table visa-catalog-table">
                         <caption class="visually-hidden">{{ $picker ? __('visa_catalog.choose_country') : __('visa_catalog.kinds.'.$kind) }}</caption>
                         <thead><tr>
@@ -71,10 +71,10 @@
                                             <a class="btn btn-sm btn-primary" href="{{ route('staff.visa-catalog.index', ['kind' => $kind, 'country_id' => $row->id, 'lang' => $locale]) }}">{{ __('visa_catalog.select_country') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
                                         @else
                                             <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-catalog.edit', ['kind' => $kind, 'id' => $row->id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_catalog.edit') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
-                                            <a class="btn btn-sm btn-text-primary" href="{{ route('staff.visa-catalog.activity', ['kind' => $kind, 'id' => $row->id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_catalog.history') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
+                                            <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-catalog.activity', ['kind' => $kind, 'id' => $row->id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_catalog.history') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
                                             @if($kind === 'country')
                                                 @foreach(['type' => 'show_types', 'service' => 'show_services'] as $child => $label)
-                                                    <a class="btn btn-sm btn-text-secondary" href="{{ route('staff.visa-catalog.index', ['kind' => $child, 'country_id' => $row->id, 'lang' => $locale]) }}">{{ __('visa_catalog.'.$label) }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
+                                                    <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-catalog.index', ['kind' => $child, 'country_id' => $row->id, 'lang' => $locale]) }}"><i class="ti tabler-{{ $child === 'type' ? 'e-passport' : 'list-check' }}" aria-hidden="true"></i>{{ __('visa_catalog.'.$label) }}<span class="visually-hidden">: {{ $row->name_ar }}</span></a>
                                                 @endforeach
                                             @endif
                                         @endif

@@ -11,6 +11,7 @@
     min-width: 0;
 }
 
+/* Actions occupy their own row within the list, preserving a useful side-by-side editor. */
 @media (min-width: 1200px) {
     .visa-catalog-grid {
         grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
@@ -67,12 +68,20 @@
 .visa-catalog-changes th,
 .visa-catalog-changes td {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     vertical-align: middle;
 }
 
-/* Small screens: each row becomes a labelled stack, so actions wrap instead of scrolling or clipping. */
-@media (max-width: 767.98px) {
+.visa-catalog-table-wrap {
+    min-width: 0;
+}
+
+.visa-catalog-actions .btn {
+    white-space: nowrap;
+}
+
+/* Record actions get their own line instead of squeezing Arabic names into a few pixels. */
+@media (max-width: 1799.98px) {
     .visa-catalog-table thead {
         position: absolute;
         width: 1px;
@@ -104,6 +113,30 @@
         display: block;
         font-size: 0.8125rem;
         color: var(--bs-secondary-color);
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1799.98px) {
+    .visa-catalog-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+        gap: 0.75rem 1rem;
+    }
+
+    .visa-catalog-table td:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .visa-catalog-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .visa-catalog-actions .btn {
+        justify-content: center;
+        white-space: normal;
     }
 }
 

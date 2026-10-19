@@ -52,7 +52,9 @@ final class PasswordResetNoticeDelivery
             }
             $state = 'unknown';
             try {
-                $sent = $mailer->raw(trans('password_recovery.notice_message', [], $claim['locale']), function (Message $message) use ($claim): void {
+                $sent = $mailer->send(['html' => 'mail.identity', 'raw' => trans('password_recovery.notice_message', [], $claim['locale'])], [
+                    'emailLocale' => $claim['locale'], 'emailKind' => 'notice', 'actionUrl' => null,
+                ], function (Message $message) use ($claim): void {
                     $message->to($claim['email'])->subject(trans('password_recovery.notice_subject', [], $claim['locale']));
                 });
                 $state = $sent === null ? 'unknown' : 'completed';

@@ -20,8 +20,9 @@ use Throwable;
 
 /**
  * Employee visa request screens. EmployeeVisaRequests and VisaRequestCreation authorize every read and the save;
- * this controller only parses the non-personal GET selection, maps the passport lines and renders the result.
- * Catalog choices are made by GET before any personal data or file is entered; the final form only POSTs.
+ * this controller only parses the non-personal selection, maps the passport lines and renders the result.
+ * The create page is always the complete one-page form. With JavaScript the catalog choices are searched in place
+ * through options(); without it the warned GET picker on the same page is the fallback. The form itself only POSTs.
  */
 final class VisaRequestController extends Controller
 {
@@ -56,22 +57,19 @@ final class VisaRequestController extends Controller
         });
     }
 
-    /** GET-only selection: mode, catalog IDs, picker kind, search and page. The final form step follows once the choice is complete. */
+    /**
+     * The complete one-page form. The GET query carries only the non-personal fallback selection (mode, catalog IDs,
+     * picker kind, search and page); an old stage=form link is accepted and simply shows the same page.
+     */
     public function create(Request $request): Response|RedirectResponse|JsonResponse
     {
         $state = $this->state($request->query());
 
         return $this->screen($request, function (array $shell) use ($request, $state): Response {
             [$state, $chosen, $notices] = $this->reconcile($state, $this->requests->selection($request->session(), $state['ids']));
-            $ready = $this->ready($state, $chosen);
-            if ($state['stage'] === 'form' && $ready) {
-                $hidden = ['request_mode' => $state['mode']];
-                foreach (self::IDS as $kind => $field) {
-                    $hidden[$field] = $state['ids'][$kind] === null ? null : (string) $state['ids'][$kind];
-                }
-
-                // A fresh key only here: each explicit visit to the final step is a new intended request.
-                return $this->form($request, $shell + ['state' => $state, 'chosen' => $chosen, 'key' => bin2hex(random_bytes(16)), 'hidden' => array_filter($hidden)]);
+            $hidden = ['request_mode' => $state['mode']];
+            foreach (self::IDS as $kind => $field) {
+                $hidden[$field] = $state['ids'][$kind] === null ? null : (string) $state['ids'][$kind];
             }
             $options = null;
             $searchError = null;
@@ -88,12 +86,87 @@ final class VisaRequestController extends Controller
                 $options->withPath(route('staff.visa-requests.create'))->appends($this->query($state, ['page' => null]));
             }
 
-            return response()->view('visa.requests.create', $shell + [
-                'state' => $state, 'chosen' => $chosen, 'notices' => $notices, 'ready' => $ready, 'options' => $options, 'searchError' => $searchError,
-                'link' => fn (array $changes = []): string => route('staff.visa-requests.create', $this->query($state, $changes)),
-                'catalogLanguageUrl' => route('staff.visa-requests.create', $this->query($state, ['lang' => $this->otherLocale($request)])),
+            // A fresh key on every page load: each deliberate visit is a new intended request. A failed save keeps its key.
+            return $this->form($request, $shell + [
+                'state' => $state, 'chosen' => $chosen, 'notices' => $notices, 'options' => $options, 'searchError' => $searchError,
+                'key' => bin2hex(random_bytes(16)), 'hidden' => array_filter($hidden),
             ]);
         });
+    }
+
+    /**
+     * JSON lookup for the in-place choice controls: active entries of one kind, 25 per page, through the same
+     * EmployeeVisaRequests::options() as the fallback picker. Read-only; every outcome is an explicit JSON status.
+     */
+    public function options(Request $request): JsonResponse
+    {
+        $locale = $this->locale($request);
+        $shell = [];
+        try {
+            $shell = $this->shell($request, $locale);
+            // The employee check runs before any parameter is judged, so other roles always get the refusal.
+            $this->requests->selection($request->session(), []);
+            $lookup = $this->lookup($request->query());
+            if ($lookup['kind'] === 'supplier' && mb_strlen(trim($lookup['q'] ?? ''), 'UTF-8') < 2) {
+                // Suppliers are only suggested after two typed characters; this is not a search result.
+                return $this->lookupResponse(['items' => [], 'page' => 1, 'last_page' => 1, 'total' => 0, 'short' => true]);
+            }
+            $page = $this->requests->options($request->session(), $lookup['kind'], $lookup['country'], $lookup['q']);
+        } catch (AuthorizationException $error) {
+            return $this->lookupResponse(['message' => __($shell === [] ? 'visa_request_ui.session_expired' : 'visa_request.forbidden')], $shell === [] ? 401 : 403);
+        } catch (ValidationException $error) {
+            if ($shell === [] || isset($error->errors()['login'])) {
+                return $this->lookupResponse(['message' => __('visa_request_ui.session_expired')], 401);
+            }
+
+            return $this->lookupResponse(['message' => __('visa_request_ui.lookup_invalid'), 'errors' => $error->errors()], 422);
+        } catch (Throwable $error) {
+            Log::warning('visa_request_lookup_unavailable', ['exception' => $error::class]);
+
+            return $this->lookupResponse(['message' => __('visa_request_ui.lookup_failed')], 503);
+        }
+        $items = [];
+        foreach ($page->items() as $row) {
+            $items[] = ['id' => (int) $row->id, 'name_ar' => $row->name_ar, 'name_en' => $row->name_en]
+                + ($lookup['kind'] === 'service' ? ['route' => (int) $row->requires_transport_route === 1] : []);
+        }
+
+        return $this->lookupResponse(['items' => $items, 'page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]);
+    }
+
+    /** Lookup query: a known kind, an optional country ID, an optional search and a bounded page; anything else is refused. */
+    private function lookup(array $query): array
+    {
+        $errors = [];
+        $kind = is_string($query['kind'] ?? null) && isset(self::IDS[$query['kind']]) ? $query['kind'] : null;
+        if ($kind === null) {
+            $errors['kind'] = [__('visa_request.invalid')];
+        }
+        $country = $query['country_id'] ?? null;
+        if ($country !== null && (! is_string($country) || preg_match('/\A[1-9][0-9]{0,9}\z/', $country) !== 1)) {
+            $errors['country_id'] = [__('visa_request.invalid')];
+        }
+        if (in_array($kind, ['type', 'service'], true) && $country === null) {
+            $errors['country_id'] = [__('visa_request.required')];
+        }
+        $q = $query['q'] ?? null;
+        if ($q !== null && ! is_string($q)) {
+            $errors['q'] = [__('visa_request_ui.search_invalid')];
+        }
+        $page = $query['page'] ?? '1';
+        if (! is_string($page) || preg_match('/\A[1-9][0-9]{0,4}\z/', $page) !== 1) {
+            $errors['page'] = [__('visa_request.invalid')];
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return ['kind' => $kind, 'country' => $country === null ? null : (int) $country, 'q' => $q];
+    }
+
+    private function lookupResponse(array $body, int $status = 200): JsonResponse
+    {
+        return response()->json($body, $status)->header('Cache-Control', 'no-store, private');
     }
 
     /**
@@ -209,20 +282,20 @@ final class VisaRequestController extends Controller
     }
 
     /**
-     * The final form step. $page holds the shell, state, chosen rows, key and hidden choice values, plus old input,
-     * errors, outcome and keyProblem after a failed save.
+     * The one-page form. $page holds the shell, state, chosen rows, key and hidden choice values; on a GET also the
+     * fallback picker notices/options, and after a failed save the old input, errors, outcome and keyProblem.
      */
     private function form(Request $request, array $page, int $status = 200): Response
     {
         $state = $page['state'];
 
         return response()->view('visa.requests.form', [
-            'old' => [], 'outcome' => null, 'keyProblem' => false, ...$page,
+            'old' => [], 'outcome' => null, 'keyProblem' => false, 'notices' => [], 'options' => null, 'searchError' => null, ...$page,
             'errors' => (new ViewErrorBag)->put('default', new MessageBag($page['errors'] ?? [])), 'failed' => $status !== 200,
             'route' => $page['chosen']['service'] !== null && (int) $page['chosen']['service']->requires_transport_route === 1,
-            'changeUrl' => route('staff.visa-requests.create', $this->query($state, ['stage' => null])),
+            'link' => fn (array $changes = []): string => route('staff.visa-requests.create', $this->query($state, $changes)),
             'newUrl' => route('staff.visa-requests.create', ['lang' => $state['lang']]),
-            'catalogLanguageUrl' => route('staff.visa-requests.create', $this->query($state, ['stage' => 'form', 'lang' => $this->otherLocale($request)])),
+            'catalogLanguageUrl' => route('staff.visa-requests.create', $this->query($state, ['lang' => $this->otherLocale($request)])),
         ], $status);
     }
 
@@ -315,7 +388,6 @@ final class VisaRequestController extends Controller
         return [
             'mode' => $mode, 'ids' => $ids, 'picker' => $picker,
             'q' => $picker !== null && is_string($query['q'] ?? null) ? $query['q'] : null,
-            'stage' => ($query['stage'] ?? null) === 'form' ? 'form' : null,
             'lang' => ($query['lang'] ?? null) === 'en' ? 'en' : 'ar',
         ];
     }
@@ -340,30 +412,14 @@ final class VisaRequestController extends Controller
         return [$state, $chosen, $notices];
     }
 
-    private function ready(array $state, array $chosen): bool
-    {
-        $required = ['visa' => ['country', 'type'], 'service' => ['country', 'service'], 'other' => []][$state['mode']] ?? null;
-        if ($required === null) {
-            return false;
-        }
-        foreach (self::IDS as $kind => $field) {
-            $row = $chosen[$kind];
-            if (($row === null && in_array($kind, $required, true)) || ($row !== null && $row->status !== 'active')) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /** The GET query for a selection state; only mode, IDs, picker, search, page, stage and lang ever appear. */
+    /** The GET query for a selection state; only mode, IDs, picker, search, page and lang ever appear. */
     private function query(array $state, array $changes = []): array
     {
         $query = ['lang' => $state['lang'], 'mode' => $state['mode']];
         foreach (self::IDS as $kind => $field) {
             $query[$field] = $state['ids'][$kind];
         }
-        $query += ['picker' => $state['picker'], 'q' => $state['q'], 'stage' => $state['stage']];
+        $query += ['picker' => $state['picker'], 'q' => $state['q']];
 
         return array_filter(array_replace($query, $changes), fn (mixed $value): bool => $value !== null && $value !== '');
     }

@@ -1,0 +1,46 @@
+@php
+    $emailDirection = $emailLocale === 'ar' ? 'rtl' : 'ltr';
+    $emailAlign = $emailLocale === 'ar' ? 'right' : 'left';
+    $copy = fn (string $key): string => trans('identity_mail.'.$key, [], $emailLocale);
+    $hasAction = $emailKind !== 'notice';
+@endphp
+<!doctype html>
+<html lang="{{ $emailLocale }}" dir="{{ $emailDirection }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{{ $copy($emailKind.'.title') }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f2eb;color:#1b3042;font-family:Tahoma,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f2eb;">
+    <tr><td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">
+            <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:24px;background-color:#1b3042;border-radius:16px 16px 0 0;">
+                <img src="{{ $message->embed(public_path('ui/vuexy/brand/logo.webp')) }}" alt="" width="48" height="64" style="display:block;width:48px;height:64px;object-fit:contain;margin-bottom:12px;">
+                <p style="margin:0;color:#d5b977;font-size:22px;font-weight:bold;">{{ $copy('brand') }}</p>
+                <p style="margin:6px 0 0;color:#ece8df;font-size:13px;">{{ $copy('workspace') }}</p>
+            </td></tr>
+            <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:32px 24px;background-color:#fffefa;border-radius:0 0 16px 16px;">
+                <h1 style="margin:0 0 18px;font-size:24px;line-height:1.6;color:#1b3042;">{{ $copy($emailKind.'.title') }}</h1>
+                <p style="margin:0 0 24px;font-size:16px;line-height:1.9;color:#465566;">{{ $copy($emailKind.'.intro') }}</p>
+                @if($hasAction)
+                    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+                        <tr><td align="center" bgcolor="#1b3042" style="border-radius:8px;">
+                            <a href="{{ $actionUrl }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:16px 24px;color:#fffefa;background-color:#1b3042;text-decoration:none;border-radius:8px;font-size:16px;font-weight:bold;line-height:1.5;">{{ $copy($emailKind.'.action') }}</a>
+                        </td></tr>
+                    </table>
+                @endif
+                <p style="margin:0 0 20px;padding:16px;background-color:#f0e8d7;border-radius:8px;color:#735625;font-size:14px;line-height:1.9;">{{ $copy($emailKind.'.hint') }}</p>
+                <p style="margin:0;font-size:14px;line-height:1.9;color:#465566;">{{ $copy($emailKind.'.security') }}</p>
+                @if($hasAction)
+                    <p style="margin:28px 0 8px;font-size:12px;line-height:1.8;color:#647385;">{{ $copy('fallback') }}</p>
+                    <p dir="ltr" style="margin:0;text-align:left;font-size:12px;line-height:1.8;overflow-wrap:anywhere;word-break:break-all;"><a href="{{ $actionUrl }}" target="_blank" rel="noopener noreferrer" style="color:#735625;">{{ $actionUrl }}</a></p>
+                @endif
+            </td></tr>
+            <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:20px 12px;color:#647385;font-size:12px;line-height:1.9;">{{ $copy('automatic') }}</td></tr>
+        </table>
+    </td></tr>
+</table>
+</body>
+</html>

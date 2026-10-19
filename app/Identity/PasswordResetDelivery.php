@@ -54,7 +54,9 @@ final class PasswordResetDelivery
             try {
                 $link = $origin.self::PATH.'#token='.rawurlencode($claim['token']);
                 $body = trans('password_recovery.message', ['link' => $link], $claim['locale']);
-                $sent = $mailer->raw($body, function (Message $message) use ($claim): void {
+                $sent = $mailer->send(['html' => 'mail.identity', 'raw' => $body], [
+                    'emailLocale' => $claim['locale'], 'emailKind' => 'reset', 'actionUrl' => $link,
+                ], function (Message $message) use ($claim): void {
                     $message->to($claim['email'])->subject(trans('password_recovery.subject', [], $claim['locale']));
                 });
                 $state = $sent === null ? 'unknown' : 'completed';

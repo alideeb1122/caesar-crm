@@ -69,6 +69,8 @@ class StaffPasswordResetDeliveryTest extends StaffSetupTestCase
         $message = $this->transport->messages[0];
         $this->assertSame('staff@example.test', $message->getTo()[0]->getAddress());
         $this->assertSame(trans('password_recovery.subject', [], 'ar'), $message->getSubject());
+        $this->assertStringContainsString('https://crm.example.test/password/reset#token=', $message->getHtmlBody());
+        $this->assertStringContainsString('src="cid:', $message->getHtmlBody());
         $this->assertSame(1, preg_match('~https://crm\.example\.test/password/reset#token=([^\s]+)~', $message->getTextBody(), $matches));
         $this->assertSame(1, preg_match('/\A[A-Za-z0-9%_.~-]+\z/', $matches[1]), 'The fragment must be URL-encoded.');
         $token = rawurldecode($matches[1]);

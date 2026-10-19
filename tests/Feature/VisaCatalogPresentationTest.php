@@ -65,6 +65,9 @@ class VisaCatalogPresentationTest extends TestCase
         $this->assertMatchesRegularExpression('#css/visa-catalog\.css\?v=[0-9a-f]{12}#', $html);
         $this->assertStringContainsString('data-label="'.trans('visa_catalog.actions', [], $locale).'"', $html);
         $this->assertStringContainsString('class="visa-catalog-actions"', $html);
+        $this->assertStringNotContainsString('table-responsive visa-catalog-table-wrap', $html);
+        $this->assertMatchesRegularExpression('#class="btn btn-sm btn-outline-primary" href="[^"]+/type\?country_id=2&amp;lang='.$locale.'"#', $html);
+        $this->assertStringNotContainsString('class="page-link" aria-current="page"', $html);
         $this->assertStringContainsString(trans('visa_catalog.statuses.inactive', [], $locale), $html);
         $this->assertStringContainsString('/staff/visa/catalog/country/2/edit?lang='.$locale, $html);
         $this->assertStringContainsString('/staff/visa/catalog/country/2/activity?lang='.$locale, $html);

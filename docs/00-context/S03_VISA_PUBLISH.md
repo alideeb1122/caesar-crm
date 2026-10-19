@@ -1,6 +1,14 @@
 # S-03 staging publication — 2026-10-18
 
-## Current handoff: human migration execution pending
+## Current handoff: activated; protected acceptance pending
+
+Human returned activation receipt exactce0b9b3c765856f8298b811e13dd1093e31f9941, releasece0b9b3c7658-412bb77730aa49f85c09ee7ad3c7aabe, candidate412bb77730aa49f85c09ee7ad3c7aabe, installed_at2026-10-18T19:40:50Z. Bundle/bytes/manifest/Composer/handler match frozen artifact and oldhandler; environment_checks passed, document_root/home/caesar/caesar-crm-staging/current/public, previous_release163d3e9846e8-1bf92b794d7806ed0058fc86c16ff9cd retained. No independent terminal receipt/currentlink read after human report yet; no restart or further cleanup performed.
+
+Fresh independent anonymous HTTPS checks after receipt: /up and/login AR+EN200, new/staff/visa/requests and/create302 to normal ARlogin (routes exist and remain protected), /.env403. Remote bytes of/js/visa-request-form.js(12420),/js/owner-session.js(2245),/css/visa-request.css(4094),/css/vuexy-workspace.css(9937) all200 and SHA256 match accepted localsource. No real credential/login/create/upload/mail action performed. Newcurrent migration status, runtimeprincipal newtable access, protected AR/EN visual and VISA-head/catalog/employee private test, and final accountfileusage still require verification. Public health/assets are not full visa completion or operational end-to-end acceptance. Existing TEST_DEPT_01/head CR-0003 is not an authorized VISAemployee creator; inspect actual departments/accounts before creating any new test identities. Older activation-pending paragraphs below are historical.
+
+Human returned exact MIGRATION_OK only000015-000028;28records;25tables; no account/session/password changes; new code NOT activated. This supersedes migration-pending checkpoints below. No independent live database read after that report yet. Backup and private files retained; no rollback/drop/restore or activation executed by Codex.
+
+Activation gate: original03-upgrade-NOT-BEFORE-MIGRATION.txt stillSHA25670ab185e1abf4a15195804614f5cc504dd3d21f04e36de48156139c4644e4ed1; wholeembeddedPHP parse passed and unchanged canonical generator reproduced identical hash using exactce0b9b3 manifest16e82f...eb3c7. tools/deploy has NO changes from currentpublished163d3e9 to testedce0b9b3, so this is the previously exercised/CI-verified trusted upgrade, not a new operator implementation. File name remains a pre-migration safety warning; its migration prerequisite is now met. Human may paste exactly that generated command; it switches only code/current and records retained163d3e9 as previous_release, no migrations/credentials/account/mail operation. Actual activation receipt and fresh HTTP/assets/new-current migrate status/protected UI/capacity checks still required before publication acceptance. Do not rerun if stopped; inspect partial state.
 
 Backup actually completed by human:49639bytes/SHA256cdf152f684f451287985de1fd2cb4092166371407812375d4ca26f0193850877 at/home/caesar/.caesar-visa-db.WHfhbDf0/before.sql; preflight confirmed13domain InnoDB+quiescent MyISAM metadata. No DDL/activation receipt yet.
 

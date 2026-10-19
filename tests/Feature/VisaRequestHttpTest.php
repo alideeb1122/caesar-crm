@@ -99,10 +99,10 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         return new UploadedFile($path, $name, null, UPLOAD_ERR_OK, true);
     }
 
-    /** Opens the final step through the real GET selection and returns its server-issued key. */
+    /** Opens the one-page form with a real GET selection and returns its server-issued key. */
     private function formKey(): string
     {
-        $html = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=visa&country_id='.$this->catalog['country'].'&visa_type_id='.$this->catalog['type'].'&stage=form')
+        $html = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=visa&country_id='.$this->catalog['country'].'&visa_type_id='.$this->catalog['type'])
             ->assertOk()->getContent();
         $this->assertSame(1, preg_match('/name="idempotency_key" value="([0-9a-f]{32})"/', $html, $match));
 
@@ -139,15 +139,26 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $this->withHeaders(['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
     }
 
-    public function test_employee_selects_by_get_then_creates_natively_and_reads_a_private_pending_detail_with_real_timeline(): void
+    public function test_create_is_one_complete_page_then_native_post_creates_and_reads_a_private_pending_detail_with_real_timeline(): void
     {
         $this->signIn();
         $this->seedCatalog();
         $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee('/staff/visa/requests?lang=ar', false);
         $this->httpRequest('/staff/visa/requests?lang=ar')->assertOk()->assertSee(trans('visa_request_ui.empty', [], 'ar'));
-        $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=visa&country_id='.$this->catalog['country'])->assertOk()
-            ->assertDontSee('name="idempotency_key"', false)->assertSee(trans('visa_request_ui.missing_choice', [], 'ar'));
+        // The default page is already the whole form: choices, customer, amounts and files, with the no-JS fallback warning.
+        $blank = $this->httpRequest('/staff/visa/requests/create?lang=ar')->assertOk()->getContent();
+        foreach (['name="idempotency_key"', 'name="customer_name"', 'name="passport_lines"', 'name="sale_amount"', 'name="attachments[]"', 'data-visa-request-choices',
+            'data-choices-fallback', 'js/visa-request-choices.js?v=', '/staff/visa/requests/options'] as $part) {
+            $this->assertStringContainsString($part, $blank);
+        }
+        $this->assertStringContainsString(e(trans('visa_request_ui.fallback_warning', [], 'ar')), $blank);
+        $this->assertMatchesRegularExpression('/name="request_mode" value="" id="request-request_mode"\s+disabled/', $blank, 'An empty choice is never posted.');
+        // A partial GET selection keeps the chosen country on the same complete page.
+        $partial = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=visa&country_id='.$this->catalog['country'])->assertOk()->getContent();
+        $this->assertStringContainsString('name="country_id" value="'.$this->catalog['country'].'"', $partial);
+        $this->assertStringContainsString('name="idempotency_key"', $partial);
         $key = $this->formKey();
+        $this->assertNotSame($key, $this->formKey(), 'Every deliberate page load issues a new key.');
 
         $response = $this->httpRequest('/staff/visa/requests?lang=ar', $this->fields($key));
         $response->assertStatus(303)->assertRedirect(route('staff.visa-requests.show', ['publicId' => 'VIS-000001', 'lang' => 'ar']));
@@ -320,6 +331,11 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/visa/requests', ['idempotency_key' => 'x', 'status' => 'issued'])->assertForbidden();
         $this->asXhr();
         $this->httpRequest('/staff/visa/requests', ['idempotency_key' => 'x'])->assertForbidden()->assertJsonPath('message', trans('visa_request.forbidden', [], 'ar'));
+        // The lookup refuses before judging any parameter, including a short supplier search that reads nothing.
+        foreach (['kind=country', 'kind=supplier&q=a', 'kind=bogus&page=0', 'kind=type'] as $query) {
+            $this->httpRequest('/staff/visa/requests/options?'.$query)->assertForbidden()
+                ->assertJsonPath('message', trans('visa_request.forbidden', [], 'ar'))->assertJsonMissingPath('items');
+        }
         $this->assertSame(0, $this->requestCount());
         $this->assertSame('1', (string) $this->database->table('visa_request_sequences')->value('next_value'));
     }
@@ -341,6 +357,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/visa/requests?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
         $this->asXhr();
         $this->httpRequest('/staff/visa/requests', $this->fields('stale-key-000000001'))->assertStatus(401);
+        $this->httpRequest('/staff/visa/requests/options?kind=country')->assertStatus(401)->assertJsonMissingPath('items');
         $this->assertSame(1, $this->requestCount());
     }
 
@@ -384,9 +401,86 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $second = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=other&picker=country&page=2')->assertOk()->getContent();
         $this->assertSame(5, substr_count($second, 'class="visa-request-option"'));
 
-        $chosen = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=other&country_id='.$inactive.'&stage=form')->assertOk()->getContent();
+        // The inactive choice stays named and flagged on the complete page; the save itself still refuses it.
+        $chosen = $this->httpRequest('/staff/visa/requests/create?lang=ar&mode=other&country_id='.$inactive)->assertOk()->getContent();
         $this->assertStringContainsString('بلد مغلق', $chosen);
         $this->assertStringContainsString(e(trans('visa_request_ui.inactive_choice', [], 'ar')), $chosen);
-        $this->assertStringNotContainsString('name="idempotency_key"', $chosen);
+        $this->assertSame(1, preg_match('/name="idempotency_key" value="([0-9a-f]{32})"/', $chosen, $match));
+        $this->seedCatalog();
+        $this->asXhr();
+        $this->httpRequest('/staff/visa/requests', $this->fields($match[1], ['request_mode' => 'other', 'country_id' => (string) $inactive, 'visa_type_id' => '']))
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['country_id']]);
+        $this->assertSame(0, $this->requestCount());
+    }
+
+    public function test_options_lookup_pages_every_active_entry_searches_both_names_and_scopes_types_to_their_country(): void
+    {
+        $this->signIn();
+        for ($i = 1; $i <= 30; $i++) {
+            $this->item('visa_countries', 'بلد '.$i, ['display_order' => $i]);
+        }
+        $iraq = $this->item('visa_countries', 'العراق', ['name_en' => 'Iraq', 'normalized_name' => 'العراق', 'display_order' => 99]);
+        $this->item('visa_countries', 'بلد مغلق', ['status' => 'inactive']);
+        $this->asXhr();
+        $first = $this->httpRequest('/staff/visa/requests/options?kind=country&lang=en')->assertOk();
+        $this->assertStringContainsString('no-store', (string) $first->headers->get('Cache-Control'));
+        $this->assertSame([25, 1, 2, 31], [count($first->json('items')), $first->json('page'), $first->json('last_page'), $first->json('total')]);
+        $second = $this->httpRequest('/staff/visa/requests/options?kind=country&page=2')->assertOk()->json();
+        $this->assertCount(6, $second['items']);
+        $this->assertSame(['id' => $iraq, 'name_ar' => 'العراق', 'name_en' => 'Iraq'], end($second['items']), 'The last page reaches the last entry.');
+        $this->assertNotContains('بلد مغلق', array_column([...$first->json('items'), ...$second['items']], 'name_ar'));
+        foreach (['Iraq', 'raq', 'العراق', 'عراق'] as $term) {
+            $this->assertSame([$iraq], array_column($this->httpRequest('/staff/visa/requests/options?kind=country&q='.rawurlencode($term))->assertOk()->json('items'), 'id'), $term);
+        }
+
+        $other = $this->item('visa_countries', 'تركيا', ['display_order' => 100]);
+        $own = $this->item('visa_services', 'نقل', ['country_id' => $iraq, 'requires_transport_route' => 1]);
+        $this->item('visa_services', 'نقل آخر', ['country_id' => $other, 'requires_transport_route' => 0]);
+        $this->assertSame([['id' => $own, 'name_ar' => 'نقل', 'name_en' => null, 'route' => true]],
+            $this->httpRequest('/staff/visa/requests/options?kind=service&country_id='.$iraq)->assertOk()->json('items'));
+        $this->httpRequest('/staff/visa/requests/options?kind=service')->assertStatus(422)->assertJsonStructure(['errors' => ['country_id']]);
+        foreach (['kind=bogus' => 'kind', 'kind=country&page=0' => 'page', 'kind=country&page=x' => 'page', 'kind=type&country_id=-1' => 'country_id',
+            'kind=country&q=%E2%80%AE' => 'q', 'kind=country&q='.str_repeat('a', 121) => 'q', 'kind=country&q[]=x' => 'q'] as $query => $field) {
+            $this->httpRequest('/staff/visa/requests/options?'.$query)->assertStatus(422)->assertJsonStructure(['errors' => [$field]])->assertJsonMissingPath('items');
+        }
+    }
+
+    public function test_supplier_lookup_starts_at_two_characters_and_finds_entries_beyond_the_first_page(): void
+    {
+        $this->signIn();
+        for ($i = 1; $i <= 30; $i++) {
+            $this->item('visa_suppliers', 'مورد '.$i, ['display_order' => $i]);
+        }
+        $late = $this->item('visa_suppliers', 'شركة النخبة', ['name_en' => 'Elite Travel', 'display_order' => 500]);
+        $this->asXhr();
+        foreach (['', 'a', ' E ', 'ن'] as $short) {
+            $this->httpRequest('/staff/visa/requests/options?kind=supplier&q='.rawurlencode($short))->assertOk()
+                ->assertJsonPath('items', [])->assertJsonPath('short', true);
+        }
+        foreach (['El', 'elite', 'النخبة'] as $term) {
+            $this->assertSame([$late], array_column($this->httpRequest('/staff/visa/requests/options?kind=supplier&q='.rawurlencode($term))->assertOk()->json('items'), 'id'), $term);
+        }
+        $all = $this->httpRequest('/staff/visa/requests/options?kind=supplier&q='.rawurlencode('مورد').'&page=2')->assertOk()->json();
+        $this->assertSame([2, 2, 30, 5], [$all['page'], $all['last_page'], $all['total'], count($all['items'])]);
+    }
+
+    public function test_one_page_native_post_saves_service_with_route_and_supplier_choices(): void
+    {
+        $this->signIn();
+        $this->seedCatalog();
+        $service = $this->item('visa_services', 'نقل', ['country_id' => $this->catalog['country'], 'requires_transport_route' => 1]);
+        $supplier = $this->item('visa_suppliers', 'مورد', ['name_en' => 'Supplier']);
+        $html = $this->httpRequest('/staff/visa/requests/create?lang=en&mode=service&country_id='.$this->catalog['country'].'&service_id='.$service.'&supplier_id='.$supplier)
+            ->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="idempotency_key" value="([0-9a-f]{32})"/', $html, $match));
+        $this->assertMatchesRegularExpression('/name="transport_from" value="" maxlength="120"\s+required/', $html);
+        $this->assertMatchesRegularExpression('/name="custom_supplier_name" value="" maxlength="120"\s+disabled/', $html);
+        $this->assertMatchesRegularExpression('/name="visa_type_id" value="" id="request-visa_type_id"\s+disabled/', $html);
+        $fields = $this->fields($match[1], ['request_mode' => 'service', 'service_id' => (string) $service, 'supplier_id' => (string) $supplier,
+            'transport_from' => 'عمان', 'transport_to' => 'دمشق']);
+        unset($fields['visa_type_id'], $fields['custom_supplier_name']);
+        $this->httpRequest('/staff/visa/requests?lang=en', $fields)->assertStatus(303);
+        $this->assertSame(['service', 'عمان', 'مورد'], array_values((array) $this->database->table('visa_requests')
+            ->first(['request_mode', 'transport_from', 'supplier_name_ar_snapshot'])));
     }
 }

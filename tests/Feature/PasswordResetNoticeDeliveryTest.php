@@ -89,6 +89,9 @@ class PasswordResetNoticeDeliveryTest extends StaffSetupTestCase
         $message = $this->transport->messages[0];
         $this->assertSame(trans('password_recovery.notice_subject', [], $locale), $message->getSubject());
         $this->assertSame(trans('password_recovery.notice_message', [], $locale), $message->getTextBody());
+        $this->assertStringContainsString(trans('identity_mail.notice.title', [], $locale), $message->getHtmlBody());
+        $this->assertStringNotContainsString('href=', $message->getHtmlBody());
+        $this->assertStringNotContainsString('#token=', $message->getHtmlBody());
         foreach ([$this->token, rawurlencode($this->token), self::NEW_PASSWORD, self::PASSWORD, 'token', 'http', '/password'] as $secret) {
             $this->assertStringNotContainsString($secret, $message->getSubject().$message->getTextBody());
         }

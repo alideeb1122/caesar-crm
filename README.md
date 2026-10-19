@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-19 candidate: one-page Vuexy visa request with searchable choices and traveler count, catalogue layout fixes and branded identity email. Independent local checks and Claude source review passed; exact-source CI/MariaDB still required, no new hosted deployment. Current scope and evidence: [S03_VISA_UX](docs/00-context/S03_VISA_UX.md). Historical checkpoints below are superseded by this candidate status, not proof of full visa completion.
+
 Latest verified slice2026-10-18: S-03 V2-c employee Vuexy UI sourcece0b9b3, CI39119500476+MariaDB39119500437 SUCCESS (18newDBcases/577assertions three passes). Request creation/private pending files/own list+detail+real timeline AR/EN; no deployment, scanner/head review/finance or full-visa completion. Evidence and next bounded slice: [S03_VISA_EMPLOYEE_UI](docs/00-context/S03_VISA_EMPLOYEE_UI.md).
 
 نظام CRM داخلي جديد ومستقل لشركة طريق القيصر.

@@ -28,7 +28,7 @@ class FakeElement extends EventTarget {
     matches(selector) { return selector === 'input, select, textarea' && ['input', 'select', 'textarea'].includes(this.tag); }
 }
 
-function fixture({ origin = 'https://crm.example.test', sendThrows = false } = {}) {
+function fixture({ origin = 'https://crm.example.test', sendThrows = false, amounts = false } = {}) {
     const messages = {
         fixErrors: 'Fix', uncertain: 'Unknown outcome', session: 'Session ended', tooLarge: 'Too large', forbidden: 'Forbidden',
         network: 'Network', unexpected: 'Unexpected', progress: 'Sent :loaded of :total', saving: 'Saving, not scanned',
@@ -52,6 +52,11 @@ function fixture({ origin = 'https://crm.example.test', sendThrows = false } = {
         container.dataset.errorTarget = target;
         return container;
     });
+    const amountFields = {
+        'request-sale_amount': new FakeElement('input', { value: '' }), 'request-cost_amount': new FakeElement('input', { value: '' }),
+        'request-currency_code': new FakeElement('select', { value: '' }),
+    };
+    if (amounts) parts['[data-profit]'] = new FakeElement('output', { ownText: '—' });
     form.querySelector = selector => parts[selector];
     form.querySelectorAll = selector => selector === '[data-error-for]' ? containers : [];
     // The local summary as drawn by a native 422 re-render (visible, with one item).
@@ -63,7 +68,7 @@ function fixture({ origin = 'https://crm.example.test', sendThrows = false } = {
     const alertBox = new FakeElement('div', { hidden: true });
     let focused = null;
     for (const element of [summary, alertBox]) element.focus = () => { focused = element; };
-    const byId = { 'request-error-summary': summary, 'request-form-alert': alertBox, 'request-customer_name': name, 'request-attachments': files };
+    const byId = { 'request-error-summary': summary, 'request-form-alert': alertBox, 'request-customer_name': name, 'request-attachments': files, ...(amounts ? amountFields : {}) };
     const labels = { 'request-customer_name': new FakeElement('label', { ownText: ' Customer name ' }) };
     const document = {
         querySelectorAll: selector => selector === 'form[data-visa-request-form]' ? [form] : [],
@@ -99,8 +104,29 @@ function fixture({ origin = 'https://crm.example.test', sendThrows = false } = {
         assert.equal(parts['[data-upload-progress]'].hidden, true);
         assert.equal(form.getAttribute('aria-busy'), null);
     };
-    return { form, parts, name, containers, summary, list, alertBox, requests, assigned, submit, idle, focused: () => focused };
+    return { form, parts, name, containers, summary, list, alertBox, requests, assigned, submit, idle, focused: () => focused, amountFields };
 }
+
+test('live profit is exact BigInt thousandths, shown only when both amounts match the server format, and never posted', () => {
+    const page = fixture({ amounts: true });
+    const output = page.parts['[data-profit]'];
+    const set = (field, value) => {
+        page.amountFields['request-' + field].value = value;
+        page.amountFields['request-' + field].dispatchEvent(new Event(field === 'currency_code' ? 'change' : 'input'));
+        return output.textContent;
+    };
+    assert.equal(output.textContent, '—');
+    assert.equal(set('sale_amount', '0.3'), '—', 'Nothing is calculated until both amounts are valid.');
+    assert.equal(set('cost_amount', '0.1'), '0.200');
+    assert.equal(set('currency_code', 'USD'), '0.200 USD');
+    assert.equal(set('sale_amount', '999999999999999.999'), '999999999999999.899 USD');
+    assert.equal(set('cost_amount', '999999999999999.999'), '0.000 USD');
+    assert.equal(set('sale_amount', '0'), '-999999999999999.999 USD', 'A loss is shown as is; no rule is applied.');
+    for (const invalid of ['1,5', '1.2345', '01', '-1', '1e3', ' 1', '1.', '.5', '1000000000000000']) {
+        assert.equal(set('sale_amount', invalid), '—', invalid);
+    }
+    assert.equal(set('sale_amount', '100.5'), '-999999999999899.499 USD');
+});
 
 test('native 422 re-render can retry by XHR: the local summary is cleared, same form data is sent once and an absolute same-origin detail URL is followed', () => {
     const page = fixture();

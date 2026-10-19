@@ -52,7 +52,9 @@ final class RecoveryEmailDelivery
             try {
                 $link = $origin.$verificationPath.'#token='.$claim['token'];
                 $body = trans('email_verification.message', ['link' => $link], $claim['locale']);
-                $sent = $mailer->raw($body, function (Message $message) use ($claim): void {
+                $sent = $mailer->send(['html' => 'mail.identity', 'raw' => $body], [
+                    'emailLocale' => $claim['locale'], 'emailKind' => 'verification', 'actionUrl' => $link,
+                ], function (Message $message) use ($claim): void {
                     $message->to($claim['email'])->subject(trans('email_verification.subject', [], $claim['locale']));
                 });
                 $state = $sent === null ? 'unknown' : 'completed';
