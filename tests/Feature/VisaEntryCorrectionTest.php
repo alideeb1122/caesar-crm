@@ -468,7 +468,6 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
     {
         $publicId = $this->request();
         $this->refused(fn () => $this->entry->returnForCorrection($this->employee['session'], $publicId, $this->key(), $this->returnPayload()), AuthorizationException::class);
-        $this->refused(fn () => $this->entry->returnForCorrection($this->session, $publicId, $this->key(), $this->returnPayload()), ValidationException::class, 'login');
         $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, 'VIS-999999', $this->key(), $this->returnPayload()), AuthorizationException::class);
         $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, 'not-a-request', $this->key(), $this->returnPayload()), AuthorizationException::class);
 
@@ -486,6 +485,8 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('public_id', $publicId)->update(['department_id' => $elsewhere]);
         $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, $publicId, $returnKey, $this->returnPayload()), AuthorizationException::class);
         $this->refused(fn () => $this->entry->claim($this->staffSession, $publicId, $this->key(), $this->expected(1)), AuthorizationException::class);
+        // The staff boundary invalidates this Owner-only store; run it after the fixture's remaining Owner setup.
+        $this->refused(fn () => $this->entry->returnForCorrection($this->session, $publicId, $this->key(), $this->returnPayload()), ValidationException::class, 'login');
     }
 
     public function test_same_key_replays_the_original_result_after_later_rounds_and_versions_and_changed_payload_conflicts(): void
