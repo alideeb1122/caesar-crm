@@ -179,7 +179,7 @@ class VisaRequestPresentationTest extends TestCase
             'public_id' => 'VIS-000001', 'request_mode' => 'service', 'country_name_ar_snapshot' => 'الأردن', 'country_name_en_snapshot' => null,
             'visa_type_name_ar_snapshot' => null, 'visa_type_name_en_snapshot' => null, 'service_name_ar_snapshot' => 'نقل', 'service_name_en_snapshot' => 'Transport',
             'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null, 'custom_supplier_name' => self::XSS, 'requires_transport_route_snapshot' => 1,
-            'transport_from' => 'عمان', 'transport_to' => 'دمشق', 'payment_status' => 'cash_customer', 'customer_type' => 'regular_customer',
+            'transport_from' => 'عمان', 'transport_to' => 'دمشق', 'payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'customer_type' => 'regular_customer',
             'customer_name' => self::XSS, 'phone' => null, 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '10.000',
             'cost_amount' => '0.000', 'initial_notes' => "a\nb", 'status' => 'submitted', 'preparation_status' => 'preparing', 'created_at' => '2026-10-18 08:00:00',
             'travelers' => ['N1234567'],
@@ -198,6 +198,77 @@ class VisaRequestPresentationTest extends TestCase
         $this->assertStringContainsString('2 KB', $html);
         $this->assertDoesNotMatchRegularExpression('/<a [^>]*href="[^"]*(storage|download|attachments)/i', $html);
         $this->assertStringContainsString('عمان', $html);
+        $this->assertStringContainsString(e(__('visa_request_ui.cash_locations.erbil')), $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_form_offers_only_new_payment_and_customer_values_with_a_native_cash_location(string $locale): void
+    {
+        $html = $this->form($locale);
+        foreach (['cash_customer', 'on_account', 'regular_customer', 'agency', 'syria', 'erbil', 'uae'] as $option) {
+            $this->assertStringContainsString('<option value="'.$option.'"', $html);
+        }
+        foreach (['installment', 'agent_representative'] as $legacy) {
+            $this->assertStringNotContainsString('value="'.$legacy.'"', $html);
+        }
+        // Without JavaScript the location is a visible, enabled and optional control with cash-only help; the server enforces it.
+        $this->assertMatchesRegularExpression('/<div class="col-sm-6" data-cash-location>/', $html);
+        $this->assertMatchesRegularExpression('/<select class="form-select " id="request-cash_location" name="cash_location" aria-invalid="false" aria-describedby="request-cash_location-help request-cash_location-error">/', $html);
+        $this->assertStringContainsString(e(__('visa_request_ui.cash_location_help')), $html);
+        $this->assertStringContainsString('>'.e(__('visa_request_ui.customer_name_any')).'</label>', $html);
+        $this->assertStringContainsString('data-label-agency="'.e(__('visa_request_ui.customer_name_labels.agency')).'"', $html);
+        $this->assertStringContainsString('data-label-regular-customer="'.e(__('visa_request_ui.customer_name_labels.regular_customer')).'"', $html);
+        $this->assertStringContainsString('js/visa-request-payment.js?v=', $html);
+        $this->assertStringContainsString('name="customer_name"', $html);
+        $this->assertStringNotContainsString('name="agency_name"', $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_failed_form_keeps_cash_location_and_links_its_error(string $locale): void
+    {
+        $html = $this->form($locale, [
+            'old' => ['payment_status' => 'on_account', 'cash_location' => 'uae', 'customer_type' => 'agency', 'customer_name' => 'وكالة'],
+            'errors' => ['cash_location' => [__('visa_request.not_allowed')]], 'failed' => true,
+        ]);
+        $this->assertStringContainsString('<option value="uae" selected', $html);
+        $this->assertStringContainsString('<option value="on_account" selected', $html);
+        $this->assertStringContainsString('<option value="agency" selected', $html);
+        $this->assertStringContainsString('value="وكالة"', $html);
+        $this->assertStringContainsString('aria-invalid="true" aria-describedby="request-cash_location-help request-cash_location-error"', $html);
+        $this->assertStringContainsString('href="#request-cash_location">'.e(__('visa_request_ui.fields.cash_location')), $html);
+        $this->assertStringContainsString('id="request-cash_location-error"', $html);
+    }
+
+    public static function paymentDetails(): array
+    {
+        return [
+            'new cash with location' => ['ar', 'cash_customer', 'syria', 'regular_customer', ['سوريا', 'نقدي (كاش)', '<dt>اسم العميل</dt>'], ['قيمة سابقة']],
+            'historical cash without location' => ['en', 'cash_customer', null, 'regular_customer', ['Not recorded (request predates cash location)'], ['earlier value']],
+            'new on account agency' => ['en', 'on_account', null, 'agency', ['On account', '<dt>Agency name</dt>', '>Agency<'], ['Cash location', 'earlier value']],
+            'legacy installment agent' => ['ar', 'installment', null, 'agent_representative', ['تقسيط (قيمة سابقة)', 'وكيل / مندوب (قيمة سابقة)'], ['مكان الدفع النقدي']],
+            'legacy installment agent english' => ['en', 'installment', null, 'agent_representative', ['Installment (earlier value)', 'Agent / representative (earlier value)'], ['Cash location']],
+        ];
+    }
+
+    #[DataProvider('paymentDetails')]
+    public function test_detail_labels_new_and_historical_payment_values_honestly(string $locale, string $payment, ?string $location, string $type, array $present, array $absent): void
+    {
+        $item = (object) [
+            'public_id' => 'VIS-000002', 'request_mode' => 'other', 'country_name_ar_snapshot' => null, 'country_name_en_snapshot' => null,
+            'visa_type_name_ar_snapshot' => null, 'visa_type_name_en_snapshot' => null, 'service_name_ar_snapshot' => null, 'service_name_en_snapshot' => null,
+            'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null, 'custom_supplier_name' => null, 'requires_transport_route_snapshot' => 0,
+            'transport_from' => null, 'transport_to' => null, 'payment_status' => $payment, 'cash_location' => $location, 'customer_type' => $type,
+            'customer_name' => 'اسم', 'phone' => null, 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '10.000',
+            'cost_amount' => '0.000', 'initial_notes' => 'n', 'status' => 'submitted', 'preparation_status' => 'preparing', 'created_at' => '2026-10-18 08:00:00',
+            'travelers' => ['N1'], 'attachments' => [], 'transitions' => [],
+        ];
+        $html = view('visa.requests.show', $this->shell($locale) + ['item' => $item])->render();
+        foreach ($present as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        foreach ($absent as $text) {
+            $this->assertStringNotContainsString($text, $html);
+        }
     }
 
     #[DataProvider('locales')]

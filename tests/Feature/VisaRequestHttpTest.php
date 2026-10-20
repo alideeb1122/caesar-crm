@@ -113,7 +113,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
     {
         return array_replace([
             'idempotency_key' => $key, 'request_mode' => 'visa', 'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'],
-            'custom_supplier_name' => '', 'payment_status' => 'cash_customer', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
+            'custom_supplier_name' => '', 'payment_status' => 'cash_customer', 'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
             'phone' => '+963 11 000', 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '100.5', 'cost_amount' => '0',
             'initial_notes' => "ملاحظة سرية\nسطر", 'passport_lines' => "N1234567\nP 765 4321\n", 'attachments' => [$this->upload(), $this->upload('form.pdf', 'pdf')],
         ], $overrides);
@@ -213,6 +213,33 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         // Corrected retry with the retained key saves once.
         $this->httpRequest('/staff/visa/requests?lang=ar', $this->fields($key))->assertStatus(303);
         $this->assertSame(1, $this->requestCount());
+    }
+
+    public function test_native_cash_location_failures_keep_values_link_the_error_and_old_form_values_never_save(): void
+    {
+        $this->signIn();
+        $this->seedCatalog();
+        $key = $this->formKey();
+        // A no-JavaScript on-account submission that still carries a location is refused and redrawn as typed.
+        $html = $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => 'erbil', 'customer_type' => 'agency']))
+            ->assertStatus(422)->getContent();
+        $this->assertStringContainsString('<option value="erbil" selected', $html);
+        $this->assertStringContainsString('<option value="on_account" selected', $html);
+        $this->assertStringContainsString('<option value="agency" selected', $html);
+        $this->assertStringContainsString('href="#request-cash_location"', $html);
+        $this->assertStringContainsString('id="request-cash_location-error"', $html);
+        // Cash without a location, and the legacy values an old form could still post, are refused before any VIS reservation.
+        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['cash_location' => '']))->assertStatus(422)->assertSee('href="#request-cash_location"', false);
+        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'installment', 'cash_location' => '']))->assertStatus(422)->assertSee('href="#request-payment_status"', false);
+        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['customer_type' => 'agent_representative']))->assertStatus(422)->assertSee('href="#request-customer_type"', false);
+        $this->assertSame(0, $this->requestCount());
+        $this->assertSame('1', (string) $this->database->table('visa_request_sequences')->value('next_value'));
+
+        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => '', 'customer_type' => 'agency']))->assertStatus(303);
+        $this->assertSame([1, null], [$this->requestCount(), $this->database->table('visa_requests')->value('cash_location')]);
+        $detail = $this->httpRequest('/staff/visa/requests/VIS-000001?lang=en')->assertOk()->getContent();
+        $this->assertStringContainsString('On account', $detail);
+        $this->assertStringContainsString('<dt>Agency name</dt>', $detail);
     }
 
     public function test_same_account_new_session_can_renew_csrf_without_changing_the_command_key(): void

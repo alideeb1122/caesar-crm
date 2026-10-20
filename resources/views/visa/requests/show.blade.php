@@ -4,12 +4,21 @@
     $status = fn (?string $key): string => $key !== null && \Illuminate\Support\Facades\Lang::has('visa_request_ui.statuses.'.$key) ? __('visa_request_ui.statuses.'.$key) : (string) $key;
     $names = fn (string $prefix): ?array => $item->{$prefix.'_name_ar_snapshot'} === null ? null : [$item->{$prefix.'_name_ar_snapshot'}, $item->{$prefix.'_name_en_snapshot'}];
     $catalog = array_filter(['country' => $names('country'), 'type' => $names('visa_type'), 'service' => $names('service'), 'supplier' => $names('supplier')]);
+    // Historical installment and agent_representative keep their own labels, marked as earlier values (D-251).
+    $legacy = fn (string $label, bool $old): string => $old ? $label.' ('.__('visa_request_ui.legacy_value').')' : $label;
     $plain = [
-        'payment_status' => __('visa_request_ui.payment_statuses.'.$item->payment_status),
-        'customer_type' => __('visa_request_ui.customer_types.'.$item->customer_type),
+        'payment_status' => $legacy(__('visa_request_ui.payment_statuses.'.$item->payment_status), in_array($item->payment_status, \App\Visa\VisaRequestInput::LEGACY_PAYMENT_STATUSES, true)),
+    ];
+    // Cash requests saved before the location existed show an explicit unknown instead of a guess.
+    if ($item->payment_status === 'cash_customer') {
+        $plain['cash_location'] = $item->cash_location === null ? __('visa_request_ui.cash_location_unknown') : __('visa_request_ui.cash_locations.'.$item->cash_location);
+    }
+    $plain += [
+        'customer_type' => $legacy(__('visa_request_ui.customer_types.'.$item->customer_type), in_array($item->customer_type, \App\Visa\VisaRequestInput::LEGACY_CUSTOMER_TYPES, true)),
         'customer_name' => $item->customer_name, 'phone' => $item->phone, 'submission_date' => $item->submission_date,
         'currency_code' => $item->currency_code, 'sale_amount' => $item->sale_amount, 'cost_amount' => $item->cost_amount,
     ];
+    $nameLabel = $item->customer_type === 'agency' ? __('visa_request_ui.customer_name_labels.agency') : __('visa_request_ui.fields.customer_name');
 @endphp
 @section('content')
 @include('visa.requests._header', ['heading' => __('visa_request_ui.detail_title', ['id' => $item->public_id])])
@@ -34,7 +43,7 @@
                     @foreach(['transport_from', 'transport_to'] as $field)<div class="visa-request-choice"><dt>{{ __('visa_request_ui.fields.'.$field) }}</dt><dd dir="auto">{{ $item->{$field} }}</dd></div>@endforeach
                 @endif
                 @foreach($plain as $field => $shown)
-                    <div class="visa-request-choice"><dt>{{ __('visa_request_ui.fields.'.$field) }}</dt><dd dir="auto">{{ $shown ?? __('visa_request_ui.no_value') }}</dd></div>
+                    <div class="visa-request-choice"><dt>{{ $field === 'customer_name' ? $nameLabel : __('visa_request_ui.fields.'.$field) }}</dt><dd dir="auto">{{ $shown ?? __('visa_request_ui.no_value') }}</dd></div>
                 @endforeach
                 <div class="visa-request-choice visa-request-wide"><dt>{{ __('visa_request_ui.fields.initial_notes') }}</dt><dd class="visa-request-notes" dir="auto">{{ $item->initial_notes }}</dd></div>
             </dl>

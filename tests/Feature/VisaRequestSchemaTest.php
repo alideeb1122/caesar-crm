@@ -87,7 +87,7 @@ class VisaRequestSchemaTest extends TestCase
             'service_name_ar_snapshot' => null, 'service_name_en_snapshot' => null,
             'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null,
             'requires_transport_route_snapshot' => 0, 'transport_from' => null, 'transport_to' => null,
-            'payment_status' => 'cash_customer', 'customer_type' => 'regular_customer', 'customer_name' => 'عميل', 'phone' => null,
+            'payment_status' => 'cash_customer', 'cash_location' => null, 'customer_type' => 'regular_customer', 'customer_name' => 'عميل', 'phone' => null,
             'submission_date' => '2026-10-17', 'status' => 'submitted', 'currency_code' => 'USD',
             'sale_amount' => '100.000', 'cost_amount' => '40.000', 'initial_notes' => 'ملاحظة', 'current_version' => 1, 'preparation_status' => 'preparing',
             'created_at' => self::CREATED, 'updated_at' => self::CREATED,
@@ -178,7 +178,7 @@ class VisaRequestSchemaTest extends TestCase
                 'visa_type_name_ar_snapshot' => $name, 'visa_type_name_en_snapshot' => $name, 'service_name_ar_snapshot' => $name,
                 'service_name_en_snapshot' => $name, 'supplier_name_ar_snapshot' => $name, 'supplier_name_en_snapshot' => $name,
                 'requires_transport_route_snapshot' => ['tinyint(1)', 'NO', null], 'transport_from' => $name, 'transport_to' => $name,
-                'payment_status' => ['varchar(20)', 'NO', 'ascii_bin'], 'customer_type' => ['varchar(30)', 'NO', 'ascii_bin'],
+                'payment_status' => ['varchar(20)', 'NO', 'ascii_bin'], 'cash_location' => ['varchar(10)', 'YES', 'ascii_bin'], 'customer_type' => ['varchar(30)', 'NO', 'ascii_bin'],
                 'customer_name' => ['varchar(200)', 'NO', 'utf8mb4_unicode_ci'], 'phone' => ['varchar(40)', 'YES', 'utf8mb4_unicode_ci'],
                 'submission_date' => ['date', 'NO', null], 'status' => ['varchar(32)', 'NO', 'ascii_bin'], 'currency_code' => ['varchar(8)', 'NO', 'ascii_bin'],
                 'sale_amount' => ['decimal(18,3)', 'NO', null], 'cost_amount' => ['decimal(18,3)', 'NO', null],
@@ -281,7 +281,7 @@ class VisaRequestSchemaTest extends TestCase
         $this->assertSame([
             'visa_request_versions' => $prefixed('visa_request_versions', ['approved_snapshot', 'attachments_snapshot', 'number', 'source_id', 'source_kind', 'travelers_snapshot']),
             'visa_requests' => $prefixed('visa_requests', [
-                'amounts', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
+                'amounts', 'cash_location', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
                 'mode', 'payment_status', 'phone', 'preparation_status', 'public_id', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
             ]),
             'visa_state_transitions' => $prefixed('visa_state_transitions', ['actor_role', 'event_type', 'path', 'reason', 'source', 'to_status']),
@@ -300,6 +300,14 @@ class VisaRequestSchemaTest extends TestCase
             'other with optional country' => ['other', []],
             'other without country' => ['otherWithoutCountry', []],
             'installment agent in another currency and later status' => ['visa', ['payment_status' => 'installment', 'customer_type' => 'agent_representative', 'currency_code' => 'JOD', 'status' => 'rejected_non_refundable', 'current_version' => 3, 'preparation_status' => 'ready']],
+            'new cash in syria' => ['visa', ['cash_location' => 'syria']],
+            'new cash in erbil for an agency' => ['visa', ['cash_location' => 'erbil', 'customer_type' => 'agency']],
+            'new cash in uae' => ['service', ['cash_location' => 'uae']],
+            'new on account agency without location' => ['visa', ['payment_status' => 'on_account', 'customer_type' => 'agency']],
+            'new on account customer without location' => ['other', ['payment_status' => 'on_account']],
+            'historical cash with unknown location' => ['visa', ['cash_location' => null]],
+            'historical installment customer' => ['visa', ['payment_status' => 'installment', 'customer_type' => 'regular_customer']],
+            'cash agent representative' => ['visa', ['customer_type' => 'agent_representative']],
         ];
     }
 
@@ -309,7 +317,7 @@ class VisaRequestSchemaTest extends TestCase
         $row = $this->request($shape, $overrides);
         $id = $this->database->table('visa_requests')->insertGetId($row);
         $stored = (array) $this->database->table('visa_requests')->find($id);
-        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code', 'preparation_status'] as $column) {
+        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code', 'preparation_status', 'payment_status', 'cash_location', 'customer_type'] as $column) {
             $this->assertSame($row[$column] === null ? null : (string) $row[$column], $stored[$column] === null ? null : (string) $stored[$column], $column);
         }
     }
@@ -358,6 +366,19 @@ class VisaRequestSchemaTest extends TestCase
             'payment status case' => ['visa', ['payment_status' => 'Installment'], 4025],
             'unknown customer type' => ['visa', ['customer_type' => 'vip'], 4025],
             'customer type case' => ['visa', ['customer_type' => 'Regular_customer'], 4025],
+            'padded on account' => ['visa', ['payment_status' => 'on_account '], 4025],
+            'on account case' => ['visa', ['payment_status' => 'On_account'], 4025],
+            'padded agency' => ['visa', ['customer_type' => 'agency '], 4025],
+            'agency case' => ['visa', ['customer_type' => 'Agency'], 4025],
+            'on account with cash location' => ['visa', ['payment_status' => 'on_account', 'cash_location' => 'syria'], 4025],
+            'installment with cash location' => ['visa', ['payment_status' => 'installment', 'cash_location' => 'erbil'], 4025],
+            'unknown cash location' => ['visa', ['cash_location' => 'amman'], 4025],
+            'empty cash location' => ['visa', ['cash_location' => ''], 4025],
+            'padded cash location' => ['visa', ['cash_location' => 'uae '], 4025],
+            'leading space cash location' => ['visa', ['cash_location' => ' uae'], 4025],
+            'cash location case' => ['visa', ['cash_location' => 'Syria'], 4025],
+            'cash location over storage bound' => ['visa', ['cash_location' => 'syriasyrias'], 1406],
+            'non ascii cash location' => ['visa', ['cash_location' => 'سوريا'], 1366],
             'legacy pending manager status' => ['visa', ['status' => 'pending_manager'], 4025],
             'legacy approved status' => ['visa', ['status' => 'approved'], 4025],
             'padded status' => ['visa', ['status' => 'submitted '], 4025],
@@ -393,6 +414,24 @@ class VisaRequestSchemaTest extends TestCase
         $row = $this->request($shape, $overrides);
         $this->assertRejected(fn () => $this->database->table('visa_requests')->insert($row), $expectedCode);
         $this->assertSame(0, $this->database->table('visa_requests')->count());
+    }
+
+    public function test_cash_location_rollback_refuses_to_lose_new_values_before_any_schema_change(): void
+    {
+        $migration = require base_path('database/migrations/2026_10_20_000029_add_cash_location_to_visa_requests.php');
+        foreach ([['cash_location' => 'erbil'], ['payment_status' => 'on_account'], ['customer_type' => 'agency']] as $overrides) {
+            $id = $this->insertRequest('visa', $overrides);
+            try {
+                $migration->down();
+                $this->fail('Rollback must refuse rows that use the new values.');
+            } catch (RuntimeException $error) {
+                $this->assertStringContainsString('Refusing rollback of cash location', $error->getMessage());
+            }
+            // The refusal happens before any DDL, so the open test transaction and the column are untouched.
+            $this->assertSame(1, $this->database->transactionLevel());
+            $this->assertSame(1, (int) $this->database->selectOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'visa_requests' AND COLUMN_NAME = 'cash_location'")->c);
+            $this->database->table('visa_requests')->where('id', $id)->delete();
+        }
     }
 
     public function test_required_business_values_have_no_implicit_default(): void

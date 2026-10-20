@@ -13,15 +13,23 @@ final class VisaRequestInput
 {
     public const MODES = ['visa', 'service', 'other'];
 
-    public const PAYMENT_STATUSES = ['cash_customer', 'installment'];
+    /** Accepted for new requests (D-251). Stored installment and agent_representative stay readable but are never accepted here. */
+    public const PAYMENT_STATUSES = ['cash_customer', 'on_account'];
 
-    public const CUSTOMER_TYPES = ['agent_representative', 'regular_customer'];
+    public const CUSTOMER_TYPES = ['regular_customer', 'agency'];
+
+    public const LEGACY_PAYMENT_STATUSES = ['installment'];
+
+    public const LEGACY_CUSTOMER_TYPES = ['agent_representative'];
+
+    /** Where a cash payment is received; required for a new cash request, refused otherwise. */
+    public const CASH_LOCATIONS = ['syria', 'erbil', 'uae'];
 
     public const CURRENCIES = ['USD', 'AED', 'JOD', 'SYP', 'IQD'];
 
     private const FIELDS = [
         'request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to',
-        'payment_status', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
+        'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
         'initial_notes', 'passports',
     ];
 
@@ -54,7 +62,8 @@ final class VisaRequestInput
             'custom_supplier_name' => $this->line($input, 'custom_supplier_name', 120, false),
             'transport_from' => $this->line($input, 'transport_from', 120, false),
             'transport_to' => $this->line($input, 'transport_to', 120, false),
-            'payment_status' => $this->choice($input, 'payment_status', self::PAYMENT_STATUSES),
+            'payment_status' => $payment = $this->choice($input, 'payment_status', self::PAYMENT_STATUSES),
+            'cash_location' => $this->cashLocation($input, $payment),
             'customer_type' => $this->choice($input, 'customer_type', self::CUSTOMER_TYPES),
             'customer_name' => $this->line($input, 'customer_name', 200, true),
             'phone' => $this->line($input, 'phone', 40, false),
@@ -109,6 +118,25 @@ final class VisaRequestInput
         }
 
         return $value;
+    }
+
+    /** Required with cash, refused with on account; without a valid payment only its own shape is judged. */
+    private function cashLocation(array $input, ?string $payment): ?string
+    {
+        if ($payment === 'cash_customer') {
+            return $this->choice($input, 'cash_location', self::CASH_LOCATIONS);
+        }
+        $value = $input['cash_location'] ?? null;
+        if ($this->absent($value)) {
+            return null;
+        }
+        if ($payment !== null) {
+            $this->errors['cash_location'][] = __('visa_request.not_allowed');
+        } elseif (! is_string($value) || ! in_array($value, self::CASH_LOCATIONS, true)) {
+            $this->errors['cash_location'][] = __('visa_request.invalid');
+        }
+
+        return null;
     }
 
     private function id(array $input, string $field): ?int

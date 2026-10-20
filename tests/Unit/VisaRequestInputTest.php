@@ -16,7 +16,7 @@ class VisaRequestInputTest extends TestCase
         return array_replace([
             'request_mode' => 'visa', 'country_id' => '3', 'visa_type_id' => 5, 'service_id' => '', 'supplier_id' => null,
             'custom_supplier_name' => '', 'transport_from' => '', 'transport_to' => '', 'payment_status' => 'cash_customer',
-            'customer_type' => 'regular_customer', 'customer_name' => '  عميل   تجريبي ', 'phone' => '', 'submission_date' => '2026-10-18',
+            'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => '  عميل   تجريبي ', 'phone' => '', 'submission_date' => '2026-10-18',
             'currency_code' => 'USD', 'sale_amount' => '100.5', 'cost_amount' => '0', 'initial_notes' => "سطر أول\r\n\r\n  سطر  ثانٍ\t", 'passports' => [' n12 34567 '],
         ], $overrides);
     }
@@ -92,9 +92,44 @@ class VisaRequestInputTest extends TestCase
         $this->rejected(self::valid(['initial_notes' => str_repeat('ب', 32768)]), 'initial_notes');
     }
 
+    public function test_payment_and_customer_type_are_independent_and_cash_location_follows_cash_only(): void
+    {
+        foreach (VisaRequestInput::CUSTOMER_TYPES as $type) {
+            foreach (VisaRequestInput::CASH_LOCATIONS as $location) {
+                $cash = $this->normalize(self::valid(['customer_type' => $type, 'cash_location' => $location]));
+                $this->assertSame(['cash_customer', $location, $type], [$cash['payment_status'], $cash['cash_location'], $cash['customer_type']]);
+            }
+            foreach (['', null] as $absent) {
+                $account = $this->normalize(self::valid(['payment_status' => 'on_account', 'customer_type' => $type, 'cash_location' => $absent]));
+                $this->assertSame(['on_account', null, $type], [$account['payment_status'], $account['cash_location'], $account['customer_type']]);
+            }
+            $missing = self::valid(['payment_status' => 'on_account', 'customer_type' => $type]);
+            unset($missing['cash_location']);
+            $this->assertArrayHasKey('cash_location', $this->normalize($missing));
+            $this->assertNull($this->normalize($missing)['cash_location']);
+        }
+    }
+
     public static function invalidInputs(): array
     {
         return [
+            'legacy installment not offered for new requests' => [['payment_status' => 'installment'], 'payment_status'],
+            'legacy agent representative not offered for new requests' => [['customer_type' => 'agent_representative'], 'customer_type'],
+            'payment case' => [['payment_status' => 'On_account'], 'payment_status'],
+            'padded on account' => [['payment_status' => 'on_account '], 'payment_status'],
+            'array payment' => [['payment_status' => ['cash_customer']], 'payment_status'],
+            'customer type case' => [['customer_type' => 'Agency'], 'customer_type'],
+            'padded agency' => [['customer_type' => ' agency'], 'customer_type'],
+            'cash without location' => [['cash_location' => ''], 'cash_location'],
+            'cash with null location' => [['cash_location' => null], 'cash_location'],
+            'unknown cash location' => [['cash_location' => 'amman'], 'cash_location'],
+            'cash location case' => [['cash_location' => 'Syria'], 'cash_location'],
+            'padded cash location' => [['cash_location' => 'uae '], 'cash_location'],
+            'array cash location' => [['cash_location' => ['erbil']], 'cash_location'],
+            'integer cash location' => [['cash_location' => 1], 'cash_location'],
+            'on account with location' => [['payment_status' => 'on_account', 'cash_location' => 'erbil'], 'cash_location'],
+            'on account with forged location' => [['payment_status' => 'on_account', 'cash_location' => 'nowhere'], 'cash_location'],
+            'invalid payment with forged location' => [['payment_status' => 'paid', 'cash_location' => 'nowhere'], 'cash_location'],
             'client status' => [['status' => 'issued'], 'status'],
             'client public id' => [['public_id' => 'VIS-000001'], 'public_id'],
             'client profit' => [['profit_amount' => '1'], 'profit_amount'],

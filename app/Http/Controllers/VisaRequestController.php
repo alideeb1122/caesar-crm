@@ -277,7 +277,7 @@ final class VisaRequestController extends Controller
     /** Request fields that have a visible control on the final form; only these are echoed back after a failure. */
     public static function visibleFields(): array
     {
-        return ['custom_supplier_name', 'transport_from', 'transport_to', 'payment_status', 'customer_type', 'customer_name', 'phone',
+        return ['custom_supplier_name', 'transport_from', 'transport_to', 'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone',
             'submission_date', 'currency_code', 'sale_amount', 'cost_amount', 'initial_notes', 'passport_lines'];
     }
 

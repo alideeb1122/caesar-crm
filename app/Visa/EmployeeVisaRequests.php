@@ -88,7 +88,7 @@ final class EmployeeVisaRequests
                 'id', 'public_id', 'request_mode', 'country_name_ar_snapshot', 'country_name_en_snapshot', 'visa_type_name_ar_snapshot',
                 'visa_type_name_en_snapshot', 'service_name_ar_snapshot', 'service_name_en_snapshot', 'supplier_name_ar_snapshot',
                 'supplier_name_en_snapshot', 'custom_supplier_name', 'requires_transport_route_snapshot', 'transport_from', 'transport_to',
-                'payment_status', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
+                'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
                 'initial_notes', 'status', 'preparation_status', 'created_at',
             ]);
             if ($request === null) {

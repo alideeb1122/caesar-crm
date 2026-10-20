@@ -131,7 +131,8 @@
                     @include('visa.requests._error', ['field' => 'customer_type'])
                 </div>
                 <div class="mb-5">
-                    <label class="form-label" for="request-customer_name">{{ __('visa_request_ui.fields.customer_name') }}</label>
+                    {{-- One name column for both types; without JavaScript the label names both, visa-request-payment.js narrows it. --}}
+                    <label class="form-label" for="request-customer_name" data-customer-name-label data-label-any="{{ __('visa_request_ui.customer_name_any') }}" @foreach(\App\Visa\VisaRequestInput::CUSTOMER_TYPES as $option) data-label-{{ str_replace('_', '-', $option) }}="{{ __('visa_request_ui.customer_name_labels.'.$option) }}" @endforeach>{{ __('visa_request_ui.customer_name_any') }}</label>
                     <input class="form-control @error('customer_name') is-invalid @enderror" id="request-customer_name" name="customer_name" value="{{ $value('customer_name') }}" maxlength="200" required dir="auto" autocomplete="off" aria-invalid="{{ $invalid('customer_name') }}" aria-describedby="{{ $describe('customer_name') }}">
                     @include('visa.requests._error', ['field' => 'customer_name'])
                 </div>
@@ -168,6 +169,16 @@
                         <label class="form-label" for="request-payment_status">{{ __('visa_request_ui.fields.payment_status') }}</label>
                         {!! $select('payment_status', \App\Visa\VisaRequestInput::PAYMENT_STATUSES, 'visa_request_ui.payment_statuses') !!}
                         @include('visa.requests._error', ['field' => 'payment_status'])
+                    </div>
+                    {{-- Usable without JavaScript; visa-request-payment.js shows and requires it only for cash. The server enforces the rule. --}}
+                    <div class="col-sm-6" data-cash-location>
+                        <label class="form-label" for="request-cash_location">{{ __('visa_request_ui.fields.cash_location') }}</label>
+                        <select class="form-select @error('cash_location') is-invalid @enderror" id="request-cash_location" name="cash_location" aria-invalid="{{ $invalid('cash_location') }}" aria-describedby="{{ $describe('cash_location', true) }}">
+                            <option value="">{{ __('visa_request_ui.choose_option') }}</option>
+                            @foreach(\App\Visa\VisaRequestInput::CASH_LOCATIONS as $option)<option value="{{ $option }}" @selected($value('cash_location') === $option)>{{ __('visa_request_ui.cash_locations.'.$option) }}</option>@endforeach
+                        </select>
+                        <p id="request-cash_location-help" class="form-text">{{ __('visa_request_ui.cash_location_help') }}</p>
+                        @include('visa.requests._error', ['field' => 'cash_location'])
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="request-currency_code">{{ __('visa_request_ui.fields.currency_code') }}</label>
@@ -235,4 +246,5 @@
 <script src="{{ asset('js/visa-request-form.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-form.js')), 0, 12) }}" defer></script>
 <script src="{{ asset('js/visa-request-choices.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-choices.js')), 0, 12) }}" defer></script>
 <script src="{{ asset('js/visa-request-travelers.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-travelers.js')), 0, 12) }}" defer></script>
+<script src="{{ asset('js/visa-request-payment.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-payment.js')), 0, 12) }}" defer></script>
 @endsection

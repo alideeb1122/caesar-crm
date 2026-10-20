@@ -198,6 +198,8 @@ class VisaRequestCreationTest extends StaffSetupTestCase
         $snapshot = json_decode($version->approved_snapshot, true);
         $this->assertSame(['submitted', 'سياحية', '100.500', 0], [$snapshot['status'], $snapshot['visa_type_name_ar_snapshot'], $snapshot['sale_amount'], $snapshot['requires_transport_route_snapshot']]);
         $this->assertArrayNotHasKey('profit_amount', $snapshot);
+        $this->assertSame(['cash_customer', 'syria', 'regular_customer'], [$request->payment_status, $request->cash_location, $request->customer_type]);
+        $this->assertSame(['cash_customer', 'syria', 'regular_customer'], [$snapshot['payment_status'], $snapshot['cash_location'], $snapshot['customer_type']]);
 
         $command = $this->database->table('command_attempts')->first();
         $this->assertSame([$this->staff['id'], 'visa_request.create', 'new', $this->key(), 'completed', 'visa_request', (int) $request->id],
@@ -215,6 +217,34 @@ class VisaRequestCreationTest extends StaffSetupTestCase
             $this->assertStringNotContainsString($private, $audit->after_json.$command->payload_hash);
         }
         $this->assertSame('2', $this->nextNumber());
+    }
+
+    public function test_on_account_agency_is_stored_with_null_location_and_legacy_or_mismatched_payment_is_refused_without_a_number(): void
+    {
+        $this->employee();
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['payment_status' => 'installment']), $this->uploads()),
+            ValidationException::class, 'payment_status');
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['customer_type' => 'agent_representative']), $this->uploads()),
+            ValidationException::class, 'customer_type');
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['cash_location' => '']), $this->uploads()),
+            ValidationException::class, 'cash_location');
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['payment_status' => 'on_account']), $this->uploads()),
+            ValidationException::class, 'cash_location');
+
+        $result = $this->creation->create($this->staffSession, $this->key('1'),
+            $this->input(['payment_status' => 'on_account', 'cash_location' => '', 'customer_type' => 'agency', 'customer_name' => 'وكالة السفر']), $this->uploads());
+        $this->assertSame(['public_id' => 'VIS-000001', 'replayed' => false], $result);
+        $request = $this->database->table('visa_requests')->sole();
+        $this->assertSame(['on_account', null, 'agency', 'وكالة السفر'], [$request->payment_status, $request->cash_location, $request->customer_type, $request->customer_name]);
+        $snapshot = json_decode($this->database->table('visa_request_versions')->sole()->approved_snapshot, true);
+        $this->assertArrayHasKey('cash_location', $snapshot);
+        $this->assertSame(['on_account', null, 'agency'], [$snapshot['payment_status'], $snapshot['cash_location'], $snapshot['customer_type']]);
+
+        // The same key with a cash location added is different data: refused, never a second request.
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'),
+            $this->input(['payment_status' => 'cash_customer', 'cash_location' => 'uae', 'customer_type' => 'agency', 'customer_name' => 'وكالة السفر']), $this->uploads()),
+            ValidationException::class, 'idempotency_key');
+        $this->assertSame(1, $this->database->table('visa_requests')->count());
     }
 
     public function test_same_key_and_payload_replays_without_new_rows_numbers_or_files(): void
