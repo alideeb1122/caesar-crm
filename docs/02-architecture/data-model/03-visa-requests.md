@@ -1,5 +1,7 @@
 # المخطط التقني — طلبات الفيزا
 
+تحديث تنفيذ2026-10-20: V-REV1 مرشح محلي في migrations000030–34، وليس اعتماداً أو ترحيلاً حياً. [العقد وحدود الاختبار](../../00-context/S03_VISA_REVIEW.md). أقسام جداول المراجعة أدناه تشمل تفاصيل الحفظ المضافة؛ الحالات التشغيلية وقواعد الموافقة المعتمدة لا تتغير. وصف المسودة التاريخي التالي لا يعني غياب الجداول المنفذة والمتحققة في دفعات سابقة.
+
 الحالة: `مسودة T-007 للمراجعة؛ لا migrations ولا قاعدة بيانات فعلية`
 
 آخر تحديث: 2026-09-21
@@ -81,8 +83,12 @@ erDiagram
 |---|---|---|
 | `visa_entry_correction_rounds` | `id`, `visa_request_id`, `round_number`, `state`, `returned_by_user_id`, `return_reason`, `returned_at`, `resubmitted_at`, `decided_by_user_id`, `decided_at`, `decision_reason`, `claimed_by_user_id`, `claimed_at`, `base_version` | إرجاع **طلب جديد** للتصحيح. يحدد الرئيس الحقول، والموظف يعدل تلك الحقول فقط؛ تبقى حالة الفيزا `submitted`. الجولة المعادة للرئيس هي نفسها، وإذا بقي خطأ تُغلق وتُفتح جولة جديدة. |
 | `visa_change_requests` | `id`, `visa_request_id`, `requested_by_user_id`, `state`, `created_at`, `submitted_at`, `decided_by_user_id`, `decided_at`, `decision_reason`, `claimed_by_user_id`, `claimed_at`, `base_version` | طلب تعديل لاحق مستقل. الطلب الأساسي وتقاريره لا يتغيران عند التقديم أو الرفض؛ يستعمل الحارس لطلب فعال واحد فقط. |
-| `visa_change_proposals` | `id`, `change_request_id`, `proposal_number`, `proposed_snapshot`, `traveler_passports_snapshot`, `attachment_ids_snapshot`, `created_by_user_id`, `created_at`, `submitted_at` | نسخ مقترحة متعاقبة للطلب **نفسه** بعد رفض الرئيس؛ لا تستبدل السابقة، ولا تصبح معتمدة قبل القبول. |
-| `visa_review_fields` | `id`, أحد مرجعي `entry_round_id` أو `proposal_id`, `field_key`, `before_value`, `proposed_value`, `reviewer_note`, `display_order` | حقول منظمة للتصحيح والمقارنة؛ مرجع واحد فقط. لا يُدفن `[FIELDS=...]` في نص السبب. مفتاح الحقل من سياسة خادمية خاصة بنوع المسار؛ `profit_amount` للعرض فقط. |
+| `visa_change_proposals` | `id`, `change_request_id`, `proposal_number`, `proposed_snapshot`, `traveler_passports_snapshot`, `attachment_ids_snapshot`, `created_by_user_id`, `created_at`, `submitted_at`, `state`, `decided_by_user_id`, `decided_at`, `decision_reason` | نسخ مقترحة متعاقبة للطلب **نفسه** بعد رفض الرئيس؛ لا تستبدل السابقة، ولا تصبح معتمدة قبل القبول. قرار كل مقترح محفوظ عنده؛ قرار طلب التعديل ملخص حالي، وليس بديلاً عن تاريخ القرارات. |
+| `visa_review_fields` | `id`, أحد مرجعي `entry_round_id` أو `proposal_id`, `field_key`, `before_value`, `proposed_value`, `is_flagged`, `reviewer_note`, `display_order` | حقول منظمة للتصحيح والمقارنة؛ مرجع واحد فقط. لا يُدفن `[FIELDS=...]` في نص السبب. `is_flagged` يميز الحقل الذي حدده الرئيس كخطأ عن مجرد فرق في المقترح، وكل حقل جولة إرجاع محدد كخطأ. مفتاح الحقل من سياسة خادمية خاصة بنوع المسار؛ `profit_amount` للعرض فقط. |
+
+تفصيل V-REV1 التقني: جولة الإرجاع تحمل `awaiting_employee/awaiting_head/accepted/rejected/cancelled_by_void`، وطلب التعديل `awaiting_head/rejected/approved/cancelled_by_void`؛ رفض التعديل يبقيه مفتوحاً لتقديم مقترح تالٍ. كل مقترح يحمل `pending/approved/rejected/cancelled_by_void` وقراره الخاص. القيم قبل/بعد لجولة الإدخال تحفظ في حقولها، ويُركب الناتج من نسختها المعتمدة الأساسية عند إعادة التقديم؛ جولة واحدة لا تعاد مرتين ولا تعاد كتابة قيمها بعد التقديم. يثبت FK مركب وجود `base_version` على الطلب نفسه. قواعد الانتقال، وقفل الطلب/الحارس الذري، والتحقق من كامل الناتج، وثبات اللقطات، وعدد الحقول الخاطئة والجاهزية هي واجبات الخدمات اللاحقة؛ لا يدعي مخطط الصفوف تنفيذها وحده.
+
+قيم المراجعة: SQL NULL تعني غير مقدم/غير منطبق، وJSON `null` تعني قيمة فارغة مقصودة للحقل. عند تقديم حقل محدد يجب حفظ قيمته JSON صراحة، حتى لو لم تتغير؛ يبقى قبول الفعل تابعاً للتحقق التجاري الكامل. `proposed_snapshot` لقطة المرشح كاملة بشكل النسخة المعتمدة، وليست فروقاً؛ الفروق في `visa_review_fields`. لقطة المسافرين تحفظ أرقام الجوازات المطبّعة.
 
 ترتيب القوائم: طلبات التعديل للمراجعة الأولى، ثم المعادة بعد تصحيح الموظف، ثم القائمة التي تنتظر تصحيح الموظف للمتابعة؛ بعدها الطلبات الجديدة وبقية الحالات. كل قائمة Pagination خادمي، افتراضياً 25 وخيارات 10/25/50/100. عند تقديم التعديل أو إعادة تقديم جولة التصحيح يصل إشعار فريد لكل رؤساء القسم؛ قراءة أحدهم لا تخفيه عن الآخرين، وحجز القرار يمنع رئيسين من اعتماده معاً.
 
