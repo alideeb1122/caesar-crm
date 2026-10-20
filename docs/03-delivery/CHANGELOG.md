@@ -1,6 +1,6 @@
 # سجل التغييرات
 
-2026-10-20 V-PAY1 local candidate (D-251): cash location required for new cash; on_account/agency independent and distinct from legacy values; additive nullable historical location, immutable initial snapshot/read detail and Vuexy conditional controls/no-JS. No old data conversion, scanner/finance or hosting changes. Claude scoped original/delta ACCEPT and independent Codex gates passed; actual-source MariaDB/CI pending. Full parity gaps and delivery order: `../00-context/S03_VISA_PARITY_AUDIT.md`.
+2026-10-20 V-PAY1 accepted exacta83705d (D-251): cash location required for new cash; on_account/agency independent and distinct from legacy values; additive nullable historical location, immutable initial snapshot/read detail and Vuexy conditional controls/no-JS/pageshow. No old data conversion, scanner/finance or hosting changes. Claude scoped original/delta ACCEPT and independent Codex gates passed; CI39401427686+realMariaDB39401427646 SUCCESS including isolated/full rollback/recreation. Full parity gaps and delivery order: `../00-context/S03_VISA_PARITY_AUDIT.md`.
 
 2026-10-19 UX1/UX2 accepted code d9582c0 after CI39225827259+strictMariaDB39225827232 (employee21/751 three passes, prior gates green) and Claude/Codex review. Package built/checked on CI; local artifact transfer incomplete and not usable for publication. No hosting, schema or live workflow changed; currentce0b9b3 retained. Canonical evidence/next gate S03_VISA_UX.md.
 

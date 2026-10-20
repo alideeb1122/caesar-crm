@@ -1,6 +1,6 @@
 # Caesar CRM
 
-2026-10-20 V-PAY1 reviewed local candidate: independent cash/location and customer/agency fields with honest legacy values, additive migration29, private uploads unchanged. Full local1787/653passed/1134environment-skips/4334assertions, Node53 and browser checks pass; exact-source real MariaDB/CI remain required before acceptance. No hosting deployment or full visa completion. [Gap review, delivery queue and evidence](docs/00-context/S03_VISA_PARITY_AUDIT.md).
+2026-10-20 V-PAY1 accepted code `a83705d`: independent cash/location and customer/agency fields with honest legacy values, additive migration29, private uploads unchanged. CI39401427686 and real MariaDB39401427646 succeeded, including isolated and full rollback/recreation. No hosting deployment or full visa completion. [Gap review, delivery queue, artifact limits and evidence](docs/00-context/S03_VISA_PARITY_AUDIT.md).
 
 2026-10-19 accepted UX1/UX2 source `d9582c0`: one-page Vuexy request/searchable choices/traveler count, catalogue fixes and branded identity mail. CI39225827259 and strict MariaDB39225827232 succeeded (employee21/751 three passes). No deployment; local artifact download incomplete and must be verified before use. [Acceptance, transfer limitation and next gate](docs/00-context/S03_VISA_UX.md). Older candidate notes below are historical.
 
