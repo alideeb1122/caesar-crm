@@ -27,7 +27,8 @@ final class VisaRequestInput
 
     public const CURRENCIES = ['USD', 'AED', 'JOD', 'SYP', 'IQD'];
 
-    private const FIELDS = [
+    /** Employee-entered fields; entry correction selects only from these (D-142/D-162). */
+    public const FIELDS = [
         'request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to',
         'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
         'initial_notes', 'passports',

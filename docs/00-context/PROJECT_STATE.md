@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-21 V-REV2 registered: owner explicitly delegates larger implementation share to Claude; compact read-only plan first, then scoped implementation and Codex independent review. Card S03_VISA_ENTRY_CORRECTION.md. Review persistence already accepted3baccd1; do not repeat it. No runtime/service/UI/hosting change yet. Scope entry-return/resubmit/head decision backend first, Vuexy afterwards; fullvisa/Sheet remains قيد التنفيذ.
+
 2026-10-21 V-REV1 persistence ACCEPTED exact3baccd164d9d2c78330fcf4a69b838d31a0e521b: CI39499801119 and MariaDB39499801006/job118894104525 SUCCESS. Actual logs142tests/882assertions three passes including isolated/full rollback/recreation, previous gates green. Targeted Claude review accepted fixture-only correction; no new delegation on resume. Evidence/limits S03_VISA_REVIEW.md. Next transactional entry-return/correction/resubmit/head-decision services, then Vuexy views; change/locked-correction still pending. Fullvisa/Sheet قيد التنفيذ. No hosting/live/legacy/toolsops changes; remote artifact metadata is not local package verification. Earlier candidate notes are historical.
 
 2026-10-20 V-REV1 first exact2ddee60 CIpassed/MariaDB142cases881assertions one fixturefailure: missing-proposal provider accidentally retained valid @proposal via arrayunion precedence. Codex fixed only that provider's override order, same expectedFK1452; migrations/runtime unchanged, no weakened assertion. Fresh immutableCI needed, not accepted from failedrun. Canonical S03_VISA_REVIEW.md, no livechange.

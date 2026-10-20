@@ -22,13 +22,14 @@ final class VisaRequestCreation
     /** D-167/shared model: a fixed server scope for creation, since no record exists yet. */
     public const SCOPE = 'new';
 
-    /** Keep five cohesive stage dependencies explicit rather than hide them in an artificial service bag. */
+    /** Keep six cohesive stage dependencies explicit rather than hide them in an artificial service bag. */
     public function __construct(
         private readonly EmployeeVisaAccess $access,
         private readonly VisaRequestInput $input,
         private readonly VisaPendingUploads $uploads,
         private readonly VisaRequestNumbers $numbers,
         private readonly UserSessionRows $digests,
+        private readonly VisaCatalogSnapshot $catalog,
     ) {}
 
     /** @return array{public_id: string, replayed: bool} */
@@ -45,7 +46,7 @@ final class VisaRequestCreation
         $replay = $this->access->asEmployee($session, function (object $user) use ($idempotencyKey, $hash, $values): ?array {
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
-                $this->catalog($values);
+                $this->catalog->lock($values);
             }
 
             return $prior;
@@ -116,60 +117,6 @@ final class VisaRequestCreation
         return ['public_id' => $request->public_id, 'replayed' => true];
     }
 
-    /** Shared locks in the catalog's own order (country, then type/service), then supplier; returns snapshot columns. */
-    private function catalog(array $values): array
-    {
-        $database = DB::connection('mariadb');
-        $row = function (string $table, ?int $id, string $field, array $extra = []) use ($database): ?object {
-            if ($id === null) {
-                return null;
-            }
-            $found = $database->table($table)->where('id', $id)->sharedLock()->first(['id', 'name_ar', 'name_en', 'status', ...$extra]);
-            if ($found === null || $found->status !== 'active') {
-                throw ValidationException::withMessages([$field => [__('visa_request.inactive')]]);
-            }
-
-            return $found;
-        };
-        $country = $row('visa_countries', $values['country_id'], 'country_id');
-        $type = $row('visa_types', $values['visa_type_id'], 'visa_type_id', ['country_id']);
-        $service = $row('visa_services', $values['service_id'], 'service_id', ['country_id', 'requires_transport_route']);
-        $supplier = $row('visa_suppliers', $values['supplier_id'], 'supplier_id');
-        foreach (['visa_type_id' => $type, 'service_id' => $service] as $field => $child) {
-            if ($child !== null && (int) $child->country_id !== (int) $country->id) {
-                throw ValidationException::withMessages([$field => [__('visa_request.wrong_country')]]);
-            }
-        }
-
-        $route = $service !== null && (int) $service->requires_transport_route === 1;
-        if ($route) {
-            foreach (['transport_from', 'transport_to'] as $field) {
-                if ($values[$field] === null) {
-                    throw ValidationException::withMessages([$field => [__('visa_request.required')]]);
-                }
-            }
-            // Same comparison as the stored CHECK (utf8mb4_unicode_ci), so the employee gets a field error, not a SQL failure.
-            $same = $database->selectOne('SELECT CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci AS same',
-                [$values['transport_from'], $values['transport_to']])->same;
-            if ((int) $same === 1) {
-                throw ValidationException::withMessages(['transport_to' => [__('visa_request.route_same')]]);
-            }
-        } else {
-            foreach (['transport_from', 'transport_to'] as $field) {
-                if ($values[$field] !== null) {
-                    throw ValidationException::withMessages([$field => [__('visa_request.not_allowed')]]);
-                }
-            }
-        }
-
-        $names = fn (?object $item, string $prefix): array => [
-            "{$prefix}_name_ar_snapshot" => $item?->name_ar, "{$prefix}_name_en_snapshot" => $item?->name_en,
-        ];
-
-        return $names($country, 'country') + $names($type, 'visa_type') + $names($service, 'service') + $names($supplier, 'supplier')
-            + ['requires_transport_route_snapshot' => $route ? 1 : 0];
-    }
-
     /**
      * One atomic save inside the caller's locked transaction.
      *
@@ -179,7 +126,7 @@ final class VisaRequestCreation
     {
         $database = DB::connection('mariadb');
         $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
-        $fields = array_diff_key($command['values'], ['passports' => true]) + $this->catalog($command['values']);
+        $fields = array_diff_key($command['values'], ['passports' => true]) + $this->catalog->lock($command['values']);
         $requestId = (int) $database->table('visa_requests')->insertGetId($fields + [
             'public_id' => $command['public_id'], 'creator_user_id' => $user->id, 'department_id' => $user->current_department_id,
             'status' => 'submitted', 'preparation_status' => 'preparing', 'current_version' => 1, 'created_at' => $now, 'updated_at' => $now,

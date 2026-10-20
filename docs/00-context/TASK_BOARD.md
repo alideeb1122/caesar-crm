@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## V-REV2 — entry correction service (2026-10-21)
+
+Claude940bd83d completed implementation and released every path; Codex now owns integration/review/fixes. Writer reports37newDBtests all skipped locally, not DB proof. Codex independently read service/candidate/catalog/access/workflow and is adding locked-version/status guard and authorization-before-payload regression checks before immutable-source CI. No active writer, no hosting.
+
+Implementation handoff: Claude940bd83d owns ONLY the explicit implementation paths in S03_VISA_ENTRY_CORRECTION.md (new access/catalog/correction/candidate services, minimal create/input extraction, two new lang files, new backend test, additive workflow filters). Codex owns docs and will not edit implementation paths until release. Plan reviewed with constraints/resolutions on the card; no schema/UI/hosting changes. User's explicit larger-share delegation applies to this slice. Independent Codex review/full local/exact-source MariaDB still required.
+
+Owner explicitly asks Claude to implement the larger share for this task, overriding the default small-edit-only allocation. Phase: bounded Claude read-only plan, then Codex checks plan and assigns implementation paths; no runtime writing before that handoff. Base4e13474; accepted persistence3baccd1. Goal: transactional same-request head return/employee selected-field resubmission/head decision, current authorization, idempotency, immutable versions/history and audit. No scanner/finance infrastructure or fake readiness, no hosting or legacy/tools/ops changes. First deliverable is backend and real DB tests; Vuexy HTTP/views follow separately. Codex owns docs, Claude planning owns no write paths. Acceptance: targeted/full local gates, independent diff review, strict actual MariaDB initial/recreation evidence. Canonical task card S03_VISA_ENTRY_CORRECTION.md.
+
 ## V-REV1 — review persistence (2026-10-20)
 
 Closed2026-10-21: accepted exact3baccd1, CI39499801119/MariaDB39499801006 SUCCESS,142review tests/882assertions three passes; full evidence S03_VISA_REVIEW.md. No active writer/reviewer, all earlier ownership/freeze entries below are historical. Next services/UI slice is not yet implemented or dispatched. No hosting change.
