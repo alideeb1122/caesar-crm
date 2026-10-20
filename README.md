@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-21 V-REV2 backend accepted `d20fd06`: transactional entry correction, head claim/decision, immutable history and locked-version protection. CI39506421646/MariaDB39506421529 passed (48tests/1654assertions twice). No browser review screens, attachment correction or hosting activation yet. [Evidence and remaining work](docs/00-context/S03_VISA_ENTRY_CORRECTION.md).
+
 2026-10-21 V-REV1 persistence accepted code `3baccd1`: correction rounds, proposal history and same-request review guards; CI39499801119/MariaDB39499801006 passed, including isolated/full recreation. No review services/UI or hosting deployment yet. [Evidence and next bounded slice](docs/00-context/S03_VISA_REVIEW.md).
 
 2026-10-20 V-PAY1 accepted code `a83705d`: independent cash/location and customer/agency fields with honest legacy values, additive migration29, private uploads unchanged. CI39401427686 and real MariaDB39401427646 succeeded, including isolated and full rollback/recreation. No hosting deployment or full visa completion. [Gap review, delivery queue, artifact limits and evidence](docs/00-context/S03_VISA_PARITY_AUDIT.md).

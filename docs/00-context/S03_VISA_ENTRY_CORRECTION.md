@@ -1,6 +1,14 @@
 # V-REV2 — entry correction lifecycle
 
-2026-10-21: scoped implementation; not accepted or deployed. Base4e13474, accepted review persistence3baccd1. Owner requests Claude carry the larger implementation share; Codex owns integration/review/tests/docs.
+2026-10-21: backend slice accepted on `d20fd06ed633b991d0edbd3ecdd20c7c2536c4a6` (runtime9876c67), not deployed. Base4e13474, accepted review persistence3baccd1. Owner requested Claude carry the larger implementation share; Codex owned integration/review/tests/docs. Candidate/ownership notes below are historical.
+
+## Acceptance and next slice
+
+- [CI39506421646](https://github.com/alideeb1122/caesar-crm/actions/runs/39506421646) and [MariaDB39506421529](https://github.com/alideeb1122/caesar-crm/actions/runs/39506421529), job118916368153: SUCCESS on the exact source above. Codex read actual logs: **48backend tests/1654assertions twice**, initial and after full rollback/recreation. Review schema142/882, creation102/1033, employee22/796, request158/974, identity556/8526, catalog78/1183 and recovery198/3294 gates remain green. No source acceptance from the failed first run.
+- Verified backend: scoped current authorization, atomic selected-field return/resubmit/claim/accept/reject-new-round, stable replay, stale-round/version refusal, one-request guard, complete candidate validation, historical snapshots/rounds, locked-version boundary, private bounded audit and real two-process contention. No same-status transitions or finance/notification delivery claims.
+- Claude did the larger implementation share; Codex reviewed actual delivered code and fixed authorization ordering/locked-version boundary and fixture sequencing. Claude's targeted delta review ACCEPT/readOnlyViolation=false; it was not a full independent repository audit. No active delegate remains.
+- Remote artifact12304475070, size13563512bytes, CI-built/checked; metadata verified only, not downloaded or locally rehashed. No hosting operation or live migration/account/request/mail mutation.
+- Remaining before browser acceptance of this cycle: scoped review attachment-context/upload/correction integration; purchased Vuexy AR/EN employee/head screens and actual round history; notification event/recipient integration. Then change-proposal workflow and locked administrative correction/void/archive; actual scanner/finance/reporting remain later. Full visa is not complete; Sheet stays قيد التنفيذ. Do not upload this backend alone as a complete usable workflow.
 
 Sources: S03_VISA_REVIEW.md, VISA_WORKFLOW_SPEC sections أ-1/د and review authorization/idempotency; D142/153/154/162/163/165/167/249/250/251. Preserve approved business rules; no new policy.
 

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-21 V-REV2 backend accepted exactd20fd06 (runtime9876c67): current VISA-head access, shared catalog snapshot validation, transactional selected-field entry-return/resubmit/claim/accept/reject-new-round; stable request-scoped replay, immutable history/version and private bounded audit, status/locked-version boundary.48DBtests/1654assertions twice, CI39506421646/MariaDB39506421529 SUCCESS. No schema/UI/routes/notification/scanner/finance/hosting change. Card ../00-context/S03_VISA_ENTRY_CORRECTION.md.
+
 2026-10-21 V-REV1 persistence accepted on3baccd1: five additive history/guard migrations000030–34,142realDB cases passing initial/isolated/full recreation, CI39499801119/MariaDB39499801006 SUCCESS. Corrected one test-fixture array-union override without weakening assertions. No review services/routes/UI or hosting activation. Evidence ../00-context/S03_VISA_REVIEW.md; full visa remains incomplete.
 
 2026-10-20 V-REV1 candidate: five additive review-persistence migrations000030–34 for entry-correction rounds, change requests, versioned proposals, structured review fields and typed same-request active-review guards. Each proposal retains its own decision; approved request values are untouched. Populated rollback refuses history deletion. Tests/CI integration and independent source/MariaDB acceptance in progress; no services/routes/UI/scanner/finance/hosting change. Contract: S03_VISA_REVIEW.md.

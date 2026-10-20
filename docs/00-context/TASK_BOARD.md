@@ -2,6 +2,8 @@
 
 ## V-REV2 — entry correction service (2026-10-21)
 
+Closed backend slice: ACCEPTED exactd20fd06, CI39506421646/MariaDB39506421529 SUCCESS,48realDBtests/1654assertions initial/full passes; old gates intact. Codex reviewed Claude implementation and integrated fixes; targeted Claude delta review ACCEPT/no integrity violation. No active writer/reviewer, all ownership entries below historical. Full evidence S03_VISA_ENTRY_CORRECTION.md. Attachment correction/UI/notifications remain subsequent slices; no hosting/fullvisa completion.
+
 Claude940bd83d completed implementation and released every path; Codex now owns integration/review/fixes. Writer reports37newDBtests all skipped locally, not DB proof. Codex independently read service/candidate/catalog/access/workflow and is adding locked-version/status guard and authorization-before-payload regression checks before immutable-source CI. No active writer, no hosting.
 
 Implementation handoff: Claude940bd83d owns ONLY the explicit implementation paths in S03_VISA_ENTRY_CORRECTION.md (new access/catalog/correction/candidate services, minimal create/input extraction, two new lang files, new backend test, additive workflow filters). Codex owns docs and will not edit implementation paths until release. Plan reviewed with constraints/resolutions on the card; no schema/UI/hosting changes. User's explicit larger-share delegation applies to this slice. Independent Codex review/full local/exact-source MariaDB still required.
