@@ -2,6 +2,8 @@
 
 ## V-REV1 — review persistence (2026-10-20)
 
+Closed2026-10-21: accepted exact3baccd1, CI39499801119/MariaDB39499801006 SUCCESS,142review tests/882assertions three passes; full evidence S03_VISA_REVIEW.md. No active writer/reviewer, all earlier ownership/freeze entries below are historical. Next services/UI slice is not yet implemented or dispatched. No hosting change.
+
 Fresh reviewer952c0ff6 ACCEPT/readOnlyViolation=false, bounded source limitations in S03_VISA_REVIEW.md. Codex resolved two doc semantics and optional6provider cases; owns all paths, no worker active. Final local gates and immutable-source CI/MariaDB pending before acceptance; no services/UI or hosting change.
 
 Writer ef3c6a31 finished and released test/workflow paths. Codex owns all implementation paths, reviewed full test/workflow, fixed whitespace-only reason CHECKs and strict readback assertions; 136newcases awaiting realMariaDB. Phase: fresh independent Claude read-only final review; freeze all tracked/new project paths during tripwire. No runtime acceptance or live change.

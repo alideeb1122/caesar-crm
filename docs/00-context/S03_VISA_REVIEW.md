@@ -1,6 +1,14 @@
 # V-REV1 — review persistence
 
-2026-10-20: implementation in progress, not accepted and not deployed. Base `5cde969` (accepted runtime `a83705d`). Owner authorized continuing the head/employee lifecycle. This dependency slice adds review persistence only; services, Vuexy views, notifications, protected staging acceptance, scanner and finance remain subsequent work.
+2026-10-21: persistence slice accepted at `3baccd164d9d2c78330fcf4a69b838d31a0e521b`, not deployed. Base `5cde969` (previous accepted runtime `a83705d`). Owner authorized continuing the head/employee lifecycle. This dependency slice adds review persistence only; services, Vuexy views, notifications, protected staging acceptance, scanner and finance remain subsequent work. Earlier candidate notes below are historical.
+
+## Acceptance checkpoint
+
+- [CI39499801119](https://github.com/alideeb1122/caesar-crm/actions/runs/39499801119) and [MariaDB39499801006](https://github.com/alideeb1122/caesar-crm/actions/runs/39499801006), job118894104525: SUCCESS on the exact source above. Codex read actual job logs: all142review tests/882assertions pass three times (initial, isolated five-migration rollback/recreation, full recreation); all previous gates passed. The failed earlier candidate is not the acceptance source.
+- Claude targeted re-review952c0ff6 ACCEPT/readOnlyViolation=false: fixture correction preserves the expected1452 FK failure; no migration/runtime change. Original scoped review and independent local evidence remain below. No new delegate was launched on resume.
+- Remote release artifact12299203002, size13552316bytes, CI-built/checked. Metadata checked only; not downloaded or locally rehashed and not a deployment-ready local transfer claim.
+- Completed: storage, constraints, history retention and concurrency/rollback verification. Next bounded slice: transactional entry-return/employee correction/resubmission/head decision with authorization, version and audit tests; then Vuexy AR/EN views. Change/locked-correction services still follow. Full visa is incomplete; Sheet stays قيد التنفيذ.
+- No hosting, live database/account/mail, legacy or user-owned tools/ops changes. Do not run migration30–34 on hosting merely because this isolated schema slice passed.
 
 ## Contract and implementation refinements
 

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-21 V-REV1 persistence accepted on3baccd1: five additive history/guard migrations000030–34,142realDB cases passing initial/isolated/full recreation, CI39499801119/MariaDB39499801006 SUCCESS. Corrected one test-fixture array-union override without weakening assertions. No review services/routes/UI or hosting activation. Evidence ../00-context/S03_VISA_REVIEW.md; full visa remains incomplete.
+
 2026-10-20 V-REV1 candidate: five additive review-persistence migrations000030–34 for entry-correction rounds, change requests, versioned proposals, structured review fields and typed same-request active-review guards. Each proposal retains its own decision; approved request values are untouched. Populated rollback refuses history deletion. Tests/CI integration and independent source/MariaDB acceptance in progress; no services/routes/UI/scanner/finance/hosting change. Contract: S03_VISA_REVIEW.md.
 
 2026-10-20 V-PAY1 accepted exacta83705d (D-251): cash location required for new cash; on_account/agency independent and distinct from legacy values; additive nullable historical location, immutable initial snapshot/read detail and Vuexy conditional controls/no-JS/pageshow. No old data conversion, scanner/finance or hosting changes. Claude scoped original/delta ACCEPT and independent Codex gates passed; CI39401427686+realMariaDB39401427646 SUCCESS including isolated/full rollback/recreation. Full parity gaps and delivery order: `../00-context/S03_VISA_PARITY_AUDIT.md`.
