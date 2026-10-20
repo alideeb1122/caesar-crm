@@ -462,7 +462,7 @@ class VisaReviewSchemaTest extends TestCase
             'field invalid before json' => ['field', ['before_value' => '{bad'], 4025],
             'field invalid proposed json' => ['field', ['proposed_value' => 'unquoted text'], 4025],
             'field missing round' => ['field', ['entry_round_id' => '#visa_entry_correction_rounds'], 1452],
-            'field missing proposal' => ['field', $proposalField + ['proposal_id' => '#visa_change_proposals'], 1452],
+            'field missing proposal' => ['field', ['proposal_id' => '#visa_change_proposals'] + $proposalField, 1452],
             'field negative flag' => ['field', ['is_flagged' => -1], 1264],
             'field display order overflow' => ['field', ['display_order' => 70000], 1264],
             'field null key' => ['field', ['field_key' => null], 1048],
