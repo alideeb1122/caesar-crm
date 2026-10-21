@@ -171,7 +171,7 @@ class VisaReviewHttpTest extends StaffSetupTestCase
         // A removed file outside the current version must not hide an otherwise ready request.
         $file = (array) $this->database->table('visa_attachments')->where('visa_request_id', $this->requestId($withRemoved))->first();
         unset($file['id']);
-        $this->database->table('visa_attachments')->insert(array_replace($file, ['storage_key' => 'removed/'.bin2hex(random_bytes(16)), 'scan_status' => 'removed',
+        $this->database->table('visa_attachments')->insert(array_replace($file, ['storage_key' => bin2hex(random_bytes(32)), 'scan_status' => 'removed',
             'removed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'removed_by_user_id' => $this->staff['id']]));
         // A current version that lists an unknown file ID never enters the queue, even with every real file available.
         $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($missing))->update(['attachment_ids_snapshot' => '[999999999]']);

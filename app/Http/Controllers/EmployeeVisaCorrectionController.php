@@ -200,7 +200,10 @@ final class EmployeeVisaCorrectionController extends Controller
             'intent' => $string($request->input('intent')) ?? 'save', 'key' => $string($request->input('idempotency_key')) ?? '',
             'expected_round' => $string($request->input('expected_round')), 'expected_version' => $string($request->input('expected_version')),
             'q' => $string($request->input('q')),
-            'values' => is_array($values) ? array_filter($values, fn (mixed $value, mixed $field): bool => is_string($value) && is_string($field), ARRAY_FILTER_USE_BOTH) : [],
+            // Laravel converts an explicitly empty control to null. Keep that deliberate clear; dropping it would falsely
+            // report a missing selected field. Arrays and other unexpected values are still rejected as missing by the service.
+            'values' => is_array($values) ? array_map(fn (?string $value): string => $value ?? '',
+                array_filter($values, fn (mixed $value, mixed $field): bool => (is_string($value) || $value === null) && is_string($field), ARRAY_FILTER_USE_BOTH)) : [],
         ];
     }
 
