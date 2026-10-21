@@ -2,6 +2,8 @@
 
 ## V-REV3 / V-FIN1 — review UI and financial delivery queue (2026-10-21)
 
+V-FIN1a now locally reviewed candidate; Claude writer/recovery released, final targeted static ACCEPT/no integrity violation. Codex owns integration/CI. New14DBcases require actual initial/isolated/full strictMariaDB; no settings acceptance from skips. Full local2018/671passed1347envskip4472assertions CLI256M,Node57/Pint/40syntheticviewports/36PHPsnippets pass. Old commands retained with required +1distances/postmigrate35 only. No active delegate. Details and original128M test-runtime limit in S03_FINANCE_RECIPIENTS.md; no mail/hosting.
+
 V-REV3 CLOSED/ACCEPTED2373382: CI39565706924+MariaDB39565706932 SUCCESS; new9HTTP414assertions final recreation, old gates intact. V-FIN1a now cleared for scoped Claude implementation on exact paths in S03_FINANCE_RECIPIENTS.md; Codex docs/review/gates only while writer active. No shared-path concurrent writing. No live hosting or mail.
 
 V-FIN1a compact read-only plan complete/reviewed, corrected per-event routes against workflow259 and rejected invented last-recipient removal ban. Exact technical bounds/ownership registered in S03_FINANCE_RECIPIENTS.md. NOT dispatched until V-REV3 actual MariaDB acceptance. No active delegate; Codex current fixes verified by third immutable source2373382 CI pending. Financial settings cannot claim delivery complete.

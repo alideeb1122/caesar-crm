@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Finance\FinanceRoutes;
 use App\Identity\OwnerReauthenticationRequired;
 use App\Identity\OwnerRecoveryCodes;
 use App\Identity\OwnerSessions;
@@ -36,6 +37,12 @@ final class OwnerController extends Controller
     public function accounts(Request $request): Response|RedirectResponse
     {
         return $this->page($request, 'accounts', 'employees');
+    }
+
+    /** Read-only finance recipient settings of every department (D-087); the Owner never changes them here. */
+    public function financeRecipients(Request $request): Response|RedirectResponse
+    {
+        return $this->page($request, 'finance-recipients', 'finance-recipients');
     }
 
     public function createAccount(Request $request, StaffAccountCreation $accounts): Response|RedirectResponse
@@ -180,6 +187,15 @@ final class OwnerController extends Controller
                 $data['departments'] = $accounts->departmentsForOwner($request->session());
                 $data['staffRoles'] = StaffAccountPolicy::ROLES;
             }
+            if ($view === 'finance-recipients') {
+                $perPage = (int) $request->query('per_page', '25');
+                $perPage = in_array($perPage, FinanceRoutes::PER_PAGE, true) ? $perPage : 25;
+                $data['pageTitle'] = __('finance_recipients.owner_title');
+                $data['languageUrl'] = route('owner.finance-recipients', ['lang' => $locale === 'ar' ? 'en' : 'ar', 'per_page' => $perPage]);
+                $data['routes'] = app(FinanceRoutes::class)->forOwner($request->session(), $perPage)
+                    ->withPath(route('owner.finance-recipients'))->appends(['lang' => $locale, 'per_page' => $perPage]);
+                $data['perPage'] = $perPage;
+            }
 
             return response()->view('owner.'.$view, $data)->header('Cache-Control', 'no-store');
         } catch (ValidationException) {
@@ -199,6 +215,7 @@ final class OwnerController extends Controller
             $presentation['workspaceUrls'][$pageKey] = route('owner.page', ['page' => $pageKey, 'lang' => $locale]);
         }
         $presentation['workspaceUrls']['employees'] = route('owner.accounts', ['lang' => $locale]);
+        $presentation['financeRecipientsUrl'] = route('owner.finance-recipients', ['lang' => $locale]);
 
         return $presentation;
     }

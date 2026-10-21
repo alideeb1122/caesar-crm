@@ -16,6 +16,10 @@
         ['sessions', 'devices', $sessionsUrl, __('owner.sessions')],
         ['settings', 'settings', $workspaceUrls['settings'], __('owner_preview.settings')],
     ];
+    // Direct read-only route, present only where the real Owner page assembly provides it.
+    if (isset($financeRecipientsUrl)) {
+        array_splice($workspaceNavigation, -1, 0, [['finance-recipients', 'mail', $financeRecipientsUrl, __('finance_recipients.owner_title')]]);
+    }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">
     @foreach($workspaceNavigation as [$key, $icon, $url, $label])
