@@ -168,7 +168,7 @@ class VisaEntryResubmitHttpTest extends StaffSetupTestCase
 
         $data = ['idempotency_key' => $key, 'intent' => 'save', 'values' => ['customer_name' => 'عميل مصحح', 'phone' => '', 'supplier_id' => '']];
         $this->submit($publicId, $data)->assertStatus(303)->assertRedirect(route('staff.visa-requests.show', ['publicId' => $publicId, 'lang' => 'ar']));
-        $proposed = $this->database->table('visa_review_fields')->pluck('proposed_value', 'field_key')->all();
+        $proposed = $this->database->table('visa_review_fields')->orderBy('field_key')->pluck('proposed_value', 'field_key')->all();
         $this->assertSame(['customer_name' => '"عميل مصحح"', 'phone' => 'null', 'supplier_id' => 'null'], $proposed);
         $this->assertSame('awaiting_head', $this->database->table('visa_entry_correction_rounds')->value('state'));
         $this->submit($publicId, $data)->assertStatus(303);
