@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-21 V-FIN1a: effective-dated event-specific financial recipients, one additive finance_routes migration000035, current active VISA-head add/end/history with idempotency/audit/concurrency guard, Owner read-only view and Vuexy AR/EN forms/navigation. Exact acceptedec51194/runtime9226a5c, actual14DB332assertions three passes and old gates intact. No actual financial producer/snapshot/SMTP/worker/retry or hosting activation. Evidence S03_FINANCE_RECIPIENTS.md.
+
 2026-10-21 V-REV3: connected purchased Vuexy head entry-review queue/detail/return/claim/accept/reject-next-round and own employee selected-field correction, real round comparison/history, AR/EN and scoped navigation. Same-key replay survives committed/lost response and later acceptance; explicit empty fields survive Laravel null conversion. Exact accepted source2373382, evidence S03_VISA_REVIEW_UI_FINANCE.md. No financial event/operational approval/scanner bypass or hosting activation.
 
 2026-10-21 V-REV2 backend accepted exactd20fd06 (runtime9876c67): current VISA-head access, shared catalog snapshot validation, transactional selected-field entry-return/resubmit/claim/accept/reject-new-round; stable request-scoped replay, immutable history/version and private bounded audit, status/locked-version boundary.48DBtests/1654assertions twice, CI39506421646/MariaDB39506421529 SUCCESS. No schema/UI/routes/notification/scanner/finance/hosting change. Card ../00-context/S03_VISA_ENTRY_CORRECTION.md.

@@ -1,5 +1,9 @@
 # V-FIN1a — effective-dated financial recipients
 
+ACCEPTED exactec511947a333cb8c420d68dfb722a5da455cb024 (runtime9226a5c): general CI39570525486 and actual MariaDB39570525463/job119123239600 SUCCESS. New14DBtests332assertions pass three times: initial, isolated finance rollback/recreation, full rollback/recreation. Old visa UI9/414 and correction backend48/1654 pass again; all prior strict gates remain green. First failed9226fixture result below is retained as history, not acceptance. No active writer/QAserver, source pushed to feature only. No hosting/live schema/account/mail/legacy/toolsops changes. Acceptance covers settings, not financial delivery.
+
+Next dependency remains a real approved business-event producer (operational change lifecycle, not entry correction acceptance), immutable notification/recipient/attachment snapshots and actual per-recipient delivery/unknown reconciliation/retry/alerts. Scanner policyD249 remains unchanged. Existing shared route settings must be used, not replaced by a parallel visa-only address list. Publication requires a separately verified source artifact, capacity/current/rollback/backup/migration35/runtime-grants gate.
+
 Status2026-10-21: scoped plan approved technically by Codex under Owner authorization D252; V-REV3 dependency accepted2373382 with actual MariaDB39565706932 SUCCESS, implementation now dispatched to Claude fb2c51ce. Read-only plan disclosed source limits; Codex inspected current audit/command schema, session checks, Owner page assembly and menu, workflow259, D087/D145/D156/D164/D185–187. This is settings only: no financial event, immutable notification snapshot, SMTP, worker or delivery success. Those remain required subsequent slices, not cancelled.
 
 ## Resolved plan corrections
