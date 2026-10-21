@@ -1,5 +1,7 @@
 # V-REV3 / V-FIN1 — review screens and financial delivery
 
+V-REV3 ACCEPTED exact2373382bbd4c2c729c27d57f44cc5c239259fc7a: CI39565706924 and actual MariaDB39565706932/job119107340755 SUCCESS. New HTTP gate9tests414assertions passes through final full rollback/recreation; all old strict gates green including48backend/1654assertions and142schema/882. Earlier failed5baabd2/1ad1ca1 receipts below are historical and remain recorded. No active UI writer or QA server. Source pushed to feature only, not hosting/main/PR. Fullvisa and Sheet remain in progress. Next registered V-FIN1a settings implementation in S03_FINANCE_RECIPIENTS.md; financial delivery itself still pending dependencies.
+
 2026-10-21: authorized queue; V-REV3 locally reviewed candidate, actual MariaDB acceptance pending. Base227739e; accepted backendd20fd06 in S03_VISA_ENTRY_CORRECTION.md. Owner explicitly requests the remaining screen integration plus financial recipients, real dispatch and tracked retry previously deferred, with Claude implementing the larger share and Codex independent review/verification. No ad-hoc business redesign or scanner bypass.
 
 ## V-REV3 local verification checkpoint

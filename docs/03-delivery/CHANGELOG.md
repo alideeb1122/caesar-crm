@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-21 V-REV3: connected purchased Vuexy head entry-review queue/detail/return/claim/accept/reject-next-round and own employee selected-field correction, real round comparison/history, AR/EN and scoped navigation. Same-key replay survives committed/lost response and later acceptance; explicit empty fields survive Laravel null conversion. Exact accepted source2373382, evidence S03_VISA_REVIEW_UI_FINANCE.md. No financial event/operational approval/scanner bypass or hosting activation.
+
 2026-10-21 V-REV2 backend accepted exactd20fd06 (runtime9876c67): current VISA-head access, shared catalog snapshot validation, transactional selected-field entry-return/resubmit/claim/accept/reject-new-round; stable request-scoped replay, immutable history/version and private bounded audit, status/locked-version boundary.48DBtests/1654assertions twice, CI39506421646/MariaDB39506421529 SUCCESS. No schema/UI/routes/notification/scanner/finance/hosting change. Card ../00-context/S03_VISA_ENTRY_CORRECTION.md.
 
 2026-10-21 V-REV1 persistence accepted on3baccd1: five additive history/guard migrations000030–34,142realDB cases passing initial/isolated/full recreation, CI39499801119/MariaDB39499801006 SUCCESS. Corrected one test-fixture array-union override without weakening assertions. No review services/routes/UI or hosting activation. Evidence ../00-context/S03_VISA_REVIEW.md; full visa remains incomplete.

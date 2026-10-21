@@ -2,6 +2,10 @@
 
 ## V-REV3 / V-FIN1 — review UI and financial delivery queue (2026-10-21)
 
+V-REV3 CLOSED/ACCEPTED2373382: CI39565706924+MariaDB39565706932 SUCCESS; new9HTTP414assertions final recreation, old gates intact. V-FIN1a now cleared for scoped Claude implementation on exact paths in S03_FINANCE_RECIPIENTS.md; Codex docs/review/gates only while writer active. No shared-path concurrent writing. No live hosting or mail.
+
+V-FIN1a compact read-only plan complete/reviewed, corrected per-event routes against workflow259 and rejected invented last-recipient removal ban. Exact technical bounds/ownership registered in S03_FINANCE_RECIPIENTS.md. NOT dispatched until V-REV3 actual MariaDB acceptance. No active delegate; Codex current fixes verified by third immutable source2373382 CI pending. Financial settings cannot claim delivery complete.
+
 Current: Claude implementation+targeted replay delta released, final read-only delta ACCEPT/no integrity violation. Codex owns all integration now. Independent local PHP1998/665passed1333envskip4428assertions,Node57/Pint/diff; synthetic80viewport cases, scoped English badge fix. Nine DB HTTP cases require immutable CI before acceptance; no active writer. Earlier active/resume entries below historical. V-FIN1 is next authorized dependency queue, not discarded; no hosting.
 
 Resume after network interruption: relay fb2c51ce ended failed with ENOTFOUND, partial implementation preserved, no commit or runtime acceptance. Codex verified syntax of two new controllers/head read service,4newNodecases and diffcheck; no full/DB/browser proof yet. Claude resumes same bounded UI implementation ownership to complete tests/workflow/QA fixes and release paths. No new concurrent writer; finance still authorized subsequent queue, no hosting.
