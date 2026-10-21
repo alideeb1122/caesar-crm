@@ -21,6 +21,10 @@
         @if($visaCatalogLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-catalog.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}" title="{{ __('visa_catalog.catalog_title') }}" @if(request()->routeIs('staff.visa-catalog.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_catalog.catalog_title') }}</div></a></li>
         @endif
+        @if($visaCatalogLink)
+            {{-- Presentation only: HeadVisaReviews independently rejects every role except the active VISA head. --}}
+            <li class="menu-item {{ request()->routeIs('staff.visa-reviews.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-reviews.index', ['lang' => $locale]) }}" title="{{ __('visa_review_ui.menu') }}" @if(request()->routeIs('staff.visa-reviews.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('visa_review_ui.menu') }}</div></a></li>
+        @endif
         @if($visaRequestsLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div></a></li>
         @endif

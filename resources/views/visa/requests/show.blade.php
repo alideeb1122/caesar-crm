@@ -29,6 +29,12 @@
     </div>
     <a class="btn btn-text-secondary" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_request_ui.back_list') }}</a>
 </div>
+@if(($item->correction_round ?? null) !== null)
+    <div class="alert alert-warning visa-request-toolbar" role="status">
+        <span>{{ __('visa_review_ui.correction_waiting', ['round' => $item->correction_round]) }}</span>
+        <a class="btn btn-primary" href="{{ route('staff.visa-requests.correction', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('visa_review_ui.correction_link') }}</a>
+    </div>
+@endif
 <div class="visa-request-grid">
     <section class="card" aria-labelledby="request-details-title">
         <div class="card-header"><h2 id="request-details-title" class="h5 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.details') }}</h2></div>
@@ -109,5 +115,6 @@
             </div>
         </section>
     </div>
+    @isset($item->rounds)@include('visa.reviews._rounds', ['rounds' => $item->rounds])@endisset
 </div>
 @endsection

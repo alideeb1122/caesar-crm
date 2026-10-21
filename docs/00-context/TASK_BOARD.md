@@ -1,5 +1,15 @@
 # لوحة مهام التعاون
 
+## V-REV3 / V-FIN1 — review UI and financial delivery queue (2026-10-21)
+
+Current: Claude implementation+targeted replay delta released, final read-only delta ACCEPT/no integrity violation. Codex owns all integration now. Independent local PHP1998/665passed1333envskip4428assertions,Node57/Pint/diff; synthetic80viewport cases, scoped English badge fix. Nine DB HTTP cases require immutable CI before acceptance; no active writer. Earlier active/resume entries below historical. V-FIN1 is next authorized dependency queue, not discarded; no hosting.
+
+Resume after network interruption: relay fb2c51ce ended failed with ENOTFOUND, partial implementation preserved, no commit or runtime acceptance. Codex verified syntax of two new controllers/head read service,4newNodecases and diffcheck; no full/DB/browser proof yet. Claude resumes same bounded UI implementation ownership to complete tests/workflow/QA fixes and release paths. No new concurrent writer; finance still authorized subsequent queue, no hosting.
+
+V-REV3 implementation handoff: Claude fb2c51ce owns exact UI/read/controller/navigation/lang/newtests/minimal choicesJS/CSS/additiveCI paths enumerated in S03_VISA_REVIEW_UI_FINANCE.md; Codex owns docs and will not edit reserved paths until release. Plan review rejects generic approval/finance event from entry acceptance and pending files in decision queue; D087 finance-route authority resolved, D252 records financial implementation authorization. V-FIN1 follows this gate, not cancelled/deferred by default. No active financial/schema writer; no hosting.
+
+Owner requests remaining screens AND financial recipient/dispatch/retry integration, explicitly delegating larger implementation share to Claude; not a request to defer finance again. Phase compact Claude read-only dependency/implementation plan; no runtime ownership yet. Codex owns docs and scope review. Base227739e, accepted backendd20fd06. Card S03_VISA_REVIEW_UI_FINANCE.md defines order, acceptance and scanner/live/legacy/toolsops boundaries. UI first coherent slice, finance settings/persistence/dispatch follow dependency order with separate verified gates; no unreviewed cross-module generic platform or fake readiness.
+
 ## V-REV2 — entry correction service (2026-10-21)
 
 Closed backend slice: ACCEPTED exactd20fd06, CI39506421646/MariaDB39506421529 SUCCESS,48realDBtests/1654assertions initial/full passes; old gates intact. Codex reviewed Claude implementation and integrated fixes; targeted Claude delta review ACCEPT/no integrity violation. No active writer/reviewer, all ownership entries below historical. Full evidence S03_VISA_ENTRY_CORRECTION.md. Attachment correction/UI/notifications remain subsequent slices; no hosting/fullvisa completion.

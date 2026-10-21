@@ -21,7 +21,12 @@ final class EmployeeVisaRequests
 
     public const PICKER_SIZE = 25;
 
-    public function __construct(private readonly EmployeeVisaAccess $access, private readonly CatalogNames $names) {}
+    public function __construct(
+        private readonly EmployeeVisaAccess $access,
+        private readonly CatalogNames $names,
+        private readonly HeadVisaReviews $reviews,
+        private readonly VisaEntryCorrectionCandidate $candidate,
+    ) {}
 
     /** Active catalog entries for the picker, 25 per page, literal search; types and services require their country. */
     public function options(Session $session, string $kind, ?int $countryId, ?string $search): LengthAwarePaginator
@@ -105,10 +110,64 @@ final class EmployeeVisaRequests
                 ->get(['visa_state_transitions.from_status', 'visa_state_transitions.to_status', 'visa_state_transitions.event_type',
                     'visa_state_transitions.actor_role_snapshot', 'visa_state_transitions.reason', 'visa_state_transitions.occurred_at',
                     'users.display_name_ar as actor_name_ar', 'users.display_name_en as actor_name_en'])->all();
+            $request->rounds = $this->reviews->rounds((int) $request->id, $user);
+            $request->correction_round = $this->awaitingRound((int) $request->id, $request->rounds)?->round_number;
             unset($request->id);
 
             return $request;
         });
+    }
+
+    /**
+     * The own request's open entry correction waiting for this employee: the round, its selected fields and notes, and the
+     * complete approved base values with recorded catalog names. round is null when nothing waits; unsupported is true
+     * for an older snapshot shape that the correction service refuses. Null for anyone else's request.
+     */
+    public function correction(Session $session, string $publicId): ?object
+    {
+        return $this->access->asEmployee($session, function (object $user) use ($publicId): ?object {
+            $database = DB::connection('mariadb');
+            $request = $this->scoped($user)->where('public_id', $publicId)->first(['id', 'public_id', 'status', 'current_version']);
+            if ($request === null) {
+                return null;
+            }
+            $id = (int) $request->id;
+            $request->rounds = $this->reviews->rounds($id, $user);
+            $request->round = $this->awaitingRound($id, $request->rounds);
+            $request->base = null;
+            $request->unsupported = false;
+            if ($request->round !== null) {
+                $snapshot = json_decode((string) $database->table('visa_request_versions')->where('visa_request_id', $id)
+                    ->where('version_number', $request->round->base_version)->value('approved_snapshot'), true, 512, JSON_THROW_ON_ERROR);
+                try {
+                    $request->base = $this->candidate->base($snapshot, $database->table('visa_travelers')->where('visa_request_id', $id)
+                        ->orderBy('display_order')->pluck('passport_number')->all());
+                } catch (ValidationException) {
+                    $request->unsupported = true;
+                }
+                $request->base_names = [];
+                foreach (HeadVisaReviews::CATALOG as $field => $catalog) {
+                    $request->base_names[$field] = $this->reviews->names($field, $snapshot[$field] ?? null, $snapshot);
+                }
+                $request->route_snapshot = (int) ($snapshot['requires_transport_route_snapshot'] ?? 0) === 1;
+            }
+            unset($request->id);
+
+            return $request;
+        });
+    }
+
+    /** The guarded round of this request when it is waiting for the employee. */
+    private function awaitingRound(int $requestId, array $rounds): ?object
+    {
+        $guarded = DB::connection('mariadb')->table('visa_active_review_guards')->where('visa_request_id', $requestId)->value('entry_round_id');
+        foreach ($rounds as $round) {
+            if ($guarded !== null && (int) $round->id === (int) $guarded && $round->state === 'awaiting_employee') {
+                return $round;
+            }
+        }
+
+        return null;
     }
 
     private function scoped(object $user): Builder

@@ -158,6 +158,13 @@
     overflow-wrap: anywhere;
 }
 
+.visa-request-file > .badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
 .visa-request-notes {
     white-space: pre-line;
     overflow-wrap: anywhere;

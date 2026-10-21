@@ -1,0 +1,27 @@
+{{-- Static page for a review post that could not start because the database was unreachable: it needs no user, shell or query. --}}
+<!DOCTYPE html>
+<html lang="{{ $locale }}" dir="{{ $direction }}" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ __('visa_review_ui.unavailable_title') }} | {{ __('caesar_ui.brand') }}</title>
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet)
+        <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
+    @endforeach
+</head>
+<body>
+<main class="container-xxl py-6">
+    <section class="card" aria-labelledby="review-unavailable-title">
+        <div class="card-body">
+            <div class="alert alert-warning" role="alert">
+                <h1 id="review-unavailable-title" class="h4"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_review_ui.unavailable_title') }}</h1>
+                <p class="mb-0">{{ __('visa_review_ui.unavailable') }}</p>
+            </div>
+            <a class="btn btn-primary" href="{{ $back }}">{{ __('visa_request_ui.go_home') }}</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

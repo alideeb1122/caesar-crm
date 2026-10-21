@@ -12,8 +12,9 @@
     // Same contract as VisaRequestInput: a visa never carries a service, a service never a visa type, other neither.
     const notForMode = { visa: ['service'], service: ['type'], other: ['type', 'service'] };
     const field = name => document.getElementById('request-' + name);
-    // An empty choice is disabled so it is never posted, exactly like the server-rendered page.
-    const setField = (input, value) => { input.value = value; input.disabled = value === ''; };
+    // An empty choice is disabled so it is never posted, exactly like the server-rendered page. A data-keep-empty field
+    // (a selected entry-correction choice) stays enabled so its emptied value is posted as a deliberate clear.
+    const setField = (input, value) => { input.value = value; input.disabled = value === '' && !('keepEmpty' in input.dataset); };
     const label = item => item.name_ar + (item.name_en ? ' — ' + item.name_en : '');
 
     const syncRoute = required => {
