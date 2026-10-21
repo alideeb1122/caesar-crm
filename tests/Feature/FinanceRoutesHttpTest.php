@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Organization\Departments;
+use App\Organization\StaffAccountCreation;
 use RuntimeException;
 use Tests\Support\StaffSetupTestCase;
 
@@ -121,6 +122,11 @@ class FinanceRoutesHttpTest extends StaffSetupTestCase
 
     public function test_a_changed_role_is_refused_without_reading_any_address(): void
     {
+        // Roles are created by account creation, not seeded globally; prepare the actual employee role first.
+        app(StaffAccountCreation::class)->createForOwner($this->session, [
+            'display_name_ar' => 'موظف اختبار', 'display_name_en' => 'Test employee', 'recovery_email' => 'employee@example.test',
+            'department_id' => $this->staff['department'], 'role' => 'employee', 'preferred_locale' => 'ar',
+        ]);
         $this->signInStaff();
         $this->seedRoute();
         // A changed role invalidates the old session; a fresh employee session is refused without any address.
