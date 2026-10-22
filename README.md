@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-23 verified approved-change financial sender `920a006`: real MariaDB17tests/646assertions passed before and after full recreation, GeneralCI and all old gates successful. Includes safe per-recipient retries and branded AR/EN mail, not all finance producers or full visa completion. [Evidence and next Vuexy tracking slice](docs/00-context/S03_FINANCE_DELIVERY.md). No hosting deployment.
+
 2026-10-23 verified financial attempt storage `b4d9f0d`:68real MariaDB tests/405assertions passed three times, generalCI and all old gates successful. This is the delivery worker's persistence foundation, not SMTP sending or full visa completion. [Current evidence and next financial slice](docs/00-context/S03_FINANCE_DELIVERY.md).
 
 2026-10-22 verified bounded visa operational-change UI `b1f5681` (runtime `d8a0418`): employee proposal/correction and head comparison/decision/history on purchased Vuexy AR/EN. Actual MariaDB39800596656 succeeded with10HTTPtests/548assertions before and after full recreation; previous gates retained. GeneralCI39800596397 jobs succeeded, aggregate workflow status was still pending at last check. This does not complete financial sending, all visa workflows or hosting deployment. [Current evidence and remaining work](docs/00-context/S03_VISA_CHANGE_UI.md).
