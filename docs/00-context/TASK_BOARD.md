@@ -1,5 +1,19 @@
 # لوحة مهام التعاون
 
+## V-FIN2b — real financial sender (2026-10-23)
+
+LOCAL CANDIDATE REVIEWED: finalClaude targetedREADONLY ACCEPT5turns/readOnlyViolation=false, allpathsunheld. Codex owns landing/gates/docs. Local2279PHP/677pass1602envskip4536assertions,Node57/Pint/Blade/diff/24emailviewports pass. Exactsource strictMariaDB required for15newworkerDBcases.53oldstrictcommands retained, no schema/rollback/oldtest changes; only2additiveworkerfilters. Canonical evidence S03_FINANCE_DELIVERY.md. Next commit/pushfeature only, verifyCI, then separately registerVuexy tracking/manualretry/alerts. No hosting/fullvisa acceptance.
+
+Final targeted Claude READONLY review registered: same session, no writepaths, review Codex supersession/canonical-path follow-up and SMTP/due/lease/realrace coherence. Codex runs independent tests only while fingerprint review is active; no concurrent tracked/index edits. Exact-source CI remains required.
+
+Reviewdelta306b9110 RELEASED (28reportedturns, cumulative session5.5270462USD); Codex owns all integration paths now. Independent24emailviewportcases pass, six synthetic bodies AR/EN normal/long/legacy with real logo, no horizontaloverflow; no inbox-client claim. Codex small follow-up: preserve superseded notification state during completion, canonicalize temporary paths before public-root checks, add new regressions. Local full gates/strict actualMariaDB pending; no activeClaude writer or hosting changes.
+
+First implementation306b9110 RELEASED (success65reportedturns), not accepted:11localDBskips/4presentationpass only. Codex complete preliminary source/test review and24synthetic emailviewports found19overflowfailures plus private-root/expiredpresend gaps and missing genuineworker race proof. Claude assigned SAME paths for bounded reviewdelta; Codex docs/QA only. Review notes outputs/visa-fin2b-review-notes.md outsideGit. No CI/push/hosting acceptance yet.
+
+Plan306b9110 reviewed; Claude now assigned ONLY worker/message/config/command/mailviews/lang/newtests plus narrow producer metadata/scheduler/additive strictCI paths listed in S03_FINANCE_DELIVERY.md. No migrations/oldtests/UI/identity changes. Codex docs/independent review/gates; no overlapping edits until release. Main corrected dangerous SMTP post-accept restart classification and memory-heavy100MB attachData proposal before implementation. Quarantine/removed/history/name/locale/retry questions resolved against approved rules and concrete source, no new owner business decisions required. No live changes.
+
+Owner authorizes continuation of financial sender/retry then Vuexy tracking, Claude majority implementation and Codex independent review. Base69bada4, accepted attempt storageb4d9f0d retained. Current phase Claude READONLY concrete worker plan, no write paths; Codex docs/source review. Must use existing recipient/version/file snapshots and attempts, no blind unknown retries/log-mail delivery/fake scan. No legacy/toolsops/liveSMTP/account/hosting/deployment. Exact scope/paths fixed in S03_FINANCE_DELIVERY.md after plan. No schema speculation or overlapping writes.
+
 ## V-FIN2a — accepted attempt storage (2026-10-23)
 
 CLOSED/ACCEPTED exactb4d9f0d after CI39854574578/MariaDB39854574711 completedSUCCESS. Actual68DB405assertions threepasses, oldgates retained. Claude/Codex paths RELEASED/no active taskworker/server. Canonical S03_FINANCE_DELIVERY.md supersedes older ownership/pending notes below. Next bounded V-FIN2b sender/attemptclaims/retry/unknown handling not dispatched; tracking/manualretry/alerts subsequent, no fullvisa/hosting acceptance. Existingtoolsops excluded.

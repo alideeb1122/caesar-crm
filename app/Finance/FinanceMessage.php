@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Finance;
+
+use App\Identity\IdentityEmailTransport;
+use Closure;
+use finfo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
+use RuntimeException;
+use SensitiveParameter;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
+use Throwable;
+
+/**
+ * One financial email to one recipient: verified private file bytes, the frozen branded content and the SMTP boundary.
+ * The outcome is delivered only when the configured SMTP server accepted the message; that is not an inbox receipt.
+ * failed means the message was certainly not accepted; unknown means it may have been.
+ */
+final class FinanceMessage
+{
+    private const MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+    private const MAX_BYTES = 10485760;
+
+    private const MAX_FILES = 10;
+
+    private const LOGO_CID = 'caesar-logo';
+
+    /** Record rows in display order; catalog rows read the stored name snapshots. */
+    private const FIELDS = [
+        'request_mode', 'country', 'visa_type', 'service', 'supplier', 'custom_supplier_name', 'transport_from', 'transport_to', 'payment_status',
+        'cash_location', 'customer_type', 'customer_name', 'phone', 'passports', 'submission_date', 'status', 'currency_code', 'sale_amount',
+        'cost_amount', 'profit_amount', 'initial_notes',
+    ];
+
+    /** Stored codes shown through the request screen's own translations. */
+    private const CODES = [
+        'request_mode' => 'visa_request_ui.modes', 'status' => 'visa_request_ui.statuses', 'payment_status' => 'visa_request_ui.payment_statuses',
+        'customer_type' => 'visa_request_ui.customer_types', 'cash_location' => 'visa_request_ui.cash_locations',
+    ];
+
+    private const FLAGS = ['requires_transport_route_snapshot'];
+
+    public function __construct(private readonly IdentityEmailTransport $guard) {}
+
+    /**
+     * The guarded real SMTP transport, refused before any claim when misconfigured. Restarting after an accepted message
+     * could throw after acceptance, so it is turned off: in the installed SmtpTransport a threshold of 0 restarts after
+     * every message, hence the largest integer instead.
+     */
+    public function transport(): EsmtpTransport
+    {
+        $transport = $this->guard->mailer()->getSymfonyTransport();
+        $from = config('mail.from.address');
+        if (! $transport instanceof EsmtpTransport || ! is_string($from) || filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException('email_delivery_transport_not_allowed');
+        }
+
+        return $transport->setRestartThreshold(PHP_INT_MAX);
+    }
+
+    /**
+     * $claimed is asked once more right before the message is handed to SMTP, after the file copy and the handshake; when
+     * the claim is no longer valid nothing is transmitted.
+     *
+     * @param  Closure(): bool  $claimed
+     * @return array{0: 'delivered'|'failed'|'unknown', 1: ?string} result and safe code
+     */
+    public function send(object $notification, #[SensitiveParameter] string $email, int $attempt, Closure $claimed): array
+    {
+        $spools = [];
+        try {
+            try {
+                $files = $this->files($notification, $spools);
+            } catch (Throwable) {
+                return ['failed', 'attachment_unreadable'];
+            }
+            if (is_string($files)) {
+                return ['failed', $files];
+            }
+            try {
+                $content = $this->render(json_decode($notification->payload_snapshot, true, 512, JSON_THROW_ON_ERROR), $attempt);
+                $message = (new Email)->from(new Address(config('mail.from.address'), (string) config('mail.from.name')))->to($email)
+                    ->subject($content['subject'])->html($content['html'])->text($content['text'])
+                    ->embedFromPath(public_path('ui/vuexy/brand/logo.webp'), self::LOGO_CID, 'image/webp');
+                foreach ($files as [$spool, $name, $mime]) {
+                    $message->attach($spool, $name, $mime);
+                }
+                $transport = $this->transport();
+            } catch (Throwable) {
+                return ['failed', 'message_unavailable'];
+            }
+
+            return $this->deliver($transport, $message, $claimed);
+        } finally {
+            // Closing spools cannot change an outcome that was already decided above.
+            foreach ($spools as $spool) {
+                try {
+                    if (is_resource($spool)) {
+                        fclose($spool);
+                    }
+                } catch (Throwable) {
+                }
+            }
+        }
+    }
+
+    /** Nothing was transmitted if the handshake fails or the claim lapsed; inside send only an SMTP 4xx/5xx reply proves refusal. */
+    private function deliver(EsmtpTransport $transport, Email $message, Closure $claimed): array
+    {
+        try {
+            $transport->start();
+        } catch (Throwable) {
+            return ['failed', 'smtp_unavailable'];
+        }
+        if (! $claimed()) {
+            return ['failed', 'claim_lost'];
+        }
+        try {
+            $sent = $transport->send($message);
+        } catch (UnexpectedResponseException $refusal) {
+            $code = $refusal->getCode();
+
+            return $code >= 400 && $code <= 599 ? ['failed', 'smtp_rejected'] : ['unknown', 'smtp_outcome_unknown'];
+        } catch (Throwable) {
+            return ['unknown', 'smtp_outcome_unknown'];
+        }
+
+        return $sent === null ? ['unknown', 'smtp_outcome_unknown'] : ['delivered', null];
+    }
+
+    /**
+     * The notification's own snapshotted files (1-10), copied by bounded streaming into private temporary spools and checked
+     * there: size, SHA-256 and detected MIME must match the stored row and snapshot. A logically removed file keeps its
+     * historical bytes (D-194) unless a scan after it became available (scanned_at later than available_at) marks a later
+     * finding; pending or quarantined files are never sent. No scan state is written.
+     *
+     * @param  list<resource>  $spools  every opened spool, closed by the caller on all exits
+     * @return list<array{0: resource, 1: string, 2: string}>|string spools with filename and MIME, or a safe failure code
+     */
+    private function files(object $notification, array &$spools): array|string
+    {
+        $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('visa_attachments as a', 'a.id', '=', 's.visa_attachment_id')
+            ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
+            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.visa_request_id', 'a.attachment_context', 'a.scan_status', 'a.scanned_at', 'a.available_at',
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256']);
+        if ($rows->isEmpty() || $rows->count() > self::MAX_FILES) {
+            return 'attachment_unavailable';
+        }
+        $root = $this->root();
+        $files = [];
+        foreach ($rows as $row) {
+            $historical = $row->scan_status === 'removed' && $row->available_at !== null && ($row->scanned_at === null || $row->scanned_at <= $row->available_at);
+            if ((int) $row->visa_request_id !== (int) $notification->visa_request_id || $row->attachment_context !== 'approved'
+                || ($row->scan_status !== 'available' && ! $historical) || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
+                || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
+                return 'attachment_unavailable';
+            }
+            $path = $root === null ? null : $root.DIRECTORY_SEPARATOR.$row->storage_key;
+            if ($path === null || is_link($path) || ! is_file($path) || ! $this->same(realpath($path), $path)) {
+                return 'attachment_missing';
+            }
+            $spool = tmpfile();
+            if ($spool === false) {
+                return 'attachment_unreadable';
+            }
+            $spools[] = $spool;
+            $uri = stream_get_meta_data($spool)['uri'];
+            if ($this->exposed($uri)) {
+                return 'attachment_unreadable';
+            }
+            if (! $this->copy($path, $spool, (int) $row->size_bytes, $row->sha256_snapshot) || (new finfo(FILEINFO_MIME_TYPE))->file($uri) !== $row->mime_type) {
+                return 'attachment_mismatch';
+            }
+            rewind($spool);
+            $files[] = [$spool, $row->filename_snapshot, $row->mime_type];
+        }
+
+        return $files;
+    }
+
+    /** The private local attachment root: never served, not a link and outside both public web roots. */
+    private function root(): ?string
+    {
+        $disk = config('filesystems.disks.visa_attachments');
+        $configured = $disk['root'] ?? null;
+        if (! is_array($disk) || ($disk['driver'] ?? null) !== 'local' || ($disk['visibility'] ?? null) !== 'private' || ($disk['serve'] ?? null) !== false
+            || ! is_string($configured) || is_link(rtrim($configured, '/\\'))) {
+            return null;
+        }
+        $root = realpath($configured);
+
+        return $root === false || ! is_dir($root) || $this->exposed($root) ? null : $root;
+    }
+
+    /** Whether a resolved path is the public web root, the public storage disk (linked into it) or inside either. */
+    private function exposed(string $path): bool
+    {
+        $path = realpath($path);
+        if ($path === false) {
+            return true;
+        }
+        foreach ([public_path(), storage_path('app/public')] as $public) {
+            $resolved = realpath($public);
+            if ($resolved !== false && ($this->same($path, $resolved) || str_starts_with($this->fold($path), $this->fold($resolved.DIRECTORY_SEPARATOR)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function same(string|false $resolved, string $path): bool
+    {
+        return $resolved !== false && $this->fold($resolved) === $this->fold($path);
+    }
+
+    /** Windows paths compare without case and with one separator; other systems compare exactly. */
+    private function fold(string $path): string
+    {
+        return PHP_OS_FAMILY === 'Windows' ? strtolower(str_replace('/', '\\', $path)) : $path;
+    }
+
+    /** @param  resource  $spool */
+    private function copy(string $path, $spool, int $size, string $sha256): bool
+    {
+        $source = @fopen($path, 'rb');
+        if ($source === false) {
+            return false;
+        }
+        try {
+            $hash = hash_init('sha256');
+            $copied = 0;
+            while (! feof($source) && $copied <= $size) {
+                $chunk = @fread($source, 65536);
+                if ($chunk === false) {
+                    return false;
+                }
+                $copied += strlen($chunk);
+                hash_update($hash, $chunk);
+                if (@fwrite($spool, $chunk) !== strlen($chunk)) {
+                    return false;
+                }
+            }
+            fflush($spool);
+
+            return $copied === $size && hash_equals($sha256, hash_final($hash));
+        } finally {
+            fclose($source);
+        }
+    }
+
+    /**
+     * Subject, HTML and plain text from the frozen payload only. A missing stored name falls back to the other stored
+     * language, then to the stored ID, never to a current name; a payload without a locale is Arabic. Later attempts are
+     * labelled as a resend of the same event.
+     *
+     * @return array{locale: string, subject: string, html: string, text: string}
+     */
+    public function render(array $payload, int $attempt): array
+    {
+        if (($payload['event_type'] ?? null) !== 'approved_change' || ! is_array($payload['record'] ?? null) || ! is_array($payload['changes'] ?? null)) {
+            throw new RuntimeException('finance_payload_unsupported');
+        }
+        $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
+        $other = $locale === 'ar' ? 'en' : 'ar';
+        $copy = fn (string $key, array $replace = []): string => trans('finance_mail.'.$key, $replace, $locale);
+        $record = $payload['record'];
+        $rows = [];
+        foreach (self::FIELDS as $field) {
+            $value = $this->value($field, $record, $locale);
+            if ($value !== null) {
+                $rows[] = [$copy('fields.'.$field), $value];
+            }
+        }
+        $changes = [];
+        foreach ($payload['changes'] as $field => $change) {
+            $changes[] = [Lang::has('finance_mail.fields.'.$field, $locale, false) ? $copy('fields.'.$field) : (string) $field,
+                $this->plain($field, $change['before'] ?? null, $locale), $this->plain($field, $change['after'] ?? null, $locale)];
+        }
+        $display = $payload['display'] ?? [];
+        $name = fn (string $role, string $idKey): string => match (true) {
+            is_string($display[$role][$locale] ?? null) && $display[$role][$locale] !== '' => $display[$role][$locale],
+            is_string($display[$role][$other] ?? null) && $display[$role][$other] !== '' => $display[$role][$other],
+            default => $copy('unavailable', ['id' => (string) ($payload[$idKey] ?? '—')]),
+        };
+        $approval = [
+            [$copy('approval.department'), $name('department', 'department_id')], [$copy('approval.creator'), $name('creator', 'creator_user_id')],
+            [$copy('approval.approver'), $name('approver', 'approved_by_user_id')], [$copy('approval.approved_at'), (string) $payload['approved_at'].' UTC'],
+            [$copy('approval.versions'), $copy('versions', ['before' => (string) $payload['previous_version'], 'after' => (string) $payload['record_version']])],
+            [$copy('approval.proposal'), (string) $payload['source_proposal_id']],
+            [$copy('approval.note'), is_string($payload['employee_note'] ?? null) && $payload['employee_note'] !== '' ? $payload['employee_note'] : '—'],
+        ];
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('subject', ['id' => (string) $payload['public_id']]);
+        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('title', ['id' => (string) $payload['public_id']]),
+            'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $changes, 'approval' => $approval];
+        $text = [$subject, ''];
+        foreach ([$approval, $rows] as $section) {
+            foreach ($section as [$label, $value]) {
+                $text[] = $label.': '.$value;
+            }
+            $text[] = '';
+        }
+        foreach ($changes as [$label, $before, $after]) {
+            $text[] = $label.' — '.$copy('before').': '.$before.' / '.$copy('after').': '.$after;
+        }
+
+        return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
+            'text' => implode("\n", [...$text, '', $copy('automatic')])];
+    }
+
+    private function value(string $field, array $record, string $locale): ?string
+    {
+        $other = $locale === 'ar' ? 'en' : 'ar';
+
+        return match ($field) {
+            'country', 'visa_type', 'service', 'supplier' => $record[$field.'_name_'.$locale.'_snapshot'] ?? $record[$field.'_name_'.$other.'_snapshot'] ?? null,
+            'sale_amount', 'cost_amount', 'profit_amount' => isset($record[$field]) ? $record[$field].' '.($record['currency_code'] ?? '') : null,
+            // A cash request stored before cash location existed says so instead of showing nothing.
+            'cash_location' => ($record['cash_location'] ?? null) === null
+                ? (($record['payment_status'] ?? null) === 'cash_customer' ? trans('visa_request_ui.cash_location_unknown', [], $locale) : null)
+                : $this->plain($field, $record['cash_location'], $locale),
+            default => array_key_exists($field, $record) && $record[$field] !== null ? $this->plain($field, $record[$field], $locale) : null,
+        };
+    }
+
+    private function plain(string|int $field, mixed $value, string $locale): string
+    {
+        $key = isset(self::CODES[$field]) && is_string($value) ? self::CODES[$field].'.'.$value : null;
+
+        return match (true) {
+            $key !== null && Lang::has($key, $locale, false) => trans($key, [], $locale),
+            $value === null || $value === '' => '—',
+            in_array($field, self::FLAGS, true) || is_bool($value) => trans('finance_mail.'.(in_array($value, [true, 1, '1'], true) ? 'yes' : 'no'), [], $locale),
+            is_array($value) => implode(', ', array_map(fn (mixed $item): string => is_scalar($item) ? (string) $item : json_encode($item, JSON_UNESCAPED_UNICODE), $value)),
+            default => (string) $value,
+        };
+    }
+}

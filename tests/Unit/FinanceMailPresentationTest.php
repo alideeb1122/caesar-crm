@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Finance\FinanceMessage;
+use RuntimeException;
+use Tests\TestCase;
+
+/** The financial email is built only from the frozen payload, escaped, in the captured language. */
+class FinanceMailPresentationTest extends TestCase
+{
+    private function payload(array $overrides = []): array
+    {
+        return array_replace([
+            'public_id' => 'VIS-2026-000042', 'event_type' => 'approved_change', 'record_version' => 3, 'previous_version' => 2, 'department_id' => 7,
+            'creator_user_id' => 11, 'approved_by_user_id' => 12, 'approved_at' => '2026-10-23 08:15:00.000000', 'source_proposal_id' => 5,
+            'employee_note' => "سطر <script>x</script>\nسطر ثان",
+            'record' => [
+                'request_mode' => 'visa', 'country_name_ar_snapshot' => 'الأردن', 'country_name_en_snapshot' => 'Jordan',
+                'visa_type_name_ar_snapshot' => 'سياحية', 'visa_type_name_en_snapshot' => 'Tourist', 'service_name_ar_snapshot' => null,
+                'service_name_en_snapshot' => null, 'supplier_name_ar_snapshot' => 'مورد', 'supplier_name_en_snapshot' => 'Supplier',
+                'custom_supplier_name' => null, 'transport_from' => 'دمشق', 'transport_to' => 'عمان', 'payment_status' => 'cash_customer',
+                'cash_location' => 'syria', 'customer_type' => 'agency', 'customer_name' => 'وكالة <b>النور</b>', 'phone' => null,
+                'submission_date' => '2026-10-18', 'status' => 'issued', 'currency_code' => 'USD', 'sale_amount' => '100.500', 'cost_amount' => '116.000',
+                'initial_notes' => 'ملاحظة أولى', 'passports' => ['N1234567', 'P7654321'], 'profit_amount' => '-15.500',
+            ],
+            'changes' => ['status' => ['before' => 'submitted', 'after' => 'issued'], 'cost_amount' => ['before' => '0.000', 'after' => '116.000']],
+            'display' => [
+                'creator' => ['ar' => 'موظف <i>أول</i>', 'en' => 'First Clerk'], 'approver' => ['ar' => 'المعتمد سامر', 'en' => 'Approver Samer'],
+                'department' => ['ar' => 'الفيزا', 'en' => 'Visa'],
+            ],
+            'locale' => 'ar',
+        ], $overrides);
+    }
+
+    public function test_arabic_body_shows_the_whole_frozen_record_escaped_with_approval_context(): void
+    {
+        $mail = app(FinanceMessage::class)->render($this->payload(), 1);
+        $html = $mail['html'];
+
+        $this->assertSame(['ar', trans('finance_mail.subject', ['id' => 'VIS-2026-000042'], 'ar')], [$mail['locale'], $mail['subject']]);
+        $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertStringContainsString('src="cid:caesar-logo"', $html);
+        foreach (['الأردن', 'سياحية', 'مورد', 'دمشق', 'عمان', trans('finance_mail.fields.transport_from', [], 'ar'), trans('finance_mail.fields.transport_to', [], 'ar'),
+            trans('visa_request_ui.modes.visa', [], 'ar'), 'N1234567, P7654321', '2026-10-18', '100.500 USD', '116.000 USD', '-15.500 USD', 'ملاحظة أولى',
+            trans('visa_request_ui.cash_locations.syria', [], 'ar'), trans('visa_request_ui.customer_types.agency', [], 'ar'),
+            trans('visa_request_ui.payment_statuses.cash_customer', [], 'ar'), trans('visa_request_ui.statuses.submitted', [], 'ar'),
+            'الفيزا', 'المعتمد سامر', '2026-10-23 08:15:00.000000 UTC', trans('finance_mail.versions', ['before' => 2, 'after' => 3], 'ar')] as $shown) {
+            $this->assertStringContainsString(e($shown), $html, $shown);
+        }
+        $this->assertStringNotContainsString('Jordan', $html);
+        $this->assertStringContainsString('وكالة &lt;b&gt;النور&lt;/b&gt;', $html);
+        $this->assertStringContainsString('موظف &lt;i&gt;أول&lt;/i&gt;', $html);
+        $this->assertStringContainsString('سطر &lt;script&gt;x&lt;/script&gt;<br>', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString(trans('finance_mail.resend_notice', [], 'ar'), $html);
+        $this->assertStringContainsString('وكالة <b>النور</b>', $mail['text'], 'the plain text part is not HTML-escaped');
+    }
+
+    public function test_english_uses_english_snapshots_and_a_resend_is_labelled_without_a_new_event(): void
+    {
+        $mail = app(FinanceMessage::class)->render($this->payload(['locale' => 'en']), 2);
+
+        $this->assertSame('[Resent] Approved change to request VIS-2026-000042', $mail['subject']);
+        $this->assertStringContainsString('dir="ltr"', $mail['html']);
+        $this->assertStringContainsString(e(trans('finance_mail.resend_notice', [], 'en')), $mail['html']);
+        foreach (['Jordan', 'Tourist', 'First Clerk', 'Approver Samer', 'Visa', 'Issued'] as $shown) {
+            $this->assertStringContainsString($shown, $mail['html']);
+        }
+        $this->assertStringNotContainsString('الأردن', $mail['html']);
+    }
+
+    public function test_older_payloads_show_stored_ids_and_default_to_arabic(): void
+    {
+        $payload = $this->payload();
+        unset($payload['display'], $payload['locale']);
+        $mail = app(FinanceMessage::class)->render($payload, 1);
+
+        $this->assertSame('ar', $mail['locale']);
+        foreach (['7', '11', '12'] as $id) {
+            $this->assertStringContainsString(e(trans('finance_mail.unavailable', ['id' => $id], 'ar')), $mail['html']);
+        }
+        $this->assertStringNotContainsString('المعتمد سامر', $mail['html']);
+    }
+
+    public function test_flags_catalog_ids_legacy_cash_and_names_in_the_other_stored_language_are_readable(): void
+    {
+        $payload = $this->payload([
+            'changes' => ['country_id' => ['before' => 3, 'after' => 4], 'requires_transport_route_snapshot' => ['before' => 0, 'after' => 1]],
+            'display' => ['creator' => ['en' => 'Only English'], 'approver' => ['ar' => '', 'en' => 'Approver EN'], 'department' => ['ar' => 'الفيزا']],
+        ]);
+        $payload['record']['cash_location'] = null;
+        $html = app(FinanceMessage::class)->render($payload, 1)['html'];
+
+        foreach (['country_id', 'requires_transport_route_snapshot'] as $field) {
+            $this->assertStringContainsString(e(trans('finance_mail.fields.'.$field, [], 'ar')), $html);
+            $this->assertStringNotContainsString('>'.$field.'<', $html);
+        }
+        $this->assertStringContainsString(e(trans('finance_mail.no', [], 'ar')), $html);
+        $this->assertStringContainsString(e(trans('finance_mail.yes', [], 'ar')), $html);
+        $this->assertStringContainsString(e(trans('visa_request_ui.cash_location_unknown', [], 'ar')), $html);
+        $this->assertStringContainsString('Only English', $html);
+        $this->assertStringContainsString('Approver EN', $html);
+        $this->assertStringNotContainsString(e(trans('finance_mail.unavailable', ['id' => '11'], 'ar')), $html);
+        $this->assertStringNotContainsString('→', $html);
+    }
+
+    public function test_layout_is_fixed_width_safe_without_hiding_content(): void
+    {
+        $long = str_repeat('N', 300);
+        $payload = $this->payload();
+        $payload['record']['passports'] = [$long];
+        $html = app(FinanceMessage::class)->render($payload, 1)['html'];
+
+        $this->assertStringContainsString($long, $html);
+        $this->assertStringContainsString('table-layout:fixed', $html);
+        $this->assertStringContainsString('overflow-wrap:anywhere', $html);
+        $this->assertStringNotContainsString('overflow:hidden', $html);
+        $this->assertStringNotContainsString('width="680"', $html);
+    }
+
+    public function test_unsupported_payloads_are_never_rendered(): void
+    {
+        $this->expectException(RuntimeException::class);
+        app(FinanceMessage::class)->render($this->payload(['event_type' => 'request']), 1);
+    }
+}

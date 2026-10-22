@@ -7,3 +7,4 @@ Schedule::command('identity:deliver-email-verifications --limit=10')->everyMinut
 Schedule::command('identity:deliver-staff-email-verifications --limit=10')->everyMinute()->environments(['staging']);
 // Row leases already prevent double sends; the cache mutex only skips a redundant overlapping run.
 Schedule::command('identity:deliver-password-recovery --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+Schedule::command('finance:deliver-notifications --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);

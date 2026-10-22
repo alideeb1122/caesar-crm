@@ -118,7 +118,36 @@ final class FinanceNotifications
             'creator_user_id' => (int) $record->creator_user_id, 'approved_by_user_id' => (int) $approval['actor']->id, 'approved_at' => $approval['now'],
             'source_proposal_id' => (int) $approval['proposal']->id, 'employee_note' => $approval['proposal']->employee_note,
             'record' => $new, 'changes' => $changes,
+            'display' => $this->display($record, (int) $approval['actor']->id), 'locale' => $this->locale(),
         ];
+    }
+
+    /**
+     * Names shown in the email, frozen now so a later rename never changes a sent notification. Plain reads: the department
+     * row is already shared-locked by the caller and user rows take no new lock after the request lock.
+     */
+    private function display(object $record, int $approverId): array
+    {
+        $database = DB::connection('mariadb');
+        $users = $database->table('users')->whereIn('id', [$record->creator_user_id, $approverId])->get(['id', 'display_name_ar', 'display_name_en'])->keyBy('id');
+        $department = $database->table('departments')->where('id', $record->department_id)->first(['name_ar', 'name_en']);
+        $user = fn (int $id): array => ['ar' => $users[$id]->display_name_ar, 'en' => $users[$id]->display_name_en];
+
+        return [
+            'creator' => $user((int) $record->creator_user_id), 'approver' => $user($approverId),
+            'department' => ['ar' => $department->name_ar, 'en' => $department->name_en],
+        ];
+    }
+
+    /** The company email language at production time; a misconfigured value refuses the approval instead of guessing. */
+    private function locale(): string
+    {
+        $locale = config('finance.mail_locale');
+        if (! in_array($locale, ['ar', 'en'], true)) {
+            throw new RuntimeException('finance_mail_locale_invalid');
+        }
+
+        return $locale;
     }
 
     /** Sale minus cost in exact thousandths (DECIMAL(18,3) text); never through floating point. */

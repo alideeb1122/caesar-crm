@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2b local candidate: approved-change financial SMTP command, per-recipient automatic attempts/retries/unknown protection, private verified attachment spools and branded AR/EN frozen emails. Claude majority implementation, Codex independent review and supersession/canonical-path fixes. No new schema/oldtest/auth changes. Not yet accepted by actual MariaDB or deployed. Evidence and remaining Vuexy tracking/manualretry/alerts: [financial delivery](../00-context/S03_FINANCE_DELIVERY.md).
+
 2026-10-23 V-FIN2a acceptedb4d9f0d: finance_delivery_attempts migration40,68actualMariaDBtests405assertions threepasses, generalCI/oldgates allSUCCESS. Per-recipient history/openattempt constraints and verified concurrency/rollback foundation only, no actualsender/SMTP/UI/alerts/hosting added. Claude majority implementation/Codex independent source/test/workflow review. Canonical S03_FINANCE_DELIVERY.md; fullvisa/Sheet remainsinprogress.
 
 2026-10-23 V-FIN2a candidate: per-recipient delivery-attempt persistence migration40,68realMariaDBschema tests and strictinitial/isolated/fullworkflow gates. Oneopenattempt+sequence/actor/time/result/safeerror constraints, RESTRICThistory and populated-down refusal. Claude majorityimplementation/Codex independentreview; no oldruntime/tests changed, no financialsender/SMTP/UI/alerts/hosting completion. ActualCI pending. S03_FINANCE_DELIVERY.md.
