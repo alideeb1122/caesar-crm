@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -206,6 +207,18 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         return count(array_filter($this->smtp->accepted, fn (array $message): bool => $message[0] === $email));
     }
 
+    /**
+     * The decoded body of the one MIME part with this text type, anchored at the headers Symfony Mime writes for a text
+     * part and ending at the next boundary line.
+     */
+    private function part(string $raw, string $type): string
+    {
+        $pattern = '/^Content-Type: '.preg_quote($type, '/')."; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n(.*?)\r\n--[^\r\n]+/ms";
+        $this->assertSame(1, preg_match_all($pattern, $raw, $parts), "exactly one $type part");
+
+        return quoted_printable_decode($parts[1][0]);
+    }
+
     public function test_delivers_frozen_content_and_verified_files_once_per_recipient_despite_later_edits(): void
     {
         $this->routes(['finance-b@example.test', 'finance-a@example.test']);
@@ -236,7 +249,11 @@ class FinanceDeliveryTest extends StaffSetupTestCase
             }
             $this->assertStringNotContainsString('late@example.test', $data);
         }
-        $html = quoted_printable_decode($this->smtp->accepted[0][1]);
+        $html = $this->part($this->smtp->accepted[0][1], 'text/html');
+        $text = $this->part($this->smtp->accepted[0][1], 'text/plain');
+        $this->assertStringStartsWith('<!doctype html>', ltrim($html));
+        $this->assertStringContainsString('عميل <b>معدل</b>', $text, 'the plain part carries the frozen value as text');
+        $this->assertStringNotContainsString('تعديل لاحق', $text);
         $this->assertStringContainsString('موظف المالية', $html);
         $this->assertStringContainsString('عميل &lt;b&gt;معدل&lt;/b&gt;', $html);
         $this->assertStringNotContainsString('اسم لاحق', $html);
@@ -403,7 +420,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $this->assertSame([[1, 'automatic', 'unknown', 'lease_expired']], $this->attempts($notification->id)['finance-a@example.test']);
     }
 
-    public function test_file_checks_refuse_changed_missing_and_quarantined_bytes_but_keep_historical_removed_files(): void
+    public function test_file_checks_refuse_changed_missing_and_quarantined_bytes(): void
     {
         $this->routes(['finance-a@example.test']);
         $notification = $this->approved();
@@ -425,28 +442,36 @@ class FinanceDeliveryTest extends StaffSetupTestCase
             [3, 'automatic', 'failed', 'attachment_unavailable']]], $this->attempts($notification->id));
         $this->assertSame(0, $this->smtp->connections, 'no SMTP session opens for an unsendable file');
         $this->assertSame('quarantined', $this->database->table('visa_attachments')->where('id', $file->id)->value('scan_status'));
+    }
 
-        // A logically removed file that was available keeps the bytes the snapshot referenced (D-194). Both effective
-        // routes, a and the newly added b, are recipients of this second notification.
-        $this->database->statement('SET timestamp = DEFAULT');
-        $this->routes(['finance-b@example.test']);
-        $second = $this->approved();
-        $removed = $this->database->table('finance_notification_attachments')->where('finance_notification_id', $second->id)->orderBy('id')->value('visa_attachment_id');
+    public static function removedFiles(): array
+    {
+        return ['clean then removed keeps historical bytes' => [false], 'quarantined by a later scan then removed' => [true]];
+    }
+
+    /** D-194: a logically removed file keeps the bytes it had when available, unless a scan after that found a problem. */
+    #[DataProvider('removedFiles')]
+    public function test_logically_removed_file_is_sent_only_without_a_later_scan_finding(bool $laterScan): void
+    {
+        $this->routes(['finance-a@example.test']);
+        $notification = $this->approved();
+        $removed = $this->database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->orderBy('id')->value('visa_attachment_id');
+        if ($laterScan) {
+            $this->database->table('visa_attachments')->where('id', $removed)->update(['scan_status' => 'quarantined', 'scanned_at' => DB::raw('available_at + INTERVAL 1 SECOND')]);
+        }
         $this->database->table('visa_attachments')->where('id', $removed)
             ->update(['scan_status' => 'removed', 'removed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'removed_by_user_id' => $this->staff['id']]);
-        $this->assertSame(['delivered' => 2, 'failed' => 0, 'unknown' => 0], $this->deliver());
-        $this->assertSame('removed', $this->database->table('visa_attachments')->where('id', $removed)->value('scan_status'));
 
-        // Quarantined by a later scan after it was clean, then removed: scanned_at after available_at refuses the old bytes.
-        $third = $this->approved();
-        $rescanned = $this->database->table('finance_notification_attachments')->where('finance_notification_id', $third->id)->orderBy('id')->value('visa_attachment_id');
-        $this->database->table('visa_attachments')->where('id', $rescanned)->update(['scan_status' => 'quarantined', 'scanned_at' => DB::raw('available_at + INTERVAL 1 SECOND')]);
-        $this->database->table('visa_attachments')->where('id', $rescanned)
-            ->update(['scan_status' => 'removed', 'removed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'removed_by_user_id' => $this->staff['id']]);
-        $connections = $this->smtp->connections;
-        $this->assertSame(['delivered' => 0, 'failed' => 2, 'unknown' => 0], $this->deliver());
-        $this->assertSame([[1, 'automatic', 'failed', 'attachment_unavailable']], $this->attempts($third->id)['finance-b@example.test']);
-        $this->assertSame($connections, $this->smtp->connections);
+        if ($laterScan) {
+            $this->assertSame(['delivered' => 0, 'failed' => 1, 'unknown' => 0], $this->deliver());
+            $this->assertSame([[1, 'automatic', 'failed', 'attachment_unavailable']], $this->attempts($notification->id)['finance-a@example.test']);
+            $this->assertSame([0, []], [$this->smtp->connections, $this->smtp->accepted]);
+        } else {
+            $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $this->deliver());
+            $this->assertSame(['delivered', null, ['finance-a@example.test' => 'delivered']], $this->state($notification->id));
+            $this->assertSame(1, $this->accepted('finance-a@example.test'));
+        }
+        $this->assertSame('removed', $this->database->table('visa_attachments')->where('id', $removed)->value('scan_status'));
     }
 
     public function test_a_handshake_that_outlives_the_lease_never_starts_the_message(): void

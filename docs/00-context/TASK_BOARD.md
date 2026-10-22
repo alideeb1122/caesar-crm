@@ -2,6 +2,10 @@
 
 ## V-FIN2b — real financial sender (2026-10-23)
 
+Fixture repair RELEASED byClaude306b9110,10turns,cumulative6.4190042USD. OnlynewFinanceDeliveryTest changed, Codex complete independentdiff review + scoped23/6pass17envDBskip64assertions/Pint/diffpass. No runtime/auth/schema/workflow/oldtest change. Next explicitrepaircommit/pushfeature, actual17DBcases initial/full and oldgates. Firstd742663 notaccepted; sourceoftruth S03_FINANCE_DELIVERY.md. No activewriter/hosting.
+
+CI d742663 FAILED newworker gate (run39859945801/job120107741233):15tests568assertions, one fixture autherror and one wrong multipart escape assertion. Runtime not accepted. Claude SAME session assigned ONLY tests/Feature/FinanceDeliveryTest.php for bounded fixture repair: separate changed/missing/quarantined from historicalremoved/laterrescan scenarios so SETtimestampDEFAULT never jumps active sessions from fixedSept30 to currentdate; preserve all intended coverage using freshfixtures. Extract actual HTML MIME part for HTMLescaping assertions; text/plain intentionally retains literal tags, do not weaken/remove escaping test. No runtime/auth/oldtests/schema/workflow/docs modifications by Claude; Codex docs/review/gates. No overlapping source writes until release.
+
 LOCAL CANDIDATE REVIEWED: finalClaude targetedREADONLY ACCEPT5turns/readOnlyViolation=false, allpathsunheld. Codex owns landing/gates/docs. Local2279PHP/677pass1602envskip4536assertions,Node57/Pint/Blade/diff/24emailviewports pass. Exactsource strictMariaDB required for15newworkerDBcases.53oldstrictcommands retained, no schema/rollback/oldtest changes; only2additiveworkerfilters. Canonical evidence S03_FINANCE_DELIVERY.md. Next commit/pushfeature only, verifyCI, then separately registerVuexy tracking/manualretry/alerts. No hosting/fullvisa acceptance.
 
 Final targeted Claude READONLY review registered: same session, no writepaths, review Codex supersession/canonical-path follow-up and SMTP/due/lease/realrace coherence. Codex runs independent tests only while fingerprint review is active; no concurrent tracked/index edits. Exact-source CI remains required.

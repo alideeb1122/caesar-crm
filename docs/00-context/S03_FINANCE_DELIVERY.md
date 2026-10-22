@@ -1,5 +1,11 @@
 # V-FIN2 — financial delivery
 
+## V-FIN2b CI fixture repair — 2026-10-23
+
+First immutable source d742663: GeneralCI39859945712 SUCCESS, strictMariaDB39859945801/job120107741233 FAILED at newworker gate15tests568assertions/1error/1failure. Earlier strict gates passed including142/883review,48/1654entry,9/414headHTTP,14/332financeRoutes,116/704notifications,68/405attemptschema. No delivery acceptance: later rollback/full-recreate steps were not reached.
+
+Failure causes verified in actual job logs: newfixture SETtimestampDEFAULT jumped the fixedSept30 DB clock tocurrentdate and correctly expired staff sessions; another assertion treated the whole multipart MIME (including deliberately unescaped text/plain) as HTML. SameClaude bounded10turn repair ONLY new FinanceDeliveryTest.php, all pathsreleased; Codex independently reviewed complete diff. Split unchanged bad-byte scenario and cleanremoved/laterrescan cases into freshfixtures/DataProvider, extract exactly one actual text/html MIMEpart, retain all HTMLescaping checks and add plaintext fidelity. No production/auth/schema/workflow/oldtests changed. Local targeted23cases6pass17DBenvskip64assertions1131ms; wholePint/diffpass. Earlier full2279 metrics belong to d742663; not claimed as a new full rerun. New17DBcases need fresh exact-source CI initial/full, all old strict gates retained. No live changes.
+
 ## V-FIN2b local candidate — 2026-10-23
 
 Claude306b9110 majority implementation and reviewdelta released; final targeted READONLY review ACCEPT,5turns/readOnlyViolation=false, cumulative session5.889111USD (not summed across resumes). Codex independently read all changed source/new tests/workflow, corrected supersession aggregation and canonical temporary-path checks, then reran gates. No old tests/schema/auth source changed. New worker has15 realDB cases, currently environment-skipped locally, plus6 passing presentation cases. Actual immutable-source MariaDB still required; no financial sending acceptance from local skips.
