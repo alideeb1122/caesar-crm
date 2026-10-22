@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Finance;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+
+/**
+ * Finance notification intent written inside the business transaction that approved the record (D-145/D-152/D-156/D-157/D-163).
+ * A queued row is only the intent: nothing here sends mail, schedules an outbox row or claims delivery. Everything the
+ * notification shows is fixed now from persisted rows: the two approved versions, the effective recipients and the files.
+ */
+final class FinanceNotifications
+{
+    /**
+     * The approved_change notification of the request's new current version, called by the accepting transaction after the
+     * version is stored. The caller holds the request row lock and, through the head access check, a shared lock on the
+     * department row that settings writers lock for update first, so the recipient set cannot change underneath.
+     */
+    public function approvedChange(object $request, int $version, object $actor, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('An approved change notification is written only inside the approving transaction.');
+        }
+        $record = $database->table('visa_requests')->where('id', $request->id)
+            ->first(['id', 'public_id', 'department_id', 'creator_user_id', 'current_version']);
+        $versions = $database->table('visa_request_versions')->where('visa_request_id', $request->id)->whereIn('version_number', [$version - 1, $version])
+            ->orderBy('version_number')->get(['version_number', 'approved_snapshot', 'traveler_passports_snapshot', 'attachment_ids_snapshot', 'source_kind', 'source_id', 'approved_by_user_id', 'approved_at', 'locked_at']);
+        $after = $versions->last();
+        // The approved proposal the version came from, bound to the same request through its change request.
+        $proposal = $after?->source_kind === 'change_proposal' && $after->source_id !== null
+            ? $database->table('visa_change_proposals as p')->join('visa_change_requests as c', 'c.id', '=', 'p.change_request_id')
+                ->where('p.id', $after->source_id)->where('c.visa_request_id', $request->id)
+                ->first(['p.id', 'p.employee_note', 'p.state', 'p.decided_by_user_id', 'p.decided_at', 'c.state as change_state'])
+            : null;
+        if ($record === null || (int) $record->current_version !== $version || $versions->count() !== 2 || $proposal === null
+            || $after->locked_at === null || (int) $after->approved_by_user_id !== (int) $actor->id || $after->approved_at !== $now
+            || $proposal->state !== 'approved' || $proposal->change_state !== 'approved'
+            || (int) $proposal->decided_by_user_id !== (int) $actor->id || $proposal->decided_at !== $now) {
+            throw new RuntimeException('An approved change notification needs the locked current version just approved by the actor.');
+        }
+
+        $recipients = $database->table('finance_routes')->where('department_id', $record->department_id)->where('event_type', 'approved_change')
+            ->where('effective_from', '<=', $now)->where(fn ($period) => $period->whereNull('effective_until')->orWhere('effective_until', '>', $now))
+            ->orderBy('email_address')->sharedLock()->pluck('email_address')->all();
+        if ($recipients === []) {
+            throw ValidationException::withMessages(['finance_recipients' => [__('visa_change.finance_recipients_missing')]]);
+        }
+        $files = $this->files($record, json_decode($after->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+        // Only an earlier version of the same request can be linked, so the link can neither reference itself nor form a cycle.
+        $previous = $database->table('finance_notifications')->where('visa_request_id', $record->id)->where('record_version', '<', $version)
+            ->orderByDesc('record_version')->orderByDesc('id')->sharedLock()->value('id');
+
+        $id = (int) $database->table('finance_notifications')->insertGetId([
+            'visa_request_id' => $record->id, 'record_version' => $version, 'department_id' => $record->department_id,
+            'creator_user_id' => $record->creator_user_id, 'event_type' => 'approved_change',
+            'event_key' => 'visa_request:'.$record->id.':v'.$version.':approved_change',
+            'payload_snapshot' => $this->json($this->payload($record, $versions->all(), ['actor' => $actor, 'now' => $now, 'proposal' => $proposal])),
+            // Queued intent is due at once; the future sender needs no special case for a first attempt.
+            'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => $now, 'delivered_at' => null,
+            'previous_notification_id' => $previous, 'superseded_by_id' => null,
+        ]);
+        foreach ($recipients as $email) {
+            $database->table('finance_recipients')->insert([
+                'finance_notification_id' => $id, 'email_snapshot' => $email, 'delivery_status' => 'queued', 'delivered_at' => null,
+            ]);
+        }
+        foreach ($files as $file) {
+            $database->table('finance_notification_attachments')->insert([
+                'finance_notification_id' => $id, 'visa_attachment_id' => $file->id, 'filename_snapshot' => $file->safe_name, 'sha256_snapshot' => $file->sha256,
+            ]);
+        }
+
+        return $id;
+    }
+
+    /** D-163: the version's own approved files, every one available and not removed, in snapshot order. */
+    private function files(object $record, array $ids): array
+    {
+        $rows = $ids === [] ? collect() : DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)->where('visa_request_id', $record->id)
+            ->sharedLock()->get(['id', 'attachment_context', 'scan_status', 'removed_at', 'safe_name', 'sha256'])->keyBy('id');
+        if ($ids === [] || $rows->count() !== count(array_unique($ids)) || count($ids) !== count(array_unique($ids))
+            || ! $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null)) {
+            throw ValidationException::withMessages(['attachments' => [__('visa_change.not_ready')]]);
+        }
+
+        return array_map(fn (int $id): object => $rows[$id], $ids);
+    }
+
+    /**
+     * The full approved record with travelers and derived profit, before/after of every changed value, and the approval context
+     * (D-157): who approved when, the source proposal and the creator's optional note on it. No head reason exists for an approval.
+     *
+     * @param  array{0: object, 1: object}  $versions  the previous and the new version rows
+     * @param  array{actor: object, now: string, proposal: object}  $approval
+     */
+    private function payload(object $record, array $versions, array $approval): array
+    {
+        [$before, $after] = $versions;
+        [$old, $new] = array_map(function (object $version): array {
+            $snapshot = json_decode($version->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
+
+            return $snapshot + ['passports' => json_decode($version->traveler_passports_snapshot, true, 512, JSON_THROW_ON_ERROR),
+                'profit_amount' => $this->profit($snapshot['sale_amount'], $snapshot['cost_amount'])];
+        }, $versions);
+        $changes = [];
+        foreach ($new as $field => $value) {
+            if (! array_key_exists($field, $old) || $old[$field] !== $value) {
+                $changes[$field] = ['before' => $old[$field] ?? null, 'after' => $value];
+            }
+        }
+
+        return [
+            'public_id' => $record->public_id, 'event_type' => 'approved_change', 'record_version' => (int) $after->version_number,
+            'previous_version' => (int) $before->version_number, 'department_id' => (int) $record->department_id,
+            'creator_user_id' => (int) $record->creator_user_id, 'approved_by_user_id' => (int) $approval['actor']->id, 'approved_at' => $approval['now'],
+            'source_proposal_id' => (int) $approval['proposal']->id, 'employee_note' => $approval['proposal']->employee_note,
+            'record' => $new, 'changes' => $changes,
+        ];
+    }
+
+    /** Sale minus cost in exact thousandths (DECIMAL(18,3) text); never through floating point. */
+    private function profit(string $sale, string $cost): string
+    {
+        $thousandths = function (string $amount): int {
+            if (preg_match('/\A(0|[1-9][0-9]{0,14})\.([0-9]{3})\z/', $amount, $parts) !== 1) {
+                throw new RuntimeException('A stored amount is not DECIMAL(18,3) text.');
+            }
+
+            return (int) $parts[1] * 1000 + (int) $parts[2];
+        };
+        $profit = $thousandths($sale) - $thousandths($cost);
+        $absolute = abs($profit);
+
+        return ($profit < 0 ? '-' : '').intdiv($absolute, 1000).'.'.str_pad((string) ($absolute % 1000), 3, '0', STR_PAD_LEFT);
+    }
+
+    private function json(mixed $value): string
+    {
+        return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+}

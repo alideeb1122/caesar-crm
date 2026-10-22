@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'not_found' => 'This visa request is not available to you.',
+    'unknown_field' => 'This field is not accepted.',
+    'invalid' => 'The value is not valid.',
+    'required' => 'This field is required.',
+    'too_long' => 'The text is too long.',
+    'selection_required' => 'Choose at least one field.',
+    'attachments_unsupported' => 'Changing attachments is not available yet; the current approved files are kept as they are.',
+    'profit_derived' => 'Profit is calculated from the sale and cost amounts and cannot be entered.',
+    'not_selected' => 'This field was not marked for correction.',
+    'no_difference' => 'The change request does not change anything.',
+    'amounts_required' => 'A refundable rejection needs the new sale and cost amounts entered explicitly.',
+    'currency_confirmation' => 'Confirm that the currency changes while the amounts stay as they are.',
+    'currency_confirmation_unused' => 'This confirmation applies only when the currency changes and the amounts stay as they are.',
+    'attachments_required' => 'The request needs at least one approved file before a change can be requested.',
+    'stale' => 'This request has changed since the page was loaded. Reload it and try again.',
+    'not_editable' => 'The current version of this request is locked; it can only be changed by an administrative correction.',
+    'review_active' => 'This request already has an open review.',
+    'wrong_state' => 'This change request is not at this step.',
+    'claimed_by_other' => 'Another department head is already handling this change request.',
+    'claim_required' => 'Start handling this change request before deciding it.',
+    'not_ready' => 'The request files have not all passed scanning yet, so it cannot be decided.',
+    'finance_recipients_missing' => 'No finance recipients are set for approved changes in this department, so the change cannot be approved yet.',
+    'idempotency_key' => 'The submission key is missing or invalid. Reload the page and try again.',
+    'idempotency_conflict' => 'This submission key was already used with different data. Reload the page and try again.',
+];

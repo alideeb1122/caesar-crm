@@ -198,7 +198,7 @@ class VisaReviewSchemaTest extends TestCase
             ] + $decision + $claim,
             'visa_change_proposals' => [
                 'id' => $id, 'change_request_id' => $id, 'proposal_number' => $int, 'proposed_snapshot' => $json,
-                'traveler_passports_snapshot' => $json, 'attachment_ids_snapshot' => $json, 'created_by_user_id' => $id,
+                'traveler_passports_snapshot' => $json, 'attachment_ids_snapshot' => $json, 'employee_note' => $optionalText, 'created_by_user_id' => $id,
                 'created_at' => $time, 'submitted_at' => $time, 'state' => $state,
             ] + $decision,
             'visa_review_fields' => [
@@ -295,7 +295,7 @@ class VisaReviewSchemaTest extends TestCase
         $prefixed = fn (string $prefix, array $names) => array_map(fn ($name) => "chk_{$prefix}_$name", $names);
         $this->assertSame([
             'visa_active_review_guards' => $prefixed('visa_review_guards', ['reference']),
-            'visa_change_proposals' => $prefixed('visa_change_proposals', ['attachments', 'number', 'reason', 'snapshot', 'state', 'times', 'travelers']),
+            'visa_change_proposals' => $prefixed('visa_change_proposals', ['attachments', 'employee_note', 'number', 'reason', 'snapshot', 'state', 'times', 'travelers']),
             'visa_change_requests' => $prefixed('visa_change_requests', ['claim', 'reason', 'state', 'times', 'version']),
             'visa_entry_correction_rounds' => $prefixed('visa_entry_rounds', ['claim', 'number', 'reason', 'return_reason', 'state', 'times']),
             'visa_review_fields' => $prefixed('visa_review_fields', ['flag', 'key', 'note', 'order', 'reference']),

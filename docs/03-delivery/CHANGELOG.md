@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-22 V-CHG2 local candidate: employee operational propose/resubmit and head claim/reject/accept backend with immutable decisions, shared guard, exact-version lock, scoped replay/audit and atomic approved_change finance/version/recipient/file snapshots. One note migration39 and AR/EN validation messages,46newDBcases/strictCI integration. Claude majority implementation and review-delta; Codex independent full source/gates and targeted static ACCEPT. No HTTP/Vuexy, attachment replacement, scanner, sender/retry/alerts/admin correction/void/archive or hosting in this slice. ActualMariaDB pending. S03_VISA_CHANGE_COMMANDS.md.
+
 2026-10-22 V-FIN1b accepted3fe9910: three typed financial snapshot tables36–38 verified by116actualMariaDB tests704assertions three times, previous gates intact. ActualCI39757549536/MariaDB39757549381 SUCCESS; no producer/worker/realmail/UI/deployment added. Claude majority implementation/Codex independent integration and verification. S03_VISA_CHANGE_LIFECYCLE.md; older pending notes historical.
 
 2026-10-22 V-FIN1b local candidate: three additive migrations36–38 for finance notification/version, per-recipient and attachment metadata snapshots, new116real-MariaDB schema cases and strict initial/isolated/full-recreation gates. No production service/worker/UI/SMTP or hosting changes. Claude majority implementation, Codex independent review and unsupported AUTO_INCREMENT-CHECK fix; targeted final static ACCEPT with source limits. Actual MariaDB acceptance pending. S03_VISA_CHANGE_LIFECYCLE.md.

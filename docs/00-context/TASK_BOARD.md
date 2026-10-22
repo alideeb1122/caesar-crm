@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## V-CHG2 — operational change commands and atomic finance intent (2026-10-22)
+
+V-CHG2 local implementation+delta RELEASED by Claude da022e80; Codex owns integration/gates now. Final targeted static4turn ACCEPT/readOnlyViolation=false, independent complete source/test/workflow review, Node57/Pint/diff/42workflowPHPparse green.46new DBcases still require immutable actual MariaDB; no active writer. Canonical S03_VISA_CHANGE_COMMANDS.md. HTTP/Vuexy/sender/attachment replacements and fullvisa remain subsequent.
+
+Plan da022e80 completed/read-only; exact corrected scope S03_VISA_CHANGE_COMMANDS.md. Claude owns registered new operational services/producer/lang/migration39/newtests and exact schemaexpectation/strictCI updates; Codex docs/review/gates only while writer active. Current approved files retained unchanged; replacement/attachment correction explicitly later. No existing runtime refactor or fake readiness.
+
+Owner authorizes continuation with Claude majority implementation, Codex independent review/tests/docs. Base320d126; accepted snapshot persistence3fe9910 retained. First phase: compact read-only Claude implementation plan, no write paths. Target genuine employee proposal/resubmission and head claim/reject/accept, immutable approved version/lock/history/guard/idempotency/audit and same-transaction approved_change finance snapshot. Evaluate retaining own existing approved files (per workflow د.6) without falsely claiming replacement upload support; selected-field correction and optional employee note must have actual persistence. No fake ready files, SMTP, scanner/hosting/live/legacy/toolsops changes. Exact implementation paths/acceptance fixed after plan, no overlapping writes or Claude commit/push. Fullvisa/Sheet remainsinprogress.
+
 ## V-CHG1 — operational visa change lifecycle (2026-10-22)
 
 V-FIN1b CLOSED/ACCEPTED3fe9910: CI39757549536 and actualMariaDB39757549381/job119753289282 SUCCESS,116schema tests704assertions three passes with all historical gates intact. Ownership released/no active writer. Canonical S03_VISA_CHANGE_LIFECYCLE.md; next review-context intake then operational lifecycle+atomic finance producer and Vuexy integration. No dispatch remains active; financial sending/fullvisa/hosting still open. Earlier candidate/planning states below historical.
