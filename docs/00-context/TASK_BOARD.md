@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## V-FIN2a — accepted attempt storage (2026-10-23)
+
+CLOSED/ACCEPTED exactb4d9f0d after CI39854574578/MariaDB39854574711 completedSUCCESS. Actual68DB405assertions threepasses, oldgates retained. Claude/Codex paths RELEASED/no active taskworker/server. Canonical S03_FINANCE_DELIVERY.md supersedes older ownership/pending notes below. Next bounded V-FIN2b sender/attemptclaims/retry/unknown handling not dispatched; tracking/manualretry/alerts subsequent, no fullvisa/hosting acceptance. Existingtoolsops excluded.
+
 ## V-FIN2 — financial delivery continuation (2026-10-22)
 
 V-FIN2a implementation RELEASED by Claude961fe14f (40reportedturns, successful boundedrun); Codex owns integration/source/test/workflow/gates now. Three assigned codepaths only, no oldruntime/tests changed. Independent review corrected misleading newtest name/docblock: schema proves atomic completion, not immutable terminal history. Local68newDBcases skipped, not accepted. Fresh strict actualMariaDB required; no worker/SMTP/tracking/alerts/hosting claim.

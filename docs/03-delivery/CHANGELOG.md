@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2a acceptedb4d9f0d: finance_delivery_attempts migration40,68actualMariaDBtests405assertions threepasses, generalCI/oldgates allSUCCESS. Per-recipient history/openattempt constraints and verified concurrency/rollback foundation only, no actualsender/SMTP/UI/alerts/hosting added. Claude majority implementation/Codex independent source/test/workflow review. Canonical S03_FINANCE_DELIVERY.md; fullvisa/Sheet remainsinprogress.
+
 2026-10-23 V-FIN2a candidate: per-recipient delivery-attempt persistence migration40,68realMariaDBschema tests and strictinitial/isolated/fullworkflow gates. Oneopenattempt+sequence/actor/time/result/safeerror constraints, RESTRICThistory and populated-down refusal. Claude majorityimplementation/Codex independentreview; no oldruntime/tests changed, no financialsender/SMTP/UI/alerts/hosting completion. ActualCI pending. S03_FINANCE_DELIVERY.md.
 
 2026-10-22 V-CHG3 verified b1f5681(runtime d8a0418): purchasedVuexy operationalchange employee/headHTTP/screens/comparison/immutablehistory/exactfilemetadata/actualfinancebadge. MariaDB39800596656 SUCCESS10HTTP548assertions twice; generalCI39800596397 allthreejobsSUCCESS, aggregateworkflowstatuspending. Claude majorityimplementation/Codex independentreview and actualscope+malformedinput/fixture fixes; no oldtest/schema/domain/auth/JS/CSS changes. Fullvisa/Sheetinprogress, no hosting or sender added. Canonical S03_VISA_CHANGE_UI.md.
