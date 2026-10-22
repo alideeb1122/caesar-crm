@@ -55,7 +55,6 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         config()->set('filesystems.disks.visa_attachments.root', $this->files.'/disk');
         Storage::forgetDisk(VisaPendingUploads::DISK);
         $this->activeStaff('employee');
-        app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الفيزا']);
         $this->head = $this->member('department_head', 'head@example.test');
         $this->headB = $this->member('department_head', 'second-head@example.test');
         $this->catalog['country'] = $this->item('visa_countries', 'الأردن');

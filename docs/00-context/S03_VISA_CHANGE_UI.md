@@ -18,6 +18,8 @@ Propose form must explicitly select changed fields and send stable values indepe
 
 ## Acceptance matrix
 
+First immutable d8a0418 MariaDB39799837029/job119897069846 failed6employeefixture errors before screen actions,10tests220assertions;4headcases passed. Employee setUp called Departments::activateForOwner after activeStaff(employee), but StaffSetupTestCase::prepareStaff already marks an employee's department active (44–49). Codex confirmed source and same accepted VisaEntryResubmitHttpTest fixture, removed only redundant activation call; no runtime/schema/auth/assertion weakening. Fresh exactsourceCI required, not accepted from first run. GeneralCI result tracked separately.
+
 Implementation caf74aad stopped at configured38turncap (reported39), partial tree preserved; no final report/gates claim. Codex preliminary complete newruntime/controller/view reads and80head synthetic browser cases found concrete reviewdelta: employee failed-form ViewErrorBag shadowed by left-biased array union, head comparison below huge rejection form and duplicate workspace success alert. Same-session bounded finish/fix required; not accepted. Optional CSS ownership now public/css/visa-request.css scoped newselectors instead of owner-preview.css (the actually loaded sheet), only if needed. Unknown raw profit/attachments alongside legitimate selected edit must be explicitly refused; ordinary unticked allowed entryfields remain ignored per UI selection. Group visible editable fields into understandable financial/customer/traveler/transport/status sections without nestedcards or changing validation. Comparison first; native accessible rejection details closed normally/open on failed reject.
 
 | Case | Expected visible result | Persistence invariant |
