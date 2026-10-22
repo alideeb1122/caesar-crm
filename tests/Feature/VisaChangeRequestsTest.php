@@ -532,10 +532,11 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused(fn () => $this->changes->propose($this->employee['session'], $publicId, $proposeKey, ['employee_note' => 'أخرى'] + $payload), ValidationException::class, 'idempotency_key');
         $this->refused(fn () => $this->changes->accept($this->headB['session'], $publicId, $acceptKey, $this->expected(2)), ValidationException::class, 'review');
 
-        // Authorization is always fresh: a replay by someone who is no longer a VISA head is refused.
+        // Authorization is always fresh: a replay by someone who is no longer a VISA head is refused. The role is part of the
+        // staff session fingerprint, so the session itself is rejected (login) before the head check runs.
         $employeeRole = $this->database->table('users')->where('id', $this->employee['id'])->value('current_role_id');
         $this->database->table('users')->where('id', $this->staff['id'])->update(['current_role_id' => $employeeRole]);
-        $this->refused(fn () => $this->changes->accept($this->staffSession, $publicId, $acceptKey, $this->expected(2)), AuthorizationException::class);
+        $this->refused(fn () => $this->changes->accept($this->staffSession, $publicId, $acceptKey, $this->expected(2)), ValidationException::class, 'login');
     }
 
     public function test_only_the_creator_proposes_and_only_current_visa_heads_decide(): void
