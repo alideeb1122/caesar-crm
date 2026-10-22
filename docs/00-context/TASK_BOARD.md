@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## V-CHG1 — operational visa change lifecycle (2026-10-22)
+
+V-FIN1b implementation RELEASED; Codex integration/gates now owns all5sourcepaths. Local2134/671pass1463envskip4472assertions,Node57/Pint/diff/syntax and historicalCI preservation checks green. Claude targeted static ACCEPT/no writes; actual new116MariaDB cases still pending immutable CI. No active worker, no fullvisa acceptance or hosting.
+
+V-FIN1b registered for Claude majority implementation after read-only plan review: three new finance notification/recipient/attachment snapshot migrations36-38, new FinanceNotificationSchemaTest.php and narrowly additive mariadb-contract.yml integration only. Exact contract/ownership/acceptance S03_VISA_CHANGE_LIFECYCLE.md. Codex docs/review/gates, no overlapping writes. No producer/SMTP/hosting yet. Plan gaps corrected before dispatch; no unused service or accepted-backend refactor.
+
+Owner explicitly authorizes continued implementation with Claude doing the larger share. Current phase: bounded read-only Claude dependency plan, Codex verification. Base7f0dd72; accepted review UI2373382 and financial settings ec51194 must not be rebuilt. Planning has no write paths. Target: employee change proposal/resubmission, head claim/reject/accept, immutable approved version and employee lock, shared review guard and audit/idempotency; use existing persistence and approved workflow. Plan must identify financial-event atomicity dependency before accepting changes, not silently omit the event or invent entry approval. Actual scanner remains out of this delivery stage; no fake available/ready files or weakened D249 runtime guards. Implementer paths and acceptance will be fixed after plan review. Codex owns docs; no hosting/live/account/mail/legacy/tools/ops changes, no commit/push by Claude. Full visa/Sheet remains in progress.
+
 ## V-REV3 / V-FIN1 — review UI and financial delivery queue (2026-10-21)
 
 V-FIN1a CLOSED/ACCEPTEDec51194/runtime9226a5c: actual CI39570525486+MariaDB39570525463 SUCCESS,14DB332assertions three passes with old gates intact. Source/evidence S03_FINANCE_RECIPIENTS.md. No active owner/delegate/server. Next producer/snapshot/delivery/retry/alert slices remain authorized but not implemented or dispatched; no general finance queue completion, no live hosting.
