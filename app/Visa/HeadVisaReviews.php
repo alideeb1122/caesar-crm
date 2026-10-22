@@ -33,14 +33,8 @@ final class HeadVisaReviews
             ->leftJoin('visa_active_review_guards as g', 'g.visa_request_id', '=', 'r.id')
             ->leftJoin('visa_entry_correction_rounds as e', 'e.id', '=', 'g.entry_round_id')
             ->leftJoin('users as c', 'c.id', '=', 'r.creator_user_id')
-            ->where('r.department_id', $user->current_department_id)->where('r.status', 'submitted')->where('r.preparation_status', 'ready')
-            // D-163 exactly as VisaEntryCorrection::assertReady: the current version lists at least one file and every listed ID
-            // is an approved, available, not removed file of this request. Files outside the version do not matter.
-            ->whereExists(fn (Builder $version) => $version->from('visa_request_versions as v')->whereColumn('v.visa_request_id', 'r.id')
-                ->whereColumn('v.version_number', 'r.current_version')->whereRaw('JSON_LENGTH(v.attachment_ids_snapshot) > 0')
-                ->whereRaw("NOT EXISTS (SELECT 1 FROM JSON_TABLE(v.attachment_ids_snapshot, '$[*]' COLUMNS (attachment_id BIGINT UNSIGNED PATH '$')) AS listed
-                    LEFT JOIN visa_attachments AS f ON f.id = listed.attachment_id AND f.visa_request_id = r.id
-                    WHERE f.id IS NULL OR f.attachment_context <> 'approved' OR f.scan_status <> 'available' OR f.removed_at IS NOT NULL)"))
+            ->where('r.department_id', $user->current_department_id)->where('r.status', 'submitted')
+            ->tap($this->whereReady(...))
             ->orderByDesc('r.created_at')->orderByDesc('r.id')
             ->select(['r.public_id', 'r.request_mode', 'r.country_name_ar_snapshot', 'r.country_name_en_snapshot', 'r.visa_type_name_ar_snapshot',
                 'r.visa_type_name_en_snapshot', 'r.service_name_ar_snapshot', 'r.service_name_en_snapshot', 'r.customer_name', 'r.submission_date',
@@ -164,8 +158,26 @@ final class HeadVisaReviews
         return $row === null ? null : [$row->name_ar, $row->name_en, true];
     }
 
-    /** Same rule as VisaEntryCorrection::assertReady (D-163), read without locks for display only; the command re-checks. */
-    private function ready(object $request, array $ids): bool
+    /**
+     * Queue filter on a visa_requests query aliased r: preparation ready and D-163 exactly as VisaEntryCorrection::assertReady
+     * and VisaChangeRequests::assertReady: the current version lists at least one file and every listed ID is an approved,
+     * available, not removed file of this request. Files outside the version do not matter.
+     */
+    public function whereReady(Builder $query): void
+    {
+        $query->where('r.preparation_status', 'ready')
+            ->whereExists(fn (Builder $version) => $version->from('visa_request_versions as v')->whereColumn('v.visa_request_id', 'r.id')
+                ->whereColumn('v.version_number', 'r.current_version')->whereRaw('JSON_LENGTH(v.attachment_ids_snapshot) > 0')
+                ->whereRaw("NOT EXISTS (SELECT 1 FROM JSON_TABLE(v.attachment_ids_snapshot, '$[*]' COLUMNS (attachment_id BIGINT UNSIGNED PATH '$')) AS listed
+                    LEFT JOIN visa_attachments AS f ON f.id = listed.attachment_id AND f.visa_request_id = r.id
+                    WHERE f.id IS NULL OR f.attachment_context <> 'approved' OR f.scan_status <> 'available' OR f.removed_at IS NOT NULL)"));
+    }
+
+    /**
+     * Same rule as VisaEntryCorrection::assertReady (D-163), read without locks for display only; the command re-checks.
+     * $request needs id and preparation_status; called only inside an already scoped and authorized read.
+     */
+    public function ready(object $request, array $ids): bool
     {
         if ($request->preparation_status !== 'ready' || $ids === []) {
             return false;

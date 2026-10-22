@@ -22,7 +22,7 @@ return [
     'not_ready' => 'Some files of this request have not passed security scanning, so it cannot be returned, claimed or decided. Security scanning is not connected yet; this is shown honestly instead of enabling the actions.',
     'locked' => 'The approved version of this request is locked. Entry correction is not available; locked administrative correction is a later step.',
     'not_submitted' => 'Entry correction is available only while the request is Submitted.',
-    'change_request_open' => 'A change request is open on this request. Change-request review screens are not available yet, so no entry action can start here.',
+    'change_request_open' => 'A change request is open on this request. Open it to review the proposed changes; an entry correction cannot start at the same time.',
     'claimed_by_other' => 'Another department head (:name) has been handling this correction since :time UTC. Only that head can decide it.',
     'claimed_by_me' => 'You are handling this correction. Accept or reject it below.',
     'awaiting_employee' => 'Round :round was returned to the employee on :time UTC and is waiting for the resubmission.',

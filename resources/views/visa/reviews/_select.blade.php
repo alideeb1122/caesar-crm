@@ -5,12 +5,14 @@
 @php
     $mine = ($old['command'] ?? null) === $command;
     $selected = $mine ? $old['select'] : [];
-    $label = fn (string $field): string => __('visa_request_ui.fields.'.($field === 'passports' ? 'passport_lines' : $field));
+    // Change review passes its own fields (with the status) and their labels; entry review uses the defaults.
+    $selectFields ??= \App\Visa\VisaRequestInput::FIELDS;
+    $label = $selectLabel ?? fn (string $field): string => __('visa_request_ui.fields.'.($field === 'passports' ? 'passport_lines' : $field));
 @endphp
 <fieldset class="mb-4" aria-describedby="{{ $prefix }}-fields-error">
     <legend class="form-label fs-6">{{ __('visa_review_ui.select_fields') }}</legend>
     <div class="visa-request-choices mb-2">
-        @foreach(\App\Visa\VisaRequestInput::FIELDS as $field)
+        @foreach($selectFields as $field)
             <div class="visa-request-choice">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" name="select[]" value="{{ $field }}" id="{{ $prefix }}-select-{{ $field }}" @checked(in_array($field, $selected, true))>

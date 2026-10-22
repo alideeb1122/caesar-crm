@@ -27,7 +27,11 @@
         <span class="badge bg-label-primary">{{ $status($item->status) }}</span>
         <span class="badge bg-label-secondary">{{ __('visa_request_ui.preparation.'.$item->preparation_status) }}</span>
     </div>
-    <a class="btn btn-text-secondary" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_request_ui.back_list') }}</a>
+    <div class="visa-request-actions">
+        {{-- The change page itself shows whether a change can be proposed now; VisaChangeRequests decides. --}}
+        <a class="btn btn-outline-primary" href="{{ route('staff.visa-requests.change', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_change_ui.change_link') }}</a>
+        <a class="btn btn-text-secondary" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_request_ui.back_list') }}</a>
+    </div>
 </div>
 @if(($item->correction_round ?? null) !== null)
     <div class="alert alert-warning visa-request-toolbar" role="status">

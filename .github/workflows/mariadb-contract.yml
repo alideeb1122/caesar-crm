@@ -97,6 +97,9 @@ jobs:
       - name: Verify visa change commands and finance intent on migrated MariaDB
         run: php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify visa change screens on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify isolated visa change note rollback and recreation
         run: |
           php artisan migrate:rollback --step=1 --force --no-interaction
@@ -283,4 +286,5 @@ jobs:
           php vendor/bin/phpunit --filter='FinanceRoutesSchemaTest|FinanceRoutesTest|FinanceRoutesHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

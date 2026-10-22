@@ -51,6 +51,7 @@
     <div class="card-body">
         @if($blocked !== null)
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.'.$blocked) }}</div>
+            @if($blocked === 'change_request_open')<a class="btn btn-outline-primary mt-4" href="{{ route('staff.visa-changes.show', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_change_ui.change_link') }}</a>@endif
         @elseif($stage === 'waiting')
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.awaiting_employee', ['round' => $round->round_number, 'time' => $time($round->returned_at)]) }}</div>
         @elseif($stage === 'other')

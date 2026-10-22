@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
 use App\Http\Controllers\VisaCatalogController;
+use App\Http\Controllers\VisaChangeReviewController;
 use App\Http\Controllers\VisaRequestController;
 use App\Http\Controllers\VisaReviewController;
 use App\Http\Middleware\EnsureOwnerSession;
@@ -75,6 +77,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}', [VisaRequestController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
             Route::get('{publicId}/correction', [EmployeeVisaCorrectionController::class, 'edit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('correction');
             Route::post('{publicId}/correction', [EmployeeVisaCorrectionController::class, 'update'])->where('publicId', 'VIS-[0-9]{6,20}')->name('resubmit');
+            Route::get('{publicId}/change', [EmployeeVisaChangeController::class, 'edit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('change');
+            Route::post('{publicId}/change/{command}', [EmployeeVisaChangeController::class, 'update'])->where('publicId', 'VIS-[0-9]{6,20}')
+                ->whereIn('command', EmployeeVisaChangeController::COMMANDS)->name('change-command');
         });
         Route::prefix('finance/recipients')->name('finance-recipients.')->group(function (): void {
             Route::get('/', [FinanceRecipientsController::class, 'index'])->name('index');
@@ -86,6 +91,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}', [VisaReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
             Route::post('{publicId}/{command}', [VisaReviewController::class, 'command'])->where('publicId', 'VIS-[0-9]{6,20}')
                 ->whereIn('command', array_keys(VisaReviewController::COMMANDS))->name('command');
+        });
+        Route::prefix('visa/changes')->name('visa-changes.')->group(function (): void {
+            Route::get('/', [VisaChangeReviewController::class, 'index'])->name('index');
+            Route::get('{publicId}', [VisaChangeReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
+            Route::post('{publicId}/{command}', [VisaChangeReviewController::class, 'command'])->where('publicId', 'VIS-[0-9]{6,20}')
+                ->whereIn('command', VisaChangeReviewController::COMMANDS)->name('command');
         });
     });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {

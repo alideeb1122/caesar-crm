@@ -1,5 +1,17 @@
 # لوحة مهام التعاون
 
+## V-CHG3 — purchased Vuexy operational-change HTTP/UI (2026-10-22)
+
+Final Claude READONLY targeted delta review registered, no writepaths; Codex holds allintegration ownership. Scope only main integration diff (foreigndepartment10HTTPcases/exactlogin/rawunknownarraykeys/microcopy) and critical prior fixes. ActualCI stillrequired, no staticacceptance claim.
+
+Claude caf74aad implementation+15turndelta RELEASED, Codex owns final source/test/gates now. Localclaimed8HTTPcases skip (notacceptance),57Node/Pint/Blade/scopedregressions green. Codex narrow integration adds actual foreigndepartment read refusals, exact stale-role redirect, preserves unsupported rawfieldkeys for domainrefusal, generic customer/agency label/nativefinancialhelp. Ownership expanded only lang/ar/visa_review_ui.php and lang/en/visa_review_ui.php change_request_open microcopy to remove now-false unavailable claim. No other business/schema/auth change. Final actualCI/browser stillrequired.
+
+Implementation caf74aad hit38turncap(reported39) with partialtree preserved, no finalreport/acceptance. Same registeredpaths remain Claude-owned for bounded reviewdelta/finish: fix actual failed-form errorbag, comparebeforedecision/collapsereject, structurededitablegroups and explicit unknownfieldrefusal; realHTTPregressions and gates. CSS optional correctloadedpath public/css/visa-request.css supersedes owner-preview.css. Codex independent docs/render QA, no overlapping source edits.
+
+Plan caf74aad reviewed; Claude now owns ONLY implementation paths listed in S03_VISA_CHANGE_UI.md, Codex docs/independent review/gates. No overlapping writes until release. Newreadservice+twoHTTPcontrollers+Vuexyemployee/head/history, translations/newHTTPtests/optionalnewfocusedJS, narrowly additive navigation/readiness/defaultfields/CSS/strictCI. No schema/domain/auth/legacy/hosting/toolsops changes. Acceptance matrix and explicit plan corrections in canonicalcard.
+
+Owner authorizes Claude majority implementation and Codex independent review/tests/docs. Base360bcec, accepted operational backend54cb7bd. Current ownership: Claude READONLY bounded implementation plan only, no write paths; Codex card/docs. Target employee proposal/selected-field correction/history and head queue/comparison/claim/reject/accept on existing Vuexy AR/EN, no domain/schema/auth rewrite, scanner/SMTP/hosting/legacy/toolsops changes. Canonical S03_VISA_CHANGE_UI.md holds exact paths/acceptance after source-grounded plan. No UI implementation dispatch until plan reviewed. Fullvisa/Sheet inprogress.
+
 ## V-CHG2 — operational change commands and atomic finance intent (2026-10-22)
 
 CLOSED/ACCEPTED exact54cb7bd: CI39763457114/MariaDB39763457272 job119773041057 SUCCESS;46newDBtests1476assertions three passes and all old strictgates retained. All Claude/Codex implementation paths RELEASED, no active writer/server. Canonical S03_VISA_CHANGE_COMMANDS.md supersedes historical ownership/pending entries below. Next bounded HTTP/Vuexy integration not dispatched yet; no fullvisa or hosting acceptance.
