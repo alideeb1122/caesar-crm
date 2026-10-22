@@ -1,5 +1,13 @@
 # V-CHG3 — operational change screens
 
+## Verified delivery — 2026-10-22
+
+Exact sourceb1f5681c16cdd02d0a47d527265b31e1956fa75e (runtime d8a0418, subsequent testfixture-only fix). [MariaDB39800596656](https://github.com/alideeb1122/caesar-crm/actions/runs/39800596656) SUCCESS, job119899855333. Codex inspected actual logs:10newHTTPtests/548assertions initial15:02:03Z and fullrecreate15:06:11Z. All historical strictgates passed, including review142/883, entry48/1654, reviewHTTP9/414, routes14/332, finance116/704 and changecommands46/1476. [GeneralCI39800596397](https://github.com/alideeb1122/caesar-crm/actions/runs/39800596397): Secret scan, PHP8.4qualitygate and productionbundle(no deployment) jobs all SUCCESS; the aggregate workflow API still reported in_progress at the final check, not falsely described as completed here. No code/test failure remains in the job results.
+
+Accepted this bounded HTTP/Vuexy change workflow, not fullvisa or hosting: creator proposal/flagged-field correction, head readyqueue/comparison/claim/reject/accept, exact retainedfilemetadata/history and actualfinance status. Main source/test/visual review and final targetedClaude ACCEPT/readOnlyViolation=false; meaningful false-start errorbag/UX/fixture issues are recorded below rather than hidden. Independent localPHP2190/671pass1519envskip4472assertions with Intl/Zip256M,Node57/Pint/Blade/diff and140syntheticbrowsercases pass. Local10DBskips were never treated as runtime evidence. No oldtests/schema/domain/auth/JS/CSS changes;48oldstrictcommands/rollbacktargets unchanged.
+
+All delegates and taskQAserver8833 stopped. Source pushed feature only; final evidence docs may be local-only. No PR/main merge, deployment, real migrations/accounts/mail/legacy/toolsops change. Fullvisa/Sheet stays inprogress; conditionalOwnerrecovery reminder notdue. Next bounded financial sender/per-recipient attempts/tracking/retry/alerts and internal workflow notifications, then replacement intake/locked admin correction/void/archive/reports/end-to-end role+hosting validation. Actual scanner remains excluded from this delivery stage, without a readiness bypass. Historical ownership/pending notes below are superseded by this delivery evidence.
+
 2026-10-22 authorized, base360bcec and accepted backend54cb7bd. Owner explicitly assigns majority implementation to Claude; Codex owns independent integration, source/test review, verification and evidence. Purchased Vuexy only, existing workspace/Tabler/IBM Plex Arabic navy/gold/pearl; no redesign or new JS framework. No hosting/live/account/mail/legacy/toolsops changes. Fullvisa/Sheet in progress.
 
 ## Current phase

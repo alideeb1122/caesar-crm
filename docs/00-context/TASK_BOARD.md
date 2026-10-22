@@ -2,6 +2,8 @@
 
 ## V-CHG3 — purchased Vuexy operational-change HTTP/UI (2026-10-22)
 
+CLOSED bounded VERIFIEDb1f5681/runtime d8a0418: actualMariaDB39800596656 SUCCESS10HTTP548assertions initial/full and oldgates. GeneralCI39800596397 all3jobsSUCCESS; aggregateworkflowAPIpending not claimedcomplete. Claude/Codex implementation paths RELEASED, no activeworker/QAserver. Canonical S03_VISA_CHANGE_UI.md supersedes all earlier ownership/pendingentriesbelow. Fullvisa/Sheetinprogress; next financialsender/tracking/retry/alerts/internalnotifications not dispatched. No hosting acceptance.
+
 Final Claude READONLY targeted delta review registered, no writepaths; Codex holds allintegration ownership. Scope only main integration diff (foreigndepartment10HTTPcases/exactlogin/rawunknownarraykeys/microcopy) and critical prior fixes. ActualCI stillrequired, no staticacceptance claim.
 
 Claude caf74aad implementation+15turndelta RELEASED, Codex owns final source/test/gates now. Localclaimed8HTTPcases skip (notacceptance),57Node/Pint/Blade/scopedregressions green. Codex narrow integration adds actual foreigndepartment read refusals, exact stale-role redirect, preserves unsupported rawfieldkeys for domainrefusal, generic customer/agency label/nativefinancialhelp. Ownership expanded only lang/ar/visa_review_ui.php and lang/en/visa_review_ui.php change_request_open microcopy to remove now-false unavailable claim. No other business/schema/auth change. Final actualCI/browser stillrequired.

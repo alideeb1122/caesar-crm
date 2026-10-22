@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-22 verified bounded visa operational-change UI `b1f5681` (runtime `d8a0418`): employee proposal/correction and head comparison/decision/history on purchased Vuexy AR/EN. Actual MariaDB39800596656 succeeded with10HTTPtests/548assertions before and after full recreation; previous gates retained. GeneralCI39800596397 jobs succeeded, aggregate workflow status was still pending at last check. This does not complete financial sending, all visa workflows or hosting deployment. [Current evidence and remaining work](docs/00-context/S03_VISA_CHANGE_UI.md).
+
 2026-10-21 V-REV2 backend accepted `d20fd06`: transactional entry correction, head claim/decision, immutable history and locked-version protection. CI39506421646/MariaDB39506421529 passed (48tests/1654assertions twice). No browser review screens, attachment correction or hosting activation yet. [Evidence and remaining work](docs/00-context/S03_VISA_ENTRY_CORRECTION.md).
 
 2026-10-21 V-REV1 persistence accepted code `3baccd1`: correction rounds, proposal history and same-request review guards; CI39499801119/MariaDB39499801006 passed, including isolated/full recreation. No review services/UI or hosting deployment yet. [Evidence and next bounded slice](docs/00-context/S03_VISA_REVIEW.md).
