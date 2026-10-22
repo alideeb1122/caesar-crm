@@ -1,5 +1,7 @@
 # V-CHG1 — operational change dependencies and lifecycle
 
+Current continuation2026-10-22: operational change backend+atomic approved_change intent now ACCEPTED on54cb7bd; see S03_VISA_CHANGE_COMMANDS.md for corrected unchanged-existing-file scope and actual46DBcases1476assertions threepasses. The earlier next-step dependency order below is historical; review-context replacement intake was not implemented or required to retain existing correct files. Next HTTP/purchasedVuexy integration, sender/retry/alerts and remaining lifecycle are still open. No fullvisa/hosting acceptance.
+
 ## V-FIN1b acceptance — 2026-10-22
 
 ACCEPTED exact source3fe9910f1eb05b22e9d2050451ef8dcfc73627c8. [General CI39757549536](https://github.com/alideeb1122/caesar-crm/actions/runs/39757549536) and [MariaDB39757549381](https://github.com/alideeb1122/caesar-crm/actions/runs/39757549381), job119753289282: SUCCESS. Codex read actual job logs:116new schema tests/704assertions pass at09:45:11Z initial,09:45:14Z isolated rollback/recreation,09:48:55Z full rollback/recreation. Previous entry backend48/1654, review HTTP9/414, routes14/332, review schema142/882 and every historical strict gate remained green. Candidate/pre-CI notes below are historical, not current pending state.

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-22 V-CHG2 accepted54cb7bd: operational change commands/history/versionlock/replay/audit and same-transaction queued finance snapshots, note migration39. ActualCI39763457114/MariaDB39763457272 all green,46newDB1476assertions threepasses. Claude majority/Codex independent review; one new stale-role test expectation corrected to existing sessionlogin contract. No newHTTP/Vuexy/sender/hosting yet; fullvisa remainsinprogress. Canonical S03_VISA_CHANGE_COMMANDS.md.
+
 2026-10-22 V-CHG2 local candidate: employee operational propose/resubmit and head claim/reject/accept backend with immutable decisions, shared guard, exact-version lock, scoped replay/audit and atomic approved_change finance/version/recipient/file snapshots. One note migration39 and AR/EN validation messages,46newDBcases/strictCI integration. Claude majority implementation and review-delta; Codex independent full source/gates and targeted static ACCEPT. No HTTP/Vuexy, attachment replacement, scanner, sender/retry/alerts/admin correction/void/archive or hosting in this slice. ActualMariaDB pending. S03_VISA_CHANGE_COMMANDS.md.
 
 2026-10-22 V-FIN1b accepted3fe9910: three typed financial snapshot tables36–38 verified by116actualMariaDB tests704assertions three times, previous gates intact. ActualCI39757549536/MariaDB39757549381 SUCCESS; no producer/worker/realmail/UI/deployment added. Claude majority implementation/Codex independent integration and verification. S03_VISA_CHANGE_LIFECYCLE.md; older pending notes historical.

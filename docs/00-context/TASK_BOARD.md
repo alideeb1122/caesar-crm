@@ -2,6 +2,8 @@
 
 ## V-CHG2 — operational change commands and atomic finance intent (2026-10-22)
 
+CLOSED/ACCEPTED exact54cb7bd: CI39763457114/MariaDB39763457272 job119773041057 SUCCESS;46newDBtests1476assertions three passes and all old strictgates retained. All Claude/Codex implementation paths RELEASED, no active writer/server. Canonical S03_VISA_CHANGE_COMMANDS.md supersedes historical ownership/pending entries below. Next bounded HTTP/Vuexy integration not dispatched yet; no fullvisa or hosting acceptance.
+
 CI correction ownership: Claude da022e80 ONLY tests/Feature/VisaChangeRequestsTest.php stale-role replay refusal at538; inspect actual StaffSessions invalidation contract, correct exact expected exception/field if confirmed, retain full observed no-row-change assertion. Codex docs/integration; no runtime/auth/workflow/oldtests edits, no commit/push. Exact3db1eca MariaDB39762858598 failed1/46 at1473assertions, generalCI39762858750 success. No other changes allowed.
 
 V-CHG2 local implementation+delta RELEASED by Claude da022e80; Codex owns integration/gates now. Final targeted static4turn ACCEPT/readOnlyViolation=false, independent complete source/test/workflow review, Node57/Pint/diff/42workflowPHPparse green.46new DBcases still require immutable actual MariaDB; no active writer. Canonical S03_VISA_CHANGE_COMMANDS.md. HTTP/Vuexy/sender/attachment replacements and fullvisa remain subsequent.

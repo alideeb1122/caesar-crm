@@ -1,8 +1,16 @@
 # V-CHG2 — operational change commands and atomic financial intent
 
+## Accepted — 2026-10-22
+
+Exact54cb7bdfd546b45f136849c68d8ed3922a0de55b: [generalCI39763457114](https://github.com/alideeb1122/caesar-crm/actions/runs/39763457114) and [MariaDB39763457272](https://github.com/alideeb1122/caesar-crm/actions/runs/39763457272), job119773041057 SUCCESS. Codex inspected actual logs:46tests/1476assertions initial10:31:26Z, isolated39rollback/recreate10:31:36Z, fullrecreate10:34:43Z. Existing review schema142/883, entry48/1654, HTTP9/414, routes14/332, finance schema116/704 and all historical strictgates green. First failed3db1eca and precise test-only correction remain recorded below, not current pending state.
+
+Independent final localPHP with Intl/Zip and256M:2180total/671passed/1509environment-skipped/4472assertions (82444ms); Node57/Pint/diff and complete source/test/workflow review as below. One scoped defaultPHP invocation lacked Intl/Zip and discovered29skips; the earlier phrase46local skips described the fully enabled test set, not that default run. Actual46DB acceptance comes only from successful CI above.
+
+Accepted operational propose/resubmit/claim/reject/accept backend, immutable history/exact-version lock/replay/audit, unchanged current-file snapshots and atomic queued approved_change financial intent. No HTTP/Vuexy integration, replacement file input, scanner, sender/retry/alerts or fullvisa completion. Next bounded slice: HTTP+purchasedVuexy change proposal/rejection correction/head review/history; no rebuilding accepted entry screens. Sender/attempts/retry/alerts and locked admin correction/void/archive/reporting/end-to-end remain subsequent. Fullvisa/Sheet inprogress; no conditionalOwnerrecovery reminder yet. No active delegate/server, no live hosting/account/mail/legacy/toolsops changes. All historical ownership/pending statements below are superseded by this acceptance.
+
 2026-10-22 authorized, base320d126, accepted finance storage3fe9910. Claude majority implementation; Codex independent review/gates/docs. No hosting/live/account/mail/legacy/toolsops changes; fullvisa/Sheet inprogress. No HTTP/Vuexy claim in this backend slice.
 
-Active implementer: Claude sessionda022e80-789b-4468-9e83-979fac5121ca, relay outputs/visa-chg2-implement, command session64922,42turn/35min cap. Recover terminal result/partial tree before any new writer; do not discard interrupted work. Read-only plan outputs/visa-chg2-plan completed without changes. Codex review notes outsideGit outputs/visa-chg2-review-notes.md are preliminary checks, not accepted implementation findings.
+Historical dispatch: Claude sessionda022e80-789b-4468-9e83-979fac5121ca, relay outputs/visa-chg2-implement, command session64922,42turn/35min cap. All implementation/delta paths now RELEASED. Read-only plan outputs/visa-chg2-plan completed without changes. Codex review notes outsideGit outputs/visa-chg2-review-notes.md were preliminary checks resolved before acceptance.
 
 ## Reviewed scope
 

@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-22 V-CHG2 migration39 employee_note and operational change/atomic queued finance producer accepted on54cb7bd, actualMariaDB39763457272 with46newcases1476assertions threepasses; existing review schema142/883 and snapshot schema116/704 preserved. No live migration, newattachment contexts or worker tables. Canonical docs/00-context/S03_VISA_CHANGE_COMMANDS.md.
+
 2026-10-22 V-CHG2 مرشح محلي: migration39 تضيف employee_note اختيارية مؤرخة مع كل مقترح، مع رفض حذفها عند وجود سجل مقترحات. خدمات طلب التعديل والإشعار المالي الذري تستخدم الجداول المعتمدة36–38 دون مخطط مالي موازٍ. تحديث اختبار شكل المراجعة فقط بإضافة العمود والقيد المتوقعين؛ التحقق الفعلي على MariaDB مطلوب. [العقد والحدود](../00-context/S03_VISA_CHANGE_COMMANDS.md). لا ترحيل حي أو SMTP أو واجهة جديدة في هذه الشريحة.
 
 2026-10-22 V-FIN1b مقبولة على3fe9910: جداول اللقطات المالية الثلاثة36–38 اجتازت MariaDB39757549381 الفعلية،116اختباراً/704تحققاً ثلاث مرات، مع بقاء كل بوابات التراجع السابقة ناجحة. [العقد والأدلة والحدود](../00-context/S03_VISA_CHANGE_LIFECYCLE.md). لا ترحيل حي ولا منتج أحداث أو إرسال مالي بعد؛ فقرات المرشح أدناه تاريخية.
