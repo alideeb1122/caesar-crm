@@ -1,5 +1,13 @@
 # V-CHG1 — operational change dependencies and lifecycle
 
+## V-FIN1b acceptance — 2026-10-22
+
+ACCEPTED exact source3fe9910f1eb05b22e9d2050451ef8dcfc73627c8. [General CI39757549536](https://github.com/alideeb1122/caesar-crm/actions/runs/39757549536) and [MariaDB39757549381](https://github.com/alideeb1122/caesar-crm/actions/runs/39757549381), job119753289282: SUCCESS. Codex read actual job logs:116new schema tests/704assertions pass at09:45:11Z initial,09:45:14Z isolated rollback/recreation,09:48:55Z full rollback/recreation. Previous entry backend48/1654, review HTTP9/414, routes14/332, review schema142/882 and every historical strict gate remained green. Candidate/pre-CI notes below are historical, not current pending state.
+
+Accepted only three snapshot-storage migrations36–38 and their verified constraints/history/rollback contract. No producer, mail worker, actual delivery/retry, new UI or scanner service was implemented; no hosting/live data changes. No active Claude writer/QAserver, all paths released, only preexisting tools/ops untracked. Final acceptance docs may be local-only after immutable accepted source.
+
+Next bounded continuation: review-context attachment persistence/intake (separate from the deferred scanner), then operational change proposal/resubmission/head decision plus atomic approved_change financial snapshot producer and Vuexy integration. Existing entry correction acceptance must never emit an invented operational finance event. Required producer tests include exact current role/department and version/guard checks, selected-field correction, idempotent lost-response replay, real difference/derived money, fixed recipient/file/version snapshots, no empty required recipients, actual readiness, same-request ownership, self-link/cycle rejection, atomic version lock/transition/audit/financial intent. Retain existing recipient settings rather than a second address store. Service, sender/retry/alerts, locked administrative correction/void/archive and complete role/hosting acceptance remain open; fullvisa/Sheet stays in progress.
+
 2026-10-22 authorized continuation, base7f0dd72. Claude implements the larger share by explicit Owner request; Codex owns integration, independent review, tests and documentation. Full visa remains in progress; no hosting, real accounts/database/mail, legacy systems or tools/ops changes.
 
 ## Reviewed plan

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-22 V-FIN1b accepted3fe9910: three typed financial snapshot tables36–38 verified by116actualMariaDB tests704assertions three times, previous gates intact. ActualCI39757549536/MariaDB39757549381 SUCCESS; no producer/worker/realmail/UI/deployment added. Claude majority implementation/Codex independent integration and verification. S03_VISA_CHANGE_LIFECYCLE.md; older pending notes historical.
+
 2026-10-22 V-FIN1b local candidate: three additive migrations36–38 for finance notification/version, per-recipient and attachment metadata snapshots, new116real-MariaDB schema cases and strict initial/isolated/full-recreation gates. No production service/worker/UI/SMTP or hosting changes. Claude majority implementation, Codex independent review and unsupported AUTO_INCREMENT-CHECK fix; targeted final static ACCEPT with source limits. Actual MariaDB acceptance pending. S03_VISA_CHANGE_LIFECYCLE.md.
 
 2026-10-21 V-FIN1a: effective-dated event-specific financial recipients, one additive finance_routes migration000035, current active VISA-head add/end/history with idempotency/audit/concurrency guard, Owner read-only view and Vuexy AR/EN forms/navigation. Exact acceptedec51194/runtime9226a5c, actual14DB332assertions three passes and old gates intact. No actual financial producer/snapshot/SMTP/worker/retry or hosting activation. Evidence S03_FINANCE_RECIPIENTS.md.

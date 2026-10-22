@@ -2,6 +2,8 @@
 
 ## V-CHG1 — operational visa change lifecycle (2026-10-22)
 
+V-FIN1b CLOSED/ACCEPTED3fe9910: CI39757549536 and actualMariaDB39757549381/job119753289282 SUCCESS,116schema tests704assertions three passes with all historical gates intact. Ownership released/no active writer. Canonical S03_VISA_CHANGE_LIFECYCLE.md; next review-context intake then operational lifecycle+atomic finance producer and Vuexy integration. No dispatch remains active; financial sending/fullvisa/hosting still open. Earlier candidate/planning states below historical.
+
 V-FIN1b implementation RELEASED; Codex integration/gates now owns all5sourcepaths. Local2134/671pass1463envskip4472assertions,Node57/Pint/diff/syntax and historicalCI preservation checks green. Claude targeted static ACCEPT/no writes; actual new116MariaDB cases still pending immutable CI. No active worker, no fullvisa acceptance or hosting.
 
 V-FIN1b registered for Claude majority implementation after read-only plan review: three new finance notification/recipient/attachment snapshot migrations36-38, new FinanceNotificationSchemaTest.php and narrowly additive mariadb-contract.yml integration only. Exact contract/ownership/acceptance S03_VISA_CHANGE_LIFECYCLE.md. Codex docs/review/gates, no overlapping writes. No producer/SMTP/hosting yet. Plan gaps corrected before dispatch; no unused service or accepted-backend refactor.
