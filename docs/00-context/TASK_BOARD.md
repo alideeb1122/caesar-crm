@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## V-FIN2 — financial delivery continuation (2026-10-22)
+
+V-FIN2a implementation RELEASED by Claude961fe14f (40reportedturns, successful boundedrun); Codex owns integration/source/test/workflow/gates now. Three assigned codepaths only, no oldruntime/tests changed. Independent review corrected misleading newtest name/docblock: schema proves atomic completion, not immutable terminal history. Local68newDBcases skipped, not accepted. Fresh strict actualMariaDB required; no worker/SMTP/tracking/alerts/hosting claim.
+
+V-FIN2a plan reviewed: Claude owns ONLY migration000040 finance_delivery_attempts, new FinanceDeliveryAttemptsSchemaTest.php and narrow strict mariadb-contract.yml gates/+1offset/counts. Exact contract S03_FINANCE_DELIVERY.md. No notification lease/round columns or worker yet; Codex docs/independent review/gates. Read-only plan complete, runtime writer next; no overlapping writes or staging/commit/push by Claude. Other previous constraints retained.
+
+Owner explicitly authorizes continuation with Claude majority implementation. Phase: bounded READONLY dependency/implementation plan; Claude no write paths, Codex owns docs and independent review. Base6b07fc1, accepted FinanceNotifications/FinanceRoutes and V-CHG3 retained. Target per-recipient delivery attempts, safe worker/retry/uncertain-outcome behavior, then Vuexy tracking/manual retry/alerts in dependency order. Do not implement unrelated calendar/profile, scanner, legacy, tools/ops, hosting/live data/mail. Exact implementation paths and acceptance must be fixed in S03_FINANCE_DELIVERY.md after plan review; no overlapping writes/Claude commit/push. Fullvisa/Sheet in progress.
+
 ## V-CHG3 — purchased Vuexy operational-change HTTP/UI (2026-10-22)
 
 CLOSED bounded VERIFIEDb1f5681/runtime d8a0418: actualMariaDB39800596656 SUCCESS10HTTP548assertions initial/full and oldgates. GeneralCI39800596397 all3jobsSUCCESS; aggregateworkflowAPIpending not claimedcomplete. Claude/Codex implementation paths RELEASED, no activeworker/QAserver. Canonical S03_VISA_CHANGE_UI.md supersedes all earlier ownership/pendingentriesbelow. Fullvisa/Sheetinprogress; next financialsender/tracking/retry/alerts/internalnotifications not dispatched. No hosting acceptance.
