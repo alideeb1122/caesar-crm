@@ -1,5 +1,7 @@
 # V-FIN2 — financial delivery
 
+2026-10-23 update: the subsequent read-only Vuexy tracking slice is now accepted on5c3bc60 (actual9HTTPtests470assertions twice, GeneralCI/MariaDB successful). [Tracking evidence and next manual-retry/alert slice](S03_FINANCE_TRACKING.md). Sender920a006 remains accepted; no hosting or fullfinance/fullvisa completion claim. Earlier next-read-screen notes below are historical.
+
 ## V-FIN2b accepted — 2026-10-23
 
 Exact tested source `920a006c6549af2bf40e8c5a221cb8afa2382ed4` (runtime introduced in `d742663`, subsequent changes confined to new test fixtures). [General CI 39860841431](https://github.com/alideeb1122/caesar-crm/actions/runs/39860841431) and [MariaDB 39860841135](https://github.com/alideeb1122/caesar-crm/actions/runs/39860841135), job `120110819586`, completed SUCCESS on this exact SHA. Codex inspected actual filtered logs: **17 real worker tests / 646 assertions** at 21:56:26Z initially and 22:02:48Z after full rollback/recreation on 2026-10-22 UTC (2026-10-23 Damascus). Attempt schema 68/405 passed initially, isolated40 and full recreation. All historical gates passed, including review142/883, entry48/1654, headHTTP9/414, financeRoutes14/332, notification snapshots116/704, change commands46/1476, changeHTTP10/548 and recovery198/3294. Actual network SMTP was replaced only at the external protocol stream in tests; no live inbox delivery claim.

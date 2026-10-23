@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-23 verified financial tracking `5c3bc60`: purchasedVuexy head/Owner read-only lists, safe recipient/attempt history, filters and pagination. ActualMariaDB9HTTPtests470assertions passed initially and after full recreation; GeneralCI and all old gates successful. [Evidence and remaining retry/alerts](docs/00-context/S03_FINANCE_TRACKING.md). No hosting deployment or fullvisa completion.
+
 2026-10-23 verified approved-change financial sender `920a006`: real MariaDB17tests/646assertions passed before and after full recreation, GeneralCI and all old gates successful. Includes safe per-recipient retries and branded AR/EN mail, not all finance producers or full visa completion. [Evidence and next Vuexy tracking slice](docs/00-context/S03_FINANCE_DELIVERY.md). No hosting deployment.
 
 2026-10-23 verified financial attempt storage `b4d9f0d`:68real MariaDB tests/405assertions passed three times, generalCI and all old gates successful. This is the delivery worker's persistence foundation, not SMTP sending or full visa completion. [Current evidence and next financial slice](docs/00-context/S03_FINANCE_DELIVERY.md).
