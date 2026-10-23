@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2d-a local candidate: Claude72d1f29b majority implementation released; Codex independent complete schema/test/workflow review fixed missing whitespace in an old final sender filter. All57old strict commands and19rollback destinations preserved,49embeddedPHP snippets parse. New25schema cases require actualMariaDB initial/isolated41/full; local skips not acceptance. Full local gate running once. Canonical S03_FINANCE_RETRY.md. No runtime/UI/auth/oldtest/hosting/live change; fullvisa/Sheet inprogress.
+
 2026-10-23 V-FIN2c متحقق على5c3bc60: CI39918044404 وMariaDB39918044342 ناجحتان، 9اختبارات HTTP/470تحققاً قبل إعادة إنشاء الجداول وبعدها مع نجاح كل البوابات السابقة. شاشات Vuexy لتتبع المالية للرئيس والأونر، مع الصلاحيات والتصفية والصفحات وسجل المستلمين والمحاولات. Claude نفذ القسم الأكبر وCodex راجع مستقلاً؛ الفحص المحلي الكامل مرة واحدة و42حالةعرض ناجحة. كل المسارات محررة ولا عامل/خادم مهمة نشط. التالي الإعادة اليدوية الموثقة ثم التنبيهات؛ لا نشر أو تغيير حي، والفيزا والشيت قيد التنفيذ. [الأدلة والنطاق](S03_FINANCE_TRACKING.md).
 
 2026-10-23 V-FIN2c مرشح محلي مراجع: شاشات تتبع المالية من Vuexy للرئيس والأونر مع البحث والتصفية والصفحات وتفاصيل المستلمين والمحاولات. Claude نفذ القسم الأكبر وسلم المسارات؛ Codex راجع مستقلاً، والفحص المحلي2294/681ناجح1613متخطىبيئياً4595تحققاً وNode57/Pint/Blade/42حالةعرض ناجحة. اختبارات HTTP التسعة تحتاج MariaDB فعلية قبل القبول. التالي تثبيت المصدر وفحص CI ثم توثيق النتيجة؛ لا نشر أو تعديل حي. [النطاق والأدلة](S03_FINANCE_TRACKING.md).
@@ -755,3 +757,4 @@ AUTH5 مقبولة ككود ومراجعة وCI على 88b28d9: Claude أغلق 
 - الواجهات: صفحة تحقق مؤقتة عربية/إنكليزية منفذة؛ واجهات الوحدات ما تزال Wireframes فقط.
 - التكاملات: خارج النطاق حالياً.
 - الاختبارات: اختبارات أساس Laravel والصحة تعمل محلياً وداخل CI؛ لا اختبارات وحدات المجال أو Browser/Database End-to-End بعد.
+2026-10-23 — V-FIN2d-a بدأ: المستخدم يطلب Claude للتنفيذ الأكبر مع ترشيد الاستخدام. دفعة صغيرة أولاً لحفظ نية الإعادة اليدوية بشكل دائم، ثم أمر مخوّل/عامل الإرسال، ثم أزرار Vuexy ضمن دفعة تالية؛ لا نجاح متفائل ولا إرسال داخل معاملة الصلاحيات. النطاق والملكية في TASK_BOARD؛ لا نشر أو SMTP أو بيانات حية. التتبع السابق 5c3bc60 يبقى متحققاً والفيزا قيد التنفيذ.

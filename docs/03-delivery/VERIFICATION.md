@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2d-a local candidate: fullPHP2319total681passed1638environment-skipped4595assertions59330ms; new25DBcases skipped, not accepted. WholePint/Node57/Blade/diff pass;57oldstrictcommands and19rollback destinations preserved,49embeddedPHP snippets parse. Codex corrected oldsenderCLI missing whitespace during independent review. ActualMariaDB initial/isolated41/full pending. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2c exact5c3bc60 accepted: GeneralCI39918044404 and MariaDB39918044342/job120296246660 SUCCESS; actual9HTTP470assertions07:31:40Z initial/07:37:08Z fullrecreate, alloldgates retained. Full local productiontree testedonce2294/681pass1613envskip4595assertions60828ms,Node57/Pint/Blade/diff/42syntheticviewports pass; subsequenttestonlyURLrepair scoped13/4pass9skip59assertions. No runtime/auth/schema/oldtests weakened, no hosting/live proof claimed. [Canonical evidence](../00-context/S03_FINANCE_TRACKING.md).
 
 2026-10-23 V-FIN2c local candidate: fullPHP2294total/681pass1613environment-skipped4595assertions60828ms,Node57/Pint/Blade/diff pass;55oldstrictcommands unchanged +2HTTPfilters only.14syntheticrealBladepages x3widths=42visualcases pass, longArabic390 detail inspected.4newpresentationcases pass;9newHTTP DBcases require actualMariaDB initial/full before acceptance. [Evidence](../00-context/S03_FINANCE_TRACKING.md).
