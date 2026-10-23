@@ -1,5 +1,15 @@
 # V-FIN2d: manual financial retry
 
+## V-FIN2d-c2 accepted, 2026-10-23
+
+Exact source `d0a6c73ff19dc9ee6f26308a718794edc1045e0f`: [General CI39961166858](https://github.com/alideeb1122/caesar-crm/actions/runs/39961166858) and [MariaDB39961166872](https://github.com/alideeb1122/caesar-crm/actions/runs/39961166872), job120439221954, completed SUCCESS on that SHA. Actual new controls gate **3 tests /183 assertions**, initially13:29:00Z and after full recreation13:34:42Z. Every old gate passed, including HTTP6/591 twice, manual backend18/856 initial and18/854 final (process-wait assertions vary), sender17/646, tracking9/470, retry storage25/158, entry48/1654 and changes46/1476. No new strict-DB skips.
+
+Accepted scope: purchasedVuexy inline retry confirmation/Owner reason on existing head/Owner detail pages; all-recipient server-derived counts, pending durable requests/open manual attempts and refresh-persistent phase. Command acceptance is not delivery. Secure exact-key/reason reuse after uncertain replies, full fetch/body20second timeout, synchronous double guards, text-only safe local AR/EN feedback, truthful refusal-after-uncertain text, no sensitive browser storage and disabled no-JS controls. No polling/live-status claim: status explicitly describes page-load state and manual refresh. UI eligibility is only a read hint; accepted command rechecks current authorization/state. Only approved_change producer remains supported.
+
+Claude e0d9f4a3 implemented the majority (35turncap+8turnclosure), all paths released. Codex independently read complete source/newtests/workflow, requested and reviewed3targeted fixes, repaired new fixture cleanup/constraint transitions and recipient-pagination assertion, and replaced unavailable icons with shipped Vuexy icons. Initial1c275fa actualCI defects are documented below, no oldtest/runtime/auth/schema weakened. Independent local full gate once2349total684passed1665environment-skipped4794assertions113624ms; Node65/Pint/Blade/diff pass. Subsequent icon-only presentation3/287 and scopedPint pass. Final synthetic browser48cases at1440/390/320 (head/Owner AR/EN),12mockedPOSTfailures, zero failures; Arabic mobile confirmation screenshot inspected, icons correct. Synthetic rendering/network fixtures are not authenticated hosted or live SMTP evidence.
+
+No active taskworker/server. Feature source pushed; final evidence docs local-only. No hosting/liveDB/account/SMTP/legacy/toolsops changes. NEXT separately register D185–189 failure/internal alerts (heads and active creator, no personal Owner alert), then other request/correction/void producers and remaining full visa lifecycle/hosted acceptance. Do not redo accepted sender/storage/backend/HTTP/tracking/retryUI. Fullvisa/Sheet stays in progress; Owner recovery reminder not due. Earlier candidate entries are historical.
+
 ## V-FIN2d-c2 local candidate, 2026-10-23
 
 The same scheduleCHECK also requires the fixture's later delivered transition to clear next_attempt_at; Codex corrected that before accepting a repair run. All such transitions were reviewed together; runtime remains unchanged.
