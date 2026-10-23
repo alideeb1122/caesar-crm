@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2e-a localreview: fulloncePHP2391total684passed1707envskip4882assertions106467ms,Node65/Pint/Blade/diffpass;42newDBcases skipped, notacceptance. Independentworkflowverification51oldblocks66oldcommands54embeddedPHPsnippets, cumulative2migrationoffsets only and4newfiltercalls. ActualMariaDB initial/isolated43/isolated42/full required. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
+
 2026-10-23 V-FIN2d-c2 exactd0a6c73 accepted: GeneralCI39961166858/MariaDB39961166872 job120439221954 SUCCESS;3actualHTTP183assertions13:29:00Z initial/13:34:42Z fullrecreate, alloldgatespass. Full independent localonce2349/684pass1665envskip4794assertions113624ms,Node65/Pint/Blade/diffpass;icon-onlypresentation3/287. Final48syntheticbrowsercases/12mockedPOSTfailuretests at1440/390/320 AR/ENhead/Owner pass, Arabicmobileconfirmation screenshot inspected. First1c275fa2newtestfixture/assertionfailures repaired without runtime/auth/schema/oldtest/expectationweakening. StrictCI notlocalskips provesDBbehavior; no liveSMTP or hostedvisual acceptance. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-c2 localreview: fulloncePHP2349/684pass1665envskip4794assertions113624ms,Node65/Pint/Blade/diffpass;3newDBcases skipped, actualCIrequired. Subsequenticon-only presentation3/287 andPintpass.64oldstrictcommands/guards preserved,+2filters. Synthetic48browsercases/12mockedPOSTfailures pass, finaliconrerender pending. No liveSMTP/authenticatedhosting claim. [Evidence](../00-context/S03_FINANCE_RETRY.md).

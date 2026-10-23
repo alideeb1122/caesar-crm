@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2e-a candidate: shared notification_events/user_notifications persistence only, independent userread/sharedresolution, durable identity/history and protectedrollback. No producer/worker/recipientselection/UI/Push/live change. [Scope/evidence](../00-context/S03_FINANCE_ALERTS.md).
+
 2026-10-23 V-FIN2d-c2 accepted d0a6c73: purchasedVuexy inline head/Owner manualretry controls, reason/audit bridge, honest server-derived status/counts and safe uncertain replay. GeneralCI39961166858/MariaDB39961166872 SUCCESS,3actualHTTP183assertions initial/full;48syntheticbrowsercasespass. No alerts/otherproducers/fullvisa/hosting completion. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-c2 candidate: purchasedVuexy inline manualretry controls/Ownerreason and server-derived queue/attempt status, safe boundedJS feedback and exact uncertainreplay. Existingbackend/auth/schema/oldtests unchanged; actualDB/visual acceptance pending. [Evidence](../00-context/S03_FINANCE_RETRY.md).

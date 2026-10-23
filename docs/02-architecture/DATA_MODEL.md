@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-23 V-FIN2e-a local candidate: migrations42/43 add the designed shared notification_events/user_notifications persistence only. One finance-failure event per financial notification, one inbox row per event/user, independent read/shared resolution, RESTRICT history and populated-down refusal. No active-head/creator selection, Owner exclusion, resolution proof, producer/worker/UI/Push implementation is implied. Actual MariaDB acceptance pending; [contract and evidence](../00-context/S03_FINANCE_ALERTS.md). Existing schemas/runtime unchanged.
+
 2026-10-23 V-FIN2d-a accepted a1994c1: migration41 `finance_manual_retries`,25realMariaDB158assertions initial/isolated/full in run39921097452; alloldgates retained. Durableintent storage only, matching/authority/immutableconsumption remains service responsibility. No live migration. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-a local candidate adds only migration41 `finance_manual_retries`, durable per-recipient manual retry intent with pending uniqueness and consuming-attempt link. Identity/manual-actor consistency and authorization are service obligations, not schema guarantees. Actual MariaDB verification required; no live migration or manual sender yet. [Contract and evidence](../00-context/S03_FINANCE_RETRY.md).

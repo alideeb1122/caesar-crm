@@ -1,5 +1,7 @@
 # المخطط التقني — الجداول المشتركة
 
+2026-10-23 V-FIN2e-a storage candidate: migrations42/43 implement notification_events/user_notifications described below, currently finance_delivery_failed/visa only. Codex reviewed Claude's majority implementation and newline guards; actualMariaDB initial/isolated/full still required. Tables do not prove recipient authorization, notification/department matching, successful resolution attempt or all-recipient delivery; these remain the next service's responsibilities. No producer/worker/UI/Push/live changes. [Current contract/evidence](../../00-context/S03_FINANCE_ALERTS.md).
+
 متحقق2026-10-23: تخزين finance_delivery_attempts في migration40 مقبول علىb4d9f0d بعد CI39854574578 وMariaDB39854574711 و68اختباراً/405تحققات ثلاث مرات، بما فيها التزامن والتراجع. العامل والإرسال والإعادة والتتبع والتنبيهات تبقى غير منفذة بهذه البطاقة. حدود سلطة المنفذ وثبات التاريخ النهائي مسؤولية الخدمة القادمة، لا ادعاء قاعدة البيانات وحدها. [النطاق والأدلة والخطوة التالية](../../00-context/S03_FINANCE_DELIVERY.md). وصف المرشح التالي تاريخي.
 
 مرشح محدود2026-10-23: migration40 تضيف finance_delivery_attempts فقط مع اختبارات MariaDB وفحوص التراجع؛ بانتظار القبول الفعلي على CI وفق [V-FIN2a](../../00-context/S03_FINANCE_DELIVERY.md). قيد قاعدة البيانات يمنع محاولتين مفتوحتين للمستلم، لكنه لا يثبت صلاحية المنفذ أو ثبات التاريخ النهائي أو إرسال البريد. العامل والإعادة والتتبع والتنبيهات لم تنفذ بهذه البطاقة؛ لا ترحيل حي.

@@ -1,0 +1,19 @@
+# V-FIN2e: internal financial-failure alerts
+
+## Local candidate reviewed, 2026-10-23
+
+Independent full local gate completed once:2391total684passed1707environment-skipped4882assertions106467ms; wholePint, Node65/65, Bladecacheclear and diff pass. New42DBcases skipped locally, not acceptance. Workflow verification51oldblocks66oldcommands54PHPsnippets passes. Source featurecommit and actualMariaDB initial/isolated43/isolated42/full next; no UI or live change.
+
+Claude9b2bccf5 majority implementation released in36turns; Codex independently reviewed complete new migrations/tests/workflow. Migration42 stores the shared event and43 per-user inbox; current kind/source finance_delivery_failed/visa, priority normal/critical. Codex accepts unique resolutionattempt because one attempt belongs to one finance notification and one failureevent per notification, not as proof of matching/success. Codex added explicit final-newline/control rejection for title/path and2regressioncases.42newrealDBcases, including two actual DB connections, still require actual CI. Local skips never acceptance.
+
+Independent workflow comparison preserves51oldblocks/66oldPHPUnitcommands, all original rollback destinations and counts (only cumulative+2steps/recreated43 totals), and parses54embeddedPHPsnippets. Four new strict filter calls cover initial/isolated43/isolated42/full recreation. No runtime/worker/oldtest/auth/UI/Push/schemaexisting/hosting/live change. Full independent local gate once and exact-source CI next; fullvisa/Sheet remain in progress.
+
+## Registered storage prerequisite, 2026-10-23
+
+User authorized the next alert work; existing accepted retry UI d0a6c73 is unchanged. Actual repository has no notification_events/user_notifications/push_subscriptions or notification-center runtime. First slice V-FIN2e-a implements only the two shared persistence tables already designed in data-model/05-shared-services.md; it does not create a finance-only competing notification center. Claude majority implementation, Codex independent review/gates/landing. Exact ownership TASK_BOARD.
+
+Approved D185/188: active heads of the original record department plus active creator even after transfer, dedup when creator=head; suspended/terminated creator and personalOwner alert excluded. D187/189: one durable event, per-user read independent from shared open/resolved state; retry acceptance/read/partial success never resolves the alert. Resolve only every required financial recipient accepted, retain event/user history and resolution attempt. No deletion/retention job in this slice.
+
+Storage contract: notification_events has unique event_key, kind/source_module, original department FK, optional unique finance_notification_id, state open/resolved, occurred_at/resolved_at/resolved_by_attempt_id and resolution-attempt FK. user_notifications has unique event/user, event/user RESTRICT FKs, title_key/safe_summary/target_path/priority/read_at/created_at and user/read/date/id index. Required values bounded/nonblank, logical timestamp/state pairs enforced; empty down allowed, populated down refuses. Read marking cannot resolve or delete an event. The schema alone does not authorize recipients or prove a resolution attempt belongs to that finance notification, succeeded last, or every recipient delivered; the later atomic service must enforce these.
+
+Only the currently implemented visa financial-failure kind/source needs support; no fabricated reservation/transport/chat references or speculative generalized event payload. Other modules extend this shared center with actual source constraints when implemented. No worker integration, runtime selection, UI, WebPush, sound or hosting acceptance from table existence. Unknown delivery policy is not changed. Fullvisa/Sheet remain in progress; Owner recovery reminder is not due. No live database, mail, account, legacy or toolsops changes.
