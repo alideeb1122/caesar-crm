@@ -1,5 +1,9 @@
 # V-FIN2c: financial tracking read screens
 
+## First CI and test-only repair
+
+Source5b6761e: GeneralCI39917536793 SUCCESS; MariaDB39917536753/job120294411795 failed one assertion in9HTTPtests463assertions, not a runtime rejection. Actual previous-recipient link had correct values and scoped path but parameters were ordered `attempt_page=1&recipient_page=1`; the test expected the reverse. Codex independently checked the actual job log and changed only this new assertion to require exactly one previous link, exact parsed path and all sorted query keys/values, so behavior remains strict without depending on irrelevant parameter order. No runtime/UI/auth/schema or oldtest changes. Fresh exact-source strictCI still required; the prior full local result remains evidence for identical production code, not a new full rerun.
+
 ## Local candidate reviewed, 2026-10-23
 
 Claude be0e2d1d implemented the majority of source/tests; initial31turn cap preserved partial work, continuation completed57reportedturns and bounded reviewdelta14turns, all paths released. Cumulative session reported4.467845USD, not the sum of resume reports. Codex independently reviewed all changed production source, new tests, routes/navigation, CSS, AR/EN copy and additive workflow filters. Review caught and fixed ignored fixture overrides, HR activation ordering, ambiguous inactive-head assertion and misleading all-recipient text under one accepted address. No production authentication or old tests changed to fit fixtures.

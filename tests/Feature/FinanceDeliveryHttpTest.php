@@ -372,7 +372,13 @@ class FinanceDeliveryHttpTest extends StaffSetupTestCase
         $this->assertStringNotContainsString('page-01@example.test', $recipients);
         $this->assertStringContainsString('page-26@example.test', $attempts);
         $this->assertStringContainsString('/staff/finance/delivery/'.$id.'?lang=ar&amp;per_page=25&amp;recipient_page=2&amp;attempt_page=2', $attempts);
-        $this->assertStringContainsString('/staff/finance/delivery/'.$id.'?lang=ar&amp;per_page=25&amp;recipient_page=1&amp;attempt_page=1', $recipients);
+        // The paginator appends its own page after the preserved other-page context; parameter order has no meaning.
+        $this->assertSame(1, preg_match('~href="([^"]+)" rel="prev"~', $recipients, $previous));
+        $url = html_entity_decode($previous[1], ENT_QUOTES, 'UTF-8');
+        $this->assertSame('/staff/finance/delivery/'.$id, parse_url($url, PHP_URL_PATH));
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+        ksort($query);
+        $this->assertSame(['attempt_page' => '1', 'lang' => 'ar', 'per_page' => '25', 'recipient_page' => '1'], $query);
 
         [, $attempts] = $sections($this->ok('/staff/finance/delivery/'.$id.'?lang=ar&recipient_page=2&attempt_page=2'));
         $this->assertStringContainsString('page-01@example.test', $attempts);
