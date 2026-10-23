@@ -2,6 +2,8 @@
 
 ## V-FIN2d-c1: registered HTTP transport only
 
+Repair d630c1b cleared the teardown cascade; MariaDB39955595069/job120420532021 then ran all6 cases with584assertions, leaving one test-helper failure: after unmatched404/405 routes (which do not start the web session), the helper used an unloaded token to log out and the following login GET correctly redirected the still-authenticated staff session. Codex restores the real cookie-backed session by GET staff/sessions before that logout/switch. No middleware/session behavior or expected security response is weakened; no runtime change. Actual repair-source CI still required.
+
 First source `46af7c1`: General CI39954974094 passed; MariaDB39954973971/job120418432279 stopped in the new HTTP gate. The Owner cross-department success case passed its assertions but teardown deleted that department before its audit FK; four subsequent setup failures and a handler-cleanup warning cascaded from the interrupted parent teardown. Codex makes a new-test-only fix: leave department deletion to the existing parent cleanup, which removes audit/identity references first. No assertion, runtime, middleware, schema or old test changed. Exact repair-source MariaDB initial/full acceptance remains required.
 
 Independent local gate completed once:2343total681passed1662environment-skipped4595assertions79454ms. New6HTTPcases all require isolated MariaDB and are not accepted from skips. WholePint, Node57, Bladecache/clear and diff pass. Source commit/feature CI next, no hosting or UI completion.

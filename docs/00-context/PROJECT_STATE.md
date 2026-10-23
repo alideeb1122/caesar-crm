@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2d-c1 secondnewtest-onlyrepair: d630c1b MariaDB39955595069 clearedcleanup failure,6cases584assertions one browserhelper logout failure after404/405unmatchedroutes. Restore real cookie-backed session with GET staff/sessions before identityswitch; no security assertions/runtime/auth/oldtests changes. Exact repairedCI pending, no acceptance/hosting/UIcompletion. Canonical S03_FINANCE_RETRY.md.
+
 2026-10-23 V-FIN2d-c1 repair candidate: first46af7c1 GeneralCI39954974094 SUCCESS; MariaDB39954973971 failed only new HTTP teardown after Owner cross-department retry audit. Codex removes premature department deletion from new test, relying on existing parent cleanup (audit/identity before departments); no assertions/runtime/oldtests changed. Scoped6localDBskips not acceptance, Pint/diffpass. Exact repair CI next; no UI/hosting/fullvisa completion. Canonical S03_FINANCE_RETRY.md.
 
 2026-10-23 V-FIN2d-c1 LOCAL CANDIDATE RELEASED byClaude722ab03e (25turncap+4turnclosure), Codex complete independent controller/newHTTPtest/route/lang/workflow review.6newrealHTTP DBcases stillrequireactualCI initial/full; no acceptancefromlocalskips.62oldcommands/rollbackguards unchanged,+2filters. Full localonce running, Pint/Node57/diffpass. Canonical S03_FINANCE_RETRY.md. No backend/schema/auth/oldtest/UI/hosting/live changes, fullvisa/Sheetinprogress.

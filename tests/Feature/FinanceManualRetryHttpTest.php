@@ -336,6 +336,9 @@ class FinanceManualRetryHttpTest extends StaffSetupTestCase
             $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         }
         $this->assertSame($before, $this->snapshot());
+        // Unmatched routes do not load web session middleware. Restore the browser cookie's
+        // session/token before the shared helper builds the authenticated logout POST.
+        $this->httpRequest('/staff/sessions?lang=ar')->assertOk();
         $this->signInOwner();
         $before = $this->snapshot();
         $this->httpRequest('/owner/finance-delivery/'.$this->ids['n'].'/retry')->assertStatus(405);
