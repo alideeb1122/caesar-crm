@@ -1,5 +1,7 @@
 # V-BASIC1 — Claude implementation handoff (initial approval → request finance notice)
 
+Codex final addendum2026-10-23: accepted exact83b3bf9 after GeneralCI40017091744/MariaDB40017091860 SUCCESS,8DBcases432initial/430full. Codex fixed the remaining request producer store call to its 4-argument contract, race monitoring to same-user PROCESSLIST, and the new worker test's time-advance ordering before session expiry. No existing assertions weakened. The final integration test below now covers the real initial->approved_change link; the earlier risk text is historical. Pre-initial-approval compatibility remains open, as do D254 and file intake. Canonical evidence: S03_VISA_INITIAL_APPROVAL.md. All paths released, no hosting or full-basic closure.
+
 Phase: implementation released for Codex review. Base c037697 + Codex D254/D255 docs. Decisions: D-253, D-255 (D-254 not part of this slice).
 
 ## Changed paths (Claude)

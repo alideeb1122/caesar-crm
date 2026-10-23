@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-BASIC1 accepted83b3bf9: اعتماد الطلب الأول وإشعاره المالي وزرVuexy وجسر التعديل بعده متحققة بـCI40017091744/MariaDB40017091860. لا ترحيل أو نشر؛ التالي فجوات المرفقات والتوافق واختبار الدورة وفق S03_VISA_INITIAL_APPROVAL.md. سجل المرشح أدناه تاريخي.
+
 2026-10-23 V-BASIC1 مرشح: اعتماد إداري أول بواسطة رئيس القسم، قفل النسخة وإشعار request ذري، دعم العامل/التتبع/الإعادة/التنبيهات للحدث الجديد، زر Vuexy AR/EN وحالة إرسال صادقة، وجسر طلب التعديل بعد الاعتماد الأول. لا ترحيل أو نشر؛ القبول التشغيلي ينتظر CI/MariaDB. النطاق والنواقص في ../00-context/S03_VISA_INITIAL_APPROVAL.md.
 
 2026-10-23 V-FIN2e-b accepted5790847: durable worker-derived financial failure event/inbox snapshots and all-delivered matching-attempt resolution, preserving history/read state and delivery outcomes. GeneralCI39974249389/MariaDB39974249342 SUCCESS;15actualDBcases590assertions initial/full. Onlyapproved_change, no notification UI/Push/otherproducers/hosting/fullvisa completion. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
