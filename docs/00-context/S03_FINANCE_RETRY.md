@@ -2,6 +2,8 @@
 
 ## V-FIN2d-c2 local candidate, 2026-10-23
 
+The same scheduleCHECK also requires the fixture's later delivered transition to clear next_attempt_at; Codex corrected that before accepting a repair run. All such transitions were reviewed together; runtime remains unchanged.
+
 First source1c275fa: MariaDB39960396090/job120436639477 stopped on2newtest defects (3cases105assertions): the off-page recipient address legitimately remains in the independent attempt history, and the simulated superseded row retained the queue's schedule against the existing scheduleCHECK. Codex scopes the pagination assertion to the actual recipient section and clears next_attempt_at in the supersession fixture, preserving exact negative assertions and DB constraints. No runtime/auth/schema/oldtests changed. Final icon render48cases12mockedPOSTs passed; exact repair-source CI remains required.
 
 Claude e0d9f4a3 implemented the majority under35turn cap then8turn closure; all paths released. Codex independently read the complete projection/Blade/AR-EN/JS/newtests/workflow, requested complete-body timeout, neutral refusal-after-uncertain wording and truthful remaining-work waiting text; Claude fixed them and added behavioral tests. Codex repaired new test teardown's bidirectional notification references and replaced unavailable icon names with shipped purchasedVuexy icons, with an asset-availability regression check. No old tests, command/worker/JSONtransport, auth, schema, layouts or mail were changed.

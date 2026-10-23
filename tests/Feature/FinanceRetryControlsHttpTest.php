@@ -219,7 +219,7 @@ class FinanceRetryControlsHttpTest extends StaffSetupTestCase
         // ...and finished it: the mail server accepted the last recipient.
         $this->database->table('finance_delivery_attempts')->where('id', $attempt)->update(['finished_at' => $retry->requested_at, 'result' => 'delivered']);
         $this->database->table('finance_recipients')->where('id', $recipient)->update(['delivery_status' => 'delivered', 'delivered_at' => $retry->requested_at]);
-        $this->database->table('finance_notifications')->where('id', $this->ids['n'])->update(['status' => 'delivered', 'delivered_at' => $retry->requested_at]);
+        $this->database->table('finance_notifications')->where('id', $this->ids['n'])->update(['status' => 'delivered', 'delivered_at' => $retry->requested_at, 'next_attempt_at' => null]);
         $html = $this->page($path, 'delivered');
         $this->assertStringContainsString($this->counts(26, 26, 0, 0, 0, 0, 'en'), $html);
     }
