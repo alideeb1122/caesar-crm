@@ -102,6 +102,16 @@ class VisaBasicFilesSchemaTest extends StaffSetupTestCase
         $clause = (string) $this->database->table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', $this->database->getDatabaseName())
             ->where('CONSTRAINT_NAME', 'chk_visa_attachments_context')->value('CHECK_CLAUSE');
         $this->assertStringContainsString("'proposed'", $clause);
+        $this->database->table('visa_attachments')->where('id', $id)->update(['attachment_context' => 'approved']);
+        $migration = require database_path('migrations/2026_10_23_000044_allow_proposed_visa_attachments.php');
+        foreach (['up', 'down', 'up'] as $direction) {
+            $migration->{$direction}();
+            foreach (['original_name', 'safe_name'] as $field) {
+                $this->assertRefused(fn () => $this->database->table('visa_attachments')->where('id', $id)->update([$field => "bad\nname.pdf"]));
+                $this->database->table('visa_attachments')->where('id', $id)->update([$field => 'ملف.pdf']);
+                $this->assertSame('ملف.pdf', $this->database->table('visa_attachments')->where('id', $id)->value($field));
+            }
+        }
     }
 
     public function test_test_release_is_one_per_file_with_exact_hash_and_real_references(): void
