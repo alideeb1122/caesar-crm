@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2d-b local candidate: authorized head/exceptionalOwner manual retry command, atomic idempotent intent+audit and existingworker manualattempt consumption. Only confirmed exhausted failures, no delivered/unknown resend or automatic budget reset;18newDBcases require actualCI. UI/alerts/otherproducers/hosting separate. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-a accepted a1994c1: durable manual financial retry intent schema,25DBcases158assertions three passes, GeneralCI39921097256/MariaDB39921097452 SUCCESS. No manualcommand/workerconsumer/UI or hosting yet. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-a candidate: durable manual finance retry intent storage,25 schema cases and additive MariaDB gates. No runtime command/worker/UI or hosting change; actual DB CI required. [Evidence](../00-context/S03_FINANCE_RETRY.md).
