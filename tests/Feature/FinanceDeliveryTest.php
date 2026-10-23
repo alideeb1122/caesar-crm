@@ -96,6 +96,8 @@ class FinanceDeliveryTest extends StaffSetupTestCase
                 $this->database->rollBack();
             }
             $this->database->statement('SET timestamp = DEFAULT');
+            $this->database->table('user_notifications')->delete();
+            $this->database->table('notification_events')->delete();
             $this->database->table('finance_notifications')->update(['previous_notification_id' => null]);
             foreach ([...self::CHILDREN, ...self::CATALOG] as $table) {
                 $this->database->table($table)->delete();

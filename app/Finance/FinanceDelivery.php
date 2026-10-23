@@ -23,10 +23,11 @@ final class FinanceDelivery
 
     private const PENDING = ['queued', 'retry_wait'];
 
-    public function __construct(private readonly FinanceMessage $message) {}
+    public function __construct(private readonly FinanceMessage $message, private readonly FinanceAlerts $alerts) {}
 
     /**
-     * Expired attempts first, then due recipients; together at most $limit of them.
+     * Expired attempts first, then due recipients; together at most $limit of them. Failure alerts are reconciled last, in
+     * their own transactions after every completion committed and after SMTP; an alert error is reported, never a sent result.
      *
      * @return array{delivered: int, failed: int, unknown: int}
      */
@@ -56,6 +57,7 @@ final class FinanceDelivery
             [$result, $code] = $this->message->send($claim['notification'], $claim['email'], $claim['number'], fn (): bool => $this->held($claim['attempt']));
             $counts[$this->complete($claim['attempt'], $result, $code, $delays) ?? 'unknown']++;
         }
+        $this->alerts->reconcile($limit);
 
         return $counts;
     }

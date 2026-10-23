@@ -108,6 +108,8 @@ class FinanceManualRetryTest extends StaffSetupTestCase
             }
             $this->database->unprepared('DROP TRIGGER IF EXISTS '.self::TRIGGER);
             $this->database->statement('SET timestamp = DEFAULT');
+            $this->database->table('user_notifications')->delete();
+            $this->database->table('notification_events')->delete();
             $this->database->table('finance_notifications')->update([
                 'previous_notification_id' => null, 'superseded_by_id' => null, 'status' => 'queued', 'next_attempt_at' => null, 'delivered_at' => null,
             ]);

@@ -1,5 +1,9 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2e-b localfullonce2406total684passed1722environment-skipped4882assertions111837ms; wholePint,Node65/65,Bladecacheclear,diff pass.15newDBcases skipped locally, not acceptance; strictCI initial/full next. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
+
+2026-10-23 V-FIN2e-b independent complete source/newtest/oldcleanup/workflow review:70oldstrictcommands preserved,+2initial/fullfilters and no schema/rollback changes. Codex repaired2newtestfixtures, no assertion weakening. WholePint,Node65/65,Bladecacheclear,diff pass; fullPHP running,15newDBcases require actualMariaDBCI. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
+
 2026-10-23 V-FIN2e-a exacteb392c6 accepted: GeneralCI39966552449/MariaDB39966552402 job120457801349 SUCCESS.42actualDBtests283assertions14:07:52Z initial/14:07:55Z isolated43/14:07:59Z isolated42/14:13:31Z fullrecreate, alloldgatespass. Localfullonce2391/684pass1707envskip4882assertions106467ms,Node65/Pint/Blade/diff;51oldCIblocks66oldcommandspreserved,54PHPsnippetsparse. Two realDBconnections contention/unique and populated-down refusal tested; no recipientauth/runtimealert/Push/hosting claim. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
 
 2026-10-23 V-FIN2e-a localreview: fulloncePHP2391total684passed1707envskip4882assertions106467ms,Node65/Pint/Blade/diffpass;42newDBcases skipped, notacceptance. Independentworkflowverification51oldblocks66oldcommands54embeddedPHPsnippets, cumulative2migrationoffsets only and4newfiltercalls. ActualMariaDB initial/isolated43/isolated42/full required. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
