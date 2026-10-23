@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2d-c1 repair candidate: first46af7c1 GeneralCI39954974094 SUCCESS; MariaDB39954973971 failed only new HTTP teardown after Owner cross-department retry audit. Codex removes premature department deletion from new test, relying on existing parent cleanup (audit/identity before departments); no assertions/runtime/oldtests changed. Scoped6localDBskips not acceptance, Pint/diffpass. Exact repair CI next; no UI/hosting/fullvisa completion. Canonical S03_FINANCE_RETRY.md.
+
 2026-10-23 V-FIN2d-c1 LOCAL CANDIDATE RELEASED byClaude722ab03e (25turncap+4turnclosure), Codex complete independent controller/newHTTPtest/route/lang/workflow review.6newrealHTTP DBcases stillrequireactualCI initial/full; no acceptancefromlocalskips.62oldcommands/rollbackguards unchanged,+2filters. Full localonce running, Pint/Node57/diffpass. Canonical S03_FINANCE_RETRY.md. No backend/schema/auth/oldtest/UI/hosting/live changes, fullvisa/Sheetinprogress.
 
 2026-10-23 V-FIN2d-c1 ACTIVE afteracceptedmanualbackend ed6986e. User wants conservative small continuation: ONLY protected JSON POST transport for head/Owner retrycommands, then purchasedVuexy controls separately. ExactClaude ownership TASK_BOARD; Codex independentreview/gates/docs. No service/worker/schema/auth/middleware/oldtest/UI/mail/hosting/live changes. Backendacceptance retained, fullvisa/Sheetinprogress.

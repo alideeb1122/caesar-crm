@@ -2,6 +2,8 @@
 
 ## V-FIN2d-c1: registered HTTP transport only
 
+First source `46af7c1`: General CI39954974094 passed; MariaDB39954973971/job120418432279 stopped in the new HTTP gate. The Owner cross-department success case passed its assertions but teardown deleted that department before its audit FK; four subsequent setup failures and a handler-cleanup warning cascaded from the interrupted parent teardown. Codex makes a new-test-only fix: leave department deletion to the existing parent cleanup, which removes audit/identity references first. No assertion, runtime, middleware, schema or old test changed. Exact repair-source MariaDB initial/full acceptance remains required.
+
 Independent local gate completed once:2343total681passed1662environment-skipped4595assertions79454ms. New6HTTPcases all require isolated MariaDB and are not accepted from skips. WholePint, Node57, Bladecache/clear and diff pass. Source commit/feature CI next, no hosting or UI completion.
 
 Local candidate implementation released byClaude722ab03e after25turn cap and4turn same-context closure. Codex independently read the full new controller/test, route additions and AR/EN messages, checked the installed request JSON/body handling and global EnsureIdentityHttp no-store wrapper. The6actualHTTPcases use real sessions/login/CSRF/domainservices over MariaDB and substitute no business services; a DB boundary failure hook and logger spy verify safe503/atomic rollback/log privacy. No new live SMTP or UI testing claim.62oldstrictcommands and40specific rollback/migration-count guard lines are identical, only2filters added. Full local gate running once; actualMariaDB initial/full still required. AllClaude paths released; no taskwriter/server active.

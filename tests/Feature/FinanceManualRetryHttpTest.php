@@ -61,9 +61,7 @@ class FinanceManualRetryHttpTest extends StaffSetupTestCase
             foreach ([...self::TABLES, 'command_attempts', 'visa_types', 'visa_countries'] as $table) {
                 $this->database->table($table)->delete();
             }
-            if (isset($this->ids['other_department'])) {
-                $this->database->table('departments')->where('id', $this->ids['other_department'])->delete();
-            }
+            // ActiveOwnerTestCase removes departments after their audit and identity references.
         }
         parent::tearDown();
     }
