@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2e-b exact5790847 accepted: GeneralCI39974249389/MariaDB39974249342 job120484608272 SUCCESS;15actualDBcases590assertions15:01:16Z initial/15:05:05Z fullrecreation, alloldgatespass. Newtest SMTP lifecycle/handshake/supersessioncleanup defects repaired in prior candidates without runtime/constraint/oldassertion changes. Full localonce2406total684passed1722envskip4882assertions111837ms,Node65/Pint/Blade/diff;70oldstrictcommands preserved,+2filters/no schema. Real worker/manualretry/two-process producer tests; strictCI, notlocalskips, acceptsDBbehavior. No liveSMTP/hosting/UI/Push/fullvisa claim. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
+
 2026-10-23 V-FIN2e-b localfullonce2406total684passed1722environment-skipped4882assertions111837ms; wholePint,Node65/65,Bladecacheclear,diff pass.15newDBcases skipped locally, not acceptance; strictCI initial/full next. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
 
 2026-10-23 V-FIN2e-b independent complete source/newtest/oldcleanup/workflow review:70oldstrictcommands preserved,+2initial/fullfilters and no schema/rollback changes. Codex repaired2newtestfixtures, no assertion weakening. WholePint,Node65/65,Bladecacheclear,diff pass; fullPHP running,15newDBcases require actualMariaDBCI. [Evidence](../00-context/S03_FINANCE_ALERTS.md).

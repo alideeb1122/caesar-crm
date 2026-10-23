@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2e-b accepted5790847: durable worker-derived financial failure event/inbox snapshots and all-delivered matching-attempt resolution, preserving history/read state and delivery outcomes. GeneralCI39974249389/MariaDB39974249342 SUCCESS;15actualDBcases590assertions initial/full. Onlyapproved_change, no notification UI/Push/otherproducers/hosting/fullvisa completion. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
+
 2026-10-23 V-FIN2e-b candidate: durable worker-derived financial failure events and deduplicated localized inbox snapshots, separate post-delivery transactions, all-delivered matching-attempt resolution preserving history/read state.15newDBcases await actualCI; no notification UI/Push/otherproducers/hosting/fullvisa claim. [Scope/evidence](../00-context/S03_FINANCE_ALERTS.md).
 
 2026-10-23 V-FIN2e-a accepted eb392c6: shared failureevent/inbox storage with durable identities, independent read/resolution and protected history/rollback. GeneralCI39966552449/MariaDB39966552402 SUCCESS,42cases283assertions fourpasses. No producer/worker/UI/Push or hosting completion. [Evidence](../00-context/S03_FINANCE_ALERTS.md).

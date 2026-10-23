@@ -1,5 +1,15 @@
 # V-FIN2e: internal financial-failure alerts
 
+## V-FIN2e-b accepted, 2026-10-23
+
+Exact source `5790847e65bf443435b6f2270ab01448ce75f8b8`: [General CI39974249389](https://github.com/alideeb1122/caesar-crm/actions/runs/39974249389) and [MariaDB39974249342](https://github.com/alideeb1122/caesar-crm/actions/runs/39974249342), job120484608272, completed SUCCESS on that SHA. Actual **15 tests /590 assertions** at15:01:16Z initially and15:05:05Z after full rollback/recreation. All prior strict gates passed: sender17/646, tracking9/470, manual18/822 initial and18/826 full (process-wait assertion counts vary), retryHTTP6/591, retrycontrols3/183, alertschema42/283, entry48/1654, changes46/1476. No strict-DB skips. Earlier failed candidate entries below are historical, not acceptance.
+
+Accepted runtime: worker-derived confirmed exhausted failures create one atomic durable event and eligible deduplicated inbox snapshot after committed delivery/SMTP outcomes; lost reconciliation is recovered next run. Active original-department heads plus active creator after transfer, never personalOwner. Target routes are permissionless pointers, summaries public-reference-only/localized. Existing event/recipient/read history stays immutable on replay. Only all-delivered state and the matching last successful finished attempt resolve an open event; queue/read/partial/unknown/superseded never resolve it. Only the existing locked approved_change producer is supported.
+
+Claude1a798e10 majority implementation released all paths (reported2.8997906USD); Codex independently reviewed complete runtime/translations/newtests/oldcleanup/workflow and repaired NEW test setup/teardown defects without changing runtime or weakening expectations. Local full gate once2406total684passed1722environment-skipped4882assertions111837ms, wholePint/Node65/Blade/diff pass.70oldPHPUnitcommands preserved in order, two strict initial/full filters only; schema/rollback/count guards unchanged. Actual CI, not local skips, accepts the15DBcases.
+
+No active writer/server. Feature source pushed; final evidence docs local-only. No hosting/live database/account/SMTP/legacy/toolsops change. NEXT separately register the permissioned shared Vuexy notification center and personal read state, then actual Push/sound and remaining financial producers/lifecycle. No notification-screen or fullvisa completion claim; fullvisa/Sheet remain in progress and the conditional Owner recovery reminder is not due.
+
 ## V-FIN2e-b reviewed candidate, 2026-10-23
 
 Third source13a5164: supersession assertions reached successfully, but NEW teardown violated the existing supersession CHECK by clearing superseded_by_id without resetting its terminal status; three following setups consequently saw leftover parents. Reused the accepted manual-retry teardown pattern: reset status/timestamps and self-reference fields together before deleting fixture rows. Constraints, runtime and assertions unchanged. GeneralCI39973344885 SUCCESS; MariaDB39973344688 not accepted, next exact-source rerun required. GitHub status temporarily required curl fallback after PowerShell HTTP connection failures.

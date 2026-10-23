@@ -1,5 +1,7 @@
 # Claude handoff: V-FIN2e-b runtime failure alerts and resolution
 
+Codex closing note, 2026-10-23: exact5790847 accepted by GeneralCI39974249389/MariaDB39974249342 job120484608272 SUCCESS,15realDBcases590assertions initial/fullrecreation, alloldgatespass. Independently reviewed all changes; repaired new fixture explicit third refusal/reconnect, transport stop before application teardown, mismatched-event setup and valid supersession cleanup. No runtime/oldassertion weakening. This historical Claude handoff is superseded for current acceptance by S03_FINANCE_ALERTS.md; all paths remain released. No UI/Push/otherproducers/hosting/fullvisa acceptance.
+
 Task V-FIN2e-b, implementation by Claude for independent Codex review/gates/landing. Base `42b18b7`. No commit, push, branch change, live database, SMTP, hosting or `tools/ops` access.
 
 ## Changed paths
