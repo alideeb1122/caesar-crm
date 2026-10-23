@@ -181,7 +181,7 @@ final class FinanceDeliveryReads
             ->whereNull('delivery_attempt_id')->whereNull('cancelled_at')->selectRaw('COUNT(*) AS total, MAX(requested_at) AS latest')->first();
         $open = $database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->whereNull('finished_at')
             ->groupBy('trigger_kind')->selectRaw('trigger_kind, COUNT(*) AS total')->pluck('total', 'trigger_kind')->all();
-        $supported = $notification->event_type === 'approved_change' && (int) $notification->record_version >= 1
+        $supported = in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
         $count = fn (string ...$states): int => array_sum(array_map(fn (string $state): int => $counts[$state] ?? 0, $states));

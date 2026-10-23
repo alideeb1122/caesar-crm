@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-BASIC1: مراجعة Codex مستقلة لتسليم Claude؛ full local مرة2414حالة/684ناجحة/1730متخطاة/4886تحققاً/117520ms، Node65/Pint/Blade/diff ناجحة. إصلاح لاحق لاستدعاء store مع lint/Pint مستهدفين، واختبار التزامن يستخدم PROCESSLIST بلا توسيع صلاحيات. ثمانية اختبارات DB جديدة تحتاج MariaDB CI قبل/بعد full recreation؛ skips ليست قبولاً. عرض اصطناعي42حالة واحتفاظ HTML بأربع حالات فشل، لا تجربة حسابات حقيقية أو نشر. المرجع ../00-context/S03_VISA_INITIAL_APPROVAL.md.
+
 2026-10-23 V-FIN2e-b exact5790847 accepted: GeneralCI39974249389/MariaDB39974249342 job120484608272 SUCCESS;15actualDBcases590assertions15:01:16Z initial/15:05:05Z fullrecreation, alloldgatespass. Newtest SMTP lifecycle/handshake/supersessioncleanup defects repaired in prior candidates without runtime/constraint/oldassertion changes. Full localonce2406total684passed1722envskip4882assertions111837ms,Node65/Pint/Blade/diff;70oldstrictcommands preserved,+2filters/no schema. Real worker/manualretry/two-process producer tests; strictCI, notlocalskips, acceptsDBbehavior. No liveSMTP/hosting/UI/Push/fullvisa claim. [Evidence](../00-context/S03_FINANCE_ALERTS.md).
 
 2026-10-23 V-FIN2e-b localfullonce2406total684passed1722environment-skipped4882assertions111837ms; wholePint,Node65/65,Bladecacheclear,diff pass.15newDBcases skipped locally, not acceptance; strictCI initial/full next. [Evidence](../00-context/S03_FINANCE_ALERTS.md).

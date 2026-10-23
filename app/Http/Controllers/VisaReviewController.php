@@ -6,6 +6,7 @@ use App\Identity\StaffSessions;
 use App\Visa\EmployeeVisaRequests;
 use App\Visa\HeadVisaReviews;
 use App\Visa\VisaEntryCorrection;
+use App\Visa\VisaInitialApproval;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,8 +25,8 @@ use Throwable;
  */
 final class VisaReviewController extends Controller
 {
-    /** Command route segment => VisaEntryCorrection method. */
-    public const COMMANDS = ['return' => 'returnForCorrection', 'claim' => 'claim', 'accept' => 'accept', 'reject' => 'reject'];
+    /** Command route segment => VisaEntryCorrection method; approve is the separate VisaInitialApproval command (D-255). */
+    public const COMMANDS = ['return' => 'returnForCorrection', 'claim' => 'claim', 'accept' => 'accept', 'reject' => 'reject', 'approve' => 'approve'];
 
     private const NO_STORE = ['Cache-Control' => 'no-store, private'];
 
@@ -33,6 +34,7 @@ final class VisaReviewController extends Controller
         private readonly StaffSessions $sessions,
         private readonly HeadVisaReviews $reviews,
         private readonly VisaEntryCorrection $entry,
+        private readonly VisaInitialApproval $approval,
     ) {}
 
     public function index(Request $request): Response|RedirectResponse
@@ -80,7 +82,9 @@ final class VisaReviewController extends Controller
         abort_if($item === null, 404);
 
         try {
-            $result = $this->entry->{self::COMMANDS[$command]}($request->session(), $publicId, $old['key'], $this->payload($command, $old));
+            $result = $command === 'approve'
+                ? $this->approval->approve($request->session(), $publicId, $old['key'], $this->payload($command, $old))
+                : $this->entry->{self::COMMANDS[$command]}($request->session(), $publicId, $old['key'], $this->payload($command, $old));
         } catch (AuthorizationException $error) {
             return $this->refused($request, $shell, $error);
         } catch (ValidationException $error) {
@@ -96,9 +100,12 @@ final class VisaReviewController extends Controller
             return $this->page($request, $shell, $item, $old + ['outcome' => 'uncertain'], 503);
         }
 
-        $request->session()->flash('status', __('visa_review_ui.done.'.($result['replayed'] ? 'replayed' : $command), [
-            'id' => $result['public_id'], 'round' => $result['round_number'], 'version' => $result['version'],
-        ]));
+        // A queued finance notice is reported as queued only; delivery shows in finance tracking, never here.
+        $request->session()->flash('status', $command === 'approve'
+            ? __('visa_initial_approval.'.($result['replayed'] ? 'replayed' : 'done'), ['id' => $result['public_id'], 'version' => $result['version']])
+            : __('visa_review_ui.done.'.($result['replayed'] ? 'replayed' : $command), [
+                'id' => $result['public_id'], 'round' => $result['round_number'], 'version' => $result['version'],
+            ]));
 
         return redirect()->to(route('staff.visa-reviews.show', ['publicId' => $result['public_id'], 'lang' => $shell['locale']]), 303);
     }
@@ -148,6 +155,7 @@ final class VisaReviewController extends Controller
 
         return match ($command) {
             'return' => ['expected_version' => $old['expected_version'], 'reason' => $old['reason'], 'fields' => $fields],
+            'approve' => ['expected_version' => $old['expected_version']],
             'claim', 'accept' => ['expected_round' => $old['expected_round'], 'expected_version' => $old['expected_version']],
             'reject' => ['expected_round' => $old['expected_round'], 'expected_version' => $old['expected_version'], 'reason' => $old['reason'], 'fields' => $fields],
         };

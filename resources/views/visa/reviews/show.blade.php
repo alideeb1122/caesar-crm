@@ -51,6 +51,14 @@
     <div class="card-body">
         @if($blocked !== null)
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.'.$blocked) }}</div>
+            @if($blocked === 'locked' && $item->request_notice !== null)
+                {{-- Server state only: queued is not sent, and accepted by the mail server is not read by finance. --}}
+                <div class="mt-4" id="review-approved">
+                    <h3 class="h6 mb-1"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('visa_initial_approval.approved') }}</h3>
+                    <p class="mb-1">{{ __('visa_initial_approval.approved_at', ['version' => $item->request_notice->record_version, 'time' => $time($item->request_notice->created_at)]) }}</p>
+                    <p class="mb-0">{{ __('visa_initial_approval.notice', ['status' => __('visa_initial_approval.notice_statuses.'.$item->request_notice->status)]) }}</p>
+                </div>
+            @endif
             @if($blocked === 'change_request_open')<a class="btn btn-outline-primary mt-4" href="{{ route('staff.visa-changes.show', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_change_ui.change_link') }}</a>@endif
         @elseif($stage === 'waiting')
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.awaiting_employee', ['round' => $round->round_number, 'time' => $time($round->returned_at)]) }}</div>
@@ -63,6 +71,15 @@
                 <p class="mb-0">{{ __('visa_review_ui.not_ready') }}</p>
             </div>
         @elseif($stage === 'return')
+            {{-- D-255: an explicit approval that locks the version; the same key and expected version are kept after a failed post. --}}
+            <h3 class="h6 mb-1">{{ __('visa_initial_approval.title') }}</h3>
+            <p class="text-body-secondary small" id="review-approve-help">{{ __('visa_initial_approval.help') }}</p>
+            <form method="post" data-busy-form class="mb-6" action="{{ route('staff.visa-reviews.command', ['publicId' => $item->public_id, 'command' => 'approve', 'lang' => $locale]) }}">
+                @csrf
+                {!! $hidden('approve') !!}
+                <input type="hidden" name="expected_version" value="{{ $expected('approve', 'expected_version', $item->current_version) }}">
+                <div class="visa-request-actions"><x-vuexy-submit :label="__('visa_initial_approval.action')" :busy-label="__('visa_review_ui.working')" icon="circle-check" aria-describedby="review-approve-help" /></div>
+            </form>
             <h3 class="h6 mb-1">{{ __('visa_review_ui.return_title') }}</h3>
             <p class="text-body-secondary small">{{ __('visa_review_ui.return_help') }}</p>
             <form method="post" data-busy-form action="{{ route('staff.visa-reviews.command', ['publicId' => $item->public_id, 'command' => 'return', 'lang' => $locale]) }}">

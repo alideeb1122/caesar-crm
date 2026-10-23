@@ -60,23 +60,25 @@ class VisaReviewViewsTest extends TestCase
             'cost_amount' => '5.000', 'initial_notes' => 'notes', 'status' => 'submitted', 'preparation_status' => 'ready', 'current_version' => 1,
             'created_at' => '2026-10-20 00:00:00', 'creator_name_ar' => 'موظف', 'creator_name_en' => 'Employee', 'locked' => false, 'ready' => true,
             'travelers' => ['N1'], 'attachments' => [(object) ['original_name' => 'a.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 10, 'scan_status' => 'available']],
-            'change_request_open' => false, 'rounds' => [], 'active_round' => null,
+            'change_request_open' => false, 'rounds' => [], 'active_round' => null, 'request_notice' => null,
         ]);
     }
 
     private function headPage(string $locale, object $item, array $old = [], array $errors = [], ?string $outcome = null): string
     {
         return view('visa.reviews.show', $this->shell($locale, 'department_head') + [
-            'item' => $item, 'keys' => ['return' => str_repeat('a', 32), 'claim' => str_repeat('b', 32), 'accept' => str_repeat('c', 32), 'reject' => str_repeat('d', 32)],
+            'item' => $item, 'keys' => ['return' => str_repeat('a', 32), 'claim' => str_repeat('b', 32), 'accept' => str_repeat('c', 32), 'reject' => str_repeat('d', 32), 'approve' => str_repeat('e', 32)],
             'old' => $old, 'outcome' => $outcome, 'errors' => (new ViewErrorBag)->put('default', new MessageBag($errors)),
         ])->render();
     }
 
     #[DataProvider('locales')]
-    public function test_ready_request_without_round_offers_only_return_and_never_attachments_or_generic_approval(string $locale): void
+    public function test_ready_request_without_round_offers_initial_approval_and_return_but_not_correction_decisions_or_attachments(string $locale): void
     {
         $html = $this->headPage($locale, $this->item());
         $this->assertStringContainsString('/staff/visa/reviews/VIS-000001/return', $html);
+        $this->assertStringContainsString('/staff/visa/reviews/VIS-000001/approve', $html);
+        $this->assertStringContainsString('name="idempotency_key" value="'.str_repeat('e', 32).'"', $html);
         $this->assertStringNotContainsString('/claim', $html);
         $this->assertStringNotContainsString('/accept', $html);
         $this->assertStringContainsString('name="expected_version" value="1"', $html);

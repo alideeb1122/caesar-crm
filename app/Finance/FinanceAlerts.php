@@ -34,7 +34,7 @@ final class FinanceAlerts
     {
         $database = $this->database();
         $budget = $this->budget();
-        $failed = $database->table('finance_notifications as n')->where('n.event_type', 'approved_change')->where('n.status', '<>', 'superseded_by_correction')
+        $failed = $database->table('finance_notifications as n')->whereIn('n.event_type', FinanceNotifications::SENDABLE)->where('n.status', '<>', 'superseded_by_correction')
             ->whereNotExists(fn (Builder $query) => $query->from('notification_events as e')->whereColumn('e.finance_notification_id', 'n.id'))
             ->whereExists(fn (Builder $query) => $query->from('finance_recipients as r')->join('finance_delivery_attempts as a', 'a.finance_recipient_id', '=', 'r.id')
                 ->whereColumn('r.finance_notification_id', 'n.id')->where('a.trigger_kind', 'automatic')->where('a.attempt_number', $budget)->where('a.result', 'failed'))
@@ -213,10 +213,10 @@ final class FinanceAlerts
         }
     }
 
-    /** Only the approved_change producer and sender exist; its event is tied to a locked approved version. */
+    /** Only the request and approved_change producers and sender exist; each event is tied to a locked approved version. */
     private function supported(object $notification): bool
     {
-        return $notification->event_type === 'approved_change' && (int) $notification->record_version >= 1
+        return in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && DB::connection('mariadb')->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
     }

@@ -13,6 +13,9 @@ use RuntimeException;
  */
 final class FinanceNotifications
 {
+    /** Event types produced, rendered and sent today; administrative_correction and void have no producer yet. */
+    public const SENDABLE = ['request', 'approved_change'];
+
     /**
      * The approved_change notification of the request's new current version, called by the accepting transaction after the
      * version is stored. The caller holds the request row lock and, through the head access check, a shared lock on the
@@ -42,22 +45,76 @@ final class FinanceNotifications
             throw new RuntimeException('An approved change notification needs the locked current version just approved by the actor.');
         }
 
-        $recipients = $database->table('finance_routes')->where('department_id', $record->department_id)->where('event_type', 'approved_change')
+        $recipients = $this->recipients($record, 'approved_change', $now, 'visa_change.finance_recipients_missing');
+        $files = $this->files($record, json_decode($after->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+
+        return $this->store($record, $this->payload($record, $versions->all(), ['actor' => $actor, 'now' => $now, 'proposal' => $proposal]), $recipients, $files);
+    }
+
+    /**
+     * The first finance notice of a new request (D-255), called by the head's initial approval after it locked the current
+     * version as approved by the actor now; same lock assumptions as approvedChange. It is the request's first notice, so
+     * nothing is linked before it; a later approved_change links back to it through its own lookup.
+     */
+    public function request(object $request, int $version, object $actor, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('A request notification is written only inside the approving transaction.');
+        }
+        $record = $database->table('visa_requests')->where('id', $request->id)
+            ->first(['id', 'public_id', 'department_id', 'creator_user_id', 'current_version']);
+        $row = $database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', $version)
+            ->first(['version_number', 'approved_snapshot', 'traveler_passports_snapshot', 'attachment_ids_snapshot', 'approved_by_user_id', 'approved_at', 'locked_at']);
+        if ($record === null || (int) $record->current_version !== $version || $row === null || $row->locked_at !== $now
+            || (int) $row->approved_by_user_id !== (int) $actor->id || $row->approved_at !== $now
+            || $database->table('finance_notifications')->where('visa_request_id', $record->id)->sharedLock()->exists()) {
+            throw new RuntimeException('A request notification needs the first locked current version just approved by the actor.');
+        }
+        $recipients = $this->recipients($record, 'request', $now, 'visa_initial_approval.finance_recipients_missing');
+        $files = $this->files($record, json_decode($row->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+        $snapshot = json_decode($row->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
+
+        return $this->store($record, [
+            'public_id' => $record->public_id, 'event_type' => 'request', 'record_version' => $version,
+            'department_id' => (int) $record->department_id, 'creator_user_id' => (int) $record->creator_user_id,
+            'approved_by_user_id' => (int) $actor->id, 'approved_at' => $now,
+            'record' => $snapshot + ['passports' => json_decode($row->traveler_passports_snapshot, true, 512, JSON_THROW_ON_ERROR),
+                'profit_amount' => $this->profit($snapshot['sale_amount'], $snapshot['cost_amount'])],
+            'display' => $this->display($record, (int) $actor->id), 'locale' => $this->locale(),
+        ], $recipients, $files);
+    }
+
+    /** The department's effective addresses for $event now, read under a shared lock; none refuses the approval. */
+    private function recipients(object $record, string $event, string $now, string $missing): array
+    {
+        $recipients = DB::connection('mariadb')->table('finance_routes')->where('department_id', $record->department_id)->where('event_type', $event)
             ->where('effective_from', '<=', $now)->where(fn ($period) => $period->whereNull('effective_until')->orWhere('effective_until', '>', $now))
             ->orderBy('email_address')->sharedLock()->pluck('email_address')->all();
         if ($recipients === []) {
-            throw ValidationException::withMessages(['finance_recipients' => [__('visa_change.finance_recipients_missing')]]);
+            throw ValidationException::withMessages(['finance_recipients' => [__($missing)]]);
         }
-        $files = $this->files($record, json_decode($after->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+
+        return $recipients;
+    }
+
+    /**
+     * The queued intent with its recipient and file snapshots; event, version and time come from the frozen payload.
+     * Returns the notification ID.
+     */
+    private function store(object $record, array $payload, array $recipients, array $files): int
+    {
+        $database = DB::connection('mariadb');
+        [$event, $version, $now] = [$payload['event_type'], $payload['record_version'], $payload['approved_at']];
         // Only an earlier version of the same request can be linked, so the link can neither reference itself nor form a cycle.
+        // A request notice is refused when any notice exists, so it never links one.
         $previous = $database->table('finance_notifications')->where('visa_request_id', $record->id)->where('record_version', '<', $version)
             ->orderByDesc('record_version')->orderByDesc('id')->sharedLock()->value('id');
-
         $id = (int) $database->table('finance_notifications')->insertGetId([
             'visa_request_id' => $record->id, 'record_version' => $version, 'department_id' => $record->department_id,
-            'creator_user_id' => $record->creator_user_id, 'event_type' => 'approved_change',
-            'event_key' => 'visa_request:'.$record->id.':v'.$version.':approved_change',
-            'payload_snapshot' => $this->json($this->payload($record, $versions->all(), ['actor' => $actor, 'now' => $now, 'proposal' => $proposal])),
+            'creator_user_id' => $record->creator_user_id, 'event_type' => $event,
+            'event_key' => 'visa_request:'.$record->id.':v'.$version.':'.$event,
+            'payload_snapshot' => $this->json($payload),
             // Queued intent is due at once; the future sender needs no special case for a first attempt.
             'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => $now, 'delivered_at' => null,
             'previous_notification_id' => $previous, 'superseded_by_id' => null,

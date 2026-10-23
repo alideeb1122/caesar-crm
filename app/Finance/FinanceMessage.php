@@ -263,7 +263,10 @@ final class FinanceMessage
      */
     public function render(array $payload, int $attempt): array
     {
-        if (($payload['event_type'] ?? null) !== 'approved_change' || ! is_array($payload['record'] ?? null) || ! is_array($payload['changes'] ?? null)) {
+        // A request notice is the new record alone; an approved change also carries its before/after values.
+        $request = ($payload['event_type'] ?? null) === 'request';
+        if (! ($request || ($payload['event_type'] ?? null) === 'approved_change') || ! is_array($payload['record'] ?? null)
+            || ! ($request ? ! array_key_exists('changes', $payload) : is_array($payload['changes'] ?? null))) {
             throw new RuntimeException('finance_payload_unsupported');
         }
         $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
@@ -278,7 +281,7 @@ final class FinanceMessage
             }
         }
         $changes = [];
-        foreach ($payload['changes'] as $field => $change) {
+        foreach ($request ? [] : $payload['changes'] as $field => $change) {
             $changes[] = [Lang::has('finance_mail.fields.'.$field, $locale, false) ? $copy('fields.'.$field) : (string) $field,
                 $this->plain($field, $change['before'] ?? null, $locale), $this->plain($field, $change['after'] ?? null, $locale)];
         }
@@ -291,13 +294,16 @@ final class FinanceMessage
         $approval = [
             [$copy('approval.department'), $name('department', 'department_id')], [$copy('approval.creator'), $name('creator', 'creator_user_id')],
             [$copy('approval.approver'), $name('approver', 'approved_by_user_id')], [$copy('approval.approved_at'), (string) $payload['approved_at'].' UTC'],
-            [$copy('approval.versions'), $copy('versions', ['before' => (string) $payload['previous_version'], 'after' => (string) $payload['record_version']])],
-            [$copy('approval.proposal'), (string) $payload['source_proposal_id']],
-            [$copy('approval.note'), is_string($payload['employee_note'] ?? null) && $payload['employee_note'] !== '' ? $payload['employee_note'] : '—'],
+            ...($request ? [[$copy('approval.versions'), $copy('request.version', ['version' => (string) $payload['record_version']])]] : [
+                [$copy('approval.versions'), $copy('versions', ['before' => (string) $payload['previous_version'], 'after' => (string) $payload['record_version']])],
+                [$copy('approval.proposal'), (string) $payload['source_proposal_id']],
+                [$copy('approval.note'), is_string($payload['employee_note'] ?? null) && $payload['employee_note'] !== '' ? $payload['employee_note'] : '—'],
+            ]),
         ];
-        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('subject', ['id' => (string) $payload['public_id']]);
-        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('title', ['id' => (string) $payload['public_id']]),
-            'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $changes, 'approval' => $approval];
+        $event = $request ? 'request.' : '';
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
+            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $request ? null : $changes, 'approval' => $approval];
         $text = [$subject, ''];
         foreach ([$approval, $rows] as $section) {
             foreach ($section as [$label, $value]) {

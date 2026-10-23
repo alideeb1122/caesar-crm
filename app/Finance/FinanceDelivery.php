@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Delivery of approved_change finance notifications, one independent attempt per recipient (D-146/D-156/D-164).
+ * Delivery of request and approved_change finance notifications, one independent attempt per recipient (D-146/D-156/D-164).
  * A recipient is claimed by opening an attempt; the attempt is its 300 s lease, counted from started_at. Claim, expiry and
  * completion each lock notification, then recipient, then attempts, and read the database clock after the locks. SMTP runs
  * outside every transaction. Only a confirmed non-delivery is retried, after the configured delay; delivered and unknown
@@ -133,8 +133,8 @@ final class FinanceDelivery
     }
 
     /**
-     * Pending recipients whose own due time has come, earliest first. Only approved_change is produced and rendered today,
-     * so other event types are excluded here and never consume the batch.
+     * Pending recipients whose own due time has come, earliest first. Only the request and approved_change events are produced
+     * and rendered today, so other event types are excluded here and never consume the batch.
      *
      * @return list<int>
      */
@@ -157,7 +157,7 @@ final class FinanceDelivery
             ."(SELECT a.finished_at $automatic ORDER BY a.attempt_number DESC LIMIT 1) + INTERVAL ELT($count, $delays[1], $delays[2]) SECOND), NULL))";
 
         return DB::connection('mariadb')->table('finance_recipients as r')->join('finance_notifications as n', 'n.id', '=', 'r.finance_notification_id')
-            ->where('n.event_type', 'approved_change')->where('n.next_attempt_at', '<=', DB::raw('UTC_TIMESTAMP(6)'))
+            ->whereIn('n.event_type', FinanceNotifications::SENDABLE)->where('n.next_attempt_at', '<=', DB::raw('UTC_TIMESTAMP(6)'))
             ->whereIn('r.delivery_status', self::PENDING)->whereRaw("$due <= UTC_TIMESTAMP(6)")
             ->orderByRaw($due)->orderBy('r.id')->limit($limit)->pluck('r.id')->map(fn ($id): int => (int) $id)->all();
     }
@@ -193,7 +193,7 @@ final class FinanceDelivery
         $notificationId = $database->table('finance_recipients')->where('id', $recipientId)->value('finance_notification_id');
 
         return $database->transaction(function () use ($database, $notificationId, $recipientId, $delays): ?array {
-            $notification = $database->table('finance_notifications')->where('id', $notificationId)->where('event_type', 'approved_change')->lockForUpdate()
+            $notification = $database->table('finance_notifications')->where('id', $notificationId)->whereIn('event_type', FinanceNotifications::SENDABLE)->lockForUpdate()
                 ->first(['id', 'visa_request_id', 'status', 'created_at', 'payload_snapshot']);
             $recipient = $database->table('finance_recipients')->where('id', $recipientId)->where('finance_notification_id', $notificationId)->lockForUpdate()->first();
             $attempts = $database->table('finance_delivery_attempts')->where('finance_recipient_id', $recipientId)->orderBy('attempt_number')->lockForUpdate()->get();

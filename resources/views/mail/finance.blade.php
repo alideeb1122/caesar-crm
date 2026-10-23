@@ -29,7 +29,7 @@
                 @if($resent)
                     <p style="margin:0 0 16px;padding:12px;background-color:#f0e8d7;border-radius:8px;color:#735625;font-size:14px;line-height:1.9;">{{ $copy('resend_notice') }}</p>
                 @endif
-                <p style="margin:0 0 16px;font-size:15px;line-height:1.9;color:#465566;">{{ $copy('intro') }}</p>
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.9;color:#465566;">{{ $intro }}</p>
                 @foreach([['approval_title', $approval], ['record_title', $rows]] as [$heading, $section])
                     <h2 style="margin:20px 0 8px;font-size:17px;color:#735625;">{{ $copy($heading) }}</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{{ $table }}">
@@ -41,6 +41,8 @@
                         @endforeach
                     </table>
                 @endforeach
+                {{-- A new request notice has no previous version, so it has no changed values. --}}
+                @if($changes !== null)
                 <h2 style="margin:20px 0 8px;font-size:17px;color:#735625;">{{ $copy('changes_title') }}</h2>
                 {{-- One stacked block per change: field, then before and after on their own rows, readable at any width. --}}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{{ $table }}">
@@ -50,6 +52,7 @@
                         <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="{{ $cell }}color:#1b3042;font-weight:bold;"><span style="color:#735625;">{{ $copy('after') }}:</span> <span dir="auto">{!! nl2br(e($after), false) !!}</span></td></tr>
                     @endforeach
                 </table>
+                @endif
                 <p style="margin:20px 0 0;font-size:13px;line-height:1.9;color:#465566;">{{ $copy('attachments') }}</p>
             </td></tr>
             <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:16px 8px;color:#647385;font-size:12px;line-height:1.9;{{ $wrap }}">{{ $copy('automatic') }}</td></tr>

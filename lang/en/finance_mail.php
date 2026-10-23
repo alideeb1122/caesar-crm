@@ -8,6 +8,12 @@ return [
     'resend_prefix' => '[Resent]',
     'resend_notice' => 'This is a resend of the same notice, not a new event.',
     'intro' => 'The department head approved a change to this request. The details below are the approved version as fixed at approval, and the attached files are that version\'s files.',
+    'request' => [
+        'subject' => 'New approved request :id',
+        'title' => 'New approved request :id',
+        'intro' => 'The department head approved this new request and sent it to finance. The details below are the approved version as fixed at approval, and the attached files are that version\'s files.',
+        'version' => 'Version :version',
+    ],
     'approval_title' => 'Approval',
     'record_title' => 'Complete approved record',
     'changes_title' => 'Changed values',

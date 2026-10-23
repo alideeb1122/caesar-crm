@@ -14,7 +14,8 @@ use RuntimeException;
 
 /**
  * Operational change requests (VISA_WORKFLOW_SPEC ب/ج/د/هـ; D-143/D-152/D-153/D-157/D-160/D-162/D-165/D-167).
- * The creator proposes a change of status and/or entry fields on the current unlocked approved version; a head claims it,
+ * The creator proposes a change of status and/or entry fields on the current unlocked approved version, or on one locked
+ * only by the first administrative approval (VisaChangeEligibility); a head claims it,
  * rejects it with a reason and flagged fields (the creator resubmits exactly those, anchored to the previous proposal),
  * or accepts it: the next version is applied and locked at once, with its transition, audit and the approved_change
  * finance notification snapshot in the same transaction.
@@ -49,6 +50,7 @@ final class VisaChangeRequests
         private readonly FinanceNotifications $finance,
         private readonly CatalogNames $names,
         private readonly UserSessionRows $digests,
+        private readonly VisaChangeEligibility $eligibility,
     ) {}
 
     /** Creator: {expected_version, values: {field: value}, employee_note?, currency_only_confirmed?}. */
@@ -274,8 +276,10 @@ final class VisaChangeRequests
                 return $this->result($command, $request, $this->resultProposal($request, $attempt, self::RESULTS[$command][0]), true);
             }
 
-            // Replays report a previous outcome; a new command never changes a locked version (D-152).
-            if ($this->version($request, (int) $request->current_version)['locked_at'] !== null) {
+            // Replays report a previous outcome; a new command never changes a locked version (D-152), except that the lock of
+            // the first administrative approval opens the operational change workflow (D-255).
+            $locked = $this->version($request, (int) $request->current_version)['locked_at'];
+            if ($locked !== null && ! $this->eligibility->initiallyLocked((int) $request->id, (int) $request->current_version, $locked)) {
                 throw ValidationException::withMessages(['review' => [__('visa_change.not_editable')]]);
             }
             $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;

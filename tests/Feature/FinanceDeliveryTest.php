@@ -351,7 +351,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         // An older event type without a sender is never claimed and never consumes the batch.
         $other = $this->database->table('finance_notifications')->insertGetId([
             'visa_request_id' => $notification->visa_request_id, 'record_version' => 1, 'department_id' => $notification->department_id,
-            'creator_user_id' => $notification->creator_user_id, 'event_type' => 'request', 'event_key' => 'visa_request:'.$notification->visa_request_id.':v1:request',
+            'creator_user_id' => $notification->creator_user_id, 'event_type' => 'void', 'event_key' => 'visa_request:'.$notification->visa_request_id.':v1:void',
             'payload_snapshot' => '{"public_id":"x"}', 'status' => 'queued', 'created_at' => '2026-01-01 00:00:00', 'next_attempt_at' => '2026-01-01 00:00:00',
         ]);
         $this->database->table('finance_recipients')->insert(['finance_notification_id' => $other, 'email_snapshot' => 'old@example.test', 'delivery_status' => 'queued']);

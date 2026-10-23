@@ -127,6 +127,9 @@ jobs:
       - name: Verify finance failure alerts on migrated MariaDB
         run: php vendor/bin/phpunit --filter='FinanceAlertsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify initial visa approval and request finance notice on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify isolated user notification rollback and recreation
         run: |
           php artisan migrate:rollback --step=1 --force --no-interaction
@@ -359,4 +362,5 @@ jobs:
           php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceAlertsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

@@ -107,8 +107,8 @@ final class FinanceManualRetry
 
             return ['id' => (int) $notification->id, 'replayed' => true];
         }
-        // Only the approved_change producer and sender exist; its event is tied to a locked approved version.
-        $locked = $notification->event_type === 'approved_change' && (int) $notification->record_version >= 1
+        // Only the request and approved_change producers and sender exist; each event is tied to a locked approved version.
+        $locked = in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
         $queued = $locked ? $this->delivery->queueManual($notification, (int) $actor->id) : 'unsupported';

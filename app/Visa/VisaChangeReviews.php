@@ -20,6 +20,7 @@ final class VisaChangeReviews
         private readonly EmployeeVisaAccess $employees,
         private readonly HeadVisaReviews $reviews,
         private readonly VisaEntryCorrectionCandidate $candidate,
+        private readonly VisaChangeEligibility $eligibility,
     ) {}
 
     /** Change requests of the current department waiting for a head, ready files only (D-163), oldest submission first. */
@@ -78,7 +79,9 @@ final class VisaChangeReviews
         // A missing version reads as locked with nothing to change; a present record must decode exactly.
         $snapshot = $version === null ? [] : json_decode($version->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
         $ids = $version === null ? [] : json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
-        $request->locked = $version === null || $version->locked_at !== null;
+        // Locked for changes: the lock of the first administrative approval stays open to change requests, as the command judges.
+        $request->locked = $version === null
+            || ($version->locked_at !== null && ! $this->eligibility->initiallyLocked($id, (int) $request->current_version, $version->locked_at));
         $request->ready = $version !== null && $this->reviews->ready($request, $ids);
         $request->files = $ids === [] ? [] : $database->table('visa_attachments')->where('visa_request_id', $id)->whereIn('id', $ids)->orderBy('id')
             ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status', 'removed_at'])->all();

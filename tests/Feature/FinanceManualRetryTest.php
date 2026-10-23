@@ -576,7 +576,7 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         } elseif ($case === 'unsupported') {
             $target = (int) $this->database->table('finance_notifications')->insertGetId([
                 'visa_request_id' => $notification->visa_request_id, 'record_version' => 1, 'department_id' => $notification->department_id,
-                'creator_user_id' => $notification->creator_user_id, 'event_type' => 'request', 'event_key' => 'visa_request:'.$notification->visa_request_id.':v1:request',
+                'creator_user_id' => $notification->creator_user_id, 'event_type' => 'void', 'event_key' => 'visa_request:'.$notification->visa_request_id.':v1:void',
                 'payload_snapshot' => '{"public_id":"x"}', 'status' => 'failed_attention', 'created_at' => $notification->created_at, 'next_attempt_at' => null,
             ]);
             $this->database->table('finance_recipients')->insert(['finance_notification_id' => $target, 'email_snapshot' => 'old@example.test', 'delivery_status' => 'failed_attention']);
