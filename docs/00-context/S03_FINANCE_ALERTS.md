@@ -2,6 +2,8 @@
 
 ## V-FIN2e-b reviewed candidate, 2026-10-23
 
+Second source2815b47: all15cases ran,586assertions, one new supersession-race fixture failure. SMTP connection reuse meant no third EHLO, so the scheduled supersession callback never ran. Explicitly disconnect before installing the third-handshake callback, preserving the original superseded/no-event assertions and the real worker race. No production change or assertion weakening; strictCI rerun required.
+
 First source330662f: GeneralCI39972134574 SUCCESS; MariaDB39972134131 failed the new filter with7 test-lifecycle errors (`Target class [db] does not exist`) at next-test setup. Reused scripted SMTP transport remained started, then its destructor attempted QUIT after Laravel cleared the previous application facade. Codex added explicit transport stop during the NEW test teardown, after rolling back transactions while the application/database still exist. Runtime/oldtests/assertions unchanged; exact-source strictCI rerun required. Not accepted from first run.
 
 Independent local full gate once:2406total684passed1722environment-skipped4882assertions111837ms; wholePint,Node65/65,Bladecacheclear,diff pass. All15newDBcases skipped locally, not acceptance. Next immutable feature commit and strict MariaDB initial/full runs; no live actions.

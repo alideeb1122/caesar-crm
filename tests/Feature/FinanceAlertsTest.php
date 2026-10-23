@@ -446,6 +446,7 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $this->sendAt(0, ['finance-a@example.test']);
         $this->sendAt(121, ['finance-a@example.test']);
         // Superseded during the third handshake: the worker closes the attempt as failed but must not alert for the old event.
+        Mail::mailer('smtp')->getSymfonyTransport()->stop();
         $this->smtp->onHandshake = fn () => $supersede($notification);
         $this->sendAt(722, ['finance-a@example.test']);
         $this->smtp->onHandshake = null;
