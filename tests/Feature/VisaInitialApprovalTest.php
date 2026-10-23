@@ -481,15 +481,6 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
     public function test_request_notice_unknown_is_never_resent_and_exhausted_failures_alert_then_manual_retry_resolves(): void
     {
         $this->routes(['finance-a@example.test']);
-        $unknown = $this->approve($this->request(), $this->key())['finance_notification_id'];
-        $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
-        $this->smtp->replies['.'] = null;
-        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 1], $this->deliver(0));
-        unset($this->smtp->replies['.']);
-        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver(86400));
-        $this->assertSame(['unknown', 1], [$this->database->table('finance_notifications')->where('id', $unknown)->value('status'), $this->smtp->dataCount]);
-
-        $this->database->statement('SET timestamp = DEFAULT');
         $failing = $this->approve($this->request(), $this->key())['finance_notification_id'];
         $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
         $this->smtp->replies['RCPT'] = "550 5.1.1 mailbox unavailable\r\n";
@@ -498,7 +489,6 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         }
         $event = fn () => $this->database->table('notification_events')->where('finance_notification_id', $failing)->first();
         $this->assertSame(['failed_attention', 'open'], [$this->database->table('finance_notifications')->where('id', $failing)->value('status'), $event()->state]);
-        $this->assertNull($this->database->table('notification_events')->where('finance_notification_id', $unknown)->first(), 'unknown never alerts as failed');
 
         unset($this->smtp->replies['RCPT']);
         app(FinanceManualRetry::class)->head($this->staffSession, $this->key(), $failing);
@@ -510,6 +500,17 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->assertStringContainsString(trans('finance_mail.resend_notice', [], 'ar'), $text);
         $this->assertStringContainsString(trans('finance_mail.request.version', ['version' => 1], 'ar'), $text);
         $this->assertStringContainsString('form.pdf', $data);
+
+        // Advance a day only after the authenticated actions; expired sessions must not be revived for this fixture.
+        $unknown = $this->approve($this->request(), $this->key())['finance_notification_id'];
+        $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
+        $dataBeforeUnknown = $this->smtp->dataCount;
+        $this->smtp->replies['.'] = null;
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 1], $this->deliver(0));
+        unset($this->smtp->replies['.']);
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver(86400));
+        $this->assertSame(['unknown', $dataBeforeUnknown + 1], [$this->database->table('finance_notifications')->where('id', $unknown)->value('status'), $this->smtp->dataCount]);
+        $this->assertNull($this->database->table('notification_events')->where('finance_notification_id', $unknown)->first(), 'unknown never alerts as failed');
     }
 
     public function test_http_approval_keeps_key_and_expected_version_on_failure_and_shows_server_state_only(): void
