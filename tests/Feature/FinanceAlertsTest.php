@@ -98,6 +98,9 @@ class FinanceAlertsTest extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
+            if (isset($this->smtp)) {
+                Mail::mailer('smtp')->getSymfonyTransport()->stop();
+            }
             $this->database->unprepared('DROP TRIGGER IF EXISTS '.self::TRIGGER);
             $this->database->statement('SET timestamp = DEFAULT');
             // Alert children first: the event references both the notification and its resolving attempt.
