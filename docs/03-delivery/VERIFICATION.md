@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2d-c1 reviewed local candidate: fulloncePHP2343total681passed1662environment-skipped4595assertions79454ms,Node57/Pint/Blade/diffpass.6HTTPDBcases skippedlocally, actualMariaDB initial/full required;62oldstrictcommands/rollbackguards unchanged,+2filters. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-b exacted6986e accepted: CI39925800422/MariaDB39925800578 job120321735683 SUCCESS. Actual18DBcases850assertions08:38:49Z initial/854assertions08:44:28Z fullrecreate; counts vary with process-wait liveness assertions, all18cases ran both times. Alloldgates retained,60oldcommands/rollbackguards untouched,+2filters. Independentlocalfullonce2337/681pass1656envskip4595assertions103346ms,Node57/Pint/Blade/diffpass. Twoactualcommandprocesses/twoworkers verified; SMTPboundarysubstituted, not live SMTP or hosting acceptance. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-b local reviewed candidate: fullPHP2337total681passed1656environment-skipped4595assertions103346ms,Node57/Pint/Blade/diffpass.18newDBcases skippedlocally, including realcommand/workerprocess concurrency; exact-sourceMariaDB initial/full required.60oldstrictcommands androllback/countguards unchanged,2additivefilters. [Evidence](../00-context/S03_FINANCE_RETRY.md).

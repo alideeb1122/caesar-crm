@@ -11,4 +11,9 @@ return [
     'reason_required' => 'Enter the reason for this exceptional resend.',
     'idempotency_key' => 'The submission key is missing or invalid. Reload the page and try again.',
     'idempotency_conflict' => 'This submission key was already used with different data. Reload the page and try again.',
+    'accepted' => 'The resend request was accepted. Only recipients with a confirmed failure will be sent again; this is not a delivery confirmation.',
+    'replayed' => 'This resend request was already accepted earlier, so no new request was made. Check the delivery tracking for the current result.',
+    'forbidden' => 'You are not allowed to resend finance notifications.',
+    'invalid' => 'The resend request was not accepted. Review the messages and try again.',
+    'uncertain' => 'The result of this resend request is not known. Do not change anything: try the same request again later or check the delivery tracking.',
 ];

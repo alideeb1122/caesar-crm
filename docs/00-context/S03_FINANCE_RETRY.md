@@ -1,5 +1,13 @@
 # V-FIN2d: manual financial retry
 
+## V-FIN2d-c1: registered HTTP transport only
+
+Independent local gate completed once:2343total681passed1662environment-skipped4595assertions79454ms. New6HTTPcases all require isolated MariaDB and are not accepted from skips. WholePint, Node57, Bladecache/clear and diff pass. Source commit/feature CI next, no hosting or UI completion.
+
+Local candidate implementation released byClaude722ab03e after25turn cap and4turn same-context closure. Codex independently read the full new controller/test, route additions and AR/EN messages, checked the installed request JSON/body handling and global EnsureIdentityHttp no-store wrapper. The6actualHTTPcases use real sessions/login/CSRF/domainservices over MariaDB and substitute no business services; a DB boundary failure hook and logger spy verify safe503/atomic rollback/log privacy. No new live SMTP or UI testing claim.62oldstrictcommands and40specific rollback/migration-count guard lines are identical, only2filters added. Full local gate running once; actualMariaDB initial/full still required. AllClaude paths released; no taskwriter/server active.
+
+User requested a small usage-conservative continuation. This slice adds only protected JSON POST transport to the accepted head/Owner commands for future interface controls. No buttons, new screens or backend resend-policy changes. Existing session/CSRF guards remain enabled, no SMTP in HTTP, and the response describes command acceptance or replay rather than inventing a current queued/delivered state. Views and native-form integration are separate next work; this is not interface completion. Ownership: TASK_BOARD.
+
 ## V-FIN2d-b accepted, 2026-10-23
 
 Exact source `ed6986eda7cb2964f733f363a87c6911c6dfd13e`: [General CI39925800422](https://github.com/alideeb1122/caesar-crm/actions/runs/39925800422) and [MariaDB39925800578](https://github.com/alideeb1122/caesar-crm/actions/runs/39925800578), job120321735683, completed SUCCESS on this SHA. Actual logs show **18 tests /850 assertions** at08:38:49Z initially and **18 tests /854 assertions** at08:44:28Z after full recreation. Assertion totals vary with process-wait liveness checks, not missing cases. All old gates succeeded, including sender17/646, tracking9/470, retry schema25/158, attempt schema68/405, snapshots116/704, financeRoutes14/332, entry48/1654 and change46/1476. No new DB cases skipped in strict CI.

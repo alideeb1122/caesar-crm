@@ -3,6 +3,7 @@
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
 use App\Http\Controllers\FinanceDeliveryController;
+use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\OwnerController;
@@ -90,6 +91,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('finance/delivery')->name('finance-delivery.')->group(function (): void {
             Route::get('/', [FinanceDeliveryController::class, 'index'])->name('index');
             Route::get('{id}', [FinanceDeliveryController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::post('{id}/retry', [FinanceManualRetryController::class, 'head'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
         });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');
@@ -139,6 +141,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::get('finance-recipients', [OwnerController::class, 'financeRecipients'])->name('finance-recipients');
         Route::get('finance-delivery', [OwnerController::class, 'financeDelivery'])->name('finance-delivery');
         Route::get('finance-delivery/{id}', [OwnerController::class, 'financeDeliveryShow'])->where('id', '[1-9][0-9]{0,17}')->name('finance-delivery.show');
+        Route::post('finance-delivery/{id}/retry', [FinanceManualRetryController::class, 'owner'])->where('id', '[1-9][0-9]{0,17}')->name('finance-delivery.retry');
         Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
