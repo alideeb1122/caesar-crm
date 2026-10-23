@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2d-c1 accepted f2e4422: protected head/Owner retryPOST JSON transport,6actualHTTPcases591assertions initial/full, GeneralCI39956130223/MariaDB39956130331 SUCCESS. No UI/buttons/alerts/hosting completion; existingbackend/auth/schema unchanged. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-c1 local candidate: thin protected head/Owner POST retry JSON bridge with honest command/replay responses and safe failure states,6realHTTPDBcases pendingCI. Existing services/auth/schema/views unchanged; UI/hosting separate. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-b accepted ed6986e: authorized head/exceptionalOwner manual finance retry command, atomic idempotency/audit and durable worker consumer.18actualDBcases850initial/854full assertions; CI39925800422/MariaDB39925800578 SUCCESS, oldgates preserved. No UI/buttons/alerts/otherproducers or hosting yet. [Evidence](../00-context/S03_FINANCE_RETRY.md).

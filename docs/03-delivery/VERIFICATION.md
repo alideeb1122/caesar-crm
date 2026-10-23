@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2d-c1 exactf2e4422 accepted: GeneralCI39956130223/MariaDB39956130331 job120422302626 SUCCESS.6actualHTTPtests591assertions12:50:48Z initial/12:54:41Z fullrecreate, alloldgatespass. First46af7c1/d630c1b exposed2newtest fixture/helper issues repaired without runtime/oldtest/assertion changes. Full localonce2343/681pass1662envskip4595assertions79454ms,Node57/Pint/Blade/diffpass. StrictCI notlocalskips provesDBbehavior; no liveSMTP/hosting/UIacceptance. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-c1 reviewed local candidate: fulloncePHP2343total681passed1662environment-skipped4595assertions79454ms,Node57/Pint/Blade/diffpass.6HTTPDBcases skippedlocally, actualMariaDB initial/full required;62oldstrictcommands/rollbackguards unchanged,+2filters. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-b exacted6986e accepted: CI39925800422/MariaDB39925800578 job120321735683 SUCCESS. Actual18DBcases850assertions08:38:49Z initial/854assertions08:44:28Z fullrecreate; counts vary with process-wait liveness assertions, all18cases ran both times. Alloldgates retained,60oldcommands/rollbackguards untouched,+2filters. Independentlocalfullonce2337/681pass1656envskip4595assertions103346ms,Node57/Pint/Blade/diffpass. Twoactualcommandprocesses/twoworkers verified; SMTPboundarysubstituted, not live SMTP or hosting acceptance. [Evidence](../00-context/S03_FINANCE_RETRY.md).

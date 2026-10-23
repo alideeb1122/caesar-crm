@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-23 FINAL V-FIN2d-c1 ACCEPTED exactf2e4422af388db8167c9558c54a110495b73fd0b: GeneralCI39956130223/MariaDB39956130331 job120422302626 SUCCESS.6HTTPcases591assertions initial/full, alloldgatespass. Claude majority released; Codex independentreview,2newtest-only repairs and localfullonce2343/681pass1662envskip4595assertions79454ms,Node57/Pint/Blade/diffpass. ProtectedJSONtransport only, next purchasedVuexy controls/serverstates thenalerts. No activewriter/server or hosting/live change; finaldocs localonly. Fullvisa/Sheetinprogress, OwnerreminderNOTdue. Canonical S03_FINANCE_RETRY.md; olderentries historical.
+
 2026-10-23 V-FIN2d-c1 secondnewtest-onlyrepair: d630c1b MariaDB39955595069 clearedcleanup failure,6cases584assertions one browserhelper logout failure after404/405unmatchedroutes. Restore real cookie-backed session with GET staff/sessions before identityswitch; no security assertions/runtime/auth/oldtests changes. Exact repairedCI pending, no acceptance/hosting/UIcompletion. Canonical S03_FINANCE_RETRY.md.
 
 2026-10-23 V-FIN2d-c1 repair candidate: first46af7c1 GeneralCI39954974094 SUCCESS; MariaDB39954973971 failed only new HTTP teardown after Owner cross-department retry audit. Codex removes premature department deletion from new test, relying on existing parent cleanup (audit/identity before departments); no assertions/runtime/oldtests changed. Scoped6localDBskips not acceptance, Pint/diffpass. Exact repair CI next; no UI/hosting/fullvisa completion. Canonical S03_FINANCE_RETRY.md.

@@ -1,5 +1,13 @@
 # V-FIN2d: manual financial retry
 
+## V-FIN2d-c1 accepted, 2026-10-23
+
+Exact source `f2e4422af388db8167c9558c54a110495b73fd0b`: [General CI39956130223](https://github.com/alideeb1122/caesar-crm/actions/runs/39956130223) and [MariaDB39956130331](https://github.com/alideeb1122/caesar-crm/actions/runs/39956130331), job120422302626, completed SUCCESS. Actual new HTTP gate **6 tests /591 assertions** initially at12:50:48Z and after full recreation at12:54:41Z. All old gates passed, including manual backend18/830 initial and18/828 final (process-wait assertions vary), sender17/646, tracking9/470, storage25/158, attempts68/405, snapshots116/704, entry48/1654 and changes46/1476. No new DB skips in strict CI.
+
+Accepted scope: protected JSON POST bridge only, real current head/Owner authorization, original department scope, mandatory Owner reason, idempotency replay, CSRF/bounded IDs, safe no-store outcomes without SMTP or invented delivery state. Claude majority implementation; Codex independent full review and two new-test-only fixture/helper repairs documented below, no runtime/auth/schema/oldtest or assertion weakening. Full local gate once2343total681passed1662environment-skipped4595assertions79454ms; Node57/Pint/Blade/diff pass. Strict CI, not local skips, provides DB acceptance.
+
+All paths released; no active taskworker/server. Feature source pushed, final evidence docs local-only. No hosting/liveDB/account/SMTP/legacy/toolsops change. Next separately register purchasedVuexy retry controls/server-derived states, then D185–189 alerts. Only approved_change producer supported; other producers/full visa lifecycle/hosted acceptance remain open. Fullvisa/Sheet in progress; conditional Owner recovery reminder not due. Earlier candidate entries historical.
+
 ## V-FIN2d-c1: registered HTTP transport only
 
 Repair d630c1b cleared the teardown cascade; MariaDB39955595069/job120420532021 then ran all6 cases with584assertions, leaving one test-helper failure: after unmatched404/405 routes (which do not start the web session), the helper used an unloaded token to log out and the following login GET correctly redirected the still-authenticated staff session. Codex restores the real cookie-backed session by GET staff/sessions before that logout/switch. No middleware/session behavior or expected security response is weakened; no runtime change. Actual repair-source CI still required.
