@@ -108,7 +108,11 @@ class EmployeeVisaRequestsTest extends StaffSetupTestCase
             $this->assertObjectNotHasProperty($hidden, $detail);
         }
         foreach ($detail->attachments as $file) {
-            $this->assertSame(['original_name', 'mime_type', 'size_bytes', 'scan_status'], array_keys((array) $file));
+            // Scoped download IDs and explicit file-state hints are public metadata; storage identities stay private.
+            $this->assertSame(['id', 'original_name', 'mime_type', 'size_bytes', 'scan_status', 'removed_at', 'context', 'released', 'usable', 'downloadable'], array_keys((array) $file));
+            foreach (['storage_key', 'sha256', 'released_sha256', 'uploaded_by_user_id'] as $hidden) {
+                $this->assertObjectNotHasProperty($hidden, $file);
+            }
         }
         $this->assertSame([[null, 'submitted', 'created', 'employee']], array_map(fn (object $event): array => [$event->from_status, $event->to_status, $event->event_type, $event->actor_role_snapshot], $detail->transitions));
 
