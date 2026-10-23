@@ -154,8 +154,6 @@ class FinanceAlertsTest extends StaffSetupTestCase
     /** A real request by the employee with approved_change routes, changed and approved by the head; the notification. */
     private function approved(array $emails): object
     {
-        // D-255 (V-BASIC2): the fixture runs on the real clock until its request notice baseline is delivered.
-        $this->database->statement('SET timestamp = DEFAULT');
         foreach ($emails as $email) {
             app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'approved_change', 'email' => $email]);
         }

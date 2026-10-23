@@ -161,8 +161,6 @@ class FinanceManualRetryTest extends StaffSetupTestCase
     /** A real request, made ready by the scanner stand-in, changed by the creator and approved by the head; the notification. */
     private function approved(): object
     {
-        // D-255 (V-BASIC2): the fixture runs on the real clock until its request notice baseline is delivered.
-        $this->database->statement('SET timestamp = DEFAULT');
         $uploads = [];
         foreach (['passport.png' => 'png', 'form.pdf' => 'pdf'] as $name => $type) {
             $path = $this->files.'/in/'.bin2hex(random_bytes(8));
