@@ -106,7 +106,9 @@ class FinanceAlertsTest extends StaffSetupTestCase
             // Alert children first: the event references both the notification and its resolving attempt.
             $this->database->table('user_notifications')->delete();
             $this->database->table('notification_events')->delete();
-            $this->database->table('finance_notifications')->update(['previous_notification_id' => null, 'superseded_by_id' => null]);
+            $this->database->table('finance_notifications')->update([
+                'previous_notification_id' => null, 'superseded_by_id' => null, 'status' => 'queued', 'next_attempt_at' => null, 'delivered_at' => null,
+            ]);
             foreach ([...self::CHILDREN, ...self::CATALOG] as $table) {
                 $this->database->table($table)->delete();
             }
