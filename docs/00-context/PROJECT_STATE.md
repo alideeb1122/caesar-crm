@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2d-c2 newtest-onlyCIrepair: first1c275fa/MariaDB39960396090 exposedoffpage-address assertion against independentattempt history and invalid supersededfixture schedule. Scope assertionto recipientsection and clearnext_attempt_at in fixture; no runtime/oldtests/assertionweakening. ExactrepairCI next; finaliconbrowser48cases12mockedPOSTspass. Canonical S03_FINANCE_RETRY.md; no hosting/fullvisa claim.
+
 2026-10-23 V-FIN2d-c2 reviewedlocalcandidate: Claude majorityreleased, Codex completeindependentreview andfixture/icon repairs; localfullonce2349/684pass1665envskip4794assertions113624ms,Node65/Pint/Blade/diffpass,presentation3/287 aftericonfix. Old64strictcommands/guardsunchanged,2additivefilters. ExactsourceMariaDB initial/full next, no acceptancefromlocalskips. Canonical S03_FINANCE_RETRY.md; no hosting/live/fullvisa completion.
 
 2026-10-23 V-FIN2d-c2 localcandidate RELEASED byClaude e0d9f4a3 (35turncap+8turnclosure); Codex independentcomplete source/newtestreview fixednewfixture bidirectionalreferencecleanup and inaccuratecomment. Full localonce/browserQA/actualMariaDB next. No auth/schema/backendpolicy/oldtest/hosting/live changes; fullvisa/Sheetinprogress. Canonical S03_FINANCE_RETRY.md.

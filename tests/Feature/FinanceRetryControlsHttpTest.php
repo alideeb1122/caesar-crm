@@ -179,7 +179,12 @@ class FinanceRetryControlsHttpTest extends StaffSetupTestCase
         $this->signIn($this->staff['account_code']);
         $path = '/staff/finance/delivery/'.$this->ids['n'].'?lang=en';
         $html = $this->page($path.'&recipient_page=2', 'eligible');
-        $this->assertStringNotContainsString('failed@example.test', $html);
+        // Pagination hides it from the recipient table, not from the independently paginated attempt history.
+        $document = new \DOMDocument;
+        @$document->loadHTML($html, LIBXML_NONET);
+        $recipientSection = (new \DOMXPath($document))->query('//section[@aria-labelledby="finance-delivery-recipients-title"]')->item(0);
+        $this->assertNotNull($recipientSection);
+        $this->assertStringNotContainsString('failed@example.test', $recipientSection->textContent);
         $this->assertStringContainsString($this->counts(26, 25, 1, 0, 0, 0, 'en'), $html);
         $this->assertStringContainsString('data-endpoint="'.e(route('staff.finance-delivery.retry', ['id' => $this->ids['n'], 'lang' => 'en'])).'"', $html);
         $this->assertStringNotContainsString('name="reason"', $html);
@@ -243,7 +248,7 @@ class FinanceRetryControlsHttpTest extends StaffSetupTestCase
             'department_id' => $this->ids['other_department'], 'creator_user_id' => $this->employee['id'], 'event_type' => 'administrative_correction',
             'event_key' => 'fin-controls-correction', 'payload_snapshot' => '{"secret_marker":"payload"}', 'status' => 'queued', 'created_at' => '2026-09-30 09:00:00',
             'previous_notification_id' => $this->ids['n_other']]);
-        $this->database->table('finance_notifications')->where('id', $this->ids['n_other'])->update(['status' => 'superseded_by_correction', 'superseded_by_id' => $correction]);
+        $this->database->table('finance_notifications')->where('id', $this->ids['n_other'])->update(['status' => 'superseded_by_correction', 'superseded_by_id' => $correction, 'next_attempt_at' => null]);
         $html = $this->page($path, 'superseded');
         $this->assertStringNotContainsString(e(trans('finance_retry.ui.phases.waiting', [], 'ar')), $html);
         $this->assertSame(1, $this->database->table('finance_manual_retries')->whereNull('delivery_attempt_id')->count());
