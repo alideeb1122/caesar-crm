@@ -1,5 +1,7 @@
 # لوحة مهام التعاون
 
+V-FIN2d-a CLOSED/ACCEPTED sourcea1994c1: GeneralCI39921097256/MariaDB39921097452 job120306243522 SUCCESS;25realDB158assertions initial/isolated41/full with alloldgates retained. Claude72d1f29b paths RELEASED, Codex independent review/gates/docs complete. Storage only, not retry runtime/UI; next register V-FIN2d-b command/worker then Vuexy controls, alerts separate. Canonical S03_FINANCE_RETRY.md. No activeworker/server or hosting/live change; fullvisa/Sheet inprogress.
+
 2026-10-23 V-FIN2d-a implementation RELEASED by Claude72d1f29b; Codex complete independent schema/newtest/workflow review, fixed final oldsenderCLI whitespace,57oldcommands/19destinations/49PHPsnippets verified. New25DBcases still require actualCI; full local once running. AllClaude paths released, Codex owns gates/docs/landing; no runtime/UI or hosting claim. Registration below, canonical S03_FINANCE_RETRY.md.
 
 ## V-FIN2c — Vuexy financial tracking, 2026-10-23

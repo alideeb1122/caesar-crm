@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-23 V-FIN2d-a accepted a1994c1: migration41 `finance_manual_retries`,25realMariaDB158assertions initial/isolated/full in run39921097452; alloldgates retained. Durableintent storage only, matching/authority/immutableconsumption remains service responsibility. No live migration. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-a local candidate adds only migration41 `finance_manual_retries`, durable per-recipient manual retry intent with pending uniqueness and consuming-attempt link. Identity/manual-actor consistency and authorization are service obligations, not schema guarantees. Actual MariaDB verification required; no live migration or manual sender yet. [Contract and evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-22 V-CHG2 migration39 employee_note and operational change/atomic queued finance producer accepted on54cb7bd, actualMariaDB39763457272 with46newcases1476assertions threepasses; existing review schema142/883 and snapshot schema116/704 preserved. No live migration, newattachment contexts or worker tables. Canonical docs/00-context/S03_VISA_CHANGE_COMMANDS.md.

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2d-a accepted a1994c1: durable manual financial retry intent schema,25DBcases158assertions three passes, GeneralCI39921097256/MariaDB39921097452 SUCCESS. No manualcommand/workerconsumer/UI or hosting yet. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-a candidate: durable manual finance retry intent storage,25 schema cases and additive MariaDB gates. No runtime command/worker/UI or hosting change; actual DB CI required. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2c accepted5c3bc60: purchasedVuexy scoped financial tracking read screens and safe history/pagination. Actual9HTTP470assertions twice, GeneralCI39918044404/MariaDB39918044342 successful. No manual retry/alerts/auth/schema/oldtest/hosting change. [Evidence](../00-context/S03_FINANCE_TRACKING.md).

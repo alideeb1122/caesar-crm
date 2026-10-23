@@ -1,5 +1,13 @@
 # V-FIN2d: manual financial retry
 
+## Accepted storage prerequisite, 2026-10-23
+
+Exact source `a1994c135d3b027237809915a82bc576f7115cd4`: [General CI39921097256](https://github.com/alideeb1122/caesar-crm/actions/runs/39921097256) and [MariaDB39921097452](https://github.com/alideeb1122/caesar-crm/actions/runs/39921097452), job120306243522, completed SUCCESS. Actual logs show **25 tests /158 assertions** at07:58:26Z initial,07:59:01Z isolated41 down/up and08:03:53Z full recreation. Every prior gate passed, including sender17/646, tracking9/470, attempt schema68/405, snapshot schema116/704, financeRoutes14/332, entry48/1654 and change46/1476. No new skipped database cases in these strict runs.
+
+This accepts only durable retry-intent storage and rollback/concurrency guarantees, not manual retry commands, authorization, worker consumption, buttons or alerts. Claude implemented the majority and released all paths; Codex independently reviewed schema/newtests/workflow, corrected the oldsender command spacing, ran the full local suite once and checked exact-source CI. All57 old strict commands and19 historical rollback destinations are preserved;49 embedded PHP snippets parse. Local2319/681passed1638environment-skipped4595assertions59330ms, Node57/Pint/Blade/diff pass. No active taskworker/server, no hosting/live DB/mail/account/legacy/toolsops changes. Final acceptance docs are local-only after the tested source; fullvisa/Sheet remains in progress. Earlier local-candidate paragraphs below are historical.
+
+Next register V-FIN2d-b authorized retry command + existing worker consumer with idempotent atomic audit, no employee retry or resend to delivered recipients, and exceptional Owner reason. Then purchasedVuexy controls/server-derived status and separate D185–189 alerts. Do not redo accepted storage/sender/readUI; unknown eligibility requires explicit policy review rather than blind resend.
+
 ## Current slice, 2026-10-23
 
 V-FIN2d-a is a persistence prerequisite only, being implemented by Claude and independently reviewed by Codex. Base `c39103856c279e4b3b2e22eae6a1f55a98fd4b8f`; accepted sender `920a006` and tracking `5c3bc60` remain unchanged. No retry command, worker integration or button is accepted by this card yet. Ownership: [TASK_BOARD](TASK_BOARD.md).
