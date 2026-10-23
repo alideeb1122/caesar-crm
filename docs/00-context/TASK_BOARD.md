@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## أولوية المالك D-253 — الأساسي اليوم، الحجوزات غداً
+
+2026-10-23 توثيق معتمد فقط، لا إسناد تنفيذ نشط: أولوية اليوم إغلاق دورة الفيزا الأساسية، وبدء الحجوزات2026-10-24. النطاق وقائمة القبول الوحيدة في [S03_VISA_DELIVERY.md](S03_VISA_DELIVERY.md). تتقدم مرفقات التصحيح/حدث مالية الطلب الجديد/الاختبار الشامل والتحقق المنشور على مركز الإشعارات وPush والمحادثات والتقارير وبقية الإضافات. يكشف تعارض تأجيل الماسح مع شرط الجاهزية قبل أي ادعاء اكتمال، دون تغيير قواعد أو صلاحيات أو نشر. تُسجل بطاقة محددة ومساراتها قبل تكليف Claude بالجزء الأكبر وCodex بالمراجعة؛ لا عامل نشط ولا موعد إغلاق متحقق من هذا التحديث. كل «التالي» الأقدم أدناه تاريخي حيث يتعارض مع هذه الأولوية.
+
 V-FIN2e-b CLOSED/ACCEPTED exact5790847: GeneralCI39974249389/MariaDB39974249342 job120484608272 SUCCESS;15actualDBcases590assertions initial/full, alloldgatespass. Claude1a798e10 ALLPATHSRELEASED, Codex independentreview/gates/newtestfixture repairs/evidence complete. Durable failureproducer and all-delivered resolution only, not UI/Push/otherproducers/fullvisa/hosting. NEXT separately register permissionedsharedVuexycenter/readstate; no writerassigned. Canonical S03_FINANCE_ALERTS.md. Fullvisa/Sheetinprogress; older ownership entries historical.
 
 V-FIN2e-b IMPLEMENTATION RELEASED byClaude1a798e10; all registered paths now Codex-owned for independent gates/landing/evidence. Codex reviewed complete implementation and corrected2newtestfixtures (thirdSMTPfailure and mismatched-event setup), no old assertions weakened.70oldstrictcommands preserved,+2filters; no new migrations. ActualMariaDB initial/full still required. No active delegated writer, hosting/live/UI/Push completion claim. Canonical S03_FINANCE_ALERTS.md.
