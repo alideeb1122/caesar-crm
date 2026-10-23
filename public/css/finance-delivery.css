@@ -1,0 +1,61 @@
+/* Finance delivery tracking only; everything else comes from the Vuexy shell and visa-request.css. */
+.finance-delivery-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.finance-delivery-address {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    unicode-bidi: isolate;
+}
+
+.finance-delivery-summary {
+    display: grid;
+    gap: 1rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.finance-delivery-summary > div {
+    min-width: 0;
+}
+
+.finance-delivery-summary dt {
+    font-weight: 500;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+}
+
+.finance-delivery-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+    .finance-delivery-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1200px) {
+    .finance-delivery-summary {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.finance-delivery-filters > div {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.finance-delivery-timeline .timeline-header {
+    flex-wrap: wrap;
+}

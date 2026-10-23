@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
+use App\Http\Controllers\FinanceDeliveryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\OwnerController;
@@ -86,6 +87,10 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [FinanceRecipientsController::class, 'store'])->name('store');
             Route::post('{id}/end', [FinanceRecipientsController::class, 'end'])->where('id', '[1-9][0-9]{0,18}')->name('end');
         });
+        Route::prefix('finance/delivery')->name('finance-delivery.')->group(function (): void {
+            Route::get('/', [FinanceDeliveryController::class, 'index'])->name('index');
+            Route::get('{id}', [FinanceDeliveryController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+        });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');
             Route::get('{publicId}', [VisaReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
@@ -132,6 +137,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('departments/{id}/activate', [OwnerController::class, 'activateDepartment'])->whereNumber('id')->name('departments.activate');
         Route::get('accounts', [OwnerController::class, 'accounts'])->name('accounts');
         Route::get('finance-recipients', [OwnerController::class, 'financeRecipients'])->name('finance-recipients');
+        Route::get('finance-delivery', [OwnerController::class, 'financeDelivery'])->name('finance-delivery');
+        Route::get('finance-delivery/{id}', [OwnerController::class, 'financeDeliveryShow'])->where('id', '[1-9][0-9]{0,17}')->name('finance-delivery.show');
         Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');

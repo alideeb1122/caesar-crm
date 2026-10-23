@@ -1,0 +1,27 @@
+{{-- Static page for a read that failed (usually the database): it needs no user, shell or query and shows no detail. --}}
+<!DOCTYPE html>
+<html lang="{{ $locale }}" dir="{{ $direction }}" data-bs-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ __('finance_delivery.unavailable_title') }} | {{ __('caesar_ui.brand') }}</title>
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet)
+        <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
+    @endforeach
+</head>
+<body>
+<main class="container-xxl py-6">
+    <section class="card" aria-labelledby="finance-delivery-unavailable-title">
+        <div class="card-body">
+            <div class="alert alert-warning" role="alert">
+                <h1 id="finance-delivery-unavailable-title" class="h4"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('finance_delivery.unavailable_title') }}</h1>
+                <p class="mb-0">{{ __('finance_delivery.unavailable') }}</p>
+            </div>
+            <a class="btn btn-primary" href="{{ $back }}">{{ __('finance_delivery.go_home') }}</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

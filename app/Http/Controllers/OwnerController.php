@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Finance\FinanceDeliveryReads;
 use App\Finance\FinanceRoutes;
 use App\Identity\OwnerReauthenticationRequired;
 use App\Identity\OwnerRecoveryCodes;
@@ -13,7 +14,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 final class OwnerController extends Controller
 {
@@ -43,6 +47,17 @@ final class OwnerController extends Controller
     public function financeRecipients(Request $request): Response|RedirectResponse
     {
         return $this->page($request, 'finance-recipients', 'finance-recipients');
+    }
+
+    /** Read-only finance delivery tracking of every department; nothing is sent or changed here. */
+    public function financeDelivery(Request $request): Response|RedirectResponse
+    {
+        return $this->page($request, 'finance-delivery', 'finance-delivery');
+    }
+
+    public function financeDeliveryShow(Request $request): Response|RedirectResponse
+    {
+        return $this->page($request, 'finance-delivery-show', 'finance-delivery');
     }
 
     public function createAccount(Request $request, StaffAccountCreation $accounts): Response|RedirectResponse
@@ -196,11 +211,53 @@ final class OwnerController extends Controller
                     ->withPath(route('owner.finance-recipients'))->appends(['lang' => $locale, 'per_page' => $perPage]);
                 $data['perPage'] = $perPage;
             }
+            if (str_starts_with($view, 'finance-delivery')) {
+                $data = $this->financeDeliveryData($request, $view, $data);
+            }
 
-            return response()->view('owner.'.$view, $data)->header('Cache-Control', 'no-store');
+            return response()->view('owner.'.$view, $data)->header('Cache-Control', str_starts_with($view, 'finance-delivery') ? 'no-store, private' : 'no-store');
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
+        } catch (HttpExceptionInterface $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            if (! str_starts_with($view, 'finance-delivery')) {
+                throw $error;
+            }
+            Log::warning('finance_delivery_unavailable', ['exception' => $error::class]);
+
+            return response()->view('finance.delivery.unavailable', ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
+                'back' => route('owner.home', ['lang' => $locale])], 503, ['Cache-Control' => 'no-store, private']);
         }
+    }
+
+    private function financeDeliveryData(Request $request, string $view, array $data): array
+    {
+        $locale = $data['locale'];
+        $other = $locale === 'ar' ? 'en' : 'ar';
+        $reads = app(FinanceDeliveryReads::class);
+        $filters = FinanceDeliveryReads::filters($request->query());
+        $context = FinanceDeliveryReads::context($filters);
+        $data += ['filters' => $filters, 'context' => $context, 'listRoute' => 'owner.finance-delivery', 'showRoute' => 'owner.finance-delivery.show', 'withDepartment' => true];
+        if ($view === 'finance-delivery') {
+            $data['pageTitle'] = __('finance_delivery.owner_title');
+            $data['languageUrl'] = route('owner.finance-delivery', ['lang' => $other] + $context);
+            $data['list'] = $reads->forOwner($request->session(), $filters)->withPath(route('owner.finance-delivery'))->appends(['lang' => $locale] + $context);
+
+            return $data;
+        }
+        $id = (int) $request->route('id');
+        $detail = $reads->ownerDetail($request->session(), $id);
+        // Same 404 as an unknown address.
+        abort_if($detail === null, 404, '', ['Cache-Control' => 'no-store, private']);
+        $pages = ['recipient_page' => $detail['recipients']->currentPage(), 'attempt_page' => $detail['attempts']->currentPage()];
+        foreach (['recipients', 'attempts'] as $key) {
+            $detail[$key]->withPath(route('owner.finance-delivery.show', ['id' => $id]))->appends(['lang' => $locale] + $context + $pages);
+        }
+        $data['pageTitle'] = __('finance_delivery.owner_title');
+        $data['languageUrl'] = route('owner.finance-delivery.show', ['id' => $id, 'lang' => $other] + $context + $pages);
+
+        return $data + $detail;
     }
 
     private function ownerPageData(Request $request, string $current, object $owner): array
@@ -216,6 +273,7 @@ final class OwnerController extends Controller
         }
         $presentation['workspaceUrls']['employees'] = route('owner.accounts', ['lang' => $locale]);
         $presentation['financeRecipientsUrl'] = route('owner.finance-recipients', ['lang' => $locale]);
+        $presentation['financeDeliveryUrl'] = route('owner.finance-delivery', ['lang' => $locale]);
 
         return $presentation;
     }

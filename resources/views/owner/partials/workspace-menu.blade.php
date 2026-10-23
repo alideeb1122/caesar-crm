@@ -20,6 +20,9 @@
     if (isset($financeRecipientsUrl)) {
         array_splice($workspaceNavigation, -1, 0, [['finance-recipients', 'mail', $financeRecipientsUrl, __('finance_recipients.owner_title')]]);
     }
+    if (isset($financeDeliveryUrl)) {
+        array_splice($workspaceNavigation, -1, 0, [['finance-delivery', 'list-check', $financeDeliveryUrl, __('finance_delivery.owner_title')]]);
+    }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">
     @foreach($workspaceNavigation as [$key, $icon, $url, $label])

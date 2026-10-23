@@ -1,5 +1,9 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2c مرشح محلي مراجع: شاشات تتبع المالية من Vuexy للرئيس والأونر مع البحث والتصفية والصفحات وتفاصيل المستلمين والمحاولات. Claude نفذ القسم الأكبر وسلم المسارات؛ Codex راجع مستقلاً، والفحص المحلي2294/681ناجح1613متخطىبيئياً4595تحققاً وNode57/Pint/Blade/42حالةعرض ناجحة. اختبارات HTTP التسعة تحتاج MariaDB فعلية قبل القبول. التالي تثبيت المصدر وفحص CI ثم توثيق النتيجة؛ لا نشر أو تعديل حي. [النطاق والأدلة](S03_FINANCE_TRACKING.md).
+
+2026-10-23 V-FIN2c قيد التنفيذ: شاشة تتبع المالية من Vuexy، قراءة فقط للرئيس ضمن قسم الإشعار وللأونر على مستوى الشركة. Claude يستلم التنفيذ الأكبر ضمن مسارات محددة في TASK_BOARD، وCodex مراجعة وفحوص مركزة دون إعادة قراءة/اختبار غير ضرورية. لا تعديل للمخطط أو عامل الإرسال المتحقق، ولا إعادة يدوية وهمية أو تغيير حي. التالي قبول الشاشات باختبارات الصلاحيات وقاعدة البيانات، ثم الإعادة والتنبيهات كدفعات منفصلة.
+
 2026-10-23 — V-FIN2b متحقق على المصدر `920a006`: بوابتا CI39860841431 وMariaDB39860841135 ناجحتان؛ 17اختبار إرسال/646تحققاً قبل إعادة إنشاء الجداول وبعدها، وكل البوابات القديمة ناجحة. Claude نفذ القسم الأكبر وCodex راجع واختبر مستقلاً. يشمل عامل إرسال التعديل المعتمد والمحاولات الآمنة والإيميل الجديد، لا اكتمال المالية أو الفيزا. التالي شاشات تتبع Vuexy ثم الإعادة اليدوية والتنبيهات ضمن صلاحياتها. جميع مسارات التفويض محررة ولا عامل/خادم مهمة نشط؛ لا نشر أو تغيير حي. [النطاق والأدلة](S03_FINANCE_DELIVERY.md). الشيت قيد التنفيذ؛ تذكير استعادة الأونر غير مستحق بعد.
 
 2026-10-23 V-FIN2b firstsource d742663 generalCI SUCCESS/strictMariaDB FAILED in2newtestfixture assertions, no runtimeacceptance. Claude10turn onlynewtest repairreleased; Codex completeindependentdiffreview,scoped23/6pass17DBskips64assertions,Pint/diffpass. Runtime/auth/schema/oldtests/workflow unchanged. Next repaircommit/pushfeature and actualstrictMariaDB17DBcases initial/full plusoldgates. Canonical S03_FINANCE_DELIVERY.md; no hosting/fullvisa/Sheet completion.

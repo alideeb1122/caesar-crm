@@ -100,6 +100,9 @@ jobs:
       - name: Verify finance delivery worker on migrated MariaDB
         run: php vendor/bin/phpunit --filter='FinanceDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify finance delivery tracking screens on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='FinanceDeliveryHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify visa change commands and finance intent on migrated MariaDB
         run: php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
@@ -302,6 +305,7 @@ jobs:
           php vendor/bin/phpunit --filter='FinanceNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceDeliveryAttemptsSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='FinanceDeliveryHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
