@@ -64,6 +64,7 @@
 <section class="card mb-6" aria-labelledby="change-actions-title">
     <div class="card-header"><h2 id="change-actions-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('visa_change_ui.menu') }}</h2></div>
     <div class="card-body">
+        @if(($item->release_ids ?? []) !== [])@include('visa.reviews._release', ['releaseIds' => $item->release_ids, 'back' => 'change'])@endif
         @if($stage === 'none')
             <div class="alert alert-info mb-0" role="status">{{ __('visa_change_ui.no_change') }}</div>
         @elseif($stage === 'waiting')

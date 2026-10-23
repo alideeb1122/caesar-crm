@@ -48,7 +48,8 @@
 
 <section class="card mb-6" aria-labelledby="review-actions-title">
     <div class="card-header"><h2 id="review-actions-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('visa_review_ui.menu') }}</h2></div>
-    <div class="card-body">
+    <div class="card-body">        @if(($item->release_ids ?? []) !== [])@include('visa.reviews._release', ['releaseIds' => $item->release_ids, 'back' => 'review'])@endif
+
         @if($blocked !== null)
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.'.$blocked) }}</div>
             @if($blocked === 'locked' && $item->request_notice !== null)
@@ -133,24 +134,12 @@
             </div>
         </section>
         <section class="card" aria-labelledby="request-attachments-title">
-            <div class="card-header"><h2 id="request-attachments-title" class="h5 mb-1"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.attachments') }}</h2><p class="mb-0 small text-body-secondary">{{ __('visa_review_ui.attachments_not_correctable') }}</p></div>
+            <div class="card-header"><h2 id="request-attachments-title" class="h5 mb-1"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.attachments') }}</h2></div>
             <div class="card-body">
                 @if($item->attachments === [])
                     <p class="mb-0" role="status">{{ __('visa_request_ui.attachments_empty') }}</p>
                 @else
-                    {{-- Metadata only: no link, preview or download in this slice. --}}
-                    <ul class="list-unstyled mb-0 visa-request-files">
-                        @foreach($item->attachments as $file)
-                            <li class="visa-request-file">
-                                <i class="ti tabler-folder" aria-hidden="true"></i>
-                                <div>
-                                    <span class="d-block fw-medium visa-request-break" dir="auto">{{ $file->original_name }}</span>
-                                    <span class="small text-body-secondary" dir="ltr">{{ $file->mime_type }} · {{ __('visa_request_ui.size_kb', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
-                                </div>
-                                <span class="badge bg-label-{{ $file->scan_status === 'available' ? 'success' : 'warning' }}">{{ $file->scan_status === 'pending_scan' ? __('visa_request_ui.scan_statuses.pending_scan') : ($file->scan_status === 'available' ? __('visa_review_ui.scan_available') : __('visa_request_ui.scan_statuses.other')) }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
+                    @include('visa.requests._file_items', ['files' => $item->attachments, 'publicId' => $item->public_id])
                 @endif
             </div>
         </section>

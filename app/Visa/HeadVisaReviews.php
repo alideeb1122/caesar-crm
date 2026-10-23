@@ -22,7 +22,7 @@ final class HeadVisaReviews
         'service_id' => ['visa_services', 'service'], 'supplier_id' => ['visa_suppliers', 'supplier'],
     ];
 
-    public function __construct(private readonly HeadVisaAccess $access) {}
+    public function __construct(private readonly HeadVisaAccess $access, private readonly VisaFileReadiness $readiness) {}
 
     /** Ready submitted requests of the current department, newest first, with their open-review stage (D-094 page sizes). */
     public function queue(Session $session, int $perPage): LengthAwarePaginator
@@ -34,7 +34,9 @@ final class HeadVisaReviews
             ->leftJoin('visa_entry_correction_rounds as e', 'e.id', '=', 'g.entry_round_id')
             ->leftJoin('users as c', 'c.id', '=', 'r.creator_user_id')
             ->where('r.department_id', $user->current_department_id)->where('r.status', 'submitted')
-            ->tap($this->whereReady(...))
+            // With the D-254 exception active, requests whose files still wait for a test release are listed too, so the head can
+            // open them and release; every command still judges readiness itself.
+            ->when(! $this->readiness->exceptionActive(), fn (Builder $ready) => $ready->tap($this->whereReady(...)))
             ->orderByDesc('r.created_at')->orderByDesc('r.id')
             ->select(['r.public_id', 'r.request_mode', 'r.country_name_ar_snapshot', 'r.country_name_en_snapshot', 'r.visa_type_name_ar_snapshot',
                 'r.visa_type_name_en_snapshot', 'r.service_name_ar_snapshot', 'r.service_name_en_snapshot', 'r.customer_name', 'r.submission_date',
@@ -67,15 +69,15 @@ final class HeadVisaReviews
             $id = (int) $request->id;
             $version = $database->table('visa_request_versions')->where('visa_request_id', $id)->where('version_number', $request->current_version)
                 ->first(['attachment_ids_snapshot', 'locked_at']);
+            $ids = $version === null ? [] : json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
             $request->locked = $version === null || $version->locked_at !== null;
-            $request->ready = $version !== null && $this->ready($request, json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+            $request->ready = $version !== null && $this->ready($request, $ids);
             // The initial approval's request notice (D-255): its own version, time and status only, never recipients, payload or
             // errors. Its time is the approval time, independent of any later version.
             $request->request_notice = $database->table('finance_notifications')->where('visa_request_id', $id)->where('event_type', 'request')
                 ->first(['record_version', 'status', 'created_at']);
             $request->travelers = $database->table('visa_travelers')->where('visa_request_id', $id)->orderBy('display_order')->pluck('passport_number')->all();
-            $request->attachments = $database->table('visa_attachments')->where('visa_request_id', $id)->whereNull('removed_at')
-                ->orderBy('id')->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
+            $request->attachments = $this->files($id, $ids);
             $guard = $database->table('visa_active_review_guards')->where('visa_request_id', $id)->first(['entry_round_id', 'change_request_id']);
             $request->change_request_open = $guard !== null && $guard->change_request_id !== null;
             $request->rounds = $this->rounds($id, $user);
@@ -85,6 +87,13 @@ final class HeadVisaReviews
                     $request->active_round = $round;
                 }
             }
+            // D-254: the explicit test release covers exactly the shown pending files: the current version and the open round's
+            // proposed file set. The change screen offers the same for an open change proposal.
+            $shown = $request->attachments;
+            foreach ($request->active_round?->fields ?? [] as $field) {
+                $shown = [...$shown, ...($field->proposed_files ?? [])];
+            }
+            $request->release_ids = $this->releaseOffered() ? $this->releasable($shown) : [];
             unset($request->id);
 
             return $request;
@@ -130,7 +139,10 @@ final class HeadVisaReviews
                     'proposed_given' => $row->proposed_value !== null,
                     'proposed' => $row->proposed_value === null ? null : json_decode($row->proposed_value, true, 512, JSON_THROW_ON_ERROR),
                 ];
-                if (isset(self::CATALOG[$field->key])) {
+                if ($field->key === VisaFileCandidate::FIELD) {
+                    $field->before_files = $this->files($requestId, (array) $field->before);
+                    $field->proposed_files = $this->files($requestId, (array) $field->proposed);
+                } elseif (isset(self::CATALOG[$field->key])) {
                     $field->before_names = $this->names($field->key, $field->before, $before);
                     $field->proposed_names = $this->names($field->key, $field->proposed, $after);
                 }
@@ -169,27 +181,63 @@ final class HeadVisaReviews
      */
     public function whereReady(Builder $query): void
     {
-        $query->where('r.preparation_status', 'ready')
-            ->whereExists(fn (Builder $version) => $version->from('visa_request_versions as v')->whereColumn('v.visa_request_id', 'r.id')
-                ->whereColumn('v.version_number', 'r.current_version')->whereRaw('JSON_LENGTH(v.attachment_ids_snapshot) > 0')
-                ->whereRaw("NOT EXISTS (SELECT 1 FROM JSON_TABLE(v.attachment_ids_snapshot, '$[*]' COLUMNS (attachment_id BIGINT UNSIGNED PATH '$')) AS listed
-                    LEFT JOIN visa_attachments AS f ON f.id = listed.attachment_id AND f.visa_request_id = r.id
-                    WHERE f.id IS NULL OR f.attachment_context <> 'approved' OR f.scan_status <> 'available' OR f.removed_at IS NOT NULL)"));
+        $this->readiness->whereReady($query);
     }
 
     /**
-     * Same rule as VisaEntryCorrection::assertReady (D-163), read without locks for display only; the command re-checks.
+     * The shared VisaFileReadiness rule (D-163/D-254), read without locks for display only; the command re-checks.
      * $request needs id and preparation_status; called only inside an already scoped and authorized read.
      */
     public function ready(object $request, array $ids): bool
     {
-        if ($request->preparation_status !== 'ready' || $ids === []) {
-            return false;
-        }
-        $rows = DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)->where('visa_request_id', $request->id)
-            ->get(['attachment_context', 'scan_status', 'removed_at']);
+        return $this->readiness->ready($request, $ids, false);
+    }
 
-        return $rows->count() === count(array_unique($ids))
-            && $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null);
+    /**
+     * Display rows of listed files in list order, for an already scoped and authorized read: ID (for the scoped download and
+     * the test release only), names, type, size, scan state, whether a test release counts now (usable) and whether the file
+     * is unscanned. Storage keys and paths never leave the server.
+     *
+     * @return list<object>
+     */
+    public function files(int $requestId, array $ids): array
+    {
+        $rows = $this->readiness->files($requestId, $ids, false);
+        $files = [];
+        foreach ($ids as $id) {
+            $row = is_int($id) ? ($rows[$id] ?? null) : null;
+            if ($row !== null) {
+                $files[] = (object) ['id' => (int) $row->id, 'original_name' => $row->original_name, 'mime_type' => $row->mime_type,
+                    'size_bytes' => (int) $row->size_bytes, 'scan_status' => $row->scan_status, 'removed_at' => $row->removed_at,
+                    'context' => $row->attachment_context, 'released' => $this->readiness->released($row), 'usable' => $this->readiness->usable($row),
+                    'downloadable' => $this->readiness->usable($row)];
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * IDs of shown files a head may still release for testing: pending_scan, not removed, not yet released.
+     *
+     * @param  list<object>  $files  rows from files()
+     * @return list<int>
+     */
+    public function releasable(array $files): array
+    {
+        $ids = [];
+        foreach ($files as $file) {
+            if ($file->scan_status === 'pending_scan' && $file->removed_at === null && ! $file->released && ! in_array($file->id, $ids, true)) {
+                $ids[] = $file->id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /** Whether the D-254 test release is offered at all (Staging with the exception enabled). */
+    public function releaseOffered(): bool
+    {
+        return $this->readiness->exceptionActive();
     }
 }

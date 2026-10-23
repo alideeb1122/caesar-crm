@@ -9,6 +9,7 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
+use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -61,6 +62,8 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->catalog['otherCountry'] = $this->item('visa_countries', 'مصر');
         $this->catalog['type'] = $this->item('visa_types', 'سياحية', ['country_id' => $this->catalog['country']]);
         $this->catalog['supplier'] = $this->item('visa_suppliers', 'مورد');
+        // D-255 (V-BASIC2): a real request route, so ready requests pass the real initial approval before any proposal.
+        app(FinanceRoutes::class)->add($this->head['session'], $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD])
@@ -115,7 +118,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         return 'change-http-'.str_pad((string) ++$this->keys, 8, '0', STR_PAD_LEFT);
     }
 
-    /** Creates an own request over HTTP; ready only by the scanner fixture. */
+    /** Creates an own request over HTTP; ready by the scanner fixture, then the real initial approval of head A (D-255). */
     private function created(bool $ready = true): string
     {
         $html = $this->httpRequest('/staff/visa/requests/create?lang=ar')->assertOk()->getContent();
@@ -134,6 +137,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
             $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
             $this->database->table('visa_attachments')->where('visa_request_id', $id)
                 ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+            app(VisaInitialApproval::class)->approve($this->head['session'], $publicId, $this->key(), ['expected_version' => 1]);
         }
 
         return $publicId;
@@ -322,7 +326,14 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
 
     public function test_uncertain_503_keeps_key_and_values_retry_replays_and_other_scopes_are_refused(): void
     {
-        $publicId = $this->created(false);
+        // D-255 (V-BASIC2): before the initial approval the change form is closed and a posted proposal is refused, writing nothing.
+        $pending = $this->created(false);
+        $before = $this->rows();
+        $this->send($pending, 'propose', ['idempotency_key' => $this->key(), 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم']])
+            ->assertStatus(422)->assertSee(e(trans('visa_change.initial_approval_required', [], 'ar')), false);
+        $this->assertSame($before, $this->rows());
+
+        $publicId = $this->created();
         [, $key] = $this->page($publicId);
         $armed = true;
         $this->database->beforeExecuting(function (string $query) use (&$armed): void {
@@ -331,7 +342,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
                 $this->database->afterCommit(fn () => throw new RuntimeException('Injected acknowledgement failure.'));
             }
         });
-        // Pending files do not block a proposal (decisions wait for scanning).
+        // After the initial approval the proposal itself writes no finance or scan state.
         $data = ['idempotency_key' => $key, 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم غير مؤكد'], 'employee_note' => 'ملاحظة خاصة'];
         $html = $this->send($publicId, 'propose', $data)->assertStatus(503)->getContent();
         $this->assertStringContainsString(e(trans('visa_change_ui.uncertain', [], 'ar')), $html);

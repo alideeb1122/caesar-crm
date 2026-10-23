@@ -2,6 +2,7 @@
 
 namespace App\Finance;
 
+use App\Visa\VisaFileReadiness;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -15,6 +16,8 @@ final class FinanceNotifications
 {
     /** Event types produced, rendered and sent today; administrative_correction and void have no producer yet. */
     public const SENDABLE = ['request', 'approved_change'];
+
+    public function __construct(private readonly VisaFileReadiness $readiness) {}
 
     /**
      * The approved_change notification of the request's new current version, called by the accepting transaction after the
@@ -106,6 +109,11 @@ final class FinanceNotifications
     {
         $database = DB::connection('mariadb');
         [$event, $version, $now] = [$payload['event_type'], $payload['record_version'], $payload['approved_at']];
+        // D-254: the frozen notice names every attached file that was released for testing without a scan.
+        $unscanned = array_values(array_map(fn (object $file): string => $file->safe_name, array_filter($files, fn (object $file): bool => $file->unscanned)));
+        if ($unscanned !== []) {
+            $payload['unscanned_files'] = $unscanned;
+        }
         // Only an earlier version of the same request can be linked, so the link can neither reference itself nor form a cycle.
         // A request notice is refused when any notice exists, so it never links one.
         $previous = $database->table('finance_notifications')->where('visa_request_id', $record->id)->where('record_version', '<', $version)
@@ -133,17 +141,20 @@ final class FinanceNotifications
         return $id;
     }
 
-    /** D-163: the version's own approved files, every one available and not removed, in snapshot order. */
+    /**
+     * D-163/D-254 through the shared VisaFileReadiness rule: the version's own approved files, each usable, in snapshot order.
+     * A file usable only through the Staging test release is flagged unscanned for the frozen payload.
+     */
     private function files(object $record, array $ids): array
     {
-        $rows = $ids === [] ? collect() : DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)->where('visa_request_id', $record->id)
-            ->sharedLock()->get(['id', 'attachment_context', 'scan_status', 'removed_at', 'safe_name', 'sha256'])->keyBy('id');
-        if ($ids === [] || $rows->count() !== count(array_unique($ids)) || count($ids) !== count(array_unique($ids))
-            || ! $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null)) {
+        $rows = $this->readiness->files((int) $record->id, $ids, true);
+        if ($ids === [] || count($ids) > VisaFileReadiness::MAX_FILES || $rows->count() !== count($ids) || count($ids) !== count(array_unique($ids))
+            || ! $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $this->readiness->usable($file))) {
             throw ValidationException::withMessages(['attachments' => [__('visa_change.not_ready')]]);
         }
 
-        return array_map(fn (int $id): object => $rows[$id], $ids);
+        return array_map(fn (int $id): object => (object) ['id' => $rows[$id]->id, 'safe_name' => $rows[$id]->safe_name, 'sha256' => $rows[$id]->sha256,
+            'unscanned' => $rows[$id]->scan_status !== 'available'], $ids);
     }
 
     /**

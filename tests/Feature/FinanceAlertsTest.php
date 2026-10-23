@@ -12,6 +12,7 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
+use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Database\QueryException;
@@ -153,6 +154,8 @@ class FinanceAlertsTest extends StaffSetupTestCase
     /** A real request by the employee with approved_change routes, changed and approved by the head; the notification. */
     private function approved(array $emails): object
     {
+        // D-255 (V-BASIC2): the fixture runs on the real clock until its request notice baseline is delivered.
+        $this->database->statement('SET timestamp = DEFAULT');
         foreach ($emails as $email) {
             app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'approved_change', 'email' => $email]);
         }
@@ -170,6 +173,16 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('id', $requestId)->update(['preparation_status' => 'ready']);
         $this->database->table('visa_attachments')->where('visa_request_id', $requestId)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        // D-255 (V-BASIC2): the real initial approval with a real request route comes first. Its request notice is delivered
+        // by the real worker through the same SMTP boundary as an explicit baseline; the network double is then re-zeroed and
+        // the connection closed, so every assertion below concerns only the approved_change notice under test.
+        if (! $this->database->table('finance_routes')->where('event_type', 'request')->exists()) {
+            app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
+        }
+        app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 1]);
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10), 'only the request notice baseline is sent');
+        Mail::mailer('smtp')->getSymfonyTransport()->stop();
+        [$this->smtp->accepted, $this->smtp->connections, $this->smtp->dataCount] = [[], 0, 0];
         $changes = app(VisaChangeRequests::class);
         $changes->propose($this->employee['session'], $publicId, $this->key(), [
             'expected_version' => 1, 'values' => ['status' => 'issued', 'customer_name' => 'عميل <b>معدل</b>'], 'employee_note' => 'صدرت اليوم',
@@ -178,7 +191,7 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
         $this->base = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
 
-        return $this->database->table('finance_notifications')->where('visa_request_id', $requestId)->first();
+        return $this->database->table('finance_notifications')->where('visa_request_id', $requestId)->where('event_type', 'approved_change')->first();
     }
 
     private function atClock(int $seconds): void

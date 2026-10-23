@@ -3,6 +3,7 @@
 namespace App\Finance;
 
 use App\Identity\IdentityEmailTransport;
+use App\Visa\VisaFileReadiness;
 use Closure;
 use finfo;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ final class FinanceMessage
 
     private const FLAGS = ['requires_transport_route_snapshot'];
 
-    public function __construct(private readonly IdentityEmailTransport $guard) {}
+    public function __construct(private readonly IdentityEmailTransport $guard, private readonly VisaFileReadiness $readiness) {}
 
     /**
      * The guarded real SMTP transport, refused before any claim when misconfigured. Restarting after an accepted message
@@ -137,7 +138,9 @@ final class FinanceMessage
      * The notification's own snapshotted files (1-10), copied by bounded streaming into private temporary spools and checked
      * there: size, SHA-256 and detected MIME must match the stored row and snapshot. A logically removed file keeps its
      * historical bytes (D-194) unless a scan after it became available (scanned_at later than available_at) marks a later
-     * finding; pending or quarantined files are never sent. No scan state is written.
+     * finding; quarantined files are never sent. A pending_scan file is sent only through the shared VisaFileReadiness rule:
+     * released for testing with these bytes while the D-254 Staging exception is active, never in Production whatever the
+     * frozen payload or a flag says. No scan state is written.
      *
      * @param  list<resource>  $spools  every opened spool, closed by the caller on all exits
      * @return list<array{0: resource, 1: string, 2: string}>|string spools with filename and MIME, or a safe failure code
@@ -145,9 +148,10 @@ final class FinanceMessage
     private function files(object $notification, array &$spools): array|string
     {
         $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('visa_attachments as a', 'a.id', '=', 's.visa_attachment_id')
+            ->leftJoin('visa_attachment_test_releases as t', fn ($join) => $join->on('t.visa_attachment_id', '=', 'a.id')->on('t.visa_request_id', '=', 'a.visa_request_id'))
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
             ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.visa_request_id', 'a.attachment_context', 'a.scan_status', 'a.scanned_at', 'a.available_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256']);
+                'a.removed_at', 'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 't.sha256_snapshot as released_sha256']);
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES) {
             return 'attachment_unavailable';
         }
@@ -156,7 +160,8 @@ final class FinanceMessage
         foreach ($rows as $row) {
             $historical = $row->scan_status === 'removed' && $row->available_at !== null && ($row->scanned_at === null || $row->scanned_at <= $row->available_at);
             if ((int) $row->visa_request_id !== (int) $notification->visa_request_id || $row->attachment_context !== 'approved'
-                || ($row->scan_status !== 'available' && ! $historical) || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
+                || ($row->scan_status !== 'available' && ! $historical && ! ($row->scan_status === 'pending_scan' && $this->readiness->usable($row)))
+                || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
                 || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
                 return 'attachment_unavailable';
             }
@@ -302,9 +307,13 @@ final class FinanceMessage
         ];
         $event = $request ? 'request.' : '';
         $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        // D-254: files released for testing without a scan are named as such in both parts of the message.
+        $unscanned = is_array($payload['unscanned_files'] ?? null) && $payload['unscanned_files'] !== []
+            ? $copy('unscanned', ['files' => implode(', ', array_map('strval', $payload['unscanned_files']))]) : null;
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
-            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $request ? null : $changes, 'approval' => $approval];
-        $text = [$subject, ''];
+            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $request ? null : $changes, 'approval' => $approval,
+            'unscanned' => $unscanned];
+        $text = [$subject, '', ...($unscanned === null ? [] : [$unscanned, ''])];
         foreach ([$approval, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;

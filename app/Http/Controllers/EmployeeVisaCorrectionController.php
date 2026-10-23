@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Identity\StaffSessions;
 use App\Visa\EmployeeVisaRequests;
 use App\Visa\VisaEntryCorrection;
+use App\Visa\VisaFileCandidate;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,9 +91,18 @@ final class EmployeeVisaCorrectionController extends Controller
         // resubmission whose response was lost, and a new key is refused there with its own stale/state error.
 
         try {
+            // A returned file set is posted as the ticked keep_files[] plus new attachments[]; uploads without it are passed on
+            // so the service refuses them explicitly.
+            $values = $this->submitted($posted['values']);
+            // A lost successful response closes the round's editing hint, but a same-key multipart retry must still carry
+            // its original keep list. The domain command verifies the historical selection and the complete payload hash.
+            if (($open && in_array(VisaFileCandidate::FIELD, array_column($item->round->fields, 'key'), true))
+                || $request->input('files_shown') === '1') {
+                $values[VisaFileCandidate::FIELD] = $posted['keep'];
+            }
             $result = $this->entry->resubmit($request->session(), $publicId, $posted['key'], [
-                'expected_round' => $posted['expected_round'], 'expected_version' => $posted['expected_version'], 'values' => $this->submitted($posted['values']),
-            ]);
+                'expected_round' => $posted['expected_round'], 'expected_version' => $posted['expected_version'], 'values' => $values,
+            ], $this->uploads($request));
         } catch (AuthorizationException $error) {
             return $this->refused($request, $shell, $error);
         } catch (ValidationException $error) {
@@ -183,11 +193,15 @@ final class EmployeeVisaCorrectionController extends Controller
     {
         $values = [];
         foreach ($item->round->fields as $field) {
+            if ($field->key === VisaFileCandidate::FIELD) {
+                continue;
+            }
             $base = $item->base[$field->key];
             $values[$field->key] = $field->key === 'passports' ? implode("\n", $base) : (string) ($base ?? '');
         }
 
-        return ['values' => $values];
+        // Every base file starts ticked; the employee unticks what the new set drops.
+        return ['values' => $values, 'keep' => array_map(fn (object $file): string => (string) $file->id, $item->base_files ?? []), 'redrawn' => false];
     }
 
     /** Posted strings only: intent, key, expected round/version, picker search and the values[] of the form. */
@@ -200,6 +214,8 @@ final class EmployeeVisaCorrectionController extends Controller
             'intent' => $string($request->input('intent')) ?? 'save', 'key' => $string($request->input('idempotency_key')) ?? '',
             'expected_round' => $string($request->input('expected_round')), 'expected_version' => $string($request->input('expected_version')),
             'q' => $string($request->input('q')),
+            'keep' => is_array($request->input('keep_files')) ? array_values(array_filter($request->input('keep_files'), 'is_string')) : [],
+            'redrawn' => true,
             // Laravel converts an explicitly empty control to null. Keep that deliberate clear; dropping it would falsely
             // report a missing selected field. Arrays and other unexpected values are still rejected as missing by the service.
             'values' => is_array($values) ? array_map(fn (?string $value): string => $value ?? '',
@@ -218,11 +234,24 @@ final class EmployeeVisaCorrectionController extends Controller
         return $values;
     }
 
+    /** The posted attachments[] as a list of uploaded files; anything else is passed on for the service to refuse. */
+    private function uploads(Request $request): mixed
+    {
+        $files = $request->file('attachments');
+
+        return $files === null ? [] : (is_array($files) ? array_values($files) : [$files]);
+    }
+
     /** Passport positions become readable line messages on the passports control. */
     private function errors(array $errors): array
     {
         $mapped = [];
         foreach ($errors as $field => $messages) {
+            if (preg_match('/\Aattachments\.[0-9]+\z/', (string) $field) === 1) {
+                $mapped['attachments'] = [...($mapped['attachments'] ?? []), ...$messages];
+
+                continue;
+            }
             if (preg_match('/\Apassports\.([0-9]+)\z/', (string) $field, $match) === 1) {
                 foreach ($messages as $message) {
                     $mapped['passports'][] = __('visa_request_ui.passport_line', ['number' => (int) $match[1] + 1]).' '.$message;

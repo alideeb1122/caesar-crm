@@ -94,15 +94,17 @@ final class EmployeeVisaRequests
                 'visa_type_name_en_snapshot', 'service_name_ar_snapshot', 'service_name_en_snapshot', 'supplier_name_ar_snapshot',
                 'supplier_name_en_snapshot', 'custom_supplier_name', 'requires_transport_route_snapshot', 'transport_from', 'transport_to',
                 'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
-                'initial_notes', 'status', 'preparation_status', 'created_at',
+                'initial_notes', 'status', 'preparation_status', 'current_version', 'created_at',
             ]);
             if ($request === null) {
                 return null;
             }
             $request->travelers = $database->table('visa_travelers')->where('visa_request_id', $request->id)
                 ->orderBy('display_order')->pluck('passport_number')->all();
-            $request->attachments = $database->table('visa_attachments')->where('visa_request_id', $request->id)->whereNull('removed_at')
-                ->orderBy('id')->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
+            // The current version's files with their scan state and, when usable, the scoped download (D-254).
+            $request->attachments = $this->reviews->files((int) $request->id, json_decode((string) $database->table('visa_request_versions')
+                ->where('visa_request_id', $request->id)->where('version_number', $request->current_version)->value('attachment_ids_snapshot') ?: '[]',
+                true, 512, JSON_THROW_ON_ERROR));
             $request->transitions = $database->table('visa_state_transitions')
                 ->leftJoin('users', 'users.id', '=', 'visa_state_transitions.actor_user_id')
                 ->where('visa_state_transitions.visa_request_id', $request->id)
@@ -137,8 +139,11 @@ final class EmployeeVisaRequests
             $request->base = null;
             $request->unsupported = false;
             if ($request->round !== null) {
-                $snapshot = json_decode((string) $database->table('visa_request_versions')->where('visa_request_id', $id)
-                    ->where('version_number', $request->round->base_version)->value('approved_snapshot'), true, 512, JSON_THROW_ON_ERROR);
+                $version = $database->table('visa_request_versions')->where('visa_request_id', $id)->where('version_number', $request->round->base_version)
+                    ->first(['approved_snapshot', 'attachment_ids_snapshot']);
+                $snapshot = json_decode((string) $version?->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
+                // The base version's files: the keep choices when the file set was returned.
+                $request->base_files = $this->reviews->files($id, json_decode((string) $version?->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
                 try {
                     $request->base = $this->candidate->base($snapshot, $database->table('visa_travelers')->where('visa_request_id', $id)
                         ->orderBy('display_order')->pluck('passport_number')->all());

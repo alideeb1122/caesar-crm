@@ -14,6 +14,7 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
+use App\Http\Controllers\VisaAttachmentController;
 use App\Http\Controllers\VisaCatalogController;
 use App\Http\Controllers\VisaChangeReviewController;
 use App\Http\Controllers\VisaRequestController;
@@ -82,6 +83,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}/change', [EmployeeVisaChangeController::class, 'edit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('change');
             Route::post('{publicId}/change/{command}', [EmployeeVisaChangeController::class, 'update'])->where('publicId', 'VIS-[0-9]{6,20}')
                 ->whereIn('command', EmployeeVisaChangeController::COMMANDS)->name('change-command');
+            Route::get('{publicId}/files/{id}', [VisaAttachmentController::class, 'download'])->where(['publicId' => 'VIS-[0-9]{6,20}', 'id' => '[1-9][0-9]{0,18}'])->name('file');
+            Route::post('{publicId}/files/release', [VisaAttachmentController::class, 'release'])->where('publicId', 'VIS-[0-9]{6,20}')->name('files-release');
         });
         Route::prefix('finance/recipients')->name('finance-recipients.')->group(function (): void {
             Route::get('/', [FinanceRecipientsController::class, 'index'])->name('index');

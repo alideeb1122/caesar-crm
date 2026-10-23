@@ -321,10 +321,12 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->assertSame([2, 'اسم صحيح'], [$payload['record_version'], $payload['record']['customer_name']]);
         $this->assertNotNull($this->version($publicId, 2)['locked_at']);
 
-        // An open change request blocks approval as well.
+        // D-255 contract (V-BASIC2): a change request can no longer be opened before the initial approval, so it can neither
+        // block nor bypass it; the request stays approvable.
         $changing = $this->request();
-        app(VisaChangeRequests::class)->propose($this->employee['session'], $changing, $this->key(), ['expected_version' => 1, 'values' => ['status' => 'issued']]);
-        $this->refused(fn () => $this->approve($changing, $this->key()), ValidationException::class, 'review');
+        $this->refused(fn () => app(VisaChangeRequests::class)->propose($this->employee['session'], $changing, $this->key(),
+            ['expected_version' => 1, 'values' => ['status' => 'issued']]), ValidationException::class, 'review');
+        $this->assertSame(1, $this->approve($changing, $this->key())['version']);
     }
 
     public function test_the_initial_lock_opens_one_operational_change_whose_approval_links_the_request_notice_and_then_locks(): void

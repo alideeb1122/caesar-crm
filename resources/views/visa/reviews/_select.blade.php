@@ -1,12 +1,12 @@
 {{--
     Field selection, notes and reason for a return or a reject. $prefix keeps IDs unique per form; after a failed post the
-    form's own old reason, selection and notes are redrawn. Attachments are deliberately not offered (not correctable yet).
+    form's own old reason, selection and notes are redrawn. The file set can be returned as a whole (kept or replaced files).
 --}}
 @php
     $mine = ($old['command'] ?? null) === $command;
     $selected = $mine ? $old['select'] : [];
     // Change review passes its own fields (with the status) and their labels; entry review uses the defaults.
-    $selectFields ??= \App\Visa\VisaRequestInput::FIELDS;
+    $selectFields ??= [...\App\Visa\VisaRequestInput::FIELDS, \App\Visa\VisaFileCandidate::FIELD];
     $label = $selectLabel ?? fn (string $field): string => __('visa_request_ui.fields.'.($field === 'passports' ? 'passport_lines' : $field));
 @endphp
 <fieldset class="mb-4" aria-describedby="{{ $prefix }}-fields-error">
@@ -25,7 +25,6 @@
         @endforeach
     </div>
     <p id="{{ $prefix }}-fields-error" class="invalid-feedback d-block" @if(! ($mine && $errors->has('fields'))) hidden @endif>@if($mine)@foreach($errors->get('fields') as $message)<span class="d-block">{{ $message }}</span>@endforeach @endif</p>
-    <p class="form-text mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_review_ui.attachments_not_correctable') }}</p>
 </fieldset>
 <div class="mb-4">
     <label class="form-label" for="{{ $prefix }}-reason">{{ __('visa_review_ui.reason') }}</label>

@@ -393,7 +393,8 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
     public static function invalidReturns(): array
     {
         return [
-            'attachments are not selectable in this slice' => [['fields' => ['attachments' => null]], 'fields.attachments'],
+            // V-BASIC2 contract change: the whole file set ('attachments') is now returnable; raw file IDs stay unknown fields.
+            'raw attachment ids' => [['fields' => ['attachment_ids_snapshot' => null]], 'fields.attachment_ids_snapshot'],
             'derived profit' => [['fields' => ['profit_amount' => null]], 'fields.profit_amount'],
             'operational status' => [['fields' => ['status' => null]], 'fields.status'],
             'public identity' => [['fields' => ['public_id' => null]], 'fields.public_id'],

@@ -9,6 +9,7 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
+use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Filesystem\Filesystem;
@@ -67,6 +68,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->catalog['type'] = $this->database->table('visa_types')->insertGetId($item('سياحية', ['country_id' => $this->catalog['country']]));
         $this->catalog['supplier'] = $this->database->table('visa_suppliers')->insertGetId($item('مورد معتمد'));
         $this->changes = app(VisaChangeRequests::class);
+        // D-255 (V-BASIC2): a real request route, so every request passes the real initial approval before its proposal.
+        app(FinanceRoutes::class)->add($this->headB['session'], $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD])
@@ -115,7 +118,10 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         return 'change-review-'.str_pad((string) ++$this->keys, 8, '0', STR_PAD_LEFT);
     }
 
-    /** A real employee request with a pending proposal; ready only by the scanner fixture. */
+    /**
+     * A real employee request with a pending proposal: ready by the scanner fixture and initially approved by head B (D-255)
+     * before the proposal. Without $ready its file is pending again afterwards, so decisions wait for readiness.
+     */
     private function proposed(array $values, bool $ready = true): string
     {
         $path = $this->files.'/in/'.bin2hex(random_bytes(8));
@@ -124,13 +130,15 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
             'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'supplier_id' => (string) $this->catalog['supplier'],
             'phone' => '+963 11 000',
         ]), [new UploadedFile($path, 'passport.png', null, UPLOAD_ERR_OK, true)])['public_id'];
-        if ($ready) {
-            $id = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
-            $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
-            $this->database->table('visa_attachments')->where('visa_request_id', $id)
-                ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-        }
+        $id = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
+        $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
+        $this->database->table('visa_attachments')->where('visa_request_id', $id)
+            ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        app(VisaInitialApproval::class)->approve($this->headB['session'], $publicId, $this->key(), ['expected_version' => 1]);
         $this->changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => $values, 'employee_note' => 'ملاحظة <i>موظف</i>']);
+        if (! $ready) {
+            $this->database->table('visa_attachments')->where('visa_request_id', $id)->update(['scan_status' => 'pending_scan', 'scanned_at' => null, 'available_at' => null]);
+        }
 
         return $publicId;
     }
@@ -210,7 +218,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $request = $this->database->table('visa_requests')->where('public_id', $ready)->first();
         $this->assertSame([2, 'issued', 'اسم <b>مقترح</b>'], [(int) $request->current_version, $request->status, $request->customer_name]);
         $this->assertNotNull($this->database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', 2)->value('locked_at'));
-        $this->assertSame(['queued'], $this->database->table('finance_notifications')->pluck('status')->all());
+        $this->assertSame(['queued'], $this->database->table('finance_notifications')->where('event_type', 'approved_change')->pluck('status')->all());
         $this->assertSame($outbox, $this->database->table('outbox_events')->count(), 'No mail is sent from the decision.');
         $this->httpRequest('/staff/visa/changes/'.$ready.'?lang=ar')->assertOk()
             ->assertSee(trans('visa_change_ui.done.accept', ['id' => $ready, 'proposal' => 2, 'version' => 2], 'ar'))
@@ -284,7 +292,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->assertStringContainsString('value="'.$key.'"', $html);
         $this->assertStringNotContainsString('Injected', $html);
         $this->command($publicId, 'accept', ['idempotency_key' => $key])->assertStatus(303);
-        $this->assertSame(1, $this->database->table('finance_notifications')->count());
+        $this->assertSame(1, $this->database->table('finance_notifications')->where('event_type', 'approved_change')->count());
         $this->assertSame(2, $this->database->table('visa_request_versions')->count());
 
         // A changed role makes the session stale: the post goes to sign-in and replays nothing without fresh authority.

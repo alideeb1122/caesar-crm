@@ -10,9 +10,11 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
+use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Closure;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -145,6 +147,8 @@ class FinanceDeliveryTest extends StaffSetupTestCase
     /** A real request, made ready by the scanner stand-in, changed by the creator and approved by the head; the notification. */
     private function approved(): object
     {
+        // D-255 (V-BASIC2): the fixture runs on the real clock until its request notice baseline is delivered.
+        $this->database->statement('SET timestamp = DEFAULT');
         $uploads = [];
         foreach (['passport.png' => 'png', 'form.pdf' => 'pdf'] as $name => $type) {
             $path = $this->files.'/in/'.bin2hex(random_bytes(8));
@@ -159,6 +163,16 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('id', $requestId)->update(['preparation_status' => 'ready']);
         $this->database->table('visa_attachments')->where('visa_request_id', $requestId)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        // D-255 (V-BASIC2): the real initial approval with a real request route comes first. Its request notice is delivered
+        // by the real worker through the same SMTP boundary as an explicit baseline; the network double is then re-zeroed and
+        // the connection closed, so every assertion below concerns only the approved_change notice under test.
+        if (! $this->database->table('finance_routes')->where('event_type', 'request')->exists()) {
+            app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
+        }
+        app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 1]);
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10), 'only the request notice baseline is sent');
+        Mail::mailer('smtp')->getSymfonyTransport()->stop();
+        [$this->smtp->accepted, $this->smtp->connections, $this->smtp->dataCount] = [[], 0, 0];
         $changes = app(VisaChangeRequests::class);
         $changes->propose($this->employee['session'], $publicId, $this->key(), [
             'expected_version' => 1, 'values' => ['status' => 'issued', 'customer_name' => 'عميل <b>معدل</b>'], 'employee_note' => 'صدرت اليوم',
@@ -167,7 +181,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
         $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
 
-        return $this->database->table('finance_notifications')->where('visa_request_id', $requestId)->first();
+        return $this->database->table('finance_notifications')->where('visa_request_id', $requestId)->where('event_type', 'approved_change')->first();
     }
 
     /** Moves the database clock of this connection; the worker reads only this clock. */
@@ -179,6 +193,13 @@ class FinanceDeliveryTest extends StaffSetupTestCase
     private function deliver(int $limit = 10): array
     {
         return app(FinanceDelivery::class)->deliverDue($limit);
+    }
+
+    /** Attempts of one notification only; the request notice baseline of the D-255 fixture has its own. */
+    private function notificationAttempts(int $notification): Builder
+    {
+        return $this->database->table('finance_delivery_attempts as a')->join('finance_recipients as r', 'r.id', '=', 'a.finance_recipient_id')
+            ->where('r.finance_notification_id', $notification);
     }
 
     /** @return array<string, list<array{0: int, 1: string, 2: ?string, 3: ?string}>> email => [number, trigger, result, code] */
@@ -279,7 +300,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
 
         $this->assertSame(['delivered' => 0, 'failed' => 1, 'unknown' => 0], $this->deliver());
         [$status, $next] = $this->state($notification->id);
-        $finished = $this->database->table('finance_delivery_attempts')->value('finished_at');
+        $finished = $this->notificationAttempts($notification->id)->value('a.finished_at');
         $this->assertSame(['retry_wait', (new \DateTimeImmutable($finished))->modify('+120 seconds')->format('Y-m-d H:i:s.u')], [$status, $next]);
         $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver());
         $this->atClock(119);
@@ -365,7 +386,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $this->deliver(1));
         $this->assertSame(['unknown', null, ['finance-a@example.test' => 'unknown', 'finance-b@example.test' => 'delivered', 'finance-c@example.test' => 'delivered']],
             $this->state($notification->id));
-        $this->assertSame(3, $this->database->table('finance_delivery_attempts')->count());
+        $this->assertSame(3, $this->notificationAttempts($notification->id)->count());
         $this->assertSame(['queued', 'queued'], [$this->database->table('finance_notifications')->where('id', $other)->value('status'),
             $this->database->table('finance_recipients')->where('finance_notification_id', $other)->value('delivery_status')]);
         $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver(10));
@@ -621,7 +642,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
     public function test_unsafe_transport_or_policy_claims_nothing(): void
     {
         $this->routes(['finance-a@example.test']);
-        $this->approved();
+        $notification = $this->approved();
         foreach ([['mail.default', 'log'], ['mail.default', 'array'], ['mail.default', 'failover'], ['mail.from.address', null],
             ['finance.delivery_delays', [0, 0, 600]], ['finance.delivery_delays', [0, 120]], ['finance.delivery_delays', [60, 120, 600]]] as [$key, $value]) {
             $original = config($key);
@@ -630,7 +651,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
             config()->set($key, $original);
         }
         $this->artisan('finance:deliver-notifications', ['--limit' => 0])->expectsOutput('finance_delivery_invalid_limit')->assertExitCode(1);
-        $this->assertSame(0, $this->database->table('finance_delivery_attempts')->count());
+        $this->assertSame(0, $this->notificationAttempts($notification->id)->count());
         $this->assertSame([0, 0], [$this->smtp->connections, count($this->smtp->accepted)]);
     }
 

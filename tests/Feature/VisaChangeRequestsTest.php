@@ -11,6 +11,7 @@ use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
 use App\Visa\VisaEntryCorrection;
+use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -32,6 +33,8 @@ use Tests\Unit\VisaRequestInputTest;
  * Real MariaDB operational change commands and the approved_change finance snapshot written by acceptance. Requests are
  * created by the real create service and made ready by fixture only (no application path marks files available); finance
  * recipients are configured through the real settings service. Head A is the staff fixture; the others join VISA.
+ * D-255 (V-BASIC2): a ready request then passes the real initial approval with a real request route before any proposal,
+ * so its queued request notice is the baseline; finance assertions are scoped to the approved_change notice under test.
  */
 #[RequiresPhpExtension('intl')]
 #[RequiresPhpExtension('fileinfo')]
@@ -71,6 +74,9 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
 
     private int $keys = 0;
 
+    /** @var array<string, int> public ID => request notice of its initial approval */
+    private array $initial = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -90,6 +96,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->headB = $this->member('department_head', 'second-head@example.test');
         $this->seedCatalog();
         $this->changes = app(VisaChangeRequests::class);
+        $this->recipient('request-baseline@example.test', 'request');
     }
 
     protected function tearDown(): void
@@ -160,12 +167,25 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         return $publicId;
     }
 
+    /** Scanner stand-in, then the real D-255 initial approval that opens the change workflow. */
     private function ready(string $publicId): void
+    {
+        $this->available($publicId);
+        $this->initial[$publicId] = app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 1])['finance_notification_id'];
+    }
+
+    private function available(string $publicId): void
     {
         $id = $this->requestId($publicId);
         $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
         $this->database->table('visa_attachments')->where('visa_request_id', $id)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+    }
+
+    /** The approved_change notice under test; the request notice of the initial approval is the separate baseline. */
+    private function changeNotice(): object
+    {
+        return $this->database->table('finance_notifications')->where('event_type', 'approved_change')->sole();
     }
 
     private function requestId(string $publicId): int
@@ -314,10 +334,10 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame(['approved', 'approved'], [$this->proposal($publicId, 2)->state, $this->change($publicId)->state]);
         $this->assertSame(0, $this->database->table('visa_active_review_guards')->count());
 
-        $notification = $this->database->table('finance_notifications')->sole();
-        $this->assertSame([$requestId, 2, (int) $this->staff['department'], $this->employee['id'], 'approved_change', "visa_request:$requestId:v2:approved_change", 'queued', null, null, null],
+        $notification = $this->changeNotice();
+        $this->assertSame([$requestId, 2, (int) $this->staff['department'], $this->employee['id'], 'approved_change', "visa_request:$requestId:v2:approved_change", 'queued', null, $this->initial[$publicId], null],
             [(int) $notification->visa_request_id, (int) $notification->record_version, (int) $notification->department_id, (int) $notification->creator_user_id,
-                $notification->event_type, $notification->event_key, $notification->status, $notification->delivered_at, $notification->previous_notification_id, $notification->superseded_by_id]);
+                $notification->event_type, $notification->event_key, $notification->status, $notification->delivered_at, (int) $notification->previous_notification_id, $notification->superseded_by_id]);
         $this->assertSame([['finance-a@example.test', 'queued'], ['finance-b@example.test', 'queued']], $this->database->table('finance_recipients')
             ->where('finance_notification_id', $notification->id)->orderBy('email_snapshot')->get()->map(fn ($row) => [$row->email_snapshot, $row->delivery_status])->all());
         $files = $this->database->table('visa_attachments')->whereIn('id', json_decode($approvedFiles, true))->orderBy('id')->get()->map(fn ($file) => [(int) $file->id, $file->safe_name, $file->sha256])->all();
@@ -363,7 +383,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
 
         $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
         $this->assertSame(['rejected', '80.000', '95.500'], [$request->status, $request->sale_amount, $request->cost_amount]);
-        $changes = json_decode($this->database->table('finance_notifications')->value('payload_snapshot'), true)['changes'];
+        $changes = json_decode($this->changeNotice()->payload_snapshot, true)['changes'];
         $this->assertSame([
             'sale_amount' => ['before' => '100.500', 'after' => '80.000'], 'cost_amount' => ['before' => '0.000', 'after' => '95.500'],
             'status' => ['before' => 'submitted', 'after' => 'rejected'], 'profit_amount' => ['before' => '100.500', 'after' => '-15.500'],
@@ -386,7 +406,8 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         return [
             'same status only' => [['values' => ['status' => 'submitted']], 'values'],
             'unchanged value' => [['values' => ['customer_name' => 'عميل تجريبي']], 'values'],
-            'attachments are not changeable yet' => [['values' => ['attachments' => [1]]], 'values.attachments'],
+            // V-BASIC2: the file set is changeable now; a kept ID outside the approved version is refused on the file set.
+            'kept file outside the version' => [['values' => ['attachments' => [999999999]]], 'attachments'],
             'profit is derived' => [['values' => ['profit_amount' => '5']], 'values.profit_amount'],
             'identity is not a field' => [['values' => ['public_id' => 'VIS-000001']], 'values.public_id'],
             'unknown status' => [['values' => ['status' => 'approved']], 'status'],
@@ -441,11 +462,13 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
             ValidationException::class, 'attachments');
     }
 
-    public function test_pending_files_do_not_block_a_proposal_but_a_request_without_files_cannot_propose(): void
+    public function test_no_proposal_before_the_initial_approval_and_a_request_without_files_cannot_propose(): void
     {
+        // D-255 (V-BASIC2): a pending, never approved request is corrected through entry correction, not a change request.
         $pending = $this->request(false);
-        $this->assertSame($this->outcome($pending, 1, 'awaiting_head'), $this->propose($pending, ['status' => 'issued']));
-        $this->refused(fn () => $this->changes->claim($this->staffSession, $pending, $this->key(), $this->expected(1)), ValidationException::class, 'attachments');
+        $this->refused(fn () => $this->propose($pending, ['status' => 'issued']), ValidationException::class, 'review');
+        $this->available($pending);
+        $this->refused(fn () => $this->propose($pending, ['status' => 'issued']), ValidationException::class, 'review');
 
         $empty = $this->request();
         $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($empty))->update(['attachment_ids_snapshot' => '[]']);
@@ -464,16 +487,12 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused($accept, ValidationException::class, 'finance_recipients');
 
         $this->recipient('finance@example.test');
-        // An earlier notification of version 1, as the future request producer will write it.
-        $earlier = $this->database->table('finance_notifications')->insertGetId([
-            'visa_request_id' => $requestId, 'record_version' => 1, 'department_id' => $this->staff['department'], 'creator_user_id' => $this->employee['id'],
-            'event_type' => 'request', 'event_key' => "visa_request:$requestId:v1:request", 'payload_snapshot' => '{"public_id":"x"}', 'status' => 'delivered',
-            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'delivered_at' => DB::raw('UTC_TIMESTAMP(6)'),
-        ]);
+        // The earlier notification of version 1 is the real request notice of the initial approval (D-255), still queued.
+        $earlier = $this->initial[$publicId];
         $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $accept());
         $notification = $this->database->table('finance_notifications')->where('record_version', 2)->sole();
         $this->assertSame([$earlier, 'queued'], [(int) $notification->previous_notification_id, $notification->status]);
-        $this->assertSame(['delivered', null], array_values((array) $this->database->table('finance_notifications')->where('id', $earlier)->first(['status', 'superseded_by_id'])));
+        $this->assertSame(['queued', null], array_values((array) $this->database->table('finance_notifications')->where('id', $earlier)->first(['status', 'superseded_by_id'])));
         $this->assertSame(['finance@example.test'], $this->database->table('finance_recipients')->where('finance_notification_id', $notification->id)->pluck('email_snapshot')->all());
         // A supplier change is not a status transition.
         $this->assertSame(0, $this->database->table('visa_state_transitions')->where('visa_request_id', $requestId)->where('event_type', 'change_approved')->count());
@@ -489,8 +508,9 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->awaitingDecision($publicId, ['status' => 'issued']);
         // An out-of-band row already uses the event key, so the notification insert fails after the version, transition and guard writes.
         $this->database->table('finance_notifications')->insert([
+            // approved_change at v1: the other request's real request notice already holds (other, 1, request) since D-255.
             'visa_request_id' => $other, 'record_version' => 1, 'department_id' => $this->staff['department'], 'creator_user_id' => $this->employee['id'],
-            'event_type' => 'request', 'event_key' => "visa_request:$requestId:v2:approved_change", 'payload_snapshot' => '{"public_id":"x"}',
+            'event_type' => 'approved_change', 'event_key' => "visa_request:$requestId:v2:approved_change", 'payload_snapshot' => '{"public_id":"x"}',
             'status' => 'queued', 'created_at' => DB::raw('UTC_TIMESTAMP(6)'),
         ]);
         $before = $this->observed();
@@ -570,10 +590,11 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused(fn () => $this->changes->accept($this->headB['session'], $publicId, $this->key(), $this->expected(1)), ValidationException::class, 'review');
         $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => ' ', 'fields' => ['status' => null]]), ValidationException::class, 'reason');
         $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'سبب', 'fields' => []]), ValidationException::class, 'fields');
-        $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'سبب', 'fields' => ['attachments' => null]]), ValidationException::class, 'fields.attachments');
+        $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'سبب', 'fields' => ['attachment_ids' => null]]), ValidationException::class, 'fields.attachment_ids');
 
-        // An entry correction round on another request blocks a change request there only.
-        $other = $this->request();
+        // An entry correction round on another request (before its initial approval, D-255) leaves no change path there.
+        $other = $this->request(false);
+        $this->available($other);
         app(VisaEntryCorrection::class)->returnForCorrection($this->staffSession, $other, $this->key(), ['expected_version' => 1, 'reason' => 'تصحيح', 'fields' => ['phone' => null]]);
         $this->refused(fn () => $this->propose($other, ['status' => 'issued']), ValidationException::class, 'review');
         $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
@@ -598,7 +619,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame($this->outcome($publicId, 2, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2)));
         $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
         $this->assertSame(['rejected', null, '80.000', '95.500'], [$request->status, $request->phone, $request->sale_amount, $request->cost_amount]);
-        $changes = json_decode($this->database->table('finance_notifications')->value('payload_snapshot'), true)['changes'];
+        $changes = json_decode($this->changeNotice()->payload_snapshot, true)['changes'];
         $this->assertSame(['sale_amount', 'cost_amount', 'status', 'profit_amount'], array_keys($changes));
         $this->assertSame(['before' => '100.500', 'after' => '-15.500'], $changes['profit_amount']);
     }
@@ -610,7 +631,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->awaitingDecision($publicId, ['status' => 'issued'], ['employee_note' => 'صدرت التأشيرة اليوم']);
         $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1));
 
-        $notification = $this->database->table('finance_notifications')->sole();
+        $notification = $this->changeNotice();
         $this->assertSame(['queued', $notification->created_at], [$notification->status, $notification->next_attempt_at]);
         $payload = json_decode($notification->payload_snapshot, true);
         $this->assertSame([(int) $this->proposal($publicId, 1)->id, 'صدرت التأشيرة اليوم', (int) $this->staff['id']],

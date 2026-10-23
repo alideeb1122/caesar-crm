@@ -14,22 +14,22 @@ use RuntimeException;
 
 /**
  * Operational change requests (VISA_WORKFLOW_SPEC ب/ج/د/هـ; D-143/D-152/D-153/D-157/D-160/D-162/D-165/D-167).
- * The creator proposes a change of status and/or entry fields on the current unlocked approved version, or on one locked
- * only by the first administrative approval (VisaChangeEligibility); a head claims it,
+ * The creator proposes a change of status, entry fields and/or the file set on the current version locked only by the head's
+ * first administrative approval (VisaChangeEligibility, D-255): never before it, never after an approved change; a head claims it,
  * rejects it with a reason and flagged fields (the creator resubmits exactly those, anchored to the previous proposal),
  * or accepts it: the next version is applied and locked at once, with its transition, audit and the approved_change
  * finance notification snapshot in the same transaction.
  *
  * Every command: fresh role/department check -> request row lock and scope -> command ledger (same key and payload replays
  * the original outcome, even after later decisions; a different payload is refused) -> state checks -> writes -> audit.
- * Attachments are not changeable in this slice: every proposal and approved version keeps the exact current file snapshot.
+ * The file set (VisaFileCandidate::FIELD) is kept from the anchor or replaced: new uploads stay proposed until acceptance publishes them.
  */
 final class VisaChangeRequests
 {
     public const STATUSES = ['submitted', 'under_review', 'issued', 'rejected', 'rejected_non_refundable', 'cancelled'];
 
     /** Fields the creator may change and a head may flag: the entry fields plus the operational status. */
-    public const FIELDS = [...VisaRequestInput::FIELDS, 'status'];
+    public const FIELDS = [...VisaRequestInput::FIELDS, 'status', VisaFileCandidate::FIELD];
 
     /** Command => [stable result kind, state reported for that result]. */
     private const RESULTS = [
@@ -51,15 +51,20 @@ final class VisaChangeRequests
         private readonly CatalogNames $names,
         private readonly UserSessionRows $digests,
         private readonly VisaChangeEligibility $eligibility,
+        private readonly VisaFileReadiness $readiness,
+        private readonly VisaFileCandidate $files,
     ) {}
 
-    /** Creator: {expected_version, values: {field: value}, employee_note?, currency_only_confirmed?}. */
-    public function propose(Session $session, string $publicId, string $key, array $payload): array
+    /**
+     * Creator: {expected_version, values: {field: value}, employee_note?, currency_only_confirmed?}. values.attachments, when
+     * given, lists the kept file IDs of the approved version and $uploads carries the new files.
+     */
+    public function propose(Session $session, string $publicId, string $key, array $payload, mixed $uploads = []): array
     {
         $this->employees->asEmployee($session, static fn (): null => null);
-        $payload = $this->payload($payload, ['expected_version', 'values', 'employee_note', 'currency_only_confirmed']);
+        [$payload, $fileInput] = $this->withFiles($this->payload($payload, ['expected_version', 'values', 'employee_note', 'currency_only_confirmed']), $uploads);
 
-        return $this->command('propose', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload): int {
+        return $this->files->staged($fileInput, fn (array $staged): array => $this->command('propose', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload, $staged): int {
             if ((int) $request->current_version !== $payload['expected_version']) {
                 throw ValidationException::withMessages(['expected_version' => [__('visa_change.stale')]]);
             }
@@ -70,7 +75,9 @@ final class VisaChangeRequests
             if ($version['attachments'] === []) {
                 throw ValidationException::withMessages(['attachments' => [__('visa_change.attachments_required')]]);
             }
-            $proposal = $this->proposal($version['snapshot'], $this->travelers($request), $version, $payload);
+            $attachments = array_key_exists(VisaFileCandidate::FIELD, $payload['values'])
+                ? $this->files->store($user, $request, $version['attachments'], $staged) : $version['attachments'];
+            $proposal = $this->proposal($version['snapshot'], $this->travelers($request), $version, $payload, $attachments);
 
             $database = DB::connection('mariadb');
             $changeId = (int) $database->table('visa_change_requests')->insertGetId([
@@ -84,16 +91,19 @@ final class VisaChangeRequests
             $this->audit($user, $request, 'visa_change.proposed', $proposalId, ['field_keys' => array_keys($proposal['changed'])], $now);
 
             return $proposalId;
-        });
+        }));
     }
 
-    /** Creator: {expected_proposal, expected_version, values: {flagged field: value}, employee_note?, currency_only_confirmed?}. */
-    public function resubmit(Session $session, string $publicId, string $key, array $payload): array
+    /**
+     * Creator: {expected_proposal, expected_version, values: {flagged field: value}, employee_note?, currency_only_confirmed?}.
+     * A flagged file set is given like in propose, its kept IDs taken from the previous proposal; otherwise that set carries over.
+     */
+    public function resubmit(Session $session, string $publicId, string $key, array $payload, mixed $uploads = []): array
     {
         $this->employees->asEmployee($session, static fn (): null => null);
-        $payload = $this->payload($payload, ['expected_proposal', 'expected_version', 'values', 'employee_note', 'currency_only_confirmed']);
+        [$payload, $fileInput] = $this->withFiles($this->payload($payload, ['expected_proposal', 'expected_version', 'values', 'employee_note', 'currency_only_confirmed']), $uploads);
 
-        return $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload): int {
+        return $this->files->staged($fileInput, fn (array $staged): array => $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload, $staged): int {
             [$change, $previous] = $this->active($request, $payload, 'rejected');
             $flagged = DB::connection('mariadb')->table('visa_review_fields')->where('proposal_id', $previous->id)->where('is_flagged', 1)
                 ->pluck('field_key')->all();
@@ -112,7 +122,10 @@ final class VisaChangeRequests
                 throw ValidationException::withMessages($errors);
             }
             $version = $this->version($request, (int) $change->base_version);
-            $proposal = $this->proposal($this->decode($previous->proposed_snapshot), $this->decode($previous->traveler_passports_snapshot), $version, $payload);
+            $anchor = $this->decode($previous->attachment_ids_snapshot);
+            $attachments = array_key_exists(VisaFileCandidate::FIELD, $payload['values'])
+                ? $this->files->store($user, $request, $anchor, $staged) : $anchor;
+            $proposal = $this->proposal($this->decode($previous->proposed_snapshot), $this->decode($previous->traveler_passports_snapshot), $version, $payload, $attachments);
 
             $number = (int) $previous->proposal_number + 1;
             $proposalId = $this->insertProposal($user, (int) $change->id, $number, $proposal, $version, $payload['employee_note'], $now);
@@ -122,7 +135,7 @@ final class VisaChangeRequests
             $this->audit($user, $request, 'visa_change.resubmitted', $proposalId, ['field_keys' => array_keys($proposal['changed'])], $now);
 
             return $proposalId;
-        });
+        }));
     }
 
     /** Head: {expected_proposal, expected_version}. Claiming again as the same head changes nothing; another head's claim is refused. */
@@ -159,8 +172,9 @@ final class VisaChangeRequests
 
             $database = DB::connection('mariadb');
             $rows = $database->table('visa_review_fields')->where('proposal_id', $proposal->id)->lockForUpdate()->get()->keyBy('field_key');
-            $approved = $this->comparable($version['snapshot'], $version['travelers']);
-            $proposed = $this->comparable($this->decode($proposal->proposed_snapshot), $this->decode($proposal->traveler_passports_snapshot));
+            $approved = $this->comparable($version['snapshot'], $version['travelers']) + [VisaFileCandidate::FIELD => $version['attachments']];
+            $proposed = $this->comparable($this->decode($proposal->proposed_snapshot), $this->decode($proposal->traveler_passports_snapshot))
+                + [VisaFileCandidate::FIELD => $this->decode($proposal->attachment_ids_snapshot)];
             $order = (int) $rows->max('display_order');
             foreach ($payload['fields'] as $field => $note) {
                 // A field the proposal did not change is flagged through its own row; recorded values are never rewritten.
@@ -196,9 +210,12 @@ final class VisaChangeRequests
             $base = (int) $change->base_version;
             $version = $this->version($request, $base);
             $this->assertReady($request, $version);
-            if ($this->decode($proposal->attachment_ids_snapshot) !== $version['attachments']) {
-                throw new RuntimeException('A visa change proposal does not retain the approved file snapshot.');
+            // The proposal's file set (kept approved files and its own proposed uploads) must be usable now; acceptance publishes it.
+            $attachments = $this->decode($proposal->attachment_ids_snapshot);
+            if (! $this->readiness->ready($request, $attachments, true, ['approved', 'proposed'])) {
+                throw ValidationException::withMessages(['attachments' => [__('visa_change.not_ready')]]);
             }
+            $this->files->publish($request, $attachments);
 
             // The complete candidate is validated again now: changed catalog choices must still be active.
             $approved = $this->comparable($version['snapshot'], $version['travelers']);
@@ -221,7 +238,7 @@ final class VisaChangeRequests
             $database->table('visa_request_versions')->insert([
                 'visa_request_id' => $request->id, 'version_number' => $base + 1,
                 'approved_snapshot' => $this->json($candidate['fields'] + ['status' => $status]),
-                'traveler_passports_snapshot' => $this->json($passports), 'attachment_ids_snapshot' => $this->json($version['attachments']),
+                'traveler_passports_snapshot' => $this->json($passports), 'attachment_ids_snapshot' => $this->json($attachments),
                 'source_kind' => 'change_proposal', 'source_id' => $proposal->id, 'approved_by_user_id' => $user->id, 'approved_at' => $now, 'locked_at' => $now,
             ]);
             if ($status !== $request->status) {
@@ -237,7 +254,8 @@ final class VisaChangeRequests
             $database->table('visa_active_review_guards')->where('visa_request_id', $request->id)->delete();
             $notification = $this->finance->approvedChange($request, $base + 1, $user, $now);
             $this->audit($user, $request, 'visa_change.approved', (int) $proposal->id, [
-                'version' => $base + 1, 'claimed_at' => $change->claimed_at, 'field_keys' => array_keys($differs),
+                'version' => $base + 1, 'claimed_at' => $change->claimed_at,
+                'field_keys' => [...array_keys($differs), ...($attachments === $version['attachments'] ? [] : [VisaFileCandidate::FIELD])],
                 'finance_notification_id' => $notification,
             ], $now);
 
@@ -276,10 +294,14 @@ final class VisaChangeRequests
                 return $this->result($command, $request, $this->resultProposal($request, $attempt, self::RESULTS[$command][0]), true);
             }
 
-            // Replays report a previous outcome; a new command never changes a locked version (D-152), except that the lock of
-            // the first administrative approval opens the operational change workflow (D-255).
+            // Replays report a previous outcome. A new command needs the lock of the head's first administrative approval (D-255):
+            // before it the request is corrected through entry correction and has no request notice yet, and a version locked
+            // by an approved change stays closed (D-152). Accepted history is never rewritten by this check.
             $locked = $this->version($request, (int) $request->current_version)['locked_at'];
-            if ($locked !== null && ! $this->eligibility->initiallyLocked((int) $request->id, (int) $request->current_version, $locked)) {
+            if ($locked === null) {
+                throw ValidationException::withMessages(['review' => [__('visa_change.initial_approval_required')]]);
+            }
+            if (! $this->eligibility->initiallyLocked((int) $request->id, (int) $request->current_version, $locked)) {
                 throw ValidationException::withMessages(['review' => [__('visa_change.not_editable')]]);
             }
             $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
@@ -381,9 +403,9 @@ final class VisaChangeRequests
      * @param  list<string>  $passports  the anchor's traveler passport numbers
      * @return array{snapshot: array, passports: list<string>, changed: array<string, array{0: mixed, 1: mixed}>}
      */
-    private function proposal(array $anchor, array $passports, array $version, array $payload): array
+    private function proposal(array $anchor, array $passports, array $version, array $payload, array $attachments): array
     {
-        $values = $payload['values'];
+        $values = array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]);
         $status = array_key_exists('status', $values) ? $values['status'] : $anchor['status'];
         if (! is_string($status) || ! in_array($status, self::STATUSES, true)) {
             throw ValidationException::withMessages(['status' => [__('visa_change.invalid')]]);
@@ -407,6 +429,9 @@ final class VisaChangeRequests
                 $changed[$field] = [$approved[$field], $value];
             }
         }
+        if ($attachments !== $version['attachments']) {
+            $changed[VisaFileCandidate::FIELD] = [$version['attachments'], $attachments];
+        }
         if ($changed === []) {
             throw ValidationException::withMessages(['values' => [__('visa_change.no_difference')]]);
         }
@@ -416,7 +441,28 @@ final class VisaChangeRequests
             throw ValidationException::withMessages(['currency_only_confirmed' => [__($currencyOnly ? 'visa_change.currency_confirmation' : 'visa_change.currency_confirmation_unused')]]);
         }
 
-        return ['snapshot' => $snapshot, 'passports' => $normalized, 'changed' => $changed];
+        return ['snapshot' => $snapshot, 'passports' => $normalized, 'changed' => $changed, 'attachments' => $attachments];
+    }
+
+    /**
+     * The file part of a creator payload: values.attachments becomes its canonical keep/new form, so the command hash covers
+     * the exact bytes; uploads without a file selection are refused. Returns the payload and the inspected input.
+     *
+     * @return array{0: array, 1: array{keep: list<int>, files: list<array>}}
+     */
+    private function withFiles(array $payload, mixed $uploads): array
+    {
+        if (! array_key_exists(VisaFileCandidate::FIELD, $payload['values'])) {
+            if ($uploads !== [] && $uploads !== null) {
+                throw ValidationException::withMessages([VisaFileCandidate::FIELD => [__('visa_change.not_selected')]]);
+            }
+
+            return [$payload, ['keep' => [], 'files' => []]];
+        }
+        $input = $this->files->input($payload['values'][VisaFileCandidate::FIELD], $uploads);
+        $payload['values'][VisaFileCandidate::FIELD] = $this->files->canonical($input);
+
+        return [$payload, $input];
     }
 
     /** @return array<string, mixed> the changeable values of a stored snapshot in self::FIELDS order; passports as given */
@@ -431,7 +477,7 @@ final class VisaChangeRequests
         $database = DB::connection('mariadb');
         $id = (int) $database->table('visa_change_proposals')->insertGetId([
             'change_request_id' => $changeId, 'proposal_number' => $number, 'proposed_snapshot' => $this->json($proposal['snapshot']),
-            'traveler_passports_snapshot' => $this->json($proposal['passports']), 'attachment_ids_snapshot' => $this->json($version['attachments']),
+            'traveler_passports_snapshot' => $this->json($proposal['passports']), 'attachment_ids_snapshot' => $this->json($proposal['attachments']),
             'employee_note' => $note, 'created_by_user_id' => $user->id, 'created_at' => $now, 'submitted_at' => $now, 'state' => 'pending',
         ]);
         $order = 0;
@@ -459,15 +505,10 @@ final class VisaChangeRequests
         }
     }
 
-    /** D-163: preparation ready and a non-empty version whose files all belong here, are available and not removed. */
+    /** D-163/D-254 through the shared VisaFileReadiness rule: the version's approved files are usable. */
     private function assertReady(object $request, array $version): void
     {
-        $ids = $version['attachments'];
-        $rows = $ids === [] ? collect() : DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)
-            ->where('visa_request_id', $request->id)->orderBy('id')->sharedLock()->get(['attachment_context', 'scan_status', 'removed_at']);
-        $ready = $request->preparation_status === 'ready' && $ids !== [] && $rows->count() === count(array_unique($ids))
-            && $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null);
-        if (! $ready) {
+        if (! $this->readiness->ready($request, $version['attachments'])) {
             throw ValidationException::withMessages(['attachments' => [__('visa_change.not_ready')]]);
         }
     }
@@ -577,7 +618,6 @@ final class VisaChangeRequests
         foreach (array_keys($value) as $field) {
             if (! in_array($field, self::FIELDS, true)) {
                 $errors["$name.$field"] = [__(match ($field) {
-                    'attachments' => 'visa_change.attachments_unsupported',
                     'profit_amount' => 'visa_change.profit_derived',
                     default => 'visa_change.unknown_field',
                 })];

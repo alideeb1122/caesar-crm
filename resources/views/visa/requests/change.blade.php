@@ -91,7 +91,7 @@
         </div>
     @endif
 
-    <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" data-visa-request-form>
+    <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form>
         {{-- No data-busy-form: the shared handler would label every no-JavaScript picker post as saving; the key already makes a repeated save safe. --}}
         @csrf
         {{-- Without JavaScript, Enter in a field uses the first submit button; outside the picker that is the real save. --}}
@@ -283,13 +283,21 @@
                 </div>
             </section>
 
+            @if($isSelected(\App\Visa\VisaFileCandidate::FIELD))
+                <section class="card visa-request-wide" aria-labelledby="change-files-edit-title">
+                    <div class="card-header"><h2 id="change-files-edit-title" class="h5 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.fields.attachments') }}</h2></div>
+                    <div class="card-body">
+                        @include('visa.requests._file_intake', ['files' => $resubmit ? ($item->anchor_files ?? []) : $item->files, 'keep' => $keep ?? [], 'redrawn' => $redrawn ?? false, 'note' => $notes[\App\Visa\VisaFileCandidate::FIELD] ?? null])
+                    </div>
+                </section>
+            @endif
             <section class="card visa-request-wide" aria-labelledby="change-context-title">
                 <div class="card-header"><h2 id="change-context-title" class="h5 mb-0"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __($resubmit ? 'visa_change_ui.context_anchor' : 'visa_change_ui.context') }}</h2></div>
                 <div class="card-body">
                     {{-- Read-only context: no form control and no name, so nothing here can be submitted. --}}
                     <dl class="visa-request-choices mb-0">
                         @foreach(\App\Visa\VisaChangeRequests::FIELDS as $field)
-                            @continue($isSelected($field))
+                            @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD)
                             <div class="visa-request-choice @if(in_array($field, ['initial_notes', 'passports'], true)) visa-request-wide @endif"><dt>{{ $label($field) }}</dt><dd>@include('visa.changes._value', ['field' => $field, 'value' => $context[$field] ?? null, 'names' => $contextNames[$field] ?? null])</dd></div>
                         @endforeach
                     </dl>

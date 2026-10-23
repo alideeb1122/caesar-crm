@@ -19,7 +19,8 @@ use RuntimeException;
  * replays the original result, a different payload is refused) -> guard -> round -> fields -> catalog -> attachments,
  * all in one transaction with its audit. The operational status stays as it is (D-155), so no transition row is written.
  * Return, claim and decisions need real readiness: preparation ready and only available files in the base version (D-163).
- * Attachments are not a correctable field in this slice. Notifications and finance events are not produced here.
+ * The head may also return the file set (VisaFileCandidate::FIELD): the creator keeps base files and uploads new ones, which stay
+ * proposed until acceptance publishes them into the new version. Notifications and finance events are not produced here.
  */
 final class VisaEntryCorrection
 {
@@ -41,6 +42,8 @@ final class VisaEntryCorrection
         private readonly VisaEntryCorrectionCandidate $candidate,
         private readonly CatalogNames $names,
         private readonly UserSessionRows $digests,
+        private readonly VisaFileReadiness $readiness,
+        private readonly VisaFileCandidate $files,
     ) {}
 
     /** Head: {expected_version, reason, fields: {field: note|null}} opens round 1 or the next round after an accepted one. */
@@ -64,14 +67,28 @@ final class VisaEntryCorrection
         });
     }
 
-    /** Creator: {expected_round, expected_version, values: {selected field: value}} with exactly the selected fields. */
-    public function resubmit(Session $session, string $publicId, string $key, array $payload): array
+    /**
+     * Creator: {expected_round, expected_version, values: {selected field: value}} with exactly the selected fields. When the
+     * file set was returned, values.attachments is the list of kept base file IDs and $uploads the new files (none otherwise).
+     */
+    public function resubmit(Session $session, string $publicId, string $key, array $payload, mixed $uploads = []): array
     {
         $this->employees->asEmployee($session, static fn (): null => null);
         $payload = $this->payload($payload, ['expected_round', 'expected_version', 'values']);
+        $fileInput = null;
+        if (array_key_exists(VisaFileCandidate::FIELD, $payload['values'])) {
+            $fileInput = $this->files->input($payload['values'][VisaFileCandidate::FIELD], $uploads);
+            unset($payload['values'][VisaFileCandidate::FIELD]);
+        } elseif ($uploads !== [] && $uploads !== null) {
+            throw ValidationException::withMessages([VisaFileCandidate::FIELD => [__('visa_entry.not_selected')]]);
+        }
+        $files = $fileInput === null ? null : $this->files->canonical($fileInput);
 
-        return $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload): int {
+        return $this->files->staged($fileInput ?? ['keep' => [], 'files' => []], fn (array $staged): array => $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload, $fileInput, $staged): int {
             $round = $this->activeRound($request, $payload, 'awaiting_employee');
+            if ($fileInput !== null) {
+                $payload['values'][VisaFileCandidate::FIELD] = null;
+            }
             $fields = $this->roundFields($round);
             $errors = [];
             foreach (array_keys($payload['values']) as $field) {
@@ -88,9 +105,15 @@ final class VisaEntryCorrection
                 throw ValidationException::withMessages($errors);
             }
             $version = $this->version($request, (int) $round->base_version);
-            $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)), $payload['values']);
+            $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)),
+                array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]));
+            $proposedFiles = $fileInput === null ? null : $this->files->store($user, $request, $version['attachments'], $staged);
             foreach ($fields as $field => $row) {
-                $value = $field === 'passports' ? array_column($candidate['passports'], 'passport_number') : $candidate['fields'][$field];
+                $value = match ($field) {
+                    VisaFileCandidate::FIELD => $proposedFiles,
+                    'passports' => array_column($candidate['passports'], 'passport_number'),
+                    default => $candidate['fields'][$field],
+                };
                 DB::connection('mariadb')->table('visa_review_fields')->where('id', $row->id)->update(['proposed_value' => $this->json($value)]);
             }
             DB::connection('mariadb')->table('visa_entry_correction_rounds')->where('id', $round->id)
@@ -100,8 +123,8 @@ final class VisaEntryCorrection
             return (int) $round->id;
         }, fn (object $request, object $round): array => [
             'expected_round' => $payload['expected_round'], 'expected_version' => $payload['expected_version'],
-            'values' => $this->selectedValues($request, $round, $payload['values']),
-        ]);
+            'values' => $this->selectedValues($request, $round, $payload['values']) + ($files === null ? [] : [VisaFileCandidate::FIELD => $files]),
+        ]));
     }
 
     /** Head: {expected_round, expected_version}. Claiming again as the same head changes nothing; another head's claim is refused. */
@@ -143,8 +166,14 @@ final class VisaEntryCorrection
             }
             $base = (int) $round->base_version;
             $version = $this->version($request, $base);
+            $attachments = $proposed[VisaFileCandidate::FIELD] ?? $version['attachments'];
+            unset($proposed[VisaFileCandidate::FIELD]);
             $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)), $proposed);
-            $this->assertReady($request, $base);
+            // The accepted file set must be usable now: kept approved files and the round's proposed uploads alike.
+            if (! $this->readiness->ready($request, $attachments, true, ['approved', 'proposed'])) {
+                throw ValidationException::withMessages(['attachments' => [__('visa_entry.not_ready')]]);
+            }
+            $this->files->publish($request, $attachments);
 
             $database = DB::connection('mariadb');
             $database->table('visa_requests')->where('id', $request->id)
@@ -157,7 +186,7 @@ final class VisaEntryCorrection
                 'visa_request_id' => $request->id, 'version_number' => $base + 1,
                 'approved_snapshot' => $this->json($candidate['fields'] + ['status' => $request->status]),
                 'traveler_passports_snapshot' => $this->json(array_column($candidate['passports'], 'normalized_passport_number')),
-                'attachment_ids_snapshot' => $this->json($version['attachments']),
+                'attachment_ids_snapshot' => $this->json($attachments),
                 'source_kind' => 'entry_correction', 'source_id' => $round->id, 'approved_by_user_id' => $user->id, 'approved_at' => $now, 'locked_at' => null,
             ]);
             $database->table('visa_entry_correction_rounds')->where('id', $round->id)->update([
@@ -165,7 +194,7 @@ final class VisaEntryCorrection
             ]);
             $database->table('visa_active_review_guards')->where('visa_request_id', $request->id)->delete();
             $this->audit($user, $request, 'visa_entry.accepted', (int) $round->id, [
-                'version' => $base + 1, 'claimed_at' => $round->claimed_at, 'field_keys' => array_keys($proposed),
+                'version' => $base + 1, 'claimed_at' => $round->claimed_at, 'field_keys' => array_keys($this->roundFields($round)),
             ], $now);
 
             return (int) $round->id;
@@ -345,7 +374,7 @@ final class VisaEntryCorrection
         $database = DB::connection('mariadb');
         $current = (int) $request->current_version;
         $version = $this->version($request, $current);
-        $before = $this->candidate->base($version['snapshot'], $this->travelers($request));
+        $before = $this->candidate->base($version['snapshot'], $this->travelers($request)) + [VisaFileCandidate::FIELD => $version['attachments']];
         $roundId = (int) $database->table('visa_entry_correction_rounds')->insertGetId([
             'visa_request_id' => $request->id,
             'round_number' => 1 + (int) $database->table('visa_entry_correction_rounds')->where('visa_request_id', $request->id)->max('round_number'),
@@ -366,15 +395,10 @@ final class VisaEntryCorrection
         return $roundId;
     }
 
-    /** D-163: preparation ready and a non-empty base version whose files all belong here, are available and not removed. */
+    /** D-163/D-254 through the shared VisaFileReadiness rule: the base version's approved files are usable. */
     private function assertReady(object $request, int $versionNumber): void
     {
-        $ids = $this->version($request, $versionNumber)['attachments'];
-        $rows = $ids === [] ? collect() : DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)
-            ->where('visa_request_id', $request->id)->orderBy('id')->sharedLock()->get(['attachment_context', 'scan_status', 'removed_at']);
-        $ready = $request->preparation_status === 'ready' && $ids !== [] && $rows->count() === count(array_unique($ids))
-            && $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null);
-        if (! $ready) {
+        if (! $this->readiness->ready($request, $this->version($request, $versionNumber)['attachments'])) {
             throw ValidationException::withMessages(['attachments' => [__('visa_entry.not_ready')]]);
         }
     }
@@ -486,7 +510,7 @@ final class VisaEntryCorrection
         return $clean;
     }
 
-    /** @return array<string, ?string> selected entry field => optional note; profit, status, identity and attachments are not selectable */
+    /** @return array<string, ?string> selected entry field or the file set => optional note; profit, status and identity are not selectable */
     private function fields(mixed $value): array
     {
         if (! is_array($value) || $value === []) {
@@ -494,7 +518,7 @@ final class VisaEntryCorrection
         }
         $errors = [];
         foreach (array_keys($value) as $field) {
-            if (! in_array($field, VisaRequestInput::FIELDS, true)) {
+            if (! in_array($field, [...VisaRequestInput::FIELDS, VisaFileCandidate::FIELD], true)) {
                 $errors["fields.$field"] = [__('visa_entry.not_correctable')];
             }
         }
@@ -502,7 +526,7 @@ final class VisaEntryCorrection
             throw ValidationException::withMessages($errors);
         }
         $fields = [];
-        foreach (VisaRequestInput::FIELDS as $field) {
+        foreach ([...VisaRequestInput::FIELDS, VisaFileCandidate::FIELD] as $field) {
             if (array_key_exists($field, $value)) {
                 $fields[$field] = $this->text($value[$field], "fields.$field", false);
             }

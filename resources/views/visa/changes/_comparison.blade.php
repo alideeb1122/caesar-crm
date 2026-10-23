@@ -10,8 +10,8 @@
         @foreach($proposal->fields as $field)
             <tr>
                 <td class="fw-medium" data-label="{{ __('visa_change_ui.field') }}">{{ $label($field->key) }}@if($field->flagged) <span class="badge bg-label-warning">{{ __('visa_change_ui.flagged') }}</span>@endif</td>
-                <td data-label="{{ __('visa_change_ui.before') }}">@include('visa.changes._value', ['field' => $field->key, 'value' => $field->before, 'names' => $field->before_names ?? null])</td>
-                <td data-label="{{ __('visa_change_ui.proposed') }}">@include('visa.changes._value', ['field' => $field->key, 'value' => $field->proposed, 'names' => $field->proposed_names ?? null])</td>
+                <td data-label="{{ __('visa_change_ui.before') }}">@include('visa.changes._value', ['field' => $field->key, 'value' => $field->before, 'names' => $field->before_names ?? null, 'files' => $field->before_files ?? null])</td>
+                <td data-label="{{ __('visa_change_ui.proposed') }}">@include('visa.changes._value', ['field' => $field->key, 'value' => $field->proposed, 'names' => $field->proposed_names ?? null, 'files' => $field->proposed_files ?? null])</td>
                 <td data-label="{{ __('visa_change_ui.note') }}">@if($field->note !== null)<span class="visa-request-notes" dir="auto">{{ $field->note }}</span>@else<span class="text-body-secondary">—</span>@endif</td>
             </tr>
         @endforeach

@@ -73,18 +73,7 @@
                     <p class="mb-0" role="status">{{ __('visa_request_ui.attachments_empty') }}</p>
                 @else
                     {{-- Metadata only: there is deliberately no link, preview or download for files that are not scanned. --}}
-                    <ul class="list-unstyled mb-0 visa-request-files">
-                        @foreach($item->attachments as $file)
-                            <li class="visa-request-file">
-                                <i class="ti tabler-folder" aria-hidden="true"></i>
-                                <div>
-                                    <span class="d-block fw-medium visa-request-break" dir="auto">{{ $file->original_name }}</span>
-                                    <span class="small text-body-secondary" dir="ltr">{{ $file->mime_type }} · {{ __('visa_request_ui.size_kb', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
-                                </div>
-                                <span class="badge bg-label-warning">{{ __('visa_request_ui.scan_statuses.'.($file->scan_status === 'pending_scan' ? 'pending_scan' : 'other')) }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
+                    @include('visa.requests._file_items', ['files' => $item->attachments, 'publicId' => $item->public_id])
                 @endif
             </div>
         </section>

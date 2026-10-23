@@ -6,6 +6,7 @@ use App\Identity\StaffSessions;
 use App\Visa\EmployeeVisaRequests;
 use App\Visa\VisaChangeRequests;
 use App\Visa\VisaChangeReviews;
+use App\Visa\VisaFileCandidate;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,9 @@ final class EmployeeVisaChangeController extends Controller
             if ($command === 'resubmit') {
                 $page['values'] = $this->fill([], $this->selected($item, 'resubmit', []), $item->anchor);
             }
+            // Every anchor file starts ticked when the file set is edited; the employee unticks what the new set drops.
+            $page['keep'] = array_map(fn (object $file): string => (string) $file->id, $command === 'resubmit' ? ($item->anchor_files ?? []) : $item->files);
+            $page['redrawn'] = false;
 
             return $this->form($request, $shell, $item, $command, $page);
         } catch (AuthorizationException|ValidationException $error) {
@@ -94,8 +98,12 @@ final class EmployeeVisaChangeController extends Controller
                 return $this->form($request, $shell, $item, $command, $posted + ['errors' => ['form' => [__('visa_change_ui.invalid_action')]]], 422);
             }
             if ($posted['intent'] === 'select') {
-                // Newly ticked fields start from the approved value; untouched ones keep what was typed.
-                return $this->form($request, $shell, $item, $command, ['values' => $this->fill($posted['values'], $selected, $item->base)] + $posted);
+                // Newly ticked fields start from the approved value; untouched ones keep what was typed. A newly ticked file
+                // set starts with every current file kept.
+                $keep = ! $posted['files_shown']
+                    ? array_map(fn (object $file): string => (string) $file->id, $item->files) : $posted['keep'];
+
+                return $this->form($request, $shell, $item, $command, ['values' => $this->fill($posted['values'], $selected, $item->base), 'keep' => $keep] + $posted);
             }
 
             return $this->picker($request, $shell, $item, $command, $posted, $selected, $match);
@@ -104,6 +112,9 @@ final class EmployeeVisaChangeController extends Controller
         // A save always reaches the service, even when the form is no longer open: the same key and payload replay a
         // command whose response was lost, and a new key is refused there with its own stale/state error.
         $values = $posted['values'];
+        if (in_array(VisaFileCandidate::FIELD, $selected, true)) {
+            $values[VisaFileCandidate::FIELD] = $posted['keep'];
+        }
         if ($command === 'propose') {
             $missing = array_diff($selected, array_keys($values));
             if ($missing !== []) {
@@ -120,7 +131,9 @@ final class EmployeeVisaChangeController extends Controller
         }
 
         try {
-            $result = $this->changes->{$command}($request->session(), $publicId, $posted['key'], $payload);
+            $files = $request->file('attachments');
+            $result = $this->changes->{$command}($request->session(), $publicId, $posted['key'], $payload,
+                $files === null ? [] : (is_array($files) ? array_values($files) : [$files]));
         } catch (AuthorizationException $error) {
             return $this->refused($request, $shell, $error);
         } catch (ValidationException $error) {
@@ -168,7 +181,7 @@ final class EmployeeVisaChangeController extends Controller
     private function fill(array $values, array $selected, ?array $from): array
     {
         foreach ($selected as $field) {
-            if (! array_key_exists($field, $values) && $from !== null) {
+            if (! array_key_exists($field, $values) && $from !== null && $field !== VisaFileCandidate::FIELD) {
                 $values[$field] = $this->string($from[$field] ?? null);
             }
         }
@@ -257,6 +270,10 @@ final class EmployeeVisaChangeController extends Controller
             'expected_version' => $string($request->input('expected_version')), 'expected_proposal' => $string($request->input('expected_proposal')),
             'q' => $string($request->input('q')),
             'change' => is_array($change) ? array_values(array_unique(array_filter($change, 'is_string'))) : [],
+            // Whether the keep checkboxes were on the posted form, so a newly ticked file set can start fully kept.
+            'files_shown' => $request->input('files_shown') === '1',
+            'keep' => is_array($request->input('keep_files')) ? array_values(array_filter($request->input('keep_files'), 'is_string')) : [],
+            'redrawn' => true,
             // Laravel converts an explicitly empty control to null. Keep that deliberate clear; arrays and other unexpected
             // values are dropped and then reported missing by the service. Unsupported keys survive as null so malformed
             // profit/attachment values cannot disappear before the domain explicitly refuses their keys.
@@ -284,6 +301,11 @@ final class EmployeeVisaChangeController extends Controller
     {
         $mapped = [];
         foreach ($errors as $field => $messages) {
+            if (preg_match('/\A(?:values\.)?attachments\.[0-9]+\z/', (string) $field) === 1) {
+                $mapped['attachments'] = [...($mapped['attachments'] ?? []), ...$messages];
+
+                continue;
+            }
             if (preg_match('/\Apassports\.([0-9]+)\z/', (string) $field, $match) === 1) {
                 foreach ($messages as $message) {
                     $mapped['passports'][] = __('visa_request_ui.passport_line', ['number' => (int) $match[1] + 1]).' '.$message;

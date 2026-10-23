@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'release_unavailable' => 'Releasing unscanned test files is not enabled in this environment.',
+    'release_invalid' => 'Choose valid files of this request.',
+    'release_ineligible' => 'Only this request\'s files pending scan can be released, never removed or quarantined ones.',
+    'release_bytes' => 'A file no longer matches its recorded fingerprint; nothing was released.',
+    'release_uncertain' => 'The release outcome could not be confirmed. Refresh the page; releasing again is safe.',
+    'released' => ':count file(s) released for testing; they remain unscanned.',
+    'unavailable' => 'The file is not available.',
+    'keep_invalid' => 'The list of kept files is invalid.',
+    'keep_unavailable' => 'A kept file is no longer available for this request.',
+    'unscanned' => 'Unscanned — released test file',
+    'pending' => 'Pending scan',
+    'scanned' => 'Scanned',
+    'proposed' => 'Proposed',
+    'download' => 'Download',
+    'release_title' => 'Unscanned test files (Staging only)',
+    'release_help' => 'An explicit release of exactly these files, recorded with your name and time. The files stay unscanned and are labelled so on screens and in finance mail; this never works in Production.',
+    'release_action' => 'Release the shown files for testing',
+    'keep_label' => 'Current files to keep',
+    'new_label' => 'New files',
+    'files_help' => '1 to 10 files in total (JPG, PNG, WEBP or PDF, up to 10MB each). Untick a file to drop it.',
+    'reselect' => 'Browsers do not keep chosen files when a form is redrawn; choose them again before saving.',
+];

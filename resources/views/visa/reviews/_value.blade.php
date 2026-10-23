@@ -2,6 +2,10 @@
 @php
     $labels = ['request_mode' => 'modes', 'payment_status' => 'payment_statuses', 'customer_type' => 'customer_types', 'cash_location' => 'cash_locations'];
 @endphp
+@if(($files ?? null) !== null)
+    {{-- A file set: its recorded file rows (names, scan state, scoped download), never raw IDs. --}}
+    @include('visa.requests._file_items', ['files' => $files, 'publicId' => $item->public_id, 'keep' => null])
+@else
 @if($value === null || $value === '' || $value === [])
     <span class="text-body-secondary">{{ __('visa_review_ui.empty_value') }}</span>
 @elseif($field === 'passports')
@@ -14,4 +18,5 @@
     <span class="visa-request-notes" dir="auto">{{ $value }}</span>
 @else
     <span dir="auto">{{ is_scalar($value) ? $value : '—' }}</span>
+@endif
 @endif

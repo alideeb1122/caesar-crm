@@ -79,12 +79,13 @@ final class VisaChangeReviews
         // A missing version reads as locked with nothing to change; a present record must decode exactly.
         $snapshot = $version === null ? [] : json_decode($version->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
         $ids = $version === null ? [] : json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
-        // Locked for changes: the lock of the first administrative approval stays open to change requests, as the command judges.
-        $request->locked = $version === null
-            || ($version->locked_at !== null && ! $this->eligibility->initiallyLocked($id, (int) $request->current_version, $version->locked_at));
+        // Closed for changes unless the current version carries the lock of the first administrative approval (D-255), as the
+        // command judges: before that approval the request is corrected through entry correction instead.
+        $request->awaiting_initial_approval = $version !== null && $version->locked_at === null;
+        $request->locked = $version === null || $version->locked_at === null
+            || ! $this->eligibility->initiallyLocked($id, (int) $request->current_version, $version->locked_at);
         $request->ready = $version !== null && $this->reviews->ready($request, $ids);
-        $request->files = $ids === [] ? [] : $database->table('visa_attachments')->where('visa_request_id', $id)->whereIn('id', $ids)->orderBy('id')
-            ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status', 'removed_at'])->all();
+        $request->files = $this->reviews->files($id, $ids);
         $request->base = $this->values($snapshot, $database->table('visa_travelers')->where('visa_request_id', $id)->orderBy('display_order')->pluck('passport_number')->all());
         $request->base_names = $this->names($snapshot);
         $request->route_snapshot = (int) ($snapshot['requires_transport_route_snapshot'] ?? 0) === 1;
@@ -104,10 +105,17 @@ final class VisaChangeReviews
             $latest = end($request->active->proposals);
             $request->anchor = $this->values($latest->snapshot, $latest->passports);
             $request->anchor_names = $this->names($latest->snapshot);
+            $request->anchor_files = $this->reviews->files($id, $latest->attachments);
         }
+        // D-254: the explicit test release covers the shown pending files: the current version and the open proposal's file set.
+        $shown = $request->files;
+        if ($request->active !== null && $request->active->proposals !== []) {
+            $shown = [...$shown, ...$this->reviews->files($id, end($request->active->proposals)->attachments)];
+        }
+        $request->release_ids = $this->reviews->releaseOffered() ? $this->reviews->releasable($shown) : [];
         foreach ($request->changes as $change) {
             foreach ($change->proposals as $proposal) {
-                unset($proposal->snapshot, $proposal->passports);
+                unset($proposal->snapshot, $proposal->passports, $proposal->attachments);
             }
         }
         unset($request->id);
@@ -158,7 +166,7 @@ final class VisaChangeReviews
             ->leftJoin('users as created', 'created.id', '=', 'p.created_by_user_id')
             ->leftJoin('users as decided', 'decided.id', '=', 'p.decided_by_user_id')
             ->whereIn('p.change_request_id', array_column($changes, 'id'))->orderBy('p.proposal_number')
-            ->get(['p.id', 'p.change_request_id', 'p.proposal_number', 'p.state', 'p.proposed_snapshot', 'p.traveler_passports_snapshot', 'p.employee_note',
+            ->get(['p.id', 'p.change_request_id', 'p.proposal_number', 'p.state', 'p.proposed_snapshot', 'p.traveler_passports_snapshot', 'p.attachment_ids_snapshot', 'p.employee_note',
                 'p.submitted_at', 'p.decided_at', 'p.decision_reason', ...$name('created'), ...$name('decided')])->groupBy('change_request_id');
         $ids = $proposals->flatten(1)->pluck('id')->all();
         $fields = $database->table('visa_review_fields')->whereIn('proposal_id', $ids)->orderBy('display_order')
@@ -178,6 +186,7 @@ final class VisaChangeReviews
             foreach ($proposals[$change->id] ?? [] as $proposal) {
                 $proposal->snapshot = json_decode($proposal->proposed_snapshot, true, 512, JSON_THROW_ON_ERROR);
                 $proposal->passports = json_decode($proposal->traveler_passports_snapshot, true, 512, JSON_THROW_ON_ERROR);
+                $proposal->attachments = json_decode($proposal->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
                 $proposal->version = $produced[(int) $proposal->id] ?? null;
                 $proposal->finance_status = $proposal->version === null ? null : ($finance[$proposal->version] ?? null);
                 $proposal->fields = [];
@@ -187,14 +196,17 @@ final class VisaChangeReviews
                         'before' => json_decode($row->before_value, true, 512, JSON_THROW_ON_ERROR),
                         'proposed' => $row->proposed_value === null ? null : json_decode($row->proposed_value, true, 512, JSON_THROW_ON_ERROR),
                     ];
-                    if (isset(HeadVisaReviews::CATALOG[$field->key])) {
+                    if ($field->key === VisaFileCandidate::FIELD) {
+                        $field->before_files = $this->reviews->files($requestId, (array) $field->before);
+                        $field->proposed_files = $this->reviews->files($requestId, (array) $field->proposed);
+                    } elseif (isset(HeadVisaReviews::CATALOG[$field->key])) {
                         // Both sides carry the names recorded with them: the approved version and the proposal's own snapshot.
                         $field->before_names = $this->reviews->names($field->key, $field->before, $before);
                         $field->proposed_names = $this->reviews->names($field->key, $field->proposed, $proposal->snapshot);
                     }
                     $proposal->fields[] = $field;
                 }
-                unset($proposal->id, $proposal->change_request_id, $proposal->proposed_snapshot, $proposal->traveler_passports_snapshot);
+                unset($proposal->id, $proposal->change_request_id, $proposal->proposed_snapshot, $proposal->traveler_passports_snapshot, $proposal->attachment_ids_snapshot);
                 $change->proposals[] = $proposal;
             }
         }

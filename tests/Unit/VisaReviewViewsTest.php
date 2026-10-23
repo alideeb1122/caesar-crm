@@ -83,8 +83,9 @@ class VisaReviewViewsTest extends TestCase
         $this->assertStringNotContainsString('/accept', $html);
         $this->assertStringContainsString('name="expected_version" value="1"', $html);
         $this->assertStringContainsString('name="idempotency_key" value="'.str_repeat('a', 32).'"', $html);
-        $this->assertStringNotContainsString('value="attachments"', $html, 'Attachments are not a correctable field.');
-        $this->assertStringContainsString(e(__('visa_review_ui.attachments_not_correctable')), $html);
+        // V-BASIC2 contract change: the file set can now be returned as a whole (keep/replace); metadata-only rows get no link.
+        $this->assertStringContainsString('value="attachments"', $html);
+        $this->assertStringNotContainsString('keep_files', $html);
         $this->assertStringNotContainsString(self::XSS, $html);
         $this->assertDoesNotMatchRegularExpression('/<a [^>]*href="[^"]*(storage|download)/i', $html);
     }
@@ -180,5 +181,26 @@ class VisaReviewViewsTest extends TestCase
         $this->assertStringNotContainsString(self::XSS, $html);
         $this->assertStringContainsString('js/visa-request-choices.js?v=', $html);
         $this->assertStringNotContainsString('visa-request-form.js', $html);
+    }
+
+    /** V-BASIC2: the real named routes of the scoped download and the D-254 release render; no storage key or path does. */
+    public function test_file_rows_link_the_scoped_download_and_the_release_form_posts_exact_ids_with_csrf(): void
+    {
+        app()->setLocale('ar');
+        $item = (object) ['public_id' => 'VIS-000042'];
+        $file = (object) ['id' => 11, 'original_name' => self::XSS.'.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048, 'scan_status' => 'pending_scan',
+            'removed_at' => null, 'context' => 'proposed', 'released' => true, 'usable' => true, 'downloadable' => true];
+        $rows = view('visa.requests._file_items', ['files' => [$file], 'publicId' => 'VIS-000042', 'keep' => ['11']])->render();
+        $this->assertStringContainsString('href="'.route('staff.visa-requests.file', ['publicId' => 'VIS-000042', 'id' => 11]).'"', $rows);
+        $this->assertStringContainsString(e(__('visa_files.unscanned')), $rows);
+        $this->assertMatchesRegularExpression('/name="keep_files\[\]" value="11"[^>]*checked/', $rows);
+        $this->assertStringNotContainsString(self::XSS, $rows);
+
+        $form = view('visa.reviews._release', ['item' => $item, 'releaseIds' => [11, 12], 'back' => 'change', 'locale' => 'ar',
+            'errors' => (new ViewErrorBag)->put('default', new MessageBag(['release' => ['x']]))])->render();
+        $this->assertStringContainsString('action="'.e(route('staff.visa-requests.files-release', ['publicId' => 'VIS-000042', 'lang' => 'ar'])).'"', $form);
+        $this->assertStringContainsString('name="_token"', $form);
+        $this->assertSame(2, preg_match_all('/name="attachment_ids\[\]" value="1[12]"/', $form));
+        $this->assertStringContainsString('name="back" value="change"', $form);
     }
 }

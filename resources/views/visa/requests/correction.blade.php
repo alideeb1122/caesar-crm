@@ -71,7 +71,7 @@
         </div>
     @endif
 
-    <form method="post" action="{{ route('staff.visa-requests.resubmit', ['publicId' => $item->public_id, 'lang' => $locale]) }}" class="visa-request-form" data-visa-request-form>
+    <form method="post" action="{{ route('staff.visa-requests.resubmit', ['publicId' => $item->public_id, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form>
         {{-- No data-busy-form: the shared handler would label every no-JavaScript picker post as saving; the key already makes a repeated save safe. --}}
         @csrf
         {{-- Without JavaScript, Enter in a field uses the first submit button; outside the picker that is the real save. --}}
@@ -186,7 +186,7 @@
 
                     <div class="row g-5">
                         @foreach($round->fields as $field)
-                            @continue(in_array($field->key, $choiceFields, true))
+                            @continue(in_array($field->key, $choiceFields, true) || $field->key === \App\Visa\VisaFileCandidate::FIELD)
                             @php($name = $field->key)
                             <div class="{{ in_array($name, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}">
                                 <label class="form-label" for="request-{{ $name }}">{{ $label($name) }}</label>
@@ -215,7 +215,11 @@
                             </div>
                         @endforeach
                     </div>
-                    <p class="form-text mt-4 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_review_ui.attachments_not_correctable') }}</p>
+                    @foreach($round->fields as $field)
+                        @if($field->key === \App\Visa\VisaFileCandidate::FIELD)
+                            @include('visa.requests._file_intake', ['files' => $item->base_files ?? [], 'keep' => $keep ?? [], 'redrawn' => ($keep ?? null) !== null && ($redrawn ?? false), 'note' => $field->note])
+                        @endif
+                    @endforeach
                 </div>
             </section>
 

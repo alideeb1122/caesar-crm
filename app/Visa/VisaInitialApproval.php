@@ -31,6 +31,7 @@ final class VisaInitialApproval
         private readonly HeadVisaAccess $heads,
         private readonly FinanceNotifications $finance,
         private readonly UserSessionRows $digests,
+        private readonly VisaFileReadiness $readiness,
     ) {}
 
     /**
@@ -123,14 +124,10 @@ final class VisaInitialApproval
             'finance_notification_id' => (int) $notification->id, 'replayed' => true];
     }
 
-    /** D-163, the same rule as VisaEntryCorrection::assertReady: preparation ready and every listed file approved and available. */
+    /** D-163/D-254 through the shared VisaFileReadiness rule, the same one every other visa command uses. */
     private function assertReady(object $request, array $ids): void
     {
-        $rows = $ids === [] ? collect() : DB::connection('mariadb')->table('visa_attachments')->whereIn('id', $ids)
-            ->where('visa_request_id', $request->id)->orderBy('id')->sharedLock()->get(['attachment_context', 'scan_status', 'removed_at']);
-        $ready = $request->preparation_status === 'ready' && $ids !== [] && $rows->count() === count(array_unique($ids))
-            && $rows->every(fn (object $file): bool => $file->attachment_context === 'approved' && $file->scan_status === 'available' && $file->removed_at === null);
-        if (! $ready) {
+        if (! $this->readiness->ready($request, $ids)) {
             throw ValidationException::withMessages(['attachments' => [__('visa_initial_approval.not_ready')]]);
         }
     }

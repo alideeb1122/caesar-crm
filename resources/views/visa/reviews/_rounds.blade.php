@@ -36,8 +36,8 @@
                                     @foreach($round->fields as $field)
                                         <tr>
                                             <td class="fw-medium" data-label="{{ __('visa_review_ui.field') }}">{{ $label($field->key) }}</td>
-                                            <td data-label="{{ __('visa_review_ui.before') }}">@include('visa.reviews._value', ['field' => $field->key, 'value' => $field->before, 'names' => $field->before_names ?? null])</td>
-                                            <td data-label="{{ __('visa_review_ui.proposed') }}">@if($field->proposed_given)@include('visa.reviews._value', ['field' => $field->key, 'value' => $field->proposed, 'names' => $field->proposed_names ?? null])@else<span class="text-body-secondary">{{ __('visa_review_ui.not_resubmitted') }}</span>@endif</td>
+                                            <td data-label="{{ __('visa_review_ui.before') }}">@include('visa.reviews._value', ['field' => $field->key, 'value' => $field->before, 'names' => $field->before_names ?? null, 'files' => $field->before_files ?? null])</td>
+                                            <td data-label="{{ __('visa_review_ui.proposed') }}">@if($field->proposed_given)@include('visa.reviews._value', ['field' => $field->key, 'value' => $field->proposed, 'names' => $field->proposed_names ?? null, 'files' => $field->proposed_files ?? null])@else<span class="text-body-secondary">{{ __('visa_review_ui.not_resubmitted') }}</span>@endif</td>
                                             <td data-label="{{ __('visa_review_ui.note') }}">@if($field->note !== null)<span class="visa-request-notes" dir="auto">{{ $field->note }}</span>@else<span class="text-body-secondary">—</span>@endif</td>
                                         </tr>
                                     @endforeach

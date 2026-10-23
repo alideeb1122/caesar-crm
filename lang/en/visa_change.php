@@ -17,6 +17,7 @@ return [
     'attachments_required' => 'The request needs at least one approved file before a change can be requested.',
     'stale' => 'This request has changed since the page was loaded. Reload it and try again.',
     'not_editable' => 'The current version of this request is locked; it can only be changed by an administrative correction.',
+    'initial_approval_required' => 'Until the head approves this request and sends it to finance it is corrected through entry correction; after that, changes go through a change request.',
     'review_active' => 'This request already has an open review.',
     'wrong_state' => 'This change request is not at this step.',
     'claimed_by_other' => 'Another department head is already handling this change request.',
