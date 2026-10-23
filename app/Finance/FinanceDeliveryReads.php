@@ -162,6 +162,47 @@ final class FinanceDeliveryReads
             'supersededBy' => $related->get($notification->superseded_by_id),
             'recipients' => $recipients,
             'attempts' => $attempts,
+            'retry' => $this->retry($notification),
+        ];
+    }
+
+    /**
+     * Read-only hint for the manual resend card (D-186/D-187), from every recipient, attempt and durable request of this
+     * notification rather than the current page. It only decides what to show: the command rechecks everything when posted.
+     * A superseded notification never shows its unconsumed historical requests as pending.
+     */
+    private function retry(object $notification): array
+    {
+        $database = DB::connection('mariadb');
+        $recipients = $database->table('finance_recipients')->where('finance_notification_id', $notification->id);
+        $counts = (clone $recipients)->groupBy('delivery_status')->selectRaw('delivery_status, COUNT(*) AS total')->pluck('total', 'delivery_status')
+            ->map(fn (mixed $total): int => (int) $total)->all();
+        $requests = $database->table('finance_manual_retries')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))
+            ->whereNull('delivery_attempt_id')->whereNull('cancelled_at')->selectRaw('COUNT(*) AS total, MAX(requested_at) AS latest')->first();
+        $open = $database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->whereNull('finished_at')
+            ->groupBy('trigger_kind')->selectRaw('trigger_kind, COUNT(*) AS total')->pluck('total', 'trigger_kind')->all();
+        $supported = $notification->event_type === 'approved_change' && (int) $notification->record_version >= 1
+            && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
+                ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
+        $count = fn (string ...$states): int => array_sum(array_map(fn (string $state): int => $counts[$state] ?? 0, $states));
+        $phase = match (true) {
+            $notification->status === 'superseded_by_correction' => 'superseded',
+            (int) ($open['manual'] ?? 0) > 0 => 'processing',
+            (int) $requests->total > 0 => 'waiting',
+            $open !== [] || $count('queued', 'retry_wait', 'processing') > 0 => 'busy',
+            $notification->status === 'delivered' => 'delivered',
+            ! $supported => 'unsupported',
+            ! in_array($notification->status, ['failed_attention', 'partial'], true) || $count('failed_attention') === 0 => 'none',
+            default => 'eligible',
+        };
+
+        return [
+            'phase' => $phase,
+            'requested_at' => in_array($phase, ['waiting', 'processing'], true) ? $requests->latest : null,
+            'counts' => [
+                'total' => array_sum($counts), 'delivered' => $count('delivered'), 'failed' => $count('failed_attention'),
+                'unknown' => $count('unknown'), 'waiting' => $count('queued', 'retry_wait'), 'processing' => $count('processing'),
+            ],
         ];
     }
 }

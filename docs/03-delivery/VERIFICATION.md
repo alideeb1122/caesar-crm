@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-23 V-FIN2d-c2 localreview: fulloncePHP2349/684pass1665envskip4794assertions113624ms,Node65/Pint/Blade/diffpass;3newDBcases skipped, actualCIrequired. Subsequenticon-only presentation3/287 andPintpass.64oldstrictcommands/guards preserved,+2filters. Synthetic48browsercases/12mockedPOSTfailures pass, finaliconrerender pending. No liveSMTP/authenticatedhosting claim. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-c1 exactf2e4422 accepted: GeneralCI39956130223/MariaDB39956130331 job120422302626 SUCCESS.6actualHTTPtests591assertions12:50:48Z initial/12:54:41Z fullrecreate, alloldgatespass. First46af7c1/d630c1b exposed2newtest fixture/helper issues repaired without runtime/oldtest/assertion changes. Full localonce2343/681pass1662envskip4595assertions79454ms,Node57/Pint/Blade/diffpass. StrictCI notlocalskips provesDBbehavior; no liveSMTP/hosting/UIacceptance. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-c1 reviewed local candidate: fulloncePHP2343total681passed1662environment-skipped4595assertions79454ms,Node57/Pint/Blade/diffpass.6HTTPDBcases skippedlocally, actualMariaDB initial/full required;62oldstrictcommands/rollbackguards unchanged,+2filters. [Evidence](../00-context/S03_FINANCE_RETRY.md).

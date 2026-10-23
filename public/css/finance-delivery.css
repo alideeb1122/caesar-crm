@@ -59,3 +59,18 @@
 .finance-delivery-timeline .timeline-header {
     flex-wrap: wrap;
 }
+
+.finance-retry-heading {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.finance-retry-form .btn {
+    white-space: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .finance-retry-progress .spinner-border {
+        animation: none;
+    }
+}

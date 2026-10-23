@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-23 V-FIN2d-c2 candidate: purchasedVuexy inline manualretry controls/Ownerreason and server-derived queue/attempt status, safe boundedJS feedback and exact uncertainreplay. Existingbackend/auth/schema/oldtests unchanged; actualDB/visual acceptance pending. [Evidence](../00-context/S03_FINANCE_RETRY.md).
+
 2026-10-23 V-FIN2d-c1 accepted f2e4422: protected head/Owner retryPOST JSON transport,6actualHTTPcases591assertions initial/full, GeneralCI39956130223/MariaDB39956130331 SUCCESS. No UI/buttons/alerts/hosting completion; existingbackend/auth/schema unchanged. [Evidence](../00-context/S03_FINANCE_RETRY.md).
 
 2026-10-23 V-FIN2d-c1 local candidate: thin protected head/Owner POST retry JSON bridge with honest command/replay responses and safe failure states,6realHTTPDBcases pendingCI. Existing services/auth/schema/views unchanged; UI/hosting separate. [Evidence](../00-context/S03_FINANCE_RETRY.md).

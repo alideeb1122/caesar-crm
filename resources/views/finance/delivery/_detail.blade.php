@@ -32,6 +32,8 @@
     </div>
 </section>
 
+@isset($retryRoute)@include('finance.delivery._retry')@endisset
+
 <section class="card mb-6" aria-labelledby="finance-delivery-recipients-title">
     <div class="card-header"><h2 id="finance-delivery-recipients-title" class="h5 mb-1"><i class="ti tabler-users" aria-hidden="true"></i> {{ __('finance_delivery.recipients_title') }}</h2><p class="mb-0 small text-body-secondary">{{ __('finance_delivery.recipients_help') }}</p></div>
     <div class="card-body">

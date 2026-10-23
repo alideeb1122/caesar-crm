@@ -1,5 +1,11 @@
 # حالة المشروع
 
+2026-10-23 V-FIN2d-c2 reviewedlocalcandidate: Claude majorityreleased, Codex completeindependentreview andfixture/icon repairs; localfullonce2349/684pass1665envskip4794assertions113624ms,Node65/Pint/Blade/diffpass,presentation3/287 aftericonfix. Old64strictcommands/guardsunchanged,2additivefilters. ExactsourceMariaDB initial/full next, no acceptancefromlocalskips. Canonical S03_FINANCE_RETRY.md; no hosting/live/fullvisa completion.
+
+2026-10-23 V-FIN2d-c2 localcandidate RELEASED byClaude e0d9f4a3 (35turncap+8turnclosure); Codex independentcomplete source/newtestreview fixednewfixture bidirectionalreferencecleanup and inaccuratecomment. Full localonce/browserQA/actualMariaDB next. No auth/schema/backendpolicy/oldtest/hosting/live changes; fullvisa/Sheetinprogress. Canonical S03_FINANCE_RETRY.md.
+
+2026-10-23 V-FIN2d-c2 ACTIVE: user asks Claude majority continuation toward completion. Bounded purchasedVuexy retry controls/server-derived status on acceptedHTTP/backend only, ownership TASK_BOARD. Codex independentreview/gates/visualcheck; no alerts/producers/schema/auth/oldtests/hosting/live change. Fullvisa/Sheetinprogress. PriorHTTPacceptedf2e4422 remains current baseline.
+
 2026-10-23 FINAL V-FIN2d-c1 ACCEPTED exactf2e4422af388db8167c9558c54a110495b73fd0b: GeneralCI39956130223/MariaDB39956130331 job120422302626 SUCCESS.6HTTPcases591assertions initial/full, alloldgatespass. Claude majority released; Codex independentreview,2newtest-only repairs and localfullonce2343/681pass1662envskip4595assertions79454ms,Node57/Pint/Blade/diffpass. ProtectedJSONtransport only, next purchasedVuexy controls/serverstates thenalerts. No activewriter/server or hosting/live change; finaldocs localonly. Fullvisa/Sheetinprogress, OwnerreminderNOTdue. Canonical S03_FINANCE_RETRY.md; olderentries historical.
 
 2026-10-23 V-FIN2d-c1 secondnewtest-onlyrepair: d630c1b MariaDB39955595069 clearedcleanup failure,6cases584assertions one browserhelper logout failure after404/405unmatchedroutes. Restore real cookie-backed session with GET staff/sessions before identityswitch; no security assertions/runtime/auth/oldtests changes. Exact repairedCI pending, no acceptance/hosting/UIcompletion. Canonical S03_FINANCE_RETRY.md.

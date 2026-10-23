@@ -1,5 +1,13 @@
 # V-FIN2d: manual financial retry
 
+## V-FIN2d-c2 local candidate, 2026-10-23
+
+Claude e0d9f4a3 implemented the majority under35turn cap then8turn closure; all paths released. Codex independently read the complete projection/Blade/AR-EN/JS/newtests/workflow, requested complete-body timeout, neutral refusal-after-uncertain wording and truthful remaining-work waiting text; Claude fixed them and added behavioral tests. Codex repaired new test teardown's bidirectional notification references and replaced unavailable icon names with shipped purchasedVuexy icons, with an asset-availability regression check. No old tests, command/worker/JSONtransport, auth, schema, layouts or mail were changed.
+
+Independent full local suite once:2349total684passed1665environment-skipped4794assertions113624ms; wholePint, Node65/65, Bladecacheclear and diff pass. Subsequent icon-only delta: presentation3/287 and scopedPint pass. New3HTTPDBcases skipped locally, never acceptance. All64oldstrictcommands and64matchedrollback/count lines preserved byte-identically, only2newfilters. Synthetic browser48cases at1440/390/320, head/Owner AR/EN, with12mockedPOST failures passed initially; final icon rerender/check running. This is render/JS boundary evidence, not authenticated/liveSMTP acceptance. Actual exact-source MariaDB initial/full required next.
+
+Scope: existing detail page gains inline retry confirmation, required bounded Owner reason and current server-derived all-recipient counts, durable pending/open manual attempt status; supports only confirmed failures of existing approved_change producer. UI eligibility is a hint, command rechecks. Secure key/double-click guards, unchanged in-memory key+reason for uncertain retries, complete20second timeout, text-only messages, no-JS disabled fallback. Accepted command is not delivery. No polling: explicit manual refresh, states labelled as-of-load. Refresh loses in-memory key; read server status before any further command. No alerts/otherproducers or fullvisa/Sheet completion. No hosting/liveDB/SMTP/account/legacy/toolsops changes.
+
 ## V-FIN2d-c1 accepted, 2026-10-23
 
 Exact source `f2e4422af388db8167c9558c54a110495b73fd0b`: [General CI39956130223](https://github.com/alideeb1122/caesar-crm/actions/runs/39956130223) and [MariaDB39956130331](https://github.com/alideeb1122/caesar-crm/actions/runs/39956130331), job120422302626, completed SUCCESS. Actual new HTTP gate **6 tests /591 assertions** initially at12:50:48Z and after full recreation at12:54:41Z. All old gates passed, including manual backend18/830 initial and18/828 final (process-wait assertions vary), sender17/646, tracking9/470, storage25/158, attempts68/405, snapshots116/704, entry48/1654 and changes46/1476. No new DB skips in strict CI.
