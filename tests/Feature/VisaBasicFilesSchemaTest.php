@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Identity\StaffLogin;
-use App\Organization\Departments;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Database\QueryException;
@@ -47,7 +46,6 @@ class VisaBasicFilesSchemaTest extends StaffSetupTestCase
         Storage::forgetDisk(VisaPendingUploads::DISK);
         $this->activeStaff('employee');
         $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
-        app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الفيزا']);
         $times = ['created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)')];
         $country = $this->database->table('visa_countries')->insertGetId(['name_ar' => 'الأردن', 'name_en' => 'Jordan', 'normalized_name' => 'الأردن', 'status' => 'active', 'display_order' => 1] + $times);
         $type = $this->database->table('visa_types')->insertGetId(['name_ar' => 'سياحية', 'name_en' => 'Tourist', 'normalized_name' => 'سياحية', 'status' => 'active',

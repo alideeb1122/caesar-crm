@@ -123,6 +123,8 @@ class VisaBasicFilesTest extends StaffSetupTestCase
 
     public function test_pending_files_released_on_staging_flow_through_correction_initial_approval_change_and_finance(): void
     {
+        // Denied staff-only operations deliberately clear an Owner session; provision the other actor before exercising them.
+        $otherEmployee = $this->member('employee', 'second-employee@example.test');
         $publicId = $this->request('cash_customer', 'agency', true);
         $base = $this->ids($publicId, 1);
         $this->assertSame(['pending_scan', 'pending_scan'], $this->scan($base));
@@ -208,8 +210,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertCount(2, $this->smtp->accepted);
 
         // Scoped private reads: the head and the creator get the exact bytes; another employee and the Owner are refused.
-        $other = $this->member('employee', 'second-employee@example.test');
-        $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($other['session'], $publicId, $replacement));
+        $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($otherEmployee['session'], $publicId, $replacement));
         $bytes = app(VisaAttachmentDownloads::class)->read($this->staffSession, $publicId, $replacement);
         $this->assertSame([true, 'application/pdf'], [$bytes['unscanned'], $bytes['mime']]);
         $this->assertSame($this->database->table('visa_attachments')->where('id', $replacement)->value('sha256'), hash('sha256', $bytes['bytes']));
@@ -315,6 +316,9 @@ class VisaBasicFilesTest extends StaffSetupTestCase
 
     public function test_http_release_is_csrf_protected_and_downloads_are_private_scoped_and_refused_in_production(): void
     {
+        $otherDepartment = app(Departments::class)->createForOwner($this->session, [
+            'code' => 'OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other department', 'display_order' => 2,
+        ]);
         $publicId = $this->request('on_account', 'regular_customer');
         $ids = $this->ids($publicId, 1);
         $this->http($this->staff['account_code']);
@@ -342,7 +346,6 @@ class VisaBasicFilesTest extends StaffSetupTestCase
 
         // Another department's request and Production are a plain 404.
         $requestId = $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
-        $otherDepartment = $this->database->table('departments')->where('id', '<>', $this->staff['department'])->value('id');
         $this->database->table('visa_requests')->where('id', $requestId)->update(['department_id' => $otherDepartment]);
         $this->httpRequest(parse_url($url, PHP_URL_PATH))->assertNotFound();
         $this->database->table('visa_requests')->where('id', $requestId)->update(['department_id' => $this->staff['department']]);
@@ -444,6 +447,14 @@ class VisaBasicFilesTest extends StaffSetupTestCase
     {
         $this->enableHttp();
         $this->staging(true);
+        config()->set('onboarding.staging_http_enabled', true);
+        config()->set('onboarding.staging_host', 'stage.example.test');
+        config()->set('app.url', 'https://stage.example.test');
+        config()->set('session.secure', true);
+        config()->set('session.domain', null);
+        config()->set('session.same_site', 'lax');
+        app('url')->forceRootUrl('https://stage.example.test');
+        $this->withServerVariables(['HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1']);
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $accountCode, 'password' => self::PASSWORD])->assertRedirect(route('staff.home', ['lang' => 'ar']));
     }
