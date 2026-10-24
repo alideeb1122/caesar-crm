@@ -11,6 +11,8 @@
 
 ## حزمة المصدر المتحقق — محلية فقط
 
+وصل من المستخدم `ENV_OPTION_SAVED` ثم `STAGING_TEST_RELEASE_ACTIVE` منعمليةجديدة؛ نسخةالإعداداتالخاصة `/home/caesar/.caesar-visa-test-env.4a47d3a6c059a8ef054e389a`. D254مفعلفعلياًعلىStagingمع بقاءالتصريحالفرديووسمغيرمفحوص. ورد `SCHEDULER_CRON_MATCHES=0`؛ هذاعدممطابقةللنمطالحرفيوليسإثباتغيابالتشغيل. أُعد08-inspect-scheduler-read-only.shلفحصcrontabالحساببلاطباعةنصالأوامرأومتغيراتالبيئة:exitcodeوعددالمهامومؤشراتschedule/runأوworkوصيغةcdوالمسارالحاليوموعدالتشغيلفقط. اجتازBash/PHP8.4syntax،لمينفذحياًبعد. لاcronمضافأومعدلولاfinancecommandيدويولاSMTPمنCodex. التاليقراءةالنتيجةوتحديدإنكانتحتاججدولة،ثممستلمتجريبيوتجربةالدورة؛لايُغلقالشيتقبلذلك.
+
 وصل فحص المستخدم بعدالتفعيل: release546f628…22e915f8،environmentstaging،configuration_cachedfalse،45records/39tables،exceptionActivefalse،mail_transportsmtp،finance_mail_localear،finance_notices0؛ legacyopenchanges0؛ schedule:listيسردعاملالماليةكلدقيقةإلىجانبعمالالهوية. هذايثبتالإعدادوتعريفالجدولةفقط،لامحاولةSMTPأووصولبريدأوتنفيذcronفعلياً.
 
 الخطوةالتالية07-enable-staging-test-files-only.shلتطبيقالاستثناءD254المعتمد:أقفالومساراتحاليةمثبتة،فحصstagingالفعليوالخامومضيفStagingوعدمcache،نسخة.envخاصة0700/0600،تغييرسطرالعلموحدهبـtempحصريوفحصمحتوىثمrenameذري،تحققبعمليةPHPجديدة،وسردعددمطابقاتcronدونمحتواها. لايمسالـDBأوالحساباتأوالبريدأوحالاتالفحص؛يبقىالتصريحالفرديمنالرئيسإلزامياً. لمينفذحياًبعد.
