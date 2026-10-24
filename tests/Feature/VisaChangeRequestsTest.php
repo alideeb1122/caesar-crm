@@ -487,12 +487,16 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused($accept, ValidationException::class, 'finance_recipients');
 
         $this->recipient('finance@example.test');
-        // The earlier notification of version 1 is the real request notice of the initial approval (D-255), still queued.
+        // Historical delivered baseline: retain the old regression that accepting a change never rewrites an earlier delivery.
+        // This service test seeds delivery history; SMTP delivery itself is exercised by FinanceDeliveryTest.
         $earlier = $this->initial[$publicId];
+        $this->database->table('finance_notifications')->where('id', $earlier)->update([
+            'status' => 'delivered', 'delivered_at' => DB::raw('UTC_TIMESTAMP(6)'), 'next_attempt_at' => null,
+        ]);
         $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $accept());
         $notification = $this->database->table('finance_notifications')->where('record_version', 2)->sole();
         $this->assertSame([$earlier, 'queued'], [(int) $notification->previous_notification_id, $notification->status]);
-        $this->assertSame(['queued', null], array_values((array) $this->database->table('finance_notifications')->where('id', $earlier)->first(['status', 'superseded_by_id'])));
+        $this->assertSame(['delivered', null], array_values((array) $this->database->table('finance_notifications')->where('id', $earlier)->first(['status', 'superseded_by_id'])));
         $this->assertSame(['finance@example.test'], $this->database->table('finance_recipients')->where('finance_notification_id', $notification->id)->pluck('email_snapshot')->all());
         // A supplier change is not a status transition.
         $this->assertSame(0, $this->database->table('visa_state_transitions')->where('visa_request_id', $requestId)->where('event_type', 'change_approved')->count());

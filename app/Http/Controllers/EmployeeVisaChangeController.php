@@ -120,8 +120,7 @@ final class EmployeeVisaChangeController extends Controller
             if ($missing !== []) {
                 return $this->form($request, $shell, $item, $command, $posted + ['errors' => ['form' => [__('visa_change_ui.select_first')]]], 422, $chosen);
             }
-            // An unticked changeable field is ignored as the form says; a key that is no changeable field at all (profit_amount,
-            // attachments, anything else) is passed on so the service refuses it explicitly instead of it disappearing.
+            // Unticked changeable fields are ignored; private snapshot keys and derived profit are passed on for explicit refusal.
             $values = array_intersect_key($values, array_flip($selected)) + array_diff_key($values, array_flip(VisaChangeRequests::FIELDS));
         }
         $payload = ['expected_version' => $posted['expected_version'], 'values' => $this->submitted($values),
@@ -276,7 +275,7 @@ final class EmployeeVisaChangeController extends Controller
             'redrawn' => true,
             // Laravel converts an explicitly empty control to null. Keep that deliberate clear; arrays and other unexpected
             // values are dropped and then reported missing by the service. Unsupported keys survive as null so malformed
-            // profit/attachment values cannot disappear before the domain explicitly refuses their keys.
+            // profit/private snapshot values cannot disappear before the domain explicitly refuses their keys.
             'values' => is_array($values) ? array_map(fn (?string $value): string => $value ?? '',
                 array_filter($values, fn (mixed $value, mixed $field): bool => (is_string($value) || $value === null) && is_string($field), ARRAY_FILTER_USE_BOTH))
                 + array_fill_keys(array_diff(array_keys($values), VisaChangeRequests::FIELDS), null) : [],
