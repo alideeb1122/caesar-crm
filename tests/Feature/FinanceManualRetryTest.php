@@ -277,7 +277,12 @@ class FinanceManualRetryTest extends StaffSetupTestCase
     {
         return [
             $this->database->table('finance_manual_retries')->count(), $this->database->table('command_attempts')->where('command_type', self::TYPE)->count(),
-            $this->database->table('audit_events')->where('event_type', self::AUDIT)->count(), $this->database->table('finance_delivery_attempts')->count(),
+            $this->database->table('audit_events')->where('event_type', self::AUDIT)->count(),
+            // The initial request delivery is a retained fixture baseline, not an approved-change retry attempt.
+            $this->database->table('finance_delivery_attempts as a')
+                ->join('finance_recipients as r', 'r.id', '=', 'a.finance_recipient_id')
+                ->join('finance_notifications as n', 'n.id', '=', 'r.finance_notification_id')
+                ->where('n.event_type', 'approved_change')->count(),
         ];
     }
 
