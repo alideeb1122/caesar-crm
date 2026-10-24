@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-24 V-BASIC2 مصدر `546f628` متحقق على MariaDB `40047136676`، لم يُرحّل حياً: ترحيل44 يتيح سياق ملف مقترح مع الحفاظ على قواعد الأسماء، وترحيل45 يضيف تصريح اختبار ملف محدد مرتبطاً بالطلب والملف والمخوّل وبصمة المحتوى.10حالات/467تحققاً أولاً وبعد إعادة الإنشاء و3/84للجداول منفصلاً. وصف القيود والرجوع وحدود Staging في [بطاقة ملفات الدورة](../00-context/S03_VISA_BASIC_FILES.md). تصريح الاختبار ليس نتيجة فحص؛ آخر قراءة حية تثبت28ترحيلاً فقط.
+
 2026-10-23 V-FIN2e-a verified eb392c6: shared notification_events/user_notifications migrations42/43 accepted on actualMariaDB42cases283assertions initial/twoisolated/full plus GeneralCI/alloldgates. Storageidentity/RESTRICT/history/read-resolution separation only; recipient authorization/selection, matching successful all-delivered resolution and runtime/Push/UI remain service work. [Exact evidence/next slice](../00-context/S03_FINANCE_ALERTS.md). No live migrations.
 
 2026-10-23 V-FIN2e-a local candidate: migrations42/43 add the designed shared notification_events/user_notifications persistence only. One finance-failure event per financial notification, one inbox row per event/user, independent read/shared resolution, RESTRICT history and populated-down refusal. No active-head/creator selection, Owner exclusion, resolution proof, producer/worker/UI/Push implementation is implied. Actual MariaDB acceptance pending; [contract and evidence](../00-context/S03_FINANCE_ALERTS.md). Existing schemas/runtime unchanged.
