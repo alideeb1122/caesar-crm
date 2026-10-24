@@ -454,6 +454,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         config()->set('session.domain', null);
         config()->set('session.same_site', 'lax');
         app('url')->forceRootUrl('https://stage.example.test');
+        app('url')->forceScheme('https');
         $this->withServerVariables(['HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1']);
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $accountCode, 'password' => self::PASSWORD])->assertRedirect(route('staff.home', ['lang' => 'ar']));
