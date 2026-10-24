@@ -6,6 +6,7 @@ use App\Identity\StaffSessions;
 use App\Visa\EmployeeVisaRequests;
 use App\Visa\VisaRequestCreation;
 use App\Visa\VisaRequestInput;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -40,20 +41,21 @@ final class VisaRequestController extends Controller
         private readonly VisaRequestCreation $creation,
     ) {}
 
-    public function index(Request $request): Response|RedirectResponse|JsonResponse
+    /** The employee's own requests with validated search and filters; personal search terms stay in this no-store page. */
+    public function index(Request $request, VisaRequestSearch $search): Response|RedirectResponse|JsonResponse
     {
-        $perPage = (int) $request->query('per_page', '25');
-        $perPage = in_array($perPage, EmployeeVisaRequests::PER_PAGE, true) ? $perPage : 25;
+        ['filters' => $filters, 'invalid' => $invalid] = $search->filters($request->query(), 'employee');
+        $context = VisaRequestSearch::context($filters);
 
-        return $this->screen($request, function (array $shell) use ($request, $perPage): Response {
-            $items = $this->requests->own($request->session(), $perPage)
-                ->withPath(route('staff.visa-requests.index'))->appends(['lang' => $shell['locale'], 'per_page' => $perPage]);
+        return $this->screen($request, function (array $shell) use ($request, $search, $filters, $invalid, $context): Response {
+            ['items' => $items, 'options' => $options] = $search->forEmployee($request->session(), $filters);
+            $items->withPath(route('staff.visa-requests.index'))->appends(['lang' => $shell['locale']] + $context);
             $page = $items->currentPage() > 1 ? ['page' => $items->currentPage()] : [];
 
             return response()->view('visa.requests.index', $shell + [
-                'items' => $items, 'perPage' => $perPage,
-                'catalogLanguageUrl' => route('staff.visa-requests.index', ['lang' => $this->otherLocale($request), 'per_page' => $perPage, ...$page]),
-            ]);
+                'items' => $items, 'perPage' => $filters['per_page'], 'filters' => $filters, 'invalid' => $invalid, 'options' => $options,
+                'catalogLanguageUrl' => route('staff.visa-requests.index', ['lang' => $this->otherLocale($request)] + $context + $page),
+            ], 200, ['Cache-Control' => 'no-store, private']);
         });
     }
 

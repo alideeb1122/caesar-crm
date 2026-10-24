@@ -24,14 +24,28 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new DOMXPath($dom);
-        // Vuexy shares one top-bar logout across desktop/mobile, never workspace mutations.
+        // Vuexy shares one top-bar logout across desktop/mobile, never workspace mutations. V-UX3b adds exactly one read-only GET
+        // request search to the toolbar, and the visa page its own GET filter form; nothing else, and no other POST.
         $forms = $xpath->query('//form');
-        $this->assertSame(1, $forms->length);
-        $this->assertSame('workspace-logout', $forms->item(0)->getAttribute('id'));
-        foreach ($forms as $form) {
-            $this->assertSame(route('owner.logout', ['lang' => $locale]), $form->getAttribute('action'));
-            $this->assertSame('post', $form->getAttribute('method'));
-            $this->assertSame(1, $xpath->query('.//input[@name="_token"]', $form)->length);
+        $this->assertSame($page === 'visa' ? 3 : 2, $forms->length);
+        $logout = $xpath->query('//form[@id="workspace-logout"]');
+        $this->assertSame(1, $logout->length);
+        $this->assertSame(route('owner.logout', ['lang' => $locale]), $logout->item(0)->getAttribute('action'));
+        $this->assertSame('post', $logout->item(0)->getAttribute('method'));
+        $this->assertSame(['_token'], array_map(fn ($input) => $input->getAttribute('name'), iterator_to_array($xpath->query('.//input', $logout->item(0)))));
+        $this->assertSame(1, $xpath->query('//form[@method="post"]')->length);
+        $search = $xpath->query('//header//form[contains(@class,"workspace-request-search")]');
+        $this->assertSame(1, $search->length);
+        $this->assertSame(route('owner.page', ['page' => 'visa']), $search->item(0)->getAttribute('action'));
+        $this->assertSame('get', $search->item(0)->getAttribute('method'));
+        $this->assertSame(['lang', 'q'], array_map(fn ($input) => $input->getAttribute('name'), iterator_to_array($xpath->query('.//input', $search->item(0)))));
+        $this->assertSame($locale, $xpath->query('.//input[@name="lang"]', $search->item(0))->item(0)->getAttribute('value'));
+        $this->assertSame('', $xpath->query('.//button', $search->item(0))->item(0)->getAttribute('name'));
+        if ($page === 'visa') {
+            $filters = $xpath->query('//main//form[@method="get"]');
+            $this->assertSame(1, $filters->length);
+            $this->assertSame(route('owner.page', ['page' => 'visa']), $filters->item(0)->getAttribute('action'));
+            $this->assertSame(0, $xpath->query('.//input[@name="_token"]', $filters->item(0))->length);
         }
         $currentLinks = $xpath->query($page === 'notifications'
             ? '//header[contains(@class,"layout-navbar")]//a[@aria-current="page"]'

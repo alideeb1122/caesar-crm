@@ -10,6 +10,7 @@ use App\Identity\OwnerSessions;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Organization\StaffAccountPolicy;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -104,7 +105,7 @@ final class OwnerController extends Controller
             return redirect()->route('owner.accounts', ['lang' => $this->locale($request)]);
         }
 
-        return $this->page($request, 'workspace', $page);
+        return $this->page($request, $page === 'visa' ? 'visa' : 'workspace', $page);
     }
 
     public function activateDepartment(Request $request, string $id, Departments $departments): RedirectResponse
@@ -214,8 +215,19 @@ final class OwnerController extends Controller
             if (str_starts_with($view, 'finance-delivery')) {
                 $data = $this->financeDeliveryData($request, $view, $data);
             }
+            if ($view === 'visa') {
+                // Read-only list of every department through the same validated filters; no review or write action exists here.
+                $search = app(VisaRequestSearch::class);
+                ['filters' => $data['filters'], 'invalid' => $data['invalid']] = $search->filters($request->query(), 'owner');
+                $context = VisaRequestSearch::context($data['filters']);
+                ['items' => $data['items'], 'options' => $data['options']] = $search->forOwner($request->session(), $data['filters']);
+                $data['items']->withPath(route('owner.page', ['page' => 'visa']))->appends(['lang' => $locale] + $context);
+                $page = $data['items']->currentPage() > 1 ? ['page' => $data['items']->currentPage()] : [];
+                $data['languageUrl'] = route('owner.page', ['page' => 'visa', 'lang' => $locale === 'ar' ? 'en' : 'ar'] + $context + $page);
+                $data['perPage'] = $data['filters']['per_page'];
+            }
 
-            return response()->view('owner.'.$view, $data)->header('Cache-Control', str_starts_with($view, 'finance-delivery') ? 'no-store, private' : 'no-store');
+            return response()->view('owner.'.$view, $data)->header('Cache-Control', str_starts_with($view, 'finance-delivery') || $view === 'visa' ? 'no-store, private' : 'no-store');
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
         } catch (HttpExceptionInterface $error) {

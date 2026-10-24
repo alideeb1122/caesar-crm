@@ -34,6 +34,8 @@ return [
     'reject_title' => 'Reject this correction and open a new round',
     'reject_help' => 'Explain why the resubmission is rejected and select the fields for the next round. The approved data is not changed.',
     'select_fields' => 'Fields to correct',
+    'route_fields' => 'Transport route (from / to)',
+    'route_fields_help' => 'Select these only when correcting a transport route or when the service or request type is being changed and the new service needs a route.',
     'field_note' => 'Note for :field (optional)',
     'reason' => 'Reason',
     'claim' => 'Start handling this correction',

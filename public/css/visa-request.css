@@ -290,3 +290,74 @@
         transition: none;
     }
 }
+
+.visa-request-search-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+}
+
+.visa-request-search-wide {
+    grid-column: 1 / -1;
+}
+
+.visa-request-reason {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.visa-request-stage {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.5;
+    text-align: start;
+}
+
+.visa-request-stage.bg-label-warning { color: var(--bs-warning-text-emphasis) !important; }
+.visa-request-stage.bg-label-info { color: var(--bs-info-text-emphasis) !important; }
+.visa-request-stage.bg-label-success { color: var(--bs-success-text-emphasis) !important; }
+.visa-request-stage.bg-label-secondary { color: var(--bs-secondary-text-emphasis) !important; }
+
+.visa-request-table .visa-request-id,
+.visa-request-table .visa-request-date { white-space: nowrap; }
+.visa-request-table .visa-request-customer { max-width: 18rem; }
+
+.visa-workspace-counts {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+}
+
+.visa-workspace-count {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    height: 100%;
+    padding: .875rem 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .375rem;
+    color: inherit;
+}
+
+.visa-workspace-number {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.visa-workspace-rows > li {
+    padding: .75rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    overflow-wrap: anywhere;
+}
+
+.visa-workspace-rows > li:last-child {
+    border-bottom: 0;
+}
+
+.visa-route-fields > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: list-item;
+    padding-block: .5rem;
+}

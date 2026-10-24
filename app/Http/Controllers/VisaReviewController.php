@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Identity\StaffSessions;
-use App\Visa\EmployeeVisaRequests;
 use App\Visa\HeadVisaReviews;
 use App\Visa\VisaEntryCorrection;
 use App\Visa\VisaInitialApproval;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,19 +37,23 @@ final class VisaReviewController extends Controller
         private readonly VisaInitialApproval $approval,
     ) {}
 
-    public function index(Request $request): Response|RedirectResponse
+    /**
+     * The department's requests: the ready review queue by default (the HeadVisaReviews::queue contract), or with view=all
+     * every request including those whose files are still pending, each with its honest stage and file state.
+     */
+    public function index(Request $request, VisaRequestSearch $search): Response|RedirectResponse
     {
-        $perPage = (int) $request->query('per_page', '25');
-        $perPage = in_array($perPage, EmployeeVisaRequests::PER_PAGE, true) ? $perPage : 25;
+        ['filters' => $filters, 'invalid' => $invalid] = $search->filters($request->query(), 'head');
+        $context = VisaRequestSearch::context($filters);
 
-        return $this->screen($request, function (array $shell) use ($request, $perPage): Response {
-            $items = $this->reviews->queue($request->session(), $perPage)
-                ->withPath(route('staff.visa-reviews.index'))->appends(['lang' => $shell['locale'], 'per_page' => $perPage]);
+        return $this->screen($request, function (array $shell) use ($request, $search, $filters, $invalid, $context): Response {
+            ['items' => $items, 'options' => $options] = $search->forHead($request->session(), $filters);
+            $items->withPath(route('staff.visa-reviews.index'))->appends(['lang' => $shell['locale']] + $context);
             $page = $items->currentPage() > 1 ? ['page' => $items->currentPage()] : [];
 
             return response()->view('visa.reviews.index', $shell + [
-                'items' => $items, 'perPage' => $perPage,
-                'catalogLanguageUrl' => route('staff.visa-reviews.index', ['lang' => $this->otherLocale($request), 'per_page' => $perPage, ...$page]),
+                'items' => $items, 'perPage' => $filters['per_page'], 'filters' => $filters, 'invalid' => $invalid, 'options' => $options,
+                'catalogLanguageUrl' => route('staff.visa-reviews.index', ['lang' => $this->otherLocale($request)] + $context + $page),
             ], 200, self::NO_STORE);
         });
     }

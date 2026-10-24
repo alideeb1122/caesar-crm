@@ -1,6 +1,6 @@
 # Visa Staging feedback, 2026-10-24
 
-Status: approved for implementation by the owner, not yet implemented or verified. Baseline deployed runtime546f628, local documentation baselinea06a07d. Screenshots/user reports are reproduction leads, not proof of a technical cause. No hosting changes in this work package.
+Status: V-UX3a accepted; V-UX3b implemented and under independent verification (see latest evidence below). Baseline deployed runtime546f628, local documentation baselinea06a07d. Screenshots/user reports are reproduction leads, not proof of a technical cause. No hosting changes in this work package.
 
 ## Acceptance queue
 
@@ -30,4 +30,12 @@ Claude sessionab1d6703 supplied the majority implementation and released all pat
 
 Independent local targeted tests:188cases,124passed,64MariaDBskipped,558assertions. JS70/70, Pint, Blade cache/clear and git diff check passed.40synthetic browser renders (AR/EN,1440/768/390/320) passed before final contrast refinement; final repeat recorded separately. These are not authenticated workflow or actual database acceptance.
 
-Remaining head-side route selection discovery: `_select.blade.php` offers transport fields among all correction fields even for non-transport requests. Register its UX follow-up with V-UX3b without changing head-selected-only command enforcement. Workspace/search/filters V-UX3b not started yet. No source acceptance, hosting changes or visa closure from these local results.
+The preceding candidate-era follow-up is now implemented in V-UX3b: contextual native route-field group, without changing head-selected-only command enforcement. Workspace/search/filters source acceptance is tracked below; the older pending statements do not override it.
+
+## V-UX3b candidate review
+
+Claude session ef499d5e completed (75-turn cap then29-turn close, reported cumulative7.5525508USD); all paths released. [Handoff and local claims](CLAUDE_VISA_UX3B_HANDOFF.md). Codex independently reviewed every production/test/workflow delta. Role-scoped reads use fresh employee/head/Owner guards; closed history is excluded by active guards, approved stage comes from the initial notice, superseded notices are not counted as delivered. Literal passport search, validated filter sizes/IDs/pages and scoped selected-choice recovery were repaired by Claude during review. Existing queue/readiness, commands, migrations and all old CI gates are retained.
+
+Codex accepted the additive CSS placement deviation after review, and corrected absent icons (file-search/edit), ambiguous search/count/queue/superseded copy, scoped stage badge contrast/wrapping, narrow no-JS toolbar search and wrapping of request IDs/dates. Initial120synthetic AR/EN renders at1440/768/390/320 plus8no-JS and3native Enter destinations passed; final mobile/table refinements are being rechecked. Synthetic renders are not authenticated DB/workflow evidence.
+
+Independent full local attempt first hit PHP128M memory exhaustion in the existing oversized release-bundle test. Rerun with512M:2447tests/699passed/1747MariaDBskipped/5011assertions, one existing Windows-only child command fails because extension=zip loads an already loaded extension. No assertion was relaxed and no environment/source fix was invented. Node70pass; Pint/Blade compilation passed; final focused view44tests/395assertions passed. Actual MariaDB and Linux full-suite CI must pass before source acceptance. No new deployment, live account/mail writes or full visa/finance inbox/Sheet acceptance.

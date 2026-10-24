@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Visa\VisaRequestSearch;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
@@ -276,6 +277,7 @@ class VisaRequestPresentationTest extends TestCase
     {
         $html = view('visa.requests.index', $this->shell($locale) + [
             'items' => new LengthAwarePaginator([], 0, 25, 1, ['path' => '/staff/visa/requests']), 'perPage' => 25,
+            'filters' => app(VisaRequestSearch::class)->filters([], 'employee')['filters'], 'invalid' => [], 'options' => ['countries' => [], 'suppliers' => [], 'employees' => []],
         ])->render();
         $this->assertStringContainsString(e(__('visa_request_ui.empty')), $html);
         foreach ([10, 25, 50, 100] as $size) {

@@ -12,6 +12,12 @@
     $visaCatalogLink = ($role ?? null) === 'department_head' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
     // Presentation only: EmployeeVisaRequests independently rejects every role except the active VISA employee.
     $visaRequestsLink = ($role ?? null) === 'employee' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
+    // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
+    if ($visaRequestsLink) {
+        $workspaceRequestSearch = ['action' => route('staff.visa-requests.index')];
+    } elseif ($visaCatalogLink) {
+        $workspaceRequestSearch = ['action' => route('staff.visa-reviews.index'), 'view' => 'all'];
+    }
 @endphp
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">

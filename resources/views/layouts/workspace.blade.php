@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ $direction }}" class="layout-navbar-fixed layout-menu-fixed layout-compact no-js" data-bs-theme="light">
+<html lang="{{ $locale }}" dir="{{ $direction }}" class="layout-navbar-fixed layout-menu-fixed layout-compact no-js{{ isset($workspaceRequestSearch) ? ' workspace-has-request-search' : '' }}" data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,7 +36,17 @@
         <div class="layout-page">
             <header id="layout-navbar" class="layout-navbar container-xxl navbar navbar-expand-xl navbar-detached align-items-center bg-navbar-theme" aria-label="{{ $workspaceArea }}">
                 <button type="button" class="layout-menu-toggle workspace-drawer-toggle btn btn-icon btn-text-secondary d-xl-none" aria-label="{{ __('ui_reference.open_menu') }}" aria-controls="layout-menu" aria-expanded="false" hidden><i class="ti tabler-menu-2" aria-hidden="true"></i></button>
-                <div class="navbar-nav-right d-flex align-items-center justify-content-between w-100">
+                <div class="navbar-nav-right d-flex align-items-center justify-content-between w-100 {{ isset($workspaceRequestSearch) ? 'has-request-search' : '' }}">
+                    @isset($workspaceRequestSearch)
+                        {{-- A plain GET to the reader's own scoped list, separate from the menu filter; nothing is sent until submitted. --}}
+                        <form class="workspace-request-search" method="get" action="{{ $workspaceRequestSearch['action'] }}" role="search" aria-label="{{ __('visa_workspace.search_label') }}">
+                            <input type="hidden" name="lang" value="{{ $locale }}">
+                            <label class="visually-hidden" for="workspace-request-q">{{ __('visa_workspace.search_label') }}</label>
+                            <input class="form-control" id="workspace-request-q" type="search" name="q" maxlength="120" autocomplete="off" dir="auto" placeholder="{{ __('visa_workspace.search_placeholder') }}">
+                            {{-- The only (default) submit button carries the list view, so Enter submits it too without another hidden field. --}}
+                            <button class="btn btn-icon btn-text-secondary" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __('visa_workspace.search_submit') }}" title="{{ __('visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
+                        </form>
+                    @endisset
                     <div class="workspace-search" role="search" hidden>
                         <i class="ti tabler-search" aria-hidden="true"></i>
                         <input class="form-control border-0 shadow-none" id="workspace-menu-search" type="search" autocomplete="off" placeholder="{{ __('ui_reference.filter_menu') }}" aria-label="{{ __('ui_reference.filter_menu') }}">

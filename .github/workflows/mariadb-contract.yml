@@ -86,7 +86,7 @@ jobs:
         run: php vendor/bin/phpunit --filter='VisaEntryCorrectionTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify visa review screens on migrated MariaDB
-        run: php vendor/bin/phpunit --filter='VisaReviewHttpTest|VisaEntryResubmitHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='VisaReviewHttpTest|VisaEntryResubmitHttpTest|VisaWorkspaceHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify finance recipient settings on migrated MariaDB
         run: php vendor/bin/phpunit --filter='FinanceRoutesSchemaTest|FinanceRoutesTest|FinanceRoutesHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -360,7 +360,7 @@ jobs:
           php vendor/bin/phpunit --filter='EmployeeVisaRequestsTest|VisaRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaReviewSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaEntryCorrectionTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
-          php vendor/bin/phpunit --filter='VisaReviewHttpTest|VisaEntryResubmitHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='VisaReviewHttpTest|VisaEntryResubmitHttpTest|VisaWorkspaceHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceRoutesSchemaTest|FinanceRoutesTest|FinanceRoutesHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceDeliveryAttemptsSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

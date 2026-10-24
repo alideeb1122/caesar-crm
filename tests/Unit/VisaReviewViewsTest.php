@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Visa\VisaRequestInput;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
@@ -142,9 +143,13 @@ class VisaReviewViewsTest extends TestCase
         $row = (object) ['public_id' => 'VIS-000002', 'request_mode' => 'other', 'country_name_ar_snapshot' => null, 'country_name_en_snapshot' => null,
             'visa_type_name_ar_snapshot' => null, 'visa_type_name_en_snapshot' => null, 'service_name_ar_snapshot' => null, 'service_name_en_snapshot' => null,
             'customer_name' => self::XSS, 'creator_name_ar' => 'موظف', 'creator_name_en' => 'Employee', 'change_request_id' => null,
-            'round_number' => 2, 'round_state' => 'awaiting_head', 'claimed_at' => null, 'claimed_by_me' => null];
+            'round_number' => 2, 'round_state' => 'awaiting_head', 'claimed_at' => null, 'claimed_by_me' => null,
+            // V-UX3b list fields (VisaRequestSearch rows).
+            'stage' => 'awaiting_head', 'files_ready' => 1, 'status' => 'submitted', 'submission_date' => '2026-10-20', 'return_reason' => null,
+            'returned_at' => '2026-10-21 10:00:00', 'resubmitted_at' => '2026-10-21 11:00:00'];
         $html = view('visa.reviews.index', $this->shell($locale, 'department_head') + ['errors' => new ViewErrorBag,
-            'items' => new LengthAwarePaginator([$row], 30, 25, 1, ['path' => '/staff/visa/reviews']), 'perPage' => 25])->render();
+            'items' => new LengthAwarePaginator([$row], 30, 25, 1, ['path' => '/staff/visa/reviews']), 'perPage' => 25,
+            'filters' => app(VisaRequestSearch::class)->filters([], 'head')['filters'], 'invalid' => [], 'options' => ['countries' => [], 'suppliers' => [], 'employees' => []]])->render();
         $this->assertStringContainsString(e(__('visa_review_ui.stages.awaiting_head', ['round' => 2])), $html);
         $this->assertStringContainsString('/staff/visa/reviews/VIS-000002', $html);
         $this->assertStringContainsString('rel="next"', $html);

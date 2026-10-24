@@ -1,0 +1,70 @@
+{{--
+    Rows of a VisaRequestSearch list for $reader employee, head or owner. Each row shows the stored business status beside its
+    current review stage, the return reason when it waits for the employee, and only links: the matching screen re-checks
+    every permission and readiness. The Owner list has no action at all.
+--}}
+@php
+    $item = function (object $row): array {
+        foreach (['visa_type', 'service', 'country'] as $prefix) {
+            if ($row->{$prefix.'_name_ar_snapshot'} !== null) {
+                return [$row->{$prefix.'_name_ar_snapshot'}, $row->{$prefix.'_name_en_snapshot'}];
+            }
+        }
+
+        return [null, null];
+    };
+    $columns = ['public_id', 'item', 'customer', ...($reader !== 'employee' ? ['creator'] : []), 'submission_date', 'state', ...($reader !== 'owner' ? ['actions'] : [])];
+@endphp
+@if($items->isEmpty())
+    <p class="visa-request-empty mb-0" role="status">{{ $emptyText }}</p>
+@else
+    <div class="table-responsive">
+        <table class="table visa-request-table">
+            <caption class="visually-hidden">{{ $caption }}</caption>
+            <thead><tr>@foreach($columns as $column)<th scope="col">{{ __('visa_workspace.columns.'.$column) }}</th>@endforeach</tr></thead>
+            <tbody class="table-border-bottom-0">
+            @foreach($items as $row)
+                @php
+                    [$nameAr, $nameEn] = $item($row);
+                @endphp
+                <tr>
+                    <td class="visa-request-id" data-label="{{ __('visa_workspace.columns.public_id') }}"><span class="fw-medium" dir="ltr">{{ $row->public_id }}</span><span class="d-block small text-body-secondary">{{ __('visa_request_ui.modes.'.$row->request_mode) }}</span></td>
+                    <td data-label="{{ __('visa_workspace.columns.item') }}">@if($nameAr !== null)@include('visa.requests._names', ['ar' => $nameAr, 'en' => $nameEn])@else{{ __('visa_request_ui.no_value') }}@endif</td>
+                    <td class="visa-request-customer" data-label="{{ __('visa_workspace.columns.customer') }}"><span dir="auto">{{ $row->customer_name }}</span></td>
+                    @if($reader !== 'employee')
+                        <td data-label="{{ __('visa_workspace.columns.creator') }}"><span dir="auto">{{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span></td>
+                    @endif
+                    <td class="visa-request-date" data-label="{{ __('visa_workspace.columns.submission_date') }}"><span dir="ltr">{{ $row->submission_date }}</span></td>
+                    <td data-label="{{ __('visa_workspace.columns.state') }}">
+                        <span class="badge bg-label-primary">{{ __('visa_request_ui.statuses.'.$row->status) }}</span>
+                        @include('visa.requests._stage', ['row' => $row, 'claims' => $reader === 'head'])
+                        @if($row->stage === 'awaiting_employee')
+                            <p class="small mb-0 mt-1"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>
+                            <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.returned_at', ['date' => substr((string) $row->returned_at, 0, 16)]) }}</p>
+                        @elseif($row->stage === 'awaiting_head')
+                            <p class="small text-body-secondary mb-0 mt-1" dir="auto">{{ __('visa_workspace.resubmitted_at', ['date' => substr((string) $row->resubmitted_at, 0, 16)]) }}</p>
+                        @endif
+                    </td>
+                    @if($reader === 'employee')
+                        <td data-label="{{ __('visa_workspace.columns.actions') }}"><div class="visa-request-actions">
+                            @if($row->stage === 'awaiting_employee')<a class="btn btn-sm btn-primary" href="{{ route('staff.visa-requests.correction', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_workspace.correct') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>@endif
+                            <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-requests.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-eye" aria-hidden="true"></i>{{ __('visa_request_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>
+                        </div></td>
+                    @elseif($reader === 'head')
+                        @php
+                            $action = match (true) {
+                                $row->stage === 'change_request' => 'open_change',
+                                $row->stage === 'awaiting_head' && $row->files_ready !== null && ! ($row->claimed_at !== null && (int) $row->claimed_by_me !== 1) => 'decide',
+                                $row->stage === 'new' && $row->files_ready !== null => 'review',
+                                default => 'open',
+                            };
+                        @endphp
+                        <td data-label="{{ __('visa_workspace.columns.actions') }}"><a class="btn btn-sm {{ in_array($action, ['decide', 'review'], true) ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ $action === 'open_change' ? route('staff.visa-changes.show', ['publicId' => $row->public_id, 'lang' => $locale]) : route('staff.visa-reviews.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-eye" aria-hidden="true"></i>{{ __('visa_workspace.'.$action) }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
+                    @endif
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+@include('visa.requests._pagination', ['paginator' => $items])

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-24 V-UX3b implemented candidate: real scoped employee/head workspace counts and returned/resubmitted queues, separate native request search and functional filters/pagination, Owner all-department read-only list, contextual head route-field group. Claude majority implementation/Codex independent review and UI repairs; no schema/permissions/commands/sender changes. Actual DB/full CI acceptance pending; not deployed. Evidence ../00-context/S03_VISA_STAGING_FEEDBACK.md.
+
 2026-10-24 V-UX3a source8e0d62f متحقق: تفاصيل مشتركة أوضح للموظف والرئيس مع عزل اتجاه الأرقام، مورد مطلوب للإنشاء الجديد فقط مع المخرج المخصص وحفظ توافق القديم/replay، تحذير خسارة مشتق دون منع الحفظ، إيضاح خدمات النقل وإخفاء سياق مسار فارغ في التصحيح، ونصوص جاهزية/مالية موافقة للتنفيذ. Claude أغلب التنفيذ وCodex مراجعة مستقلة وتحسين التباين والنطاق؛ CI/MariaDB ناجحتان. [الأدلة والمتبقي](../00-context/S03_VISA_STAGING_FEEDBACK.md). لا نشر أو إغلاق للفيزا؛ V-UX3b مساحات العمل والبحث تالية.
 
 2026-10-24 V-BASIC2 متحقق على546f628: ملفات تصحيح/تعديل خاصة بسياق مقترح، تصريح رئيس محدد ومدقق بملفات اختبار علىStaging فقط دون تغيير نتيجة الفحص، تنزيل مخول ووسم البريد، ترتيب الاعتماد الأول قبل التعديل وفرق أسماء الملفات في البريد. GeneralCI/MariaDB ناجحتان ومراجعة Claude المحددة بلا blockers؛ [الأدلة والحدود](../00-context/S03_VISA_BASIC_FILES.md). لا نشر أو DDL أو تنظيف حي ولا اكتمال أساسي منشور.

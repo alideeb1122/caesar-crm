@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Identity\StaffSessions;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
+use Throwable;
 
 final class StaffController extends Controller
 {
@@ -87,12 +90,37 @@ final class StaffController extends Controller
                 ];
             });
             $data['sessions'] = $view === 'sessions' ? $this->sessions->listOwn($request->session()) : [];
+            $data['visaSummary'] = $view === 'home' ? $this->visaSummary($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
         }
 
-        return response()->view('staff.'.$view, $data + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr']);
+        return response()->view('staff.'.$view, $data + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * The VISA employee or head workspace summary, read through its own fresh role check; null for every other role or
+     * department. A read failure yields 'unavailable', so the page never shows a missing count as zero.
+     */
+    private function visaSummary(Request $request, array $data): array|string|null
+    {
+        if (($data['department']->code ?? null) !== 'VISA' || ($data['department']->status ?? null) !== 'active'
+            || ! in_array($data['role'], ['employee', 'department_head'], true)) {
+            return null;
+        }
+        try {
+            $search = app(VisaRequestSearch::class);
+
+            return $data['role'] === 'employee' ? $search->employeeSummary($request->session()) : $search->headSummary($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('visa_workspace_summary_unavailable', ['exception' => $error::class]);
+
+            return 'unavailable';
+        }
     }
 
     private function locale(Request $request): string

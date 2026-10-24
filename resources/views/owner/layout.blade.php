@@ -7,6 +7,8 @@
     $workspaceArea = __('ui_reference.owner_workspace');
     $workspaceHomeUrl = $overviewUrl;
     $workspaceLanguageUrl = $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    // Read-only request search of every department on every Owner page; the list re-checks the Owner session.
+    $workspaceRequestSearch = ['action' => route('owner.page', ['page' => 'visa'])];
 @endphp
 @section('workspace_menu')
     @include('owner.partials.workspace-menu')
