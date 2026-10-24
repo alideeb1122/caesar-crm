@@ -232,15 +232,15 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->assertStringContainsString(e(trans('visa_change_ui.select_first', [], 'ar')), $html);
 
         // Keys that are no changeable field are refused explicitly next to a legitimate ticked edit, never dropped silently.
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => '5', 'attachments' => 'x']])
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => '5', 'attachment_ids_snapshot' => 'x']])
             ->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.profit_derived', [], 'ar')), $html);
-        $this->assertStringContainsString(e(trans('visa_change.attachments_unsupported', [], 'ar')), $html);
+        $this->assertStringContainsString(e(trans('visa_change.unknown_field', [], 'ar')), $html);
         $this->assertStringContainsString('value="+963 99 999"', $html);
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => ['bad'], 'attachments' => ['bad']]])
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => ['bad'], 'attachment_ids_snapshot' => ['bad']]])
             ->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.profit_derived', [], 'ar')), $html);
-        $this->assertStringContainsString(e(trans('visa_change.attachments_unsupported', [], 'ar')), $html);
+        $this->assertStringContainsString(e(trans('visa_change.unknown_field', [], 'ar')), $html);
         $this->assertSame($before, $this->rows());
         $currency = $base + ['change' => ['currency_code'], 'values' => ['currency_code' => 'AED']];
         $html = $this->send($publicId, 'propose', $currency)->assertStatus(422)->getContent();
