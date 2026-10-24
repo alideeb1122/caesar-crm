@@ -1,6 +1,25 @@
 # Visa Staging feedback, 2026-10-24
 
-Status: V-UX3a accepted; V-UX3b implemented and under independent verification (see latest evidence below). Baseline deployed runtime546f628, local documentation baselinea06a07d. Screenshots/user reports are reproduction leads, not proof of a technical cause. No hosting changes in this work package.
+Status: V-UX3a and V-UX3b source accepted; hosting deployment and authenticated user acceptance still pending (see latest evidence below). Last confirmed deployed runtime546f628, local documentation baselinea06a07d. Screenshots/user reports are reproduction leads, not proof of a technical cause. No hosting changes in this work package.
+
+## Final V-UX3b acceptance, 2026-10-24
+
+- Accepted exact runtime source: `6a703ed2533a918147505e8108c04c1639d71cd6`, pushed to `feature/s03-visa-catalog-management`.
+- General CI [40120473565](https://github.com/alideeb1122/caesar-crm/actions/runs/40120473565) and actual MariaDB [40120473603](https://github.com/alideeb1122/caesar-crm/actions/runs/40120473603), job120950710175: **SUCCESS**, API-confirmed for this full source SHA. All prior gates, isolated rollbacks and full rollback/recreation passed. The review HTTP gate (VisaReviewHttpTest / VisaEntryResubmitHttpTest / six new VisaWorkspaceHttpTest cases) passed **15tests/793assertions** initially at18:25:43Z and after full recreation at18:32:13Z, with fail-on-skipped/warning enabled. The distinct15/607 gate in the same log is not this gate.
+- Candidate139535f's real Arabic/ASCII collation failure and inactive-employee fixture mistake were repaired, not hidden by skipping tests. Follow-up6a703ed asserts the existing exact rejected-credentials response; no login policy changed. No migration, command, sender or role-policy change.
+- Independent visual evidence:120synthetic renders, AR/EN,1440/768/390/320; page/table overflow, missing icons, loss readability and JS errors checked. Eight native/no-JS pages and three Enter-submit destinations passed. Final desktop head list and Owner320no-JS screenshots inspected. Subsequent queue-vs-all copy change has separate final bilingual view coverage (46tests/403assertions). These are not authenticated user/browser workflow acceptance.
+- Local full-run limitations remain honestly recorded below:128M memory exhaustion, then699passed/1747DBskipped/one pre-existing Windows duplicate-zip child failure. **Linux CI full suite passed**; local skipped DB tests were not used as acceptance. Node70/Pint/Blade/diff passed.
+
+### Verified local package
+
+- GitHub artifact12571301528, `crm-release-push-6a703ed2533a918147505e8108c04c1639d71cd6`, from successful General CI.
+- Local directory: `C:/Users/DELL/Documents/Codex/2026-09-09/new-chat/outputs/visa-ux3-6a703ed`.
+- `bundle.zip`:13777435bytes, SHA256 `a97a8f51c988c2a2184664540d9eebdf79da5ccc13c450947bf16a41d886ce93`.
+- `manifest.json` SHA256 `7c82944d5b33ff79408998be58abdcefbd4f11d0b8cb2d75fc01ca404a2f5cb8`; source and byte count verified against downloaded bundle; composer lock unchanged.
+- Standard `tools/deploy/check-bundle.php` extracted into new local private scratch successfully. Independently matched all47runtime files changed since deployed546f628 against the clean accepted source. No `.env` or unrelated `tools/ops` in extracted bundle; no new migration paths.
+- **Not uploaded or activated.** Before hosting action: fresh current/release/rollback/cPanel account File Usage preflight; preserve current/rollback/archives and private env. No blind cleanup or migration rerun. Use approved deployment protocol, then user tests employee → return/correct → head decision/approval → finance delivery/inbox and transport cases. D254 per-file Staging-only exception and D255 head approval remain unchanged; scanner deferred, full visa and Sheet not closed.
+
+The candidate-era entries below remain chronological evidence; this final acceptance supersedes their pending-source wording, not their live-acceptance limitations.
 
 ## Acceptance queue
 

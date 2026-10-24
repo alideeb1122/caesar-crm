@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-10-24 FINAL V-UX3b6a703ed: General40120473565/MariaDB40120473603 job120950710175 SUCCESS،كلالقديموالرجوعوإعادةالإنشاءناجح. بوابةالشاشات15حالة/793تحققاًأولاًوبعدإعادةالإنشاءبلاskips/warnings،تشمل6workspaceHTTP. العرض120اصطناعياً/AR+EN/4قياسات،8noJS،3Enter،وفحصcopyنهائي46/403؛ليستتجربةحساباتحية. حزمة13777435بايتبالبصمةالمثبتةوفحصcheckerومطابقة47ملفruntime. فشلاWindowsالمحليانمذكورانأدناهولميُضعفالاختبار؛Linuxfullsuiteناجح. أدلةS03_VISA_STAGING_FEEDBACK.md. لانشرأوإغلاقالشيت.
+
 2026-10-24 V-UX3b candidate: independent local full run2447/699pass/1747DBskip/5011assertions, one preexisting Windows duplicate-zip child-process failure (after retrying128M memory exhaustion with512M); no weakened tests. Node70pass/Pint/Bladepass; focused final views44/395pass. Initial120synthetic renders/8no-JS/3native Enter destinations passed; final refinements and exact-source General/MariaDB initial/full recreation pending. No live acceptance. Evidence S03_VISA_STAGING_FEEDBACK.md.
 
 2026-10-24 V-UX3a exact8e0d62f3c6e9f86e35a43f3de22695d70c4042df: GeneralCI40080846371 وMariaDB40080846378/job120833904730 SUCCESS مع البوابات القديمة وإعادة الإنشاء كاملة. Codex مستقل: targeted188/124pass/64DBskip/558assertions،Node70pass،Pint/Blade/diffpass،40عرضاً اصطناعياً نهائياً AR/EN/1440/768/390/320 بلا overflow/JSerrors،فحص صور التفاصيل390/1440. لا تُعد هذه تجربة حسابات منشورة أو وصول بريد؛ التخطي المحلي لم يحتسب قبولاً. [النطاق والمراجعة](../00-context/S03_VISA_STAGING_FEEDBACK.md).
