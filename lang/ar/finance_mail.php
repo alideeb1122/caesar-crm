@@ -35,6 +35,7 @@ return [
         'request_mode' => 'نوع الطلب', 'country' => 'الدولة', 'visa_type' => 'نوع الفيزا', 'service' => 'الخدمة', 'supplier' => 'المورد',
         'custom_supplier_name' => 'مورد غير مدرج', 'payment_status' => 'طريقة الدفع', 'cash_location' => 'مكان استلام النقد',
         'customer_type' => 'نوع العميل', 'customer_name' => 'اسم العميل أو الوكالة', 'phone' => 'الهاتف', 'passports' => 'أرقام الجوازات',
+        'attachments' => 'المرفقات',
         'submission_date' => 'تاريخ التقديم', 'status' => 'الحالة', 'currency_code' => 'العملة', 'sale_amount' => 'سعر البيع', 'cost_amount' => 'التكلفة',
         'profit_amount' => 'الربح', 'initial_notes' => 'الملاحظات', 'transport_from' => 'النقل من', 'transport_to' => 'النقل إلى',
         'country_id' => 'رقم الدولة في الكتالوج', 'visa_type_id' => 'رقم نوع الفيزا في الكتالوج', 'service_id' => 'رقم الخدمة في الكتالوج',

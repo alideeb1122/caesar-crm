@@ -35,6 +35,7 @@ return [
         'request_mode' => 'Request type', 'country' => 'Country', 'visa_type' => 'Visa type', 'service' => 'Service', 'supplier' => 'Supplier',
         'custom_supplier_name' => 'Unlisted supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location',
         'customer_type' => 'Customer type', 'customer_name' => 'Customer or agency name', 'phone' => 'Phone', 'passports' => 'Passport numbers',
+        'attachments' => 'Attachments',
         'submission_date' => 'Submission date', 'status' => 'Status', 'currency_code' => 'Currency', 'sale_amount' => 'Sale price', 'cost_amount' => 'Cost',
         'profit_amount' => 'Profit', 'initial_notes' => 'Notes', 'transport_from' => 'Transport from', 'transport_to' => 'Transport to',
         'country_id' => 'Catalog country number', 'visa_type_id' => 'Catalog visa type number', 'service_id' => 'Catalog service number',

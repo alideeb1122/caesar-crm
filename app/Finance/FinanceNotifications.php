@@ -179,6 +179,11 @@ final class FinanceNotifications
                 $changes[$field] = ['before' => $old[$field] ?? null, 'after' => $value];
             }
         }
+        $fileIds = array_map(fn (object $version): array => json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR), $versions);
+        if ($fileIds[0] !== $fileIds[1]) {
+            $changes['attachments'] = ['before' => $this->attachmentNames((int) $record->id, $fileIds[0]),
+                'after' => $this->attachmentNames((int) $record->id, $fileIds[1])];
+        }
 
         return [
             'public_id' => $record->public_id, 'event_type' => 'approved_change', 'record_version' => (int) $after->version_number,
@@ -188,6 +193,18 @@ final class FinanceNotifications
             'record' => $new, 'changes' => $changes,
             'display' => $this->display($record, (int) $approval['actor']->id), 'locale' => $this->locale(),
         ];
+    }
+
+    /** Historical names, not paths or storage keys, frozen in version order even for a file no longer in the current version. */
+    private function attachmentNames(int $requestId, array $ids): array
+    {
+        $names = DB::connection('mariadb')->table('visa_attachments')->where('visa_request_id', $requestId)->whereIn('id', $ids)
+            ->pluck('safe_name', 'id');
+        if ($names->count() !== count($ids)) {
+            throw new RuntimeException('A financial attachment comparison needs every version file of the same request.');
+        }
+
+        return array_map(fn (int $id): string => $names[$id], $ids);
     }
 
     /**

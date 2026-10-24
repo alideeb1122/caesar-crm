@@ -371,10 +371,10 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         $this->routes(['late@example.test']);
         $this->database->table('visa_requests')->where('id', $notification->visa_request_id)->update(['customer_name' => 'تعديل لاحق']);
 
-        [$connections, $now] = [$this->smtp->connections, $this->now()];
+        [$connections, $now, $attemptsBefore] = [$this->smtp->connections, $this->now(), $this->written()[3]];
         $first = $this->key();
         $this->assertSame(['id' => (int) $notification->id, 'replayed' => false], $this->asHead($first, $notification->id));
-        $this->assertSame([2, 1, 1, count($history)], $this->written(), 'durable requests only: no attempt is opened');
+        $this->assertSame([2, 1, 1, $attemptsBefore], $this->written(), 'durable requests only: no attempt is opened');
         $this->assertSame($connections, $this->smtp->connections, 'the command never reaches SMTP');
         $this->assertSame(['partial', $now, ['finance-a@example.test' => 'delivered', 'finance-b@example.test' => 'queued',
             'finance-c@example.test' => 'unknown', 'finance-d@example.test' => 'queued']], $this->state($notification->id));

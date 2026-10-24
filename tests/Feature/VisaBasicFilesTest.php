@@ -194,8 +194,18 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertSame([$base[1], (int) $proposed->id], $this->ids($publicId, 2), 'the approved version is immutable');
         $change = $this->database->table('finance_notifications')->where('event_type', 'approved_change')->sole();
         $this->assertSame((int) $notice->id, (int) $change->previous_notification_id);
+        $changePayload = json_decode($change->payload_snapshot, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['before' => ['form.pdf', 'passport.png'], 'after' => ['passport.png', 'visa-form.pdf']], $changePayload['changes']['attachments']);
+        foreach (['ar', 'en'] as $locale) {
+            $content = app(FinanceMessage::class)->render(array_replace($changePayload, ['locale' => $locale]), 1);
+            $this->assertStringContainsString(trans('finance_mail.fields.attachments', [], $locale), $content['text']);
+            $this->assertStringContainsString('form.pdf, passport.png', $content['text']);
+            $this->assertStringContainsString('passport.png, visa-form.pdf', $content['text']);
+        }
         $this->assertSame([(int) $proposed->id, $replacement], $this->database->table('finance_notification_attachments')
             ->where('finance_notification_id', $change->id)->orderBy('id')->pluck('visa_attachment_id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
+        $this->assertCount(2, $this->smtp->accepted);
 
         // Scoped private reads: the head and the creator get the exact bytes; another employee and the Owner are refused.
         $other = $this->member('employee', 'second-employee@example.test');
