@@ -24,6 +24,8 @@ Historical earlier feedback (catalogue wrapping/action affordances, searchable s
 
 ## V-UX3a candidate and independent review
 
+Accepted source8e0d62f3c6e9f86e35a43f3de22695d70c4042df: GeneralCI40080846371 and actual MariaDB40080846378/job120833904730 both SUCCESS, including all prior gates and full recreation. Final revised contrast repeat also passed40synthetic renders with no overflow/JSerrors; inspected employee detail390/1440 screenshots. LocalJS70pass, targeted188/124pass/64DBskip/558assertions, Pint/Blade/diffpass; local skips were not used as DB acceptance. No deployment. The candidate-era statements below are chronological evidence, superseded by this accepted source status.
+
 Claude sessionab1d6703 supplied the majority implementation and released all paths; [implementation handoff](CLAUDE_VISA_UX3A_HANDOFF.md) distinguishes claims and DB skips. Codex reviewed production/test changes, preserved all existing assertions, scoped native supplier-required policy explicitly to creation, and deepened warning/section-heading text using existing Vuexy emphasis tokens. Confirmed `FinanceNotifications::recipients()` rejects empty recipients for request and approved_change, so revised recipient copy is accurate. Updated remaining domain readiness messages without changing scanner or release behavior.
 
 Independent local targeted tests:188cases,124passed,64MariaDBskipped,558assertions. JS70/70, Pint, Blade cache/clear and git diff check passed.40synthetic browser renders (AR/EN,1440/768/390/320) passed before final contrast refinement; final repeat recorded separately. These are not authenticated workflow or actual database acceptance.
