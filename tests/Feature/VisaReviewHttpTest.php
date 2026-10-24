@@ -117,7 +117,7 @@ class VisaReviewHttpTest extends StaffSetupTestCase
         $path = $this->files.'/in/'.bin2hex(random_bytes(8));
         file_put_contents($path, VisaPendingUploadsTest::bytes('png'));
         $publicId = app(VisaRequestCreation::class)->create($this->employee['session'], $this->key(), VisaRequestInputTest::valid([
-            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'customer_name' => self::CUSTOMER,
+            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'customer_name' => self::CUSTOMER, 'custom_supplier_name' => 'مورد خارجي',
         ]), [new UploadedFile($path, 'passport.png', null, UPLOAD_ERR_OK, true)])['public_id'];
         if ($ready) {
             $id = $this->requestId($publicId);

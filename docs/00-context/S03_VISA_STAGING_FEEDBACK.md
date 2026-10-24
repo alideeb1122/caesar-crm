@@ -1,0 +1,31 @@
+# Visa Staging feedback, 2026-10-24
+
+Status: approved for implementation by the owner, not yet implemented or verified. Baseline deployed runtime546f628, local documentation baselinea06a07d. Screenshots/user reports are reproduction leads, not proof of a technical cause. No hosting changes in this work package.
+
+## Acceptance queue
+
+1. Repair request detail alignment/contrast and mixed Arabic/English/numeric reading order, including narrow screens and long names, retaining purchased Vuexy and IBM Plex Sans Arabic.
+2. Replace empty head and employee workspaces with useful scoped real request summaries and actionable queues. Remove obsolete visa-not-linked copy, but do not imply bookings/attendance are implemented.
+3. Show a clear textual/icon loss warning when cost exceeds sale, including currency and derived profit. Negative profit remains allowed; no new loss prohibition.
+4. Require a supplier on NEW visa requests: active catalogue supplier or existing custom-supplier-name option. Preserve historical missing suppliers and completed same-key replay; do not silently backfill historical data or make unrelated historical correction impossible.
+5. Employee sees returned request/reason/action without opening each request; head sees correction resubmitted/awaiting review. Use real current review state, separate from business status submitted, with permission-scoped counts/lists.
+6. Request search must work in requests, not only navigation. Head only own department, Owner within existing exceptional/read permissions, employee only own. Functional filters with real result counts/reset/pagination; do not leak customer/passport/recipient data across permissions.
+7. Correct transport field visibility in returned correction: only fields selected by head editable, other values read-only, no irrelevant transport inputs. Creation clearly explains existing transport through service choice and country/service catalogue requirements. Do not fabricate transport services or change visa/service domain modes.
+8. Review related stale financial-recipient and attachment explanatory copy against implemented D254/D255; no change to SMTP, scanner or production safety rules.
+
+Historical earlier feedback (catalogue wrapping/action affordances, searchable supplier/countries, branded mail) was implemented before this baseline. Re-test relevant surfaces; fix evidenced regressions without assuming those old items remain unimplemented.
+
+## Safety and evidence
+
+- No migrations or role/permission policy expansion planned. D254 stays explicit per-file Staging-only unscanned release, D255 initial head approval before finance, immutable history/idempotency remain.
+- No real account, recovery email, request or mail writes; no tests against hosted database. Legacy D:/visa, D:/RES and D:/دوام read-only references only. tools/ops forbidden.
+- V-UX3a form/detail first, V-UX3b workspaces/search next, each separately reviewed. Exact scope/ownership in TASK_BOARD.md. No claim that full visa, finance inbox acceptance or Sheet is complete.
+- Required verification: focused PHPUnit/JS regressions, actual MariaDB for DB behavior, final full gates, AR/EN desktop/mobile renders and deployment artifact pins only after acceptance.
+
+## V-UX3a candidate and independent review
+
+Claude sessionab1d6703 supplied the majority implementation and released all paths; [implementation handoff](CLAUDE_VISA_UX3A_HANDOFF.md) distinguishes claims and DB skips. Codex reviewed production/test changes, preserved all existing assertions, scoped native supplier-required policy explicitly to creation, and deepened warning/section-heading text using existing Vuexy emphasis tokens. Confirmed `FinanceNotifications::recipients()` rejects empty recipients for request and approved_change, so revised recipient copy is accurate. Updated remaining domain readiness messages without changing scanner or release behavior.
+
+Independent local targeted tests:188cases,124passed,64MariaDBskipped,558assertions. JS70/70, Pint, Blade cache/clear and git diff check passed.40synthetic browser renders (AR/EN,1440/768/390/320) passed before final contrast refinement; final repeat recorded separately. These are not authenticated workflow or actual database acceptance.
+
+Remaining head-side route selection discovery: `_select.blade.php` offers transport fields among all correction fields even for non-transport requests. Register its UX follow-up with V-UX3b without changing head-selected-only command enforcement. Workspace/search/filters V-UX3b not started yet. No source acceptance, hosting changes or visa closure from these local results.

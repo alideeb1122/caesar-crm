@@ -113,7 +113,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
     {
         return array_replace([
             'idempotency_key' => $key, 'request_mode' => 'visa', 'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'],
-            'custom_supplier_name' => '', 'payment_status' => 'cash_customer', 'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
+            'custom_supplier_name' => 'مورد خارجي', 'payment_status' => 'cash_customer', 'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
             'phone' => '+963 11 000', 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '100.5', 'cost_amount' => '0',
             'initial_notes' => "ملاحظة سرية\nسطر", 'passport_lines' => "N1234567\nP 765 4321\n", 'attachments' => [$this->upload(), $this->upload('form.pdf', 'pdf')],
         ], $overrides);

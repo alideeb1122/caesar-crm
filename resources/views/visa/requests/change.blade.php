@@ -22,6 +22,7 @@
         'loading' => __('visa_request_ui.lookup_loading'), 'empty' => __('visa_request_ui.picker_empty_search'), 'none' => __('visa_request_ui.picker_empty'),
         'failed' => __('visa_request_ui.lookup_failed'), 'short' => __('visa_request_ui.lookup_short'), 'session' => __('visa_request_ui.session_expired'),
         'forbidden' => __('visa_request.forbidden'), 'count' => __('visa_request_ui.lookup_count'), 'countryFirst' => __('visa_request_ui.choose_country_first'),
+        'route' => __('visa_request_ui.route_required'),
     ];
     $enums = [
         'status' => [\App\Visa\VisaChangeRequests::STATUSES, 'statuses'],
@@ -37,6 +38,10 @@
         'customer' => ['customer_type', 'customer_name', 'phone', 'submission_date'], 'travelers' => ['passports'],
         'transport' => ['custom_supplier_name', 'transport_from', 'transport_to'],
     ];
+    // Both route values are stored exactly when the recorded service requires them; an empty pair is not part of this request.
+    $hasRoute = ($context['transport_from'] ?? null) !== null || ($context['transport_to'] ?? null) !== null;
+    $routeNote = ! $isSelected('transport_from') && ! $isSelected('transport_to')
+        && ($isSelected('service_id') || ($hasRoute && ($isSelected('request_mode') || $isSelected('country_id'))));
     $showAck = $isSelected('currency_code') || $currency_only_confirmed || $errors->has('currency_only_confirmed');
     $notice = match (true) {
         $item->base === null => 'unsupported',
@@ -224,6 +229,7 @@
                                     @endforeach
                                 </dl>
                             </noscript>
+                            @if($routeNote)<p class="form-text mb-0" id="change-route-note"><i class="ti tabler-bus" aria-hidden="true"></i> {{ __('visa_change_ui.route_not_selected') }}</p>@endif
                             @foreach($choices as $field)@include('visa.requests._error', ['field' => $field, 'target' => 'change-choices'])@endforeach
                         </div>
                     @endif
@@ -264,6 +270,13 @@
                                 @include('visa.requests._error', ['field' => $name])
                             </div>
                         @endforeach
+                        @if($group === 'financial' && ($isSelected('sale_amount') || $isSelected('cost_amount')))
+                            @include('visa.requests._profit', ['fixed' => array_filter([
+                                'sale_amount' => $isSelected('sale_amount') ? null : $current('sale_amount'),
+                                'cost_amount' => $isSelected('cost_amount') ? null : $current('cost_amount'),
+                                'currency_code' => $isSelected('currency_code') ? null : $current('currency_code'),
+                            ], fn (?string $fixedValue): bool => $fixedValue !== null)])
+                        @endif
                             </div>
                     @if($group === 'financial' && $showAck)
                         <div class="form-check mt-5">
@@ -297,7 +310,7 @@
                     {{-- Read-only context: no form control and no name, so nothing here can be submitted. --}}
                     <dl class="visa-request-choices mb-0">
                         @foreach(\App\Visa\VisaChangeRequests::FIELDS as $field)
-                            @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD)
+                            @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD || (! $hasRoute && in_array($field, ['transport_from', 'transport_to'], true)))
                             <div class="visa-request-choice @if(in_array($field, ['initial_notes', 'passports'], true)) visa-request-wide @endif"><dt>{{ $label($field) }}</dt><dd>@include('visa.changes._value', ['field' => $field, 'value' => $context[$field] ?? null, 'names' => $contextNames[$field] ?? null])</dd></div>
                         @endforeach
                     </dl>

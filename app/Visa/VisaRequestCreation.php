@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Idempotent employee visa request creation (D-139..D-168, D-249). Order:
- * authorize -> normalize -> locked replay/catalog precheck -> reserve VIS outside any transaction -> stage files once ->
+ * authorize -> normalize -> locked replay/catalog/new-request supplier precheck -> reserve VIS outside any transaction -> stage files once ->
  * locked save (re-authorize, re-check replay and catalog, insert everything with the command and audit) -> keep or discard files.
  * The request is saved as submitted/preparing with pending_scan files; nothing here makes it ready, available or financial.
  */
@@ -47,6 +47,7 @@ final class VisaRequestCreation
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
                 $this->catalog->lock($values);
+                $this->requireSupplier($values);
             }
 
             return $prior;
@@ -81,6 +82,18 @@ final class VisaRequestCreation
         }
 
         return $result;
+    }
+
+    /**
+     * A NEW request names its supplier: a catalog supplier or the custom-name escape (D-149). Checked here, after the replay
+     * lookup, and not in VisaRequestInput: historical records without a supplier, their corrections/changes and the replay
+     * of an already completed command stay valid.
+     */
+    private function requireSupplier(array $values): void
+    {
+        if ($values['supplier_id'] === null && $values['custom_supplier_name'] === null) {
+            throw ValidationException::withMessages(['supplier_id' => [__('visa_request.supplier_required')]]);
+        }
     }
 
     private function payloadHash(array $values, array $inspected): string

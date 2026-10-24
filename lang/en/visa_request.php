@@ -11,6 +11,7 @@ return [
     'date' => 'Enter a real date in YYYY-MM-DD format.',
     'money' => 'Enter a non-negative amount with up to 15 whole digits and 3 decimals.',
     'supplier_choice' => 'Choose a listed supplier or enter another supplier name, not both.',
+    'supplier_required' => 'A new request needs a supplier: choose a listed supplier, or enter the supplier name if it is not in the list.',
     'passports_count' => 'Enter between 1 and 20 passport numbers.',
     'passport_invalid' => 'Passport numbers use Latin letters and digits only, up to 80 characters.',
     'passport_duplicate' => 'This passport number is already in this request.',

@@ -3,7 +3,8 @@
 return [
     'menu' => 'Change requests',
     'queue_title' => 'Visa change requests',
-    'queue_help' => 'Change requests of your department waiting for a head decision whose files have all passed scanning. Requests with files still waiting for scanning are not listed; open them from a direct link to see why no action is possible yet.',
+    'route_not_selected' => 'Departure and destination are not selected. If the service you choose adds or removes the departure/destination requirement, the save is refused: keep a service with the same requirement, or also select Departure and Destination.',
+    'queue_help' => 'Change requests of your department waiting for a head decision whose files are all ready: scanned, or released for testing on Staging. Requests with files still waiting are not listed; open them from a direct link to see why and, on Staging, to release the files.',
     'queue_empty' => 'No change request is waiting for a decision.',
     'columns' => [
         'public_id' => 'Request number', 'item' => 'Country / item', 'customer' => 'Customer', 'creator' => 'Proposed by', 'status' => 'Current status',
@@ -30,7 +31,7 @@ return [
     'reject_help' => 'Explain why and select the fields the employee must correct, including fields this proposal did not change. The approved data is not changed.',
     'reject' => 'Reject change',
     'not_ready_title' => 'No decision possible yet',
-    'not_ready' => 'Some files of this request have not passed security scanning, so the change cannot be claimed or decided. Security scanning is not connected yet; this is shown honestly instead of enabling the actions.',
+    'not_ready' => 'Some files of this request are neither scanned nor released for testing, so the change cannot be claimed or decided. No security scanner is connected yet. On Staging only, where the test release is enabled, these files can be explicitly released for testing; they stay labelled unscanned. Production keeps blocking them.',
     'working' => 'Saving…',
     'compare_title' => 'Proposed changes',
     'compare_help' => 'Each row shows the approved value and the proposed value. Unlisted fields stay exactly as approved.',

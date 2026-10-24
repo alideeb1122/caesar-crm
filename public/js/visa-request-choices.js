@@ -30,9 +30,11 @@
         const cell = form.querySelector('[data-custom-supplier]');
         const input = field('custom_supplier_name');
         if (!cell || !input) return;
+        // A new request needs a supplier: without a catalog choice the other-name field is shown and required.
         const show = !chosen;
         cell.hidden = !show;
         input.disabled = !show;
+        input.required = show && 'requireSupplier' in form.dataset;
     };
 
     const combos = {};
@@ -111,6 +113,14 @@
                     en.setAttribute('dir', 'ltr');
                     en.textContent = item.name_en;
                     option.appendChild(en);
+                }
+                if (item.route && messages.route) {
+                    // Transport services are found here: the marker says the departure and destination fields will follow.
+                    const route = document.createElement('span');
+                    route.className = 'd-block small';
+                    route.setAttribute('data-route-marker', '');
+                    route.textContent = messages.route;
+                    option.appendChild(route);
                 }
                 // Retain input focus for the mouse, and select on click so touch and assistive activation work too.
                 option.addEventListener('mousedown', event => event.preventDefault());

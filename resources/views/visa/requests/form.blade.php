@@ -24,6 +24,7 @@
         'loading' => __('visa_request_ui.lookup_loading'), 'empty' => __('visa_request_ui.picker_empty_search'), 'none' => __('visa_request_ui.picker_empty'),
         'failed' => __('visa_request_ui.lookup_failed'), 'short' => __('visa_request_ui.lookup_short'), 'session' => __('visa_request_ui.session_expired'),
         'forbidden' => __('visa_request.forbidden'), 'count' => __('visa_request_ui.lookup_count'), 'countryFirst' => __('visa_request_ui.choose_country_first'),
+        'route' => __('visa_request_ui.route_required'),
     ];
     // Which catalog controls apply to each request type (VisaRequestInput: visa never has a service, service never a type).
     $applies = ['visa' => ['type'], 'service' => ['service'], 'other' => []];
@@ -62,7 +63,7 @@
 @if($failed)<div class="alert alert-info" role="status"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.reselect_files') }}</div>@endif
 <div class="alert alert-danger" role="alert" tabindex="-1" id="request-form-alert" hidden></div>
 @include('visa.requests._fallback')
-<form method="post" enctype="multipart/form-data" action="{{ route('staff.visa-requests.store', ['lang' => $locale]) }}" class="visa-request-form" data-visa-request-form data-account-code="{{ $user->account_code }}" data-session-renew-url="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}" data-messages="{{ json_encode($messages, JSON_UNESCAPED_UNICODE) }}">
+<form method="post" enctype="multipart/form-data" action="{{ route('staff.visa-requests.store', ['lang' => $locale]) }}" class="visa-request-form" data-visa-request-form data-require-supplier data-account-code="{{ $user->account_code }}" data-session-renew-url="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}" data-messages="{{ json_encode($messages, JSON_UNESCAPED_UNICODE) }}">
     @csrf
     <div class="alert alert-warning" data-session-panel hidden>
         <p class="mb-3" data-session-message role="status">{{ __('visa_request_ui.session_expired') }}</p>
@@ -92,16 +93,19 @@
                     <div class="row g-5">
                         @foreach($fields as $kind => $field)
                             <div class="col-md-6" data-combo-cell="{{ $kind }}" @if(in_array($kind, ['type', 'service'], true) && ! in_array($kind, $applies[$hidden['request_mode'] ?? ''] ?? [], true) && ($hidden[$field] ?? '') === '') hidden @endif>
-                                @include('visa.requests._combo', ['kind' => $kind, 'field' => $field, 'row' => $chosen[$kind]])
+                                @include('visa.requests._combo', ['kind' => $kind, 'field' => $field, 'row' => $chosen[$kind], 'supplierRequired' => true])
                             </div>
                         @endforeach
                     </div>
                 </div>
+                {{-- Ground transport is an existing catalog service of a country, not a separate request type. --}}
+                <p class="form-text mb-5" id="request-transport-help"><i class="ti tabler-bus" aria-hidden="true"></i> {{ __('visa_request_ui.transport_help') }}</p>
                 @foreach($choiceFields as $field)@include('visa.requests._error', ['field' => $field, 'target' => 'request-choices'])@endforeach
                 <div class="row g-5">
                     <div class="col-md-6" data-custom-supplier @if(! $showCustomSupplier) hidden @endif>
                         <label class="form-label" for="request-custom_supplier_name">{{ __('visa_request_ui.fields.custom_supplier_name') }}</label>
-                        <input class="form-control @error('custom_supplier_name') is-invalid @enderror" id="request-custom_supplier_name" name="custom_supplier_name" value="{{ $value('custom_supplier_name') }}" maxlength="120" @if(! $showCustomSupplier) disabled @endif dir="auto" autocomplete="off" aria-invalid="{{ $invalid('custom_supplier_name') }}" aria-describedby="{{ $describe('custom_supplier_name', true) }}">
+                        {{-- Required while no catalog supplier is chosen; VisaRequestCreation enforces the same rule for every new request. --}}
+                        <input class="form-control @error('custom_supplier_name') is-invalid @enderror" id="request-custom_supplier_name" name="custom_supplier_name" value="{{ $value('custom_supplier_name') }}" maxlength="120" @if($showCustomSupplier) required @else disabled @endif dir="auto" autocomplete="off" aria-invalid="{{ $invalid('custom_supplier_name') }}" aria-describedby="{{ $describe('custom_supplier_name', true) }}">
                         <p id="request-custom_supplier_name-help" class="form-text">{{ __('visa_request_ui.custom_supplier_help') }}</p>
                         @include('visa.requests._error', ['field' => 'custom_supplier_name'])
                     </div>
@@ -196,12 +200,7 @@
                             @include('visa.requests._error', ['field' => $field])
                         </div>
                     @endforeach
-                    {{-- Display only: never submitted, never a business rule. Filled by the request script with exact decimal arithmetic. --}}
-                    <div class="col-12">
-                        <p class="form-label mb-1" id="request-profit-label">{{ __('visa_request_ui.profit') }}</p>
-                        <output class="d-block fs-5 fw-medium" id="request-profit" for="request-sale_amount request-cost_amount" aria-labelledby="request-profit-label" aria-live="polite" dir="ltr" data-profit>—</output>
-                        <p class="form-text mb-0">{{ __('visa_request_ui.profit_help') }}</p>
-                    </div>
+                    @include('visa.requests._profit')
                 </div>
             </div>
         </section>

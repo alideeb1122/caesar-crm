@@ -438,7 +438,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
 
         return app(VisaRequestCreation::class)->create($this->employee['session'], $this->key(), VisaRequestInputTest::valid($mode + [
             'country_id' => (string) $this->catalog['country'], 'payment_status' => $payment,
-            'cash_location' => $payment === 'cash_customer' ? 'erbil' : '', 'customer_type' => $customer, 'passports' => ['n1234567'],
+            'cash_location' => $payment === 'cash_customer' ? 'erbil' : '', 'customer_type' => $customer, 'passports' => ['n1234567'], 'custom_supplier_name' => 'مورد خارجي',
         ]), [$this->upload('png'), $this->upload('pdf')])['public_id'];
     }
 

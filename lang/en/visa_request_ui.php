@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'staff_ready_help' => 'You can create visa requests and follow your own requests, details and status history. Attachments cannot be opened until scanned.',
+    'staff_ready_help' => 'You can create visa requests and follow your own requests, details and status history. Unscanned attachments cannot be opened, except files the department head explicitly released for testing on Staging.',
     'session_login' => 'Sign in in another tab',
     'session_renew' => 'Check session after signing in',
     'session_renewed' => 'Your session is verified. The draft and files remain in this tab; you can retry with the same data.',
@@ -27,7 +27,7 @@ return [
     'modes' => ['visa' => 'Visa', 'service' => 'Service', 'other' => 'Other'],
     'mode_help' => [
         'visa' => 'A visa of a type listed under the chosen country.',
-        'service' => 'A service listed under the chosen country.',
+        'service' => 'A service listed under the chosen country, such as ground transport. A service marked “Requires departure and destination” adds those two fields.',
         'other' => 'Any other request; the country is optional.',
     ],
     'statuses' => [
@@ -92,12 +92,17 @@ return [
     'customer_name_any' => 'Customer or agency name',
     'customer_name_labels' => ['regular_customer' => 'Customer name', 'agency' => 'Agency name'],
     'legacy_value' => 'earlier value',
-    'custom_supplier_help' => 'Optional. Use only when the supplier is not in the catalog.',
+    'custom_supplier_help' => 'Required when no listed supplier is chosen above. Type the supplier name only if it is not in the list.',
+    'supplier_or_other' => 'Required: listed or other name',
+    'transport_help' => 'Ground transport is a service: choose Request type “Service”, then the country, then a transport service of that country. Services marked “Requires departure and destination” show those fields below. If no transport service is listed, it has not been added to the catalog for that country.',
+    'loss_warning' => 'Loss of :amount: the cost is higher than the sale. Saving is allowed; check the amounts before you continue.',
+    'loss_warning_detail' => 'Loss of :amount: the recorded cost is higher than the sale.',
+    'detail_groups' => ['request' => 'Request', 'customer' => 'Customer', 'financial' => 'Payment and amounts', 'notes' => 'Notes'],
     'phone_help' => 'Optional.',
     'amount_help' => 'Digits with up to 3 decimals, for example 150.500.',
     'passport_help' => 'One passport number per line, 1 to 20 travelers. Latin letters and digits; spaces are ignored.',
     'attachments_help' => 'Select 1 to 10 files: JPG, PNG, WEBP or PDF. The application accepts at most 10 MB per file; the hosting server’s own upload limit is not yet confirmed and may be lower.',
-    'pending_help' => 'Files are stored privately. Security scanning is not connected yet; files cannot be opened or downloaded, and the request cannot become ready for review or finance dispatch before an actual scan.',
+    'pending_help' => 'Files are stored privately. No security scanner is connected yet, so an unscanned file cannot be opened, downloaded or sent to finance. On Staging only, the department head may explicitly release specific files for testing; they stay labelled unscanned. Production keeps blocking unscanned files.',
     'submit' => 'Save request',
     'submitting' => 'Saving…',
 

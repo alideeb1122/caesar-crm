@@ -87,7 +87,7 @@ class EmployeeVisaRequestsTest extends StaffSetupTestCase
         file_put_contents($path, VisaPendingUploadsTest::bytes('pdf'));
 
         return app(VisaRequestCreation::class)->create($this->staffSession, 'read-scope-key-0001', VisaRequestInputTest::valid([
-            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'passports' => ['N1234567'],
+            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'passports' => ['N1234567'], 'custom_supplier_name' => 'مورد خارجي',
         ]), [new UploadedFile($path, 'form.pdf', null, UPLOAD_ERR_OK, true)])['public_id'];
     }
 

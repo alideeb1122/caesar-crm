@@ -18,6 +18,7 @@
         'loading' => __('visa_request_ui.lookup_loading'), 'empty' => __('visa_request_ui.picker_empty_search'), 'none' => __('visa_request_ui.picker_empty'),
         'failed' => __('visa_request_ui.lookup_failed'), 'short' => __('visa_request_ui.lookup_short'), 'session' => __('visa_request_ui.session_expired'),
         'forbidden' => __('visa_request.forbidden'), 'count' => __('visa_request_ui.lookup_count'), 'countryFirst' => __('visa_request_ui.choose_country_first'),
+        'route' => __('visa_request_ui.route_required'),
     ];
     $enums = [
         'payment_status' => [\App\Visa\VisaRequestInput::PAYMENT_STATUSES, 'payment_statuses'], 'cash_location' => [\App\Visa\VisaRequestInput::CASH_LOCATIONS, 'cash_locations'],
@@ -26,6 +27,12 @@
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];
     $stale = $errors->has('expected_round') || $errors->has('expected_version');
     $chosenName = fn (string $kind): ?object => $chosen[$kind] ?? null;
+    // The catalog stores both route values exactly when the recorded service requires them, so an empty pair is not part of this request.
+    $hasRoute = $open && (($item->base['transport_from'] ?? null) !== null || ($item->base['transport_to'] ?? null) !== null);
+    $routeReturned = $isSelected('transport_from') || $isSelected('transport_to');
+    // A service change can add or remove the route requirement; without the route fields returned that save is refused, so say it first.
+    $routeNote = $open && ! $routeReturned && ($isSelected('service_id') || ($hasRoute && ($isSelected('request_mode') || $isSelected('country_id'))));
+    $amounts = $isSelected('sale_amount') || $isSelected('cost_amount');
 @endphp
 @section('content')
 @include('visa.requests._header', ['heading' => __('visa_review_ui.correction_title', ['id' => $item->public_id]), 'help' => __('visa_review_ui.correction_help')])
@@ -180,6 +187,7 @@
                                     @endforeach
                                 </dl>
                             </noscript>
+                            @if($routeNote)<p class="form-text mb-0" id="correction-route-note"><i class="ti tabler-bus" aria-hidden="true"></i> {{ __('visa_review_ui.route_not_returned') }}</p>@endif
                             @foreach($choices as $field)@include('visa.requests._error', ['field' => $field, 'target' => 'correction-choices'])@endforeach
                         </div>
                     @endif
@@ -214,6 +222,13 @@
                                 @include('visa.requests._error', ['field' => $name])
                             </div>
                         @endforeach
+                        @if($amounts)
+                            @include('visa.requests._profit', ['fixed' => array_filter([
+                                'sale_amount' => $isSelected('sale_amount') ? null : $current('sale_amount'),
+                                'cost_amount' => $isSelected('cost_amount') ? null : $current('cost_amount'),
+                                'currency_code' => $isSelected('currency_code') ? null : $current('currency_code'),
+                            ], fn (?string $fixedValue): bool => $fixedValue !== null)])
+                        @endif
                     </div>
                     @foreach($round->fields as $field)
                         @if($field->key === \App\Visa\VisaFileCandidate::FIELD)
@@ -229,7 +244,8 @@
                     {{-- Read-only context: no form control and no name, so nothing here can be submitted. --}}
                     <dl class="visa-request-choices mb-0">
                         @foreach(\App\Visa\VisaRequestInput::FIELDS as $field)
-                            @continue($isSelected($field))
+                            {{-- No empty departure/destination rows for a request whose service has no route. --}}
+                            @continue($isSelected($field) || (! $hasRoute && in_array($field, ['transport_from', 'transport_to'], true)))
                             <div class="visa-request-choice @if(in_array($field, ['initial_notes', 'passports'], true)) visa-request-wide @endif"><dt>{{ $label($field) }}</dt><dd>@include('visa.reviews._value', ['field' => $field, 'value' => $item->base[$field], 'names' => $item->base_names[$field] ?? null])</dd></div>
                         @endforeach
                     </dl>

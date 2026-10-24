@@ -6,8 +6,8 @@ return [
     'help' => 'Addresses that will receive this department’s finance notifications, kept separately for each finance event. Changes take effect immediately and never change earlier periods.',
     'owner_title' => 'Finance recipients',
     'owner_help' => 'Read-only view of every department’s recipient periods. Department heads manage their own department.',
-    'not_sending' => 'Saving recipients sends nothing. Finance notifications and their delivery are not connected yet; they are a separate next step.',
-    'empty_warning' => 'No recipient is set for this event. When finance delivery is connected, a notification of this kind cannot be sent until an address is added.',
+    'not_sending' => 'Saving a recipient sends nothing by itself. Finance emails are sent when a new request or a change request is approved, to the recipients current at that approval. Administrative correction and void notifications are not connected yet.',
+    'empty_warning' => 'No recipient is set for this event. Its finance notification cannot be created until an address is added; for new requests and approved changes, the approval is refused until then.',
     'events' => [
         'request' => 'Original request', 'approved_change' => 'Approved change request',
         'administrative_correction' => 'Administrative correction', 'void' => 'Void',

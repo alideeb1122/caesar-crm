@@ -54,7 +54,7 @@ class VisaBasicFilesSchemaTest extends StaffSetupTestCase
         file_put_contents($path, VisaPendingUploadsTest::bytes('png'));
         $this->otherRequestId = $this->create($country, $type, 'schema-key-0000002');
         $publicId = app(VisaRequestCreation::class)->create($this->staffSession, 'schema-key-0000001', VisaRequestInputTest::valid([
-            'country_id' => (string) $country, 'visa_type_id' => (string) $type,
+            'country_id' => (string) $country, 'visa_type_id' => (string) $type, 'custom_supplier_name' => 'مورد خارجي',
         ]), [new UploadedFile($path, 'passport.png', null, UPLOAD_ERR_OK, true)])['public_id'];
         $this->requestId = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
         $this->attachments = $this->database->table('visa_attachments')->where('visa_request_id', $this->requestId)->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -65,7 +65,7 @@ class VisaBasicFilesSchemaTest extends StaffSetupTestCase
         $path = $this->files.'/'.$key.'.png';
         file_put_contents($path, VisaPendingUploadsTest::bytes('png'));
         $publicId = app(VisaRequestCreation::class)->create($this->staffSession, $key, VisaRequestInputTest::valid([
-            'country_id' => (string) $country, 'visa_type_id' => (string) $type,
+            'country_id' => (string) $country, 'visa_type_id' => (string) $type, 'custom_supplier_name' => 'مورد خارجي',
         ]), [new UploadedFile($path, 'other.png', null, UPLOAD_ERR_OK, true)])['public_id'];
 
         return (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');

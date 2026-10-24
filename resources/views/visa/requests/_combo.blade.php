@@ -3,7 +3,8 @@
     request-{field} input in the POST form carries the chosen ID, and the script clears it as soon as the text changes.
 --}}
 <div class="visa-request-combo" data-combo="{{ $kind }}" data-field="{{ $field }}" data-min="{{ $kind === 'supplier' ? 2 : 0 }}" @if($kind === 'service') data-route="{{ $row && (int) $row->requires_transport_route === 1 ? '1' : '0' }}" @endif>
-    <label class="form-label" for="choice-{{ $kind }}">{{ __('visa_request_ui.kinds.'.$kind) }}@if($kind === 'supplier') <span class="badge bg-label-secondary">{{ __('visa_request_ui.optional') }}</span>@endif</label>
+    {{-- $supplierRequired: the new-request form, where a supplier (catalog or other name) is required; corrections keep history. --}}
+    <label class="form-label" for="choice-{{ $kind }}">{{ __('visa_request_ui.kinds.'.$kind) }}@if($kind === 'supplier') <span class="badge {{ ($supplierRequired ?? false) ? 'bg-label-primary' : 'bg-label-secondary' }}">{{ __(($supplierRequired ?? false) ? 'visa_request_ui.supplier_or_other' : 'visa_request_ui.optional') }}</span>@endif</label>
     <div class="input-group input-group-merge">
         <span class="input-group-text"><i class="ti tabler-search" aria-hidden="true"></i></span>
         <input class="form-control" type="text" id="choice-{{ $kind }}" value="{{ $row ? $row->name_ar.(($row->name_en ?? '') !== '' ? ' — '.$row->name_en : '') : '' }}" maxlength="120"

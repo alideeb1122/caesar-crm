@@ -162,35 +162,7 @@
             else showAlert(messages.unexpected);
         };
 
-        // Display-only profit. Amounts use the server's exact format and are compared as BigInt thousandths, so no
-        // floating-point rounding is ever shown; nothing is calculated until both amounts are valid, and nothing is posted.
-        const profit = form.querySelector('[data-profit]');
-        const sale = document.getElementById('request-sale_amount');
-        const cost = document.getElementById('request-cost_amount');
-        const currency = document.getElementById('request-currency_code');
-        if (profit && sale && cost && typeof BigInt === 'function') {
-            const thousandths = text => {
-                const match = /^(0|[1-9][0-9]{0,14})(?:\.([0-9]{1,3}))?$/.exec(text);
-                return match ? BigInt(match[1]) * BigInt(1000) + BigInt((match[2] || '').padEnd(3, '0')) : null;
-            };
-            const update = () => {
-                const a = thousandths(sale.value);
-                const b = thousandths(cost.value);
-                if (a === null || b === null) { profit.textContent = '—'; return; }
-                const difference = a - b;
-                const size = difference < BigInt(0) ? -difference : difference;
-                const thousand = BigInt(1000);
-                profit.textContent = (difference < BigInt(0) ? '-' : '') + (size / thousand).toString() + '.' + (size % thousand).toString().padStart(3, '0')
-                    + (currency && currency.value ? ' ' + currency.value : '');
-            };
-            for (const control of [sale, cost, currency]) {
-                if (!control) continue;
-                control.addEventListener('input', update);
-                control.addEventListener('change', update);
-            }
-            update();
-        }
-
+        // The display-only profit is visa-request-profit.js, shared with the correction and change forms.
         form.addEventListener('submit', event => {
             if (event.defaultPrevented) return;
             if (sessionExpired) { event.preventDefault(); showSession(); return; }

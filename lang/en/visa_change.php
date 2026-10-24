@@ -22,7 +22,7 @@ return [
     'wrong_state' => 'This change request is not at this step.',
     'claimed_by_other' => 'Another department head is already handling this change request.',
     'claim_required' => 'Start handling this change request before deciding it.',
-    'not_ready' => 'The request files have not all passed scanning yet, so it cannot be decided.',
+    'not_ready' => 'The request files are not ready for a decision. A successful scan or an explicit per-file head release on Staging is required; unscanned Production files remain blocked.',
     'finance_recipients_missing' => 'No finance recipients are set for approved changes in this department, so the change cannot be approved yet.',
     'idempotency_key' => 'The submission key is missing or invalid. Reload the page and try again.',
     'idempotency_conflict' => 'This submission key was already used with different data. Reload the page and try again.',

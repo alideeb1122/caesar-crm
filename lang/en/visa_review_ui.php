@@ -3,7 +3,7 @@
 return [
     'menu' => 'Entry reviews',
     'queue_title' => 'Visa entry reviews',
-    'queue_help' => 'Submitted requests of your department whose files have all passed scanning. Requests with files still waiting for scanning are not listed; open them from a direct link to see why they cannot be reviewed yet.',
+    'queue_help' => 'Submitted requests of your department that are ready for review: every file scanned, or released by you for testing on Staging. Where the Staging test release is enabled, requests still waiting for that release are listed too so you can open and release them; elsewhere they are not listed.',
     'queue_empty' => 'No submitted request is ready for review.',
     'columns' => [
         'public_id' => 'Request number', 'mode' => 'Request type', 'item' => 'Country / item', 'customer' => 'Customer', 'creator' => 'Created by',
@@ -19,7 +19,7 @@ return [
     'creator' => 'Created by',
     'version' => 'Approved version :version',
     'readiness_title' => 'Not ready for review',
-    'not_ready' => 'Some files of this request have not passed security scanning, so it cannot be returned, claimed or decided. Security scanning is not connected yet; this is shown honestly instead of enabling the actions.',
+    'not_ready' => 'Some files of this request are neither scanned nor released for testing, so it cannot be returned, claimed or decided. No security scanner is connected yet. On Staging only, where the test release is enabled, you can explicitly release these files for testing; they stay labelled unscanned. Production keeps blocking them.',
     'locked' => 'The approved version of this request is locked. Entry correction is not available; locked administrative correction is a later step.',
     'not_submitted' => 'Entry correction is available only while the request is Submitted.',
     'change_request_open' => 'A change request is open on this request. Open it to review the proposed changes; an entry correction cannot start at the same time.',
@@ -91,6 +91,7 @@ return [
     'editable' => 'Fields to correct',
     'context' => 'Other approved values (not editable)',
     'submit' => 'Send correction',
+    'route_not_returned' => 'Departure and destination were not returned for correction. If the service you choose adds or removes the departure/destination requirement, the save is refused: keep a service with the same requirement, or ask the department head to also return Departure and Destination.',
     'unselected_error' => 'This value was not returned for correction and cannot change. Undo the related change or ask the department head to return this field too.',
     'picker_fallback' => 'Without JavaScript, choose catalog entries with these buttons. They reload this form and keep everything typed; nothing is sent to the department head until you press Send correction.',
     'mode_fallback' => 'Change request type',

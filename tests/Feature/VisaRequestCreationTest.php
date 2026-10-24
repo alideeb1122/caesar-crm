@@ -7,6 +7,7 @@ use App\Identity\StaffSessions;
 use App\Organization\Departments;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
+use App\Visa\VisaRequestInput;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
@@ -569,5 +570,28 @@ class VisaRequestCreationTest extends StaffSetupTestCase
             }
             usleep(10000);
         }
+    }
+
+    public function test_v_ux3a_new_request_needs_a_supplier_while_a_completed_supplierless_replay_still_replays(): void
+    {
+        $this->employee();
+        // Neither a catalog supplier nor an other name: refused before any number, file or row (VisaRequestInput itself still accepts it).
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['supplier_id' => '']), $this->uploads()), ValidationException::class, 'supplier_id');
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('1'), $this->input(['supplier_id' => '', 'custom_supplier_name' => " \u{00A0} "]), $this->uploads()), ValidationException::class, 'supplier_id');
+
+        // The other-name escape alone is enough.
+        $custom = $this->creation->create($this->staffSession, $this->key('2'), $this->input(['supplier_id' => '', 'custom_supplier_name' => 'مورد خارجي']), $this->uploads());
+        $this->assertSame(['VIS-000001', false], [$custom['public_id'], $custom['replayed']]);
+
+        // A command completed before the rule (its recorded payload had no supplier) replays to its request; nothing new is created.
+        // Same names and bytes give the same file part of the payload, as in the existing replay tests.
+        $first = $this->creation->create($this->staffSession, $this->key('3'), $this->input(), $this->uploads());
+        $old = $this->input(['supplier_id' => '']);
+        $hash = (new \ReflectionMethod(VisaRequestCreation::class, 'payloadHash'))->invoke($this->creation,
+            app(VisaRequestInput::class)->normalize($old), app(VisaPendingUploads::class)->inspect($this->uploads()));
+        $this->database->table('command_attempts')->where('idempotency_key', $this->key('3'))->update(['payload_hash' => $hash]);
+        $counts = $this->counts();
+        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->creation->create($this->staffSession, $this->key('3'), $old, $this->uploads()));
+        $this->assertSame($counts, $this->counts());
     }
 }

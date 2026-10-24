@@ -77,11 +77,70 @@
 
 .visa-request-choice dd {
     margin: 0;
-    overflow-wrap: anywhere;
+    /* Break a long name only where it cannot fit, never letter by letter. */
+    overflow-wrap: break-word;
+}
+
+/* Request record (employee detail and head review): grouped label/value rows with readable contrast. */
+.visa-request-group-title {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-transform: none;
+    color: var(--bs-heading-color);
+    margin: 1.5rem 0 0.5rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.visa-request-group-title:first-child {
+    margin-top: 0;
+}
+
+.visa-request-facts {
+    margin: 0;
+}
+
+.visa-request-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+    padding: 0.5rem 0;
+}
+
+.visa-request-facts > div + div {
+    border-top: 1px dashed var(--bs-border-color);
+}
+
+.visa-request-facts dt {
+    font-weight: 400;
+    color: var(--bs-body-color);
+}
+
+.visa-request-facts dd {
+    margin: 0;
+    min-width: 0;
+    font-weight: 500;
+    color: var(--bs-heading-color);
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.visa-request-facts dd.text-danger,
+[data-profit-block] .text-danger {
+    color: var(--bs-danger-text-emphasis) !important;
+}
+
+@media (min-width: 576px) {
+    .visa-request-facts > div {
+        grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr);
+        gap: 1rem;
+        align-items: baseline;
+    }
 }
 
 .visa-request-wide { grid-column: 1 / -1; }
-[dir="rtl"] .visa-request-choice [lang="en"] { text-align: right; }
+[dir="rtl"] .visa-request-choice [lang="en"],
+[dir="rtl"] .visa-request-facts [lang="en"] { text-align: right; }
 .visa-request-form select[dir="ltr"] {
     background-position: right 0.75rem center;
     padding-right: 2.5rem;

@@ -34,10 +34,10 @@ class FakeElement extends EventTarget {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function page({ country = '3', countryLabel = 'الأردن — Jordan', type: typeId = '5', mode = 'visa' } = {}) {
+function page({ country = '3', countryLabel = 'الأردن — Jordan', type: typeId = '5', mode = 'visa', route = undefined, requireSupplier = true } = {}) {
     const messages = {
         loading: 'Loading', empty: 'No match', none: 'Nothing active', failed: 'Lookup failed', short: 'Type 2', session: 'Session ended',
-        forbidden: 'Forbidden', count: ':shown of :total', countryFirst: 'Country first',
+        forbidden: 'Forbidden', count: ':shown of :total', countryFirst: 'Country first', ...(route ? { route } : {}),
     };
     const root = new FakeElement('div', { hidden: true });
     Object.assign(root.dataset, { optionsUrl: '/staff/visa/requests/options', locale: 'en', messages: JSON.stringify(messages) });
@@ -85,6 +85,7 @@ function page({ country = '3', countryLabel = 'الأردن — Jordan', type: t
     });
     const customCell = new FakeElement('div');
     const form = new FakeElement('form');
+    if (requireSupplier) form.dataset.requireSupplier = '';
     form.querySelectorAll = selector => selector === '[data-route-field]' ? routeCells : [];
     form.querySelector = selector => selector === '[data-custom-supplier]' ? customCell : null;
     const fallback = new FakeElement('section');
@@ -295,4 +296,40 @@ test('a service that needs a route requires it; a country change resets the serv
     p.type('supplier', 'م');
     assert.equal(p.byId['request-supplier_id'].value, '');
     assert.equal(p.byId['request-custom_supplier_name'].disabled, false);
+});
+
+test('V-UX3a: without a catalog supplier the other-name field is shown and required; choosing one hides, disables and un-requires it', async () => {
+    const p = page();
+    p.type('supplier', 'Su');
+    p.tick();
+    p.calls[0].respond(200, { items: items([7, 'مورد', 'Supplier']), page: 1, last_page: 1, total: 1 });
+    await flush();
+    p.key('supplier', 'ArrowDown');
+    p.key('supplier', 'Enter');
+    assert.equal(p.byId['request-supplier_id'].value, '7');
+    assert.deepEqual([p.customCell.hidden, p.byId['request-custom_supplier_name'].disabled, p.byId['request-custom_supplier_name'].required], [true, true, false]);
+    p.type('supplier', 'S');
+    assert.equal(p.byId['request-supplier_id'].value, '');
+    assert.deepEqual([p.customCell.hidden, p.byId['request-custom_supplier_name'].disabled, p.byId['request-custom_supplier_name'].required], [false, false, true]);
+});
+
+test('V-UX3a: transport services are marked in the service list and choosing one shows the required route fields', async () => {
+    const p = page({ mode: 'service', type: '', route: 'Requires departure and destination' });
+    p.type('service', '');
+    p.tick();
+    p.calls[0].respond(200, { items: items([11, 'نقل بري', 'Ground transport', { route: true }], [12, 'تصديق', 'Attestation', { route: false }]), page: 1, last_page: 1, total: 2 });
+    await flush();
+    const [transport, other] = p.combos.service.list.children;
+    assert.equal(transport.textContent, 'نقل بريGround transportRequires departure and destination');
+    assert.equal(other.textContent, 'تصديقAttestation', 'Only route services carry the marker; nothing is invented.');
+    p.key('service', 'ArrowDown');
+    p.key('service', 'Enter');
+    for (const cell of p.routeCells) assert.deepEqual([cell.hidden, cell.parts.input.disabled, cell.parts.input.required], [false, false, true]);
+});
+
+test('supplier requirement does not leak from creation into a historical edit form', () => {
+    const p = page({ requireSupplier: false });
+    assert.equal(p.byId['request-custom_supplier_name'].required, false);
+    assert.equal(p.byId['request-custom_supplier_name'].disabled, false);
+    assert.equal(p.customCell.hidden, false);
 });

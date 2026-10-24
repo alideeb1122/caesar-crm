@@ -29,7 +29,8 @@
                 @foreach($rows as $kind => $required)
                     @php($row = $chosen[$kind])
                     <div class="visa-request-choice">
-                        <dt>{{ __('visa_request_ui.kinds.'.$kind) }} <span class="badge {{ $required ? 'bg-label-primary' : 'bg-label-secondary' }}">{{ __($required ? 'visa_request_ui.required' : 'visa_request_ui.optional') }}</span></dt>
+                        {{-- The supplier is required for a new request, either here or as the other supplier name on the form. --}}
+                        <dt>{{ __('visa_request_ui.kinds.'.$kind) }} <span class="badge {{ $required || $kind === 'supplier' ? 'bg-label-primary' : 'bg-label-secondary' }}">{{ __($kind === 'supplier' ? 'visa_request_ui.supplier_or_other' : ($required ? 'visa_request_ui.required' : 'visa_request_ui.optional')) }}</span></dt>
                         <dd>
                             @if($row)
                                 @include('visa.requests._names', ['ar' => $row->name_ar, 'en' => $row->name_en])

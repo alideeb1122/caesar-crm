@@ -16,7 +16,7 @@ return [
     'wrong_state' => 'This correction round is not at this step.',
     'claimed_by_other' => 'Another department head is already handling this correction.',
     'claim_required' => 'Start handling this correction before deciding it.',
-    'not_ready' => 'The request files have not all passed scanning yet, so it cannot be reviewed.',
+    'not_ready' => 'The request files are not ready for review. A successful scan or an explicit per-file head release on Staging is required; unscanned Production files remain blocked.',
     'unsupported_history' => 'This request was saved in an older format that entry correction cannot change safely.',
     'historical_value' => 'This saved value does not meet the current rules and was not selected for correction.',
     'idempotency_key' => 'The submission key is missing or invalid. Reload the page and try again.',

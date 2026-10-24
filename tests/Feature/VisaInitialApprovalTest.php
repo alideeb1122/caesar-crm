@@ -164,7 +164,7 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
             $uploads[] = new UploadedFile($path, $name, null, UPLOAD_ERR_OK, true);
         }
         $publicId = app(VisaRequestCreation::class)->create($this->employee['session'], $this->key(), VisaRequestInputTest::valid([
-            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'customer_name' => 'عميل <b>جديد</b>',
+            'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'customer_name' => 'عميل <b>جديد</b>', 'custom_supplier_name' => 'مورد خارجي',
             'passports' => ['n1234567', 'P 765 4321'],
         ]), $uploads)['public_id'];
         if ($ready) {
