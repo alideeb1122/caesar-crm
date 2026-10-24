@@ -412,7 +412,8 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/visa/reviews?lang=ar')->assertForbidden();
         $this->httpRequest('/staff/logout', []);
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->employee['account_code'], 'password' => self::PASSWORD])
-            ->assertSessionHasErrors('login');
+            ->assertRedirect(route('login', ['lang' => 'ar']))
+            ->assertSessionHasErrors(['credentials' => trans('credentials.rejected', [], 'ar')]);
         $this->httpRequest('/staff?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
     }
 }
