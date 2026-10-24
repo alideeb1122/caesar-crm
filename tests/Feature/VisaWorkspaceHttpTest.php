@@ -401,12 +401,18 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/visa/reviews?lang=ar')->assertForbidden();
 
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['status' => 'inactive']);
-        $this->signIn($this->employee['account_code']);
+        // StaffScope permits a prepared head into the waiting workspace, never an employee of an inactive department.
+        $this->signIn($this->staff['account_code']);
         $home = $this->httpRequest('/staff?lang=ar')->assertOk()->getContent();
         $this->assertStringContainsString(e(trans('staff.waiting_help', [], 'ar')), $home);
         $this->assertStringNotContainsString('workspace-request-search', $home);
         $this->assertStringNotContainsString('data-stage-count', $home);
         $this->assertStringContainsString(route('staff.sessions', ['lang' => 'ar']), $home);
         $this->httpRequest('/staff/visa/requests?lang=ar')->assertForbidden();
+        $this->httpRequest('/staff/visa/reviews?lang=ar')->assertForbidden();
+        $this->httpRequest('/staff/logout', []);
+        $this->httpRequest('/login?lang=ar', ['account_code' => $this->employee['account_code'], 'password' => self::PASSWORD])
+            ->assertSessionHasErrors('login');
+        $this->httpRequest('/staff?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
     }
 }

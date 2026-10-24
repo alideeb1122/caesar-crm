@@ -26,6 +26,7 @@ return [
     'invalid' => 'These filters were invalid and were ignored: :fields',
     'empty_filtered' => 'No request matches these filters.',
     'head_empty' => 'Your department has no visa requests yet.',
+    'head_all_help' => 'All department requests with their status, review stage and file readiness. Search and filters grant no extra permissions; review requires scanned files, except those explicitly released for testing on Staging.',
     'owner_empty' => 'No visa request has been recorded yet.',
     'columns' => [
         'public_id' => 'Request number', 'item' => 'Country / item', 'customer' => 'Customer', 'creator' => 'Created by',

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Visa\VisaRequestSearch;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -82,5 +83,23 @@ class VisaWorkspaceViewsTest extends TestCase
         $this->assertStringContainsString('data-notice-count="superseded">2<', $html);
         $this->assertStringContainsString('data-notice-count="delivered">0<', $html);
         $this->assertStringContainsString(e(__('visa_workspace.notices.superseded')), $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_all_requests_view_does_not_claim_to_show_only_ready_submitted_requests(string $locale): void
+    {
+        app()->setLocale($locale);
+        foreach (['queue', 'all'] as $view) {
+            $html = view('visa.reviews.index', [
+                'user' => (object) ['display_name_ar' => 'رئيس', 'display_name_en' => 'Head', 'account_code' => 'S-000123'],
+                'department' => (object) ['code' => 'VISA', 'status' => 'active'], 'role' => 'department_head',
+                'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'errors' => new ViewErrorBag,
+                'catalogLanguageUrl' => '/x', 'items' => new LengthAwarePaginator([], 0, 25),
+                'filters' => app(VisaRequestSearch::class)->filters(['view' => $view], 'head')['filters'],
+                'invalid' => [], 'options' => ['countries' => [], 'suppliers' => [], 'employees' => []],
+            ])->render();
+            $this->assertStringContainsString(e(__($view === 'all' ? 'visa_workspace.head_all_help' : 'visa_review_ui.queue_help')), $html);
+            $this->assertStringNotContainsString(e(__($view === 'all' ? 'visa_review_ui.queue_help' : 'visa_workspace.head_all_help')), $html);
+        }
     }
 }

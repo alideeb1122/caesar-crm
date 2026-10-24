@@ -254,9 +254,14 @@ final class VisaRequestSearch
             // The normalized passport match only for input shaped like a passport number (Latin letters, digits and spaces), so a
             // term such as N% or N_ is never reduced to N; everything else matches literally only.
             $passport = preg_match('/\A[A-Za-z0-9 ]+\z/', $filters['q']) === 1 ? strtoupper(str_replace(' ', '', $filters['q'])) : '';
-            $query->where(function (Builder $match) use ($like, $passport): void {
+            $ascii = preg_match('/[^\x00-\x7F]/', $filters['q']) === 0;
+            $query->where(function (Builder $match) use ($like, $passport, $ascii): void {
                 foreach (['r.public_id', 'r.customer_name', 'r.country_name_ar_snapshot', 'r.country_name_en_snapshot', 'r.visa_type_name_ar_snapshot',
                     'r.visa_type_name_en_snapshot', 'r.service_name_ar_snapshot', 'r.service_name_en_snapshot'] as $column) {
+                    // public_id is ascii_bin: a non-ASCII term cannot match it, and MariaDB cannot coerce Arabic into ASCII.
+                    if ($column === 'r.public_id' && ! $ascii) {
+                        continue;
+                    }
                     $match->orWhereRaw("$column LIKE ? ESCAPE '!'", [$like]);
                 }
                 // EXISTS keeps one row per request however many travelers match.
