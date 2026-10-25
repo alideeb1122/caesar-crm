@@ -277,31 +277,29 @@ class TicketCreationTest extends StaffSetupTestCase
         $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), []), ValidationException::class, 'login');
     }
 
-    public function test_inactive_department_suspended_user_changed_role_and_logged_out_sessions_are_refused(): void
+    #[DataProvider('unavailableCreators')]
+    public function test_changed_authority_or_logged_out_session_cannot_create(string $change): void
     {
         $this->creator();
-        $this->database->table('departments')->where('id', $this->staff['department'])->update(['status' => 'inactive']);
+        if ($change === 'department') {
+            $this->database->table('departments')->where('id', $this->staff['department'])->update(['status' => 'inactive']);
+        } elseif ($change === 'role') {
+            $headRole = $this->database->table('roles')->where('key', 'department_head')->value('id') ?? $this->database->table('roles')->insertGetId([
+                'key' => 'department_head', 'name_ar' => 'رئيس قسم', 'name_en' => 'Department head', 'is_system' => 1,
+                'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ]);
+            $this->database->table('users')->where('id', $this->staff['id'])->update(['current_role_id' => $headRole]);
+        } elseif ($change === 'user') {
+            $this->database->table('users')->where('id', $this->staff['id'])->update(['status' => 'suspended']);
+        } else {
+            app(StaffSessions::class)->logout($this->staffSession);
+        }
         $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
-        $this->database->table('departments')->where('id', $this->staff['department'])->update(['status' => 'active']);
-        $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
+    }
 
-        $headRole = $this->database->table('roles')->where('key', 'department_head')->value('id') ?? $this->database->table('roles')->insertGetId([
-            'key' => 'department_head', 'name_ar' => 'رئيس قسم', 'name_en' => 'Department head', 'is_system' => 1,
-            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
-        ]);
-        $employeeRole = $this->database->table('users')->where('id', $this->staff['id'])->value('current_role_id');
-        $this->database->table('users')->where('id', $this->staff['id'])->update(['current_role_id' => $headRole]);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
-
-        $this->database->table('users')->where('id', $this->staff['id'])->update(['current_role_id' => $employeeRole]);
-        $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
-        $this->database->table('users')->where('id', $this->staff['id'])->update(['status' => 'suspended']);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
-
-        $this->database->table('users')->where('id', $this->staff['id'])->update(['status' => 'active']);
-        $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
-        app(StaffSessions::class)->logout($this->staffSession);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
+    public static function unavailableCreators(): array
+    {
+        return ['inactive department' => ['department'], 'changed role' => ['role'], 'suspended user' => ['user'], 'logged out' => ['logout']];
     }
 
     public function test_malformed_keys_and_server_fields_are_refused_without_a_number(): void
