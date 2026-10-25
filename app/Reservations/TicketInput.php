@@ -8,15 +8,19 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
- * Pure normalization of the ordinary ticket create fields (RESERVATIONS_WORKFLOW_SPEC, D-072..D-076). No database:
+ * Pure normalization of the ordinary and refund ticket create fields (RESERVATIONS_WORKFLOW_SPEC, D-072..D-076). No database:
  * supplier activity/existence, the negative-result audit and version checks belong to the locked create command.
  * Public ID, creator, department, profit and supplier snapshots are never accepted; fares are recomputed by TicketFares.
  * Text bounds wait for the ticket migration: no column lengths exist yet, so none are invented here.
  */
 final class TicketInput
 {
-    /** Ordinary operations only; refund has its own branch and is refused here. */
-    public const OPERATION_TYPES = ['issued', 'change', 'split'];
+    public const ORDINARY_OPERATIONS = ['issued', 'change', 'split'];
+
+    /** Independent refund records: no original ticket is required or looked up (D-074). */
+    public const REFUND_OPERATIONS = ['full_refund', 'partial_refund'];
+
+    public const OPERATION_TYPES = [...self::ORDINARY_OPERATIONS, ...self::REFUND_OPERATIONS];
 
     public const PAYMENT_STATUSES = ['cash_payment', 'installment'];
 
@@ -47,7 +51,8 @@ final class TicketInput
 
     /**
      * @return array<string, mixed> canonical scalars plus the TicketFares result flattened in (fare_mode, counts, totals,
-     *                              server profit_amount/is_loss, lines); flight_at_utc as Y-m-d H:i:s; refunds always '0.000'
+     *                              server profit_amount/is_loss, lines); flight_at_utc as Y-m-d H:i:s; ordinary refunds
+     *                              always '0.000'; refunds return total_only with zero ordinary totals and loss_confirmed false
      */
     public function normalize(array $input): array
     {
@@ -81,13 +86,20 @@ final class TicketInput
             'flight_at_utc' => $this->flightAt($input, 'flight_datetime'),
             'notes' => $this->notes($input, 'notes'),
         ];
-        foreach (self::REFUND_FIELDS as $field) {
-            $values[$field] = $this->zeroRefund($input, $field);
-        }
-        $confirmed = $this->confirmation($input, 'loss_confirmed');
-        $fares = $this->fares($input);
-        if ($fares !== null && $fares['is_loss'] && $confirmed === false) {
-            $this->errors['loss_confirmed'][] = __('reservation_ticket.loss_confirmation_required');
+        if (in_array($values['operation_type'], self::REFUND_OPERATIONS, true)) {
+            // Retained ordinary fields after a mode switch must never influence a refund.
+            $fares = $this->refund($input);
+            $confirmed = false;
+        } else {
+            foreach (self::REFUND_FIELDS as $field) {
+                $values[$field] = $this->zeroRefund($input, $field);
+            }
+            $confirmed = $this->confirmation($input, 'loss_confirmed');
+            $fares = $this->fares($input);
+            // Only an ordinary negative result needs confirmation; a refund result may be negative as entered.
+            if ($fares !== null && $fares['is_loss'] && $confirmed === false) {
+                $this->errors['loss_confirmed'][] = __('reservation_ticket.loss_confirmation_required');
+            }
         }
 
         if ($this->errors !== []) {
@@ -258,22 +270,16 @@ final class TicketInput
     {
         $before = $this->errors;
         $mode = $this->choice($input, 'fare_mode', TicketFares::MODES);
-        $counts = [];
-        foreach (TicketFares::CATEGORIES as $category) {
-            $counts[$category] = $this->count($input, $category.'_count');
-        }
-        if (! in_array(null, $counts, true) && array_sum($counts) === 0) {
-            $this->errors['adult_count'][] = __('reservation_ticket.passengers_required');
-        }
+        $counts = $this->counts($input);
         $amounts = $mode === 'total_only' ? ['total_sale_amount', 'total_cost_amount'] : [];
         if ($mode === 'per_category') {
-            foreach ($counts as $category => $count) {
-                if ($count !== 0) {
+            foreach (TicketFares::CATEGORIES as $category) {
+                if ($counts[$category.'_count'] !== 0) {
                     array_push($amounts, $category.'_unit_sale_amount', $category.'_unit_cost_amount');
                 }
             }
         }
-        $fareInput = ['fare_mode' => $mode] + array_combine(array_map(fn (string $c): string => $c.'_count', TicketFares::CATEGORIES), $counts);
+        $fareInput = ['fare_mode' => $mode] + $counts;
         foreach ($amounts as $field) {
             $fareInput[$field] = $this->money($input, $field);
         }
@@ -288,6 +294,42 @@ final class TicketInput
 
             return null;
         }
+    }
+
+    /**
+     * Refund result = refund_from_supplier - refund_to_customer. TicketFares' exact total_only difference is reused with
+     * the supplier refund as its internal sale operand and the customer refund as its cost operand; those operands are
+     * not returned as fares, so a refund carries zero ordinary totals and no per-person lines.
+     */
+    private function refund(array $input): ?array
+    {
+        $before = $this->errors;
+        $counts = $this->counts($input);
+        $toCustomer = $this->money($input, 'refund_to_customer');
+        $fromSupplier = $this->money($input, 'refund_from_supplier');
+        if ($this->errors !== $before) {
+            return null;
+        }
+
+        // Two bounded amounts cannot overflow their difference, so no fare_overflow path exists here.
+        $result = TicketFares::calculate(['fare_mode' => 'total_only', 'total_sale_amount' => $fromSupplier, 'total_cost_amount' => $toCustomer] + $counts);
+
+        return ['refund_to_customer' => $result['total_cost_amount'], 'refund_from_supplier' => $result['total_sale_amount']]
+            + array_replace($result, ['total_sale_amount' => '0.000', 'total_cost_amount' => '0.000']);
+    }
+
+    /** @return array<string, ?int> keyed by {category}_count; an all-zero total is reported on adult_count. */
+    private function counts(array $input): array
+    {
+        $counts = [];
+        foreach (TicketFares::CATEGORIES as $category) {
+            $counts[$category.'_count'] = $this->count($input, $category.'_count');
+        }
+        if (! in_array(null, $counts, true) && array_sum($counts) === 0) {
+            $this->errors['adult_count'][] = __('reservation_ticket.passengers_required');
+        }
+
+        return $counts;
     }
 
     private function count(array $input, string $field): ?int

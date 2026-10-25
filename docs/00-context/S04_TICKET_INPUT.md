@@ -1,4 +1,18 @@
-# S-04-T2 — ordinary ticket create input
+# Ticket create input — S-04-T2 and S-04-RF1
+
+## Latest: full and partial refund input, 2026-10-25
+
+S-04-RF1 extends the same `TicketInput::normalize` to `full_refund/partial_refund`; common payment/customer/supplier-ID/text/time validation is shared, not duplicated. The two refund amounts are required, nonnegative exact decimals. The result is supplier refund minus customer refund; output ordinary sale/cost is zero, fare mode is `total_only`, and lines are empty. Internal arithmetic reuses `TicketFares` with an explicitly documented operand mapping; ordinary sale/cost never leaks into refund output.
+
+Refunds ignore retained ordinary mode/unit-rate/total/confirmation fields and return `loss_confirmed=false`. A negative refund result is accepted without the ordinary-ticket confirmation gate, following the explicit non-refund condition in the workflow and inspected legacy save handler. The planned model's less-specific negative-result wording is not used to widen that gate. Ordinary nonzero refund fields remain invalid and ordinary losses still require confirmation. Schema/command audit policy must preserve this distinction in the next card.
+
+Refunds are independent input records: no original-ticket lookup or required parent, no PNR uniqueness rule. Unknown posted parent/profit/lines fields remain refused. Passenger names and counts are retained; missing/bad refund values use existing localized field errors. No additional translation keys or dependencies.
+
+Claude1d94b030-67f4-4d78-89b0-99da1bf38b7a changed only the normalizer and its test file, completed and released ownership. Codex reviewed the full diff, replaced a literal-constant assertion with a zero-refund behavior case, and independently reran both input/fare suites:127 passed/166 assertions/no skips; changed-files Pint and diff whitespace passed. The106 existing cases remain. No DB/HTTP/UI/SMTP/full-CI or hosted acceptance claimed. No refund is saved or sent by this slice.
+
+Next remains ticket/supplier schema with justified column lengths and real MariaDB tests, then form/create transaction and financial integration. Both refund operations must be included in those slices, not deferred out of the basic booking cycle.
+
+## Original S-04-T2 scope and evidence
 
 Implemented and verified locally, 2026-10-25; not an operational booking form. Depends on [fare calculations](S04_TICKET_FARES.md) and D-072 through D-076 in [decisions](DECISIONS.md).
 

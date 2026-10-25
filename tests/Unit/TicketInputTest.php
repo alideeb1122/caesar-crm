@@ -255,6 +255,104 @@ class TicketInputTest extends TestCase
         $this->assertSame('ab12Cd', $input->normalize($this->valid())['pnr']);
     }
 
+    private function refund(array $overrides = []): array
+    {
+        return $this->valid(array_merge([
+            'operation_type' => 'partial_refund', 'refund_to_customer' => '100', 'refund_from_supplier' => '120.5',
+        ], $overrides));
+    }
+
+    #[DataProvider('refundResults')]
+    public function test_refund_result_is_supplier_minus_customer_and_ignores_stale_ordinary_fields(
+        string $operation, string $toCustomer, string $fromSupplier, string $profit, bool $loss,
+    ): void {
+        $result = (new TicketInput)->normalize($this->refund([
+            'operation_type' => $operation, 'refund_to_customer' => $toCustomer, 'refund_from_supplier' => $fromSupplier,
+            'fare_mode' => 'per_category', 'adult_count' => 1, 'child_count' => '2', 'total_sale_amount' => ['x'],
+            'total_cost_amount' => null, 'adult_unit_sale_amount' => '-1', 'loss_confirmed' => 'yes',
+        ]));
+
+        $this->assertSame([
+            'operation_type' => $operation, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
+            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'supplier_id' => 7, 'currency' => 'USD',
+            'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,
+            'refund_to_customer' => $toCustomer, 'refund_from_supplier' => $fromSupplier,
+            'fare_mode' => 'total_only', 'adult_count' => 1, 'child_count' => 2, 'infant_count' => 0,
+            'total_sale_amount' => '0.000', 'total_cost_amount' => '0.000', 'profit_amount' => $profit,
+            'is_loss' => $loss, 'lines' => [], 'loss_confirmed' => false,
+        ], $result);
+    }
+
+    public static function refundResults(): array
+    {
+        return [
+            'full zero amounts' => ['full_refund', '0.000', '0.000', '0.000', false],
+            'full positive' => ['full_refund', '100.000', '120.500', '20.500', false],
+            'partial zero' => ['partial_refund', '50.250', '50.250', '0.000', false],
+            'full negative' => ['full_refund', '80.001', '80.000', '-0.001', true],
+            'partial max loss' => ['partial_refund', '999999999999999.999', '0.000', '-999999999999999.999', true],
+            'full max gain' => ['full_refund', '0.000', '999999999999999.999', '999999999999999.999', false],
+        ];
+    }
+
+    #[DataProvider('malformedRefunds')]
+    public function test_malformed_refund_values_fail_on_their_field(array $overrides, string $field, string $message): void
+    {
+        $this->assertSame([__("reservation_ticket.$message")], $this->errors($this->refund($overrides))[$field]);
+    }
+
+    public static function malformedRefunds(): array
+    {
+        return [
+            'missing customer refund' => [['refund_to_customer' => null], 'refund_to_customer', 'required'],
+            'blank supplier refund' => [['refund_from_supplier' => ''], 'refund_from_supplier', 'required'],
+            'array' => [['refund_to_customer' => ['1']], 'refund_to_customer', 'money'],
+            'float' => [['refund_from_supplier' => 1.5], 'refund_from_supplier', 'money'],
+            'exponent' => [['refund_from_supplier' => '1e3'], 'refund_from_supplier', 'money'],
+            'negative' => [['refund_to_customer' => '-1'], 'refund_to_customer', 'money'],
+            'four decimals' => [['refund_to_customer' => '1.0001'], 'refund_to_customer', 'money'],
+            'sixteen digits' => [['refund_from_supplier' => '1000000000000000'], 'refund_from_supplier', 'money'],
+            'no passengers' => [['adult_count' => 0], 'adult_count', 'passengers_required'],
+            'negative count' => [['infant_count' => -1], 'infant_count', 'count'],
+            'cash location' => [['cash_location' => null], 'cash_location', 'required'],
+            'customer name' => [['customer_name' => ' '], 'customer_name', 'required'],
+            'agent name' => [['customer_type' => 'agent_representative'], 'agent_rep_name', 'required'],
+        ];
+    }
+
+    public function test_refund_needs_no_parent_and_refuses_parent_or_client_profit(): void
+    {
+        $input = $this->refund();
+        unset($input['refund_from_supplier']);
+        $this->assertSame([__('reservation_ticket.required')], $this->errors($input)['refund_from_supplier']);
+
+        $errors = $this->errors($this->refund(['original_ticket_id' => '1', 'profit_amount' => '20.5', 'lines' => []]));
+        $this->assertSame(['original_ticket_id', 'profit_amount', 'lines'], array_keys($errors));
+    }
+
+    public function test_same_instance_switches_between_refund_and_ordinary_rules(): void
+    {
+        $input = new TicketInput;
+        $this->assertSame('-1.000', $input->normalize($this->refund(['refund_from_supplier' => '99']))['profit_amount']);
+
+        try {
+            $input->normalize($this->valid(['total_cost_amount' => '501', 'refund_to_customer' => '100']));
+            $this->fail('Expected a validation error.');
+        } catch (ValidationException $exception) {
+            $this->assertSame([
+                'refund_to_customer' => [__('reservation_ticket.refund_not_allowed')],
+                'loss_confirmed' => [__('reservation_ticket.loss_confirmation_required')],
+            ], $exception->errors());
+        }
+
+        $result = $input->normalize($this->valid(['refund_to_customer' => '0', 'refund_from_supplier' => '0.0']));
+        $this->assertSame(['0.000', '0.000', '500.000', '79.500'], [
+            $result['refund_to_customer'], $result['refund_from_supplier'], $result['total_sale_amount'], $result['profit_amount'],
+        ]);
+        $this->assertSame('20.500', $input->normalize($this->refund(['operation_type' => 'full_refund']))['profit_amount']);
+    }
+
     public function test_messages_resolve_in_arabic_and_english(): void
     {
         foreach (['en' => 'Enter a real Damascus date', 'ar' => 'بتوقيت دمشق'] as $locale => $fragment) {
