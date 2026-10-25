@@ -233,6 +233,43 @@ class TicketInputTest extends TestCase
         ])));
     }
 
+    public static function textBounds(): array
+    {
+        // Agency so that customer_name and agent_rep_name are both accepted; limits count cleaned Unicode characters.
+        return [
+            'customer name' => ['customer_name', 'ع', 190],
+            'agent name' => ['agent_rep_name', 'ع', 190],
+            'passenger name' => ['passenger_name', "\u{E9}", 190],
+            'pnr' => ['pnr', 'A', 50],
+        ];
+    }
+
+    #[DataProvider('textBounds')]
+    public function test_text_fields_accept_the_column_length_and_refuse_one_more_character(string $field, string $char, int $max): void
+    {
+        $agency = ['customer_type' => 'agent_representative', 'agent_rep_name' => 'Agent', 'payment_status' => 'installment'];
+        $exact = str_repeat($char, $max);
+        // Surrounding and collapsed spaces are removed before measuring, so they never push a valid value over the limit.
+        $result = (new TicketInput)->normalize($this->valid([$field => '  '.$exact.'  '] + $agency));
+        $this->assertSame($exact, $result[$field]);
+
+        $this->assertSame([$field => [__('reservation_ticket.too_long', ['max' => $max])]], $this->errors($this->valid([$field => $exact.$char] + $agency)));
+    }
+
+    public function test_notes_are_bounded_by_utf8_bytes_not_characters(): void
+    {
+        // 32767 two-byte letters plus one ASCII byte is exactly 65535 bytes but far fewer characters.
+        $exact = str_repeat('ع', 32767).'a';
+        $this->assertSame(65535, strlen($exact));
+        $this->assertSame($exact, (new TicketInput)->normalize($this->valid(['notes' => $exact]))['notes']);
+
+        $tooLong = str_repeat('ع', 32768);
+        $this->assertSame(65536, strlen($tooLong));
+        $this->assertSame(['notes' => [__('reservation_ticket.notes_too_long', ['max' => 65535])]], $this->errors($this->valid(['notes' => $tooLong])));
+        // Edge whitespace is cleaned before measuring.
+        $this->assertSame($exact, (new TicketInput)->normalize($this->valid(['notes' => "\n  ".$exact."  \r\n"]))['notes']);
+    }
+
     public function test_arithmetic_overflow_maps_to_a_fare_level_key(): void
     {
         $errors = $this->errors($this->valid([

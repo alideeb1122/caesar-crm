@@ -4,6 +4,8 @@ return [
     'unknown_field' => 'This field is not accepted.',
     'required' => 'This field is required.',
     'invalid' => 'The value is not valid.',
+    'too_long' => 'Enter at most :max characters.',
+    'notes_too_long' => 'The notes exceed the maximum size of :max bytes; shorten them.',
     'datetime' => 'Enter a real Damascus date and time in YYYY-MM-DDTHH:MM format.',
     'count' => 'Enter a whole number of zero or more.',
     'passengers_required' => 'Enter at least one passenger.',

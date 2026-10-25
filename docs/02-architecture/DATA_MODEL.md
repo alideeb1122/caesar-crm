@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-26 S-04-DB1 source candidate: migrations000046–48 للموردين والتذاكر وأسطر الأجور، تتضمن العادي والريفوند وقيوداً فعلية؛ حدود النصوص موثقة من D:/RES/database/schema.sql. الفحص المحلي لا يثبت قاعدة البيانات لأن87حالة DB متخطاة؛ قبول MariaDB CI مطلوب. لا ترحيل حي أو حفظ. [العقد والحدود](../00-context/S04_RESERVATION_SCHEMA.md).
+
 2026-10-24 V-BASIC2 مصدر `546f628` متحقق على MariaDB `40047136676`، لم يُرحّل حياً: ترحيل44 يتيح سياق ملف مقترح مع الحفاظ على قواعد الأسماء، وترحيل45 يضيف تصريح اختبار ملف محدد مرتبطاً بالطلب والملف والمخوّل وبصمة المحتوى.10حالات/467تحققاً أولاً وبعد إعادة الإنشاء و3/84للجداول منفصلاً. وصف القيود والرجوع وحدود Staging في [بطاقة ملفات الدورة](../00-context/S03_VISA_BASIC_FILES.md). تصريح الاختبار ليس نتيجة فحص؛ آخر قراءة حية تثبت28ترحيلاً فقط.
 
 2026-10-23 V-FIN2e-a verified eb392c6: shared notification_events/user_notifications migrations42/43 accepted on actualMariaDB42cases283assertions initial/twoisolated/full plus GeneralCI/alloldgates. Storageidentity/RESTRICT/history/read-resolution separation only; recipient authorization/selection, matching successful all-delivered resolution and runtime/Push/UI remain service work. [Exact evidence/next slice](../00-context/S03_FINANCE_ALERTS.md). No live migrations.

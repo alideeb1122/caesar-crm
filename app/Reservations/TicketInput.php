@@ -11,7 +11,7 @@ use InvalidArgumentException;
  * Pure normalization of the ordinary and refund ticket create fields (RESERVATIONS_WORKFLOW_SPEC, D-072..D-076). No database:
  * supplier activity/existence, the negative-result audit and version checks belong to the locked create command.
  * Public ID, creator, department, profit and supplier snapshots are never accepted; fares are recomputed by TicketFares.
- * Text bounds wait for the ticket migration: no column lengths exist yet, so none are invented here.
+ * Text bounds mirror the air_tickets columns and are checked on the cleaned value; nothing is truncated.
  */
 final class TicketInput
 {
@@ -35,6 +35,14 @@ final class TicketInput
     public const TIMEZONE = 'Asia/Damascus';
 
     public const REFUND_FIELDS = ['refund_to_customer', 'refund_from_supplier'];
+
+    /** VARCHAR(190) names, in characters. */
+    public const NAME_MAX = 190;
+
+    public const PNR_MAX = 50;
+
+    /** TEXT column, in UTF-8 bytes. */
+    public const NOTES_MAX_BYTES = 65535;
 
     public const FIELDS = [
         'operation_type', 'payment_status', 'cash_location', 'customer_type', 'customer_name', 'agent_rep_name',
@@ -77,10 +85,10 @@ final class TicketInput
                 : $this->optionalChoice($input, 'cash_location', self::CASH_LOCATIONS)),
             'customer_type' => $customerType,
             // An agency may keep its own customer name; the agent name never replaces it.
-            'customer_name' => $this->line($input, 'customer_name', $customerType === 'cash_customer'),
-            'agent_rep_name' => $customerType === 'cash_customer' ? null : $this->line($input, 'agent_rep_name', $customerType === 'agent_representative'),
-            'passenger_name' => $this->line($input, 'passenger_name', true),
-            'pnr' => $this->line($input, 'pnr', true),
+            'customer_name' => $this->line($input, 'customer_name', $customerType === 'cash_customer', self::NAME_MAX),
+            'agent_rep_name' => $customerType === 'cash_customer' ? null : $this->line($input, 'agent_rep_name', $customerType === 'agent_representative', self::NAME_MAX),
+            'passenger_name' => $this->line($input, 'passenger_name', true, self::NAME_MAX),
+            'pnr' => $this->line($input, 'pnr', true, self::PNR_MAX),
             'supplier_id' => $this->id($input, 'supplier_id'),
             'currency' => $this->choice($input, 'currency', self::CURRENCIES),
             'flight_at_utc' => $this->flightAt($input, 'flight_datetime'),
@@ -174,8 +182,8 @@ final class TicketInput
         return trim(preg_replace('/[ \p{Zs}]+/u', ' ', $value), ' ');
     }
 
-    /** One-line text: safe UTF-8, trimmed, collapsed spaces, case kept as entered. */
-    private function line(array $input, string $field, bool $required): ?string
+    /** One-line text: safe UTF-8, trimmed, collapsed spaces, case kept as entered, at most $max characters. */
+    private function line(array $input, string $field, bool $required, int $max): ?string
     {
         $value = $input[$field] ?? null;
         if ($value !== null && (! is_string($value) || ! $this->isSafe($value))) {
@@ -188,6 +196,11 @@ final class TicketInput
             if ($required) {
                 $this->errors[$field][] = __('reservation_ticket.required');
             }
+
+            return null;
+        }
+        if (mb_strlen($clean, 'UTF-8') > $max) {
+            $this->errors[$field][] = __('reservation_ticket.too_long', ['max' => $max]);
 
             return null;
         }
@@ -213,6 +226,11 @@ final class TicketInput
             }
         }
         $clean = trim(implode("\n", array_map(fn (string $line): string => $this->collapse($line), $lines)), "\n");
+        if (strlen($clean) > self::NOTES_MAX_BYTES) {
+            $this->errors[$field][] = __('reservation_ticket.notes_too_long', ['max' => self::NOTES_MAX_BYTES]);
+
+            return null;
+        }
 
         return $clean === '' ? null : $clean;
     }
