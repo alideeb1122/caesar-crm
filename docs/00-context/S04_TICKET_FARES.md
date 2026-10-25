@@ -10,7 +10,7 @@ Source: [reservation workflow](../01-planning/RESERVATIONS_WORKFLOW_SPEC.md), fa
 
 Amounts are nonnegative decimal strings with at most15 integer digits and3 fractional digits, returned at scale3. Arithmetic uses integer thousandths with checked products and sums bounded by DECIMAL(18,3); no float, conversion or new dependency. Counts are nonnegative integers or ASCII digit strings with at least one passenger. Internal invalid input raises `InvalidArgumentException`. A negative computed profit is returned with `is_loss`; confirming and auditing it remains the future ticket command's responsibility.
 
-The class has no runtime caller yet: connecting it to the next create-input slice is required before claiming any operational feature. Refund arithmetic, currency validation, localized field errors, authorization, supplier validation, database persistence, files and financial delivery are outside this card. It does not reuse visa approval or extend the visa-only unscanned-file exception.
+The original card had no runtime caller. [S-04-T2](S04_TICKET_INPUT.md) now calls it from the ordinary-ticket input normalizer; neither has an HTTP entry point yet. Refund arithmetic, authorization, supplier activity validation, database persistence, files and financial delivery remain outside these cards. They do not reuse visa approval or extend the visa-only unscanned-file exception.
 
 ## Evidence and review
 

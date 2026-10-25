@@ -1,0 +1,268 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Reservations\TicketInput;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class TicketInputTest extends TestCase
+{
+    private function valid(array $overrides = []): array
+    {
+        return array_merge([
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'customer_type' => 'cash_customer', 'customer_name' => '  Ali   Hassan ', 'passenger_name' => 'Ali Hassan, Sara Hassan',
+            'pnr' => 'ab12Cd', 'supplier_id' => '7', 'currency' => 'USD', 'flight_datetime' => '2026-11-01T14:30',
+            'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => 0, 'infant_count' => '0',
+            'total_sale_amount' => '500', 'total_cost_amount' => '420.5',
+        ], $overrides);
+    }
+
+    private function errors(array $input): array
+    {
+        try {
+            (new TicketInput)->normalize($input);
+        } catch (ValidationException $exception) {
+            return $exception->errors();
+        }
+        $this->fail('Expected a validation error.');
+    }
+
+    public function test_cash_customer_is_normalized_with_server_computed_fares(): void
+    {
+        $this->assertSame([
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
+            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'supplier_id' => 7, 'currency' => 'USD',
+            'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,
+            'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000',
+            'fare_mode' => 'total_only', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0,
+            'total_sale_amount' => '500.000', 'total_cost_amount' => '420.500', 'profit_amount' => '79.500',
+            'is_loss' => false, 'lines' => [], 'loss_confirmed' => false,
+        ], (new TicketInput)->normalize($this->valid()));
+    }
+
+    public function test_agency_on_account_keeps_independent_names_and_drops_stale_cash_location(): void
+    {
+        $result = (new TicketInput)->normalize($this->valid([
+            'payment_status' => 'installment', 'cash_location' => 'uae', 'customer_type' => 'agent_representative',
+            'agent_rep_name' => ' Sky  Travel ', 'customer_name' => 'Ali Hassan',
+        ]));
+
+        $this->assertNull($result['cash_location']);
+        $this->assertSame(['Sky Travel', 'Ali Hassan'], [$result['agent_rep_name'], $result['customer_name']]);
+        $this->assertNull((new TicketInput)->normalize($this->valid([
+            'customer_type' => 'agent_representative', 'agent_rep_name' => 'Sky', 'customer_name' => null,
+        ]))['customer_name']);
+    }
+
+    #[DataProvider('combinations')]
+    public function test_payment_and_customer_axes_are_independent(string $payment, string $type, ?string $location, array $required): void
+    {
+        $input = $this->valid([
+            'payment_status' => $payment, 'customer_type' => $type, 'cash_location' => 'syria',
+            'customer_name' => 'Ali', 'agent_rep_name' => 'Sky',
+        ]);
+        $result = (new TicketInput)->normalize($input);
+        $this->assertSame([$payment, $type, $location], [$result['payment_status'], $result['customer_type'], $result['cash_location']]);
+        $this->assertSame($type === 'cash_customer' ? null : 'Sky', $result['agent_rep_name']);
+        $this->assertSame('Ali', $result['customer_name']);
+
+        foreach ($required as $field) {
+            $this->assertSame([__('reservation_ticket.required')], $this->errors(array_merge($input, [$field => '']))[$field]);
+        }
+    }
+
+    public static function combinations(): array
+    {
+        return [
+            'cash customer' => ['cash_payment', 'cash_customer', 'syria', ['cash_location', 'customer_name']],
+            'cash agent' => ['cash_payment', 'agent_representative', 'syria', ['cash_location', 'agent_rep_name']],
+            'installment customer' => ['installment', 'cash_customer', null, ['customer_name']],
+            'installment agent' => ['installment', 'agent_representative', null, ['agent_rep_name']],
+        ];
+    }
+
+    public function test_stale_hidden_fields_are_discarded_even_when_malformed(): void
+    {
+        $result = (new TicketInput)->normalize($this->valid([
+            'payment_status' => 'installment', 'cash_location' => ['x'], 'agent_rep_name' => ['x'],
+            'fare_mode' => 'per_category', 'adult_count' => 2, 'child_count' => 0,
+            'adult_unit_sale_amount' => '100', 'adult_unit_cost_amount' => '90',
+            'child_unit_sale_amount' => ['x'], 'total_sale_amount' => '1',
+        ]));
+
+        $this->assertSame([null, null], [$result['cash_location'], $result['agent_rep_name']]);
+        $this->assertSame(['200.000', '180.000', '20.000'], [$result['total_sale_amount'], $result['total_cost_amount'], $result['profit_amount']]);
+        $this->assertSame([[
+            'passenger_category' => 'adult', 'passenger_count_snapshot' => 2, 'unit_sale_amount' => '100.000',
+            'unit_cost_amount' => '90.000', 'line_sale_amount' => '200.000', 'line_cost_amount' => '180.000',
+        ]], $result['lines']);
+    }
+
+    #[DataProvider('flightTimes')]
+    public function test_flight_time_is_strict_damascus_local_time(mixed $value, ?string $utc): void
+    {
+        if ($utc !== null) {
+            $this->assertSame($utc, (new TicketInput)->normalize($this->valid(['flight_datetime' => $value]))['flight_at_utc']);
+
+            return;
+        }
+        $this->assertSame([__('reservation_ticket.datetime')], $this->errors($this->valid(['flight_datetime' => $value]))['flight_datetime']);
+    }
+
+    public static function flightTimes(): array
+    {
+        return [
+            'explicit midnight' => ['2026-11-01T00:00', '2026-10-31 21:00:00'],
+            'pre-2022 winter offset' => ['2021-01-10T12:00', '2021-01-10 10:00:00'],
+            'date only' => ['2026-11-01', null],
+            'invalid day' => ['2026-02-30T10:00', null],
+            'invalid hour' => ['2026-11-01T24:00', null],
+            'invalid minute' => ['2026-11-01T10:60', null],
+            'seconds' => ['2026-11-01T10:00:00', null],
+            'zulu suffix' => ['2026-11-01T10:00Z', null],
+            'offset suffix' => ['2026-11-01T10:00+03:00', null],
+            'space separator' => ['2026-11-01 10:00', null],
+            'nonexistent DST gap' => ['2021-03-26T00:30', null],
+            'array' => [['2026-11-01T10:00'], null],
+            'integer' => [1767225600, null],
+        ];
+    }
+
+    #[DataProvider('ordinaryChoices')]
+    public function test_ordinary_operations_and_currencies_are_accepted(string $operation, string $currency): void
+    {
+        $result = (new TicketInput)->normalize($this->valid(['operation_type' => $operation, 'currency' => $currency]));
+
+        $this->assertSame([$operation, $currency], [$result['operation_type'], $result['currency']]);
+    }
+
+    public static function ordinaryChoices(): array
+    {
+        return [['issued', 'USD'], ['change', 'AED'], ['split', 'JOD'], ['issued', 'SYP'], ['change', 'IQD']];
+    }
+
+    public function test_server_and_unknown_fields_are_rejected_not_copied(): void
+    {
+        $fields = ['id', 'public_id', 'created_by', 'department_id', 'status', 'profit_amount', 'is_loss', 'supplier_name', 'lines'];
+        $errors = $this->errors($this->valid() + array_fill_keys($fields, '1') + [5 => 'x']);
+
+        $this->assertSame(array_merge($fields, [5]), array_keys($errors));
+        $this->assertSame([__('reservation_ticket.unknown_field')], $errors['profit_amount']);
+    }
+
+    #[DataProvider('malformed')]
+    public function test_malformed_values_fail_on_their_field(array $overrides, string $field, string $message): void
+    {
+        $this->assertSame([__("reservation_ticket.$message")], $this->errors($this->valid($overrides))[$field]);
+    }
+
+    public static function malformed(): array
+    {
+        return [
+            'refund operation' => [['operation_type' => 'refund'], 'operation_type', 'invalid'],
+            'visa payment value' => [['payment_status' => 'cash_customer'], 'payment_status', 'invalid'],
+            'visa customer value' => [['customer_type' => 'agency'], 'customer_type', 'invalid'],
+            'currency case' => [['currency' => 'usd'], 'currency', 'invalid'],
+            'currency array' => [['currency' => ['USD']], 'currency', 'invalid'],
+            'location' => [['cash_location' => 'Syria'], 'cash_location', 'invalid'],
+            'free text supplier' => [['supplier_id' => 'Fly Co'], 'supplier_id', 'invalid'],
+            'zero supplier' => [['supplier_id' => 0], 'supplier_id', 'invalid'],
+            'float supplier' => [['supplier_id' => 7.0], 'supplier_id', 'invalid'],
+            'missing supplier' => [['supplier_id' => null], 'supplier_id', 'required'],
+            'bidi override' => [['passenger_name' => "Ali \u{202E}nasaH"], 'passenger_name', 'invalid'],
+            'newline in pnr' => [['pnr' => "AB\nCD"], 'pnr', 'invalid'],
+            'invalid utf8' => [['customer_name' => "\xC3\x28"], 'customer_name', 'invalid'],
+            'blank pnr' => [['pnr' => "  \u{00A0} "], 'pnr', 'required'],
+            'notes control' => [['notes' => "ok\x07"], 'notes', 'invalid'],
+            'notes array' => [['notes' => ['x']], 'notes', 'invalid'],
+            'fare mode' => [['fare_mode' => 'manual'], 'fare_mode', 'invalid'],
+            'negative count' => [['adult_count' => -1], 'adult_count', 'count'],
+            'decimal count' => [['child_count' => '1.0'], 'child_count', 'count'],
+            'float count' => [['infant_count' => 1.0], 'infant_count', 'count'],
+            'huge int count' => [['adult_count' => PHP_INT_MAX], 'adult_count', 'count'],
+            'no passengers' => [['adult_count' => 0], 'adult_count', 'passengers_required'],
+            'float amount' => [['total_sale_amount' => 500.5], 'total_sale_amount', 'money'],
+            'negative amount' => [['total_cost_amount' => '-1'], 'total_cost_amount', 'money'],
+            'four decimals' => [['total_cost_amount' => '1.0001'], 'total_cost_amount', 'money'],
+            'sixteen digits' => [['total_sale_amount' => '1000000000000000'], 'total_sale_amount', 'money'],
+            'missing total' => [['total_cost_amount' => null], 'total_cost_amount', 'required'],
+            'missing unit rate' => [['fare_mode' => 'per_category', 'adult_unit_sale_amount' => '1'], 'adult_unit_cost_amount', 'required'],
+            'refund amount' => [['refund_to_customer' => '5'], 'refund_to_customer', 'refund_not_allowed'],
+            'refund array' => [['refund_from_supplier' => ['0']], 'refund_from_supplier', 'refund_not_allowed'],
+            'refund float' => [['refund_from_supplier' => 0.0], 'refund_from_supplier', 'refund_not_allowed'],
+            'confirmation word' => [['loss_confirmed' => 'true'], 'loss_confirmed', 'invalid'],
+        ];
+    }
+
+    public function test_text_keeps_case_and_notes_keep_lines(): void
+    {
+        $result = (new TicketInput)->normalize($this->valid([
+            'pnr' => ' xY9z ', 'notes' => "\r\n  First   line\r\n\r\nسطر\tثان  \r", 'refund_to_customer' => '0.000', 'refund_from_supplier' => 0,
+        ]));
+
+        $this->assertSame(['xY9z', "First line\n\nسطر ثان"], [$result['pnr'], $result['notes']]);
+        $this->assertSame(['0.000', '0.000'], [$result['refund_to_customer'], $result['refund_from_supplier']]);
+    }
+
+    public function test_server_loss_requires_affirmative_confirmation(): void
+    {
+        $loss = $this->valid(['total_sale_amount' => '100', 'total_cost_amount' => '100.001']);
+
+        foreach ([null, false, 0, '0'] as $value) {
+            $this->assertSame([__('reservation_ticket.loss_confirmation_required')], $this->errors($loss + ['loss_confirmed' => $value])['loss_confirmed']);
+        }
+        foreach ([true, 1, '1'] as $value) {
+            $result = (new TicketInput)->normalize($loss + ['loss_confirmed' => $value]);
+            $this->assertSame(['-0.001', true, true], [$result['profit_amount'], $result['is_loss'], $result['loss_confirmed']]);
+        }
+        $this->assertFalse((new TicketInput)->normalize($this->valid(['loss_confirmed' => '0']))['loss_confirmed']);
+    }
+
+    public function test_legitimate_name_joiners_are_preserved_without_allowing_bidi_overrides(): void
+    {
+        $name = "محمد\u{200C}رضا علی\u{200D}زاده";
+        $result = (new TicketInput)->normalize($this->valid(['passenger_name' => $name]));
+
+        $this->assertSame($name, $result['passenger_name']);
+        $this->assertArrayHasKey('passenger_name', $this->errors($this->valid([
+            'passenger_name' => $name."\u{202E}",
+        ])));
+    }
+
+    public function test_arithmetic_overflow_maps_to_a_fare_level_key(): void
+    {
+        $errors = $this->errors($this->valid([
+            'fare_mode' => 'per_category', 'adult_count' => '999999999999999999',
+            'adult_unit_sale_amount' => '1', 'adult_unit_cost_amount' => '0',
+        ]));
+
+        $this->assertSame(['fares' => [__('reservation_ticket.fare_overflow')]], $errors);
+    }
+
+    public function test_same_instance_is_reusable_after_failure(): void
+    {
+        $input = new TicketInput;
+        try {
+            $input->normalize($this->valid(['pnr' => '', 'currency' => 'EUR']));
+            $this->fail('Expected a validation error.');
+        } catch (ValidationException) {
+        }
+
+        $this->assertSame('ab12Cd', $input->normalize($this->valid())['pnr']);
+    }
+
+    public function test_messages_resolve_in_arabic_and_english(): void
+    {
+        foreach (['en' => 'Enter a real Damascus date', 'ar' => 'بتوقيت دمشق'] as $locale => $fragment) {
+            app()->setLocale($locale);
+            $errors = $this->errors($this->valid(['flight_datetime' => '2026-11-01', 'loss_confirmed' => 'yes']));
+
+            $this->assertStringContainsString($fragment, $errors['flight_datetime'][0]);
+            $this->assertStringNotContainsString('reservation_ticket.', $errors['loss_confirmed'][0]);
+        }
+    }
+}
