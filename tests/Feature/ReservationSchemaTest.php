@@ -166,7 +166,7 @@ class ReservationSchemaTest extends TestCase
                 'pnr' => $text(50), 'flight_at_utc' => $time, 'currency' => ['char(3)', 'NO', 'utf8mb4_bin', ''], 'adult_count' => $id,
                 'child_count' => $id, 'infant_count' => $id, 'fare_mode' => $bin(20), 'total_sale_amount' => $money, 'total_cost_amount' => $money,
                 'refund_to_customer' => $money, 'refund_from_supplier' => $money, 'notes' => ['text', 'YES', 'utf8mb4_unicode_ci', ''],
-                'version' => $id, 'created_at' => $time, 'updated_at' => $time,
+                'version' => $id, 'creation_command_id' => ['bigint(20) unsigned', 'YES', null, ''], 'created_at' => $time, 'updated_at' => $time,
             ],
             'ticket_fare_lines' => [
                 'id' => $pk, 'air_ticket_id' => $id, 'fare_mode' => $bin(20), 'passenger_category' => $bin(10), 'passenger_count_snapshot' => $id,
@@ -199,6 +199,7 @@ class ReservationSchemaTest extends TestCase
             'air_tickets' => [
                 'PRIMARY:0' => ['id'],
                 'air_tickets_public_id_unique:0' => ['public_id'],
+                'air_tickets_creation_command_unique:0' => ['creation_command_id'],
                 'air_tickets_id_fare_mode_unique:0' => ['id', 'fare_mode'],
                 'air_tickets_creator_created_index:1' => ['creator_user_id', 'created_at', 'id'],
                 'air_tickets_department_created_index:1' => ['department_id', 'created_at', 'id'],
@@ -226,6 +227,7 @@ class ReservationSchemaTest extends TestCase
 
         $references = $this->database->select("SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, GROUP_CONCAT(k.COLUMN_NAME ORDER BY k.ORDINAL_POSITION) AS columns, k.REFERENCED_TABLE_NAME, GROUP_CONCAT(k.REFERENCED_COLUMN_NAME ORDER BY k.ORDINAL_POSITION) AS referenced, r.DELETE_RULE, r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME WHERE k.TABLE_SCHEMA = 'crm_ci_test' AND k.TABLE_NAME IN ('reservation_suppliers', 'air_tickets', 'ticket_fare_lines') AND k.REFERENCED_TABLE_NAME IS NOT NULL GROUP BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.REFERENCED_TABLE_NAME, r.DELETE_RULE, r.UPDATE_RULE ORDER BY BINARY k.CONSTRAINT_NAME");
         $this->assertSame([
+            ['air_tickets', 'air_tickets_creation_command_foreign', 'creation_command_id', 'command_attempts', 'id', 'RESTRICT', 'RESTRICT'],
             ['air_tickets', 'air_tickets_creator_foreign', 'creator_user_id', 'users', 'id', 'RESTRICT', 'RESTRICT'],
             ['air_tickets', 'air_tickets_department_foreign', 'department_id', 'departments', 'id', 'RESTRICT', 'RESTRICT'],
             ['air_tickets', 'air_tickets_supplier_foreign', 'supplier_id', 'reservation_suppliers', 'id', 'RESTRICT', 'RESTRICT'],

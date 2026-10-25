@@ -64,4 +64,10 @@ return [
     'loss_warning' => 'Loss of :amount: the sale is below the cost.',
     'loss_confirm' => 'I confirm this ticket is sold at a loss.',
     'loss_confirm_help' => 'Required only when an Issued, Change or Split ticket sells below cost; refunds never need it.',
+
+    'forbidden' => 'Only an active reservations department employee or head can create tickets.',
+    'supplier_unavailable' => 'The selected supplier does not exist or is not active.',
+    'idempotency_key' => 'The submission key is missing or invalid. Reload the form and try again.',
+    'idempotency_conflict' => 'This submission key was already used with different data. Reload the form to start a new ticket.',
+    'idempotency_pending' => 'This submission is still being processed.',
 ];
