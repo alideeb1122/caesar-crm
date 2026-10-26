@@ -122,7 +122,7 @@ final class FinanceAlerts
         $database = $this->database();
 
         return $database->transaction(function () use ($database, $notificationId, $attemptId): string {
-            $notification = $database->table('finance_notifications')->where('id', $notificationId)->lockForUpdate()->first(['id', 'department_id', 'status']);
+            $notification = $database->table('finance_notifications')->where('id', $notificationId)->lockForUpdate()->first(['id', 'air_ticket_id', 'department_id', 'status']);
             if ($notification === null) {
                 return 'not_found';
             }
