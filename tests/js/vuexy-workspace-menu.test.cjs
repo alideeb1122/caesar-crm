@@ -14,7 +14,7 @@ function fixture(mobile) {
         Object.assign(node, { hidden: false, children: [], value: '', open: false,
             setAttribute: (key, value) => attributes.set(key, value),
             getAttribute: key => attributes.get(key),
-            focus: () => { activeElement = node; },
+            focus: () => { if (activeElement !== node) { activeElement = node; node.dispatchEvent(new Event('focus')); } },
             getClientRects: () => [1],
             contains: target => target === node,
             append: child => node.children.push(child),
@@ -29,7 +29,7 @@ function fixture(mobile) {
     account.querySelector = () => accountSummary;
     const links = [Object.assign(element(), { href: '/staff', textContent: 'Home' }), Object.assign(element(), { href: '/staff/sessions', textContent: 'Sessions' })];
     sidebar.querySelector = () => desktopToggle;
-    sidebar.querySelectorAll = selector => selector.includes('menu-inner') ? links : [desktopToggle, ...links];
+    sidebar.querySelectorAll = selector => selector.includes('menu-inner') ? links : [desktopToggle, ...(selector.includes('input') ? [search] : []), ...links];
     panel.querySelector = selector => selector === 'ul' ? list : selector === 'a' ? list.children[0]?.children[0] : empty;
     const media = new EventTarget(); media.matches = mobile;
     const document = new EventTarget();
@@ -123,4 +123,35 @@ test('outside click dismisses panels and Escape restores focus from a hidden pan
     screen.document.dispatchEvent(escape);
     assert.equal(screen.panel.hidden, true);
     assert.equal(screen.active(), screen.search);
+});
+
+test('Escape from a result closes suggestions before a second Escape closes the drawer', () => {
+    const screen = fixture(true);
+    screen.mobileToggle.dispatchEvent(new Event('click')); screen.flush();
+    screen.search.value = 's'; screen.search.focus();
+    const down = new Event('keydown', { cancelable: true }); down.key = 'ArrowDown';
+    screen.search.dispatchEvent(down);
+    assert.equal(screen.active(), screen.list.children[0].children[0]);
+    const escape = new Event('keydown'); escape.key = 'Escape';
+    screen.document.dispatchEvent(escape); screen.flush();
+    assert.equal(screen.panel.hidden, true);
+    assert.equal(screen.active(), screen.search);
+    assert.equal(screen.page.inert, true);
+    screen.document.dispatchEvent(escape); screen.flush();
+    assert.equal(screen.page.inert, false);
+    assert.equal(screen.active(), screen.mobileToggle);
+});
+
+test('the filter input participates in drawer focus wrapping when other links are not visible', () => {
+    const screen = fixture(true);
+    screen.mobileToggle.dispatchEvent(new Event('click')); screen.flush();
+    for (const link of screen.links) link.getClientRects = () => [];
+    const backwards = new Event('keydown', { cancelable: true }); backwards.key = 'Tab'; backwards.shiftKey = true;
+    screen.document.dispatchEvent(backwards);
+    assert.equal(backwards.defaultPrevented, true);
+    assert.equal(screen.active(), screen.search);
+    const forwards = new Event('keydown', { cancelable: true }); forwards.key = 'Tab';
+    screen.document.dispatchEvent(forwards);
+    assert.equal(forwards.defaultPrevented, true);
+    assert.equal(screen.active(), screen.desktopToggle);
 });

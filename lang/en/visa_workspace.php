@@ -2,7 +2,7 @@
 
 return [
     'search_label' => 'Search visa requests',
-    'search_placeholder' => 'Request number, customer or passport',
+    'search_placeholder' => 'Search by request number, customer name or passport number',
     'search_submit' => 'Search requests',
     'filters_title' => 'Search and filters',
     'search_help' => 'Searches the request number, customer name, passport numbers and the recorded country, visa type or service names. Search and filters cover all requests you may view, not just the current page.',

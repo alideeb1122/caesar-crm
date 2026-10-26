@@ -70,6 +70,17 @@ class VisaWorkspaceViewsTest extends TestCase
         $this->assertStringContainsString('class="workspace-request-search" method="get" action="'.route('staff.visa-reviews.index').'"', $html);
         $this->assertMatchesRegularExpression('~<button class="btn btn-icon btn-text-secondary" type="submit"\s+name="view" value="all"~', $html);
         $this->assertStringContainsString('id="workspace-menu-search"', $html, 'The menu filter stays.');
+        // D-257: one request field and one submit in the top bar; the menu filter moves into the sidebar, apart from it.
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8">'.$html);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//header//input[@type="search"]')->length);
+        $this->assertSame(1, $xpath->query('//header//form[@class="workspace-request-search"][@role="search"]//input[@name="q"][@id="workspace-request-q"][@placeholder="'.__('visa_workspace.search_placeholder').'"]')->length);
+        $this->assertSame(1, $xpath->query('//header//button[@type="submit"][ancestor::form[@class="workspace-request-search"]]')->length);
+        $this->assertSame(1, $xpath->query('//header//label[@for="workspace-request-q"]')->length);
+        $this->assertSame(0, $xpath->query('//header//*[@id="workspace-menu-search"]')->length);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]/div[contains(@class,"workspace-search")][@role="search"][@hidden]/input[@id="workspace-menu-search"][@aria-label]')->length);
+        $this->assertSame(0, $xpath->query('//details[contains(@class,"workspace-mobile-menu")]//input')->length, 'No-JS menu stays plain links.');
         $this->assertStringContainsString(e(__('visa_workspace.head_ready_help')), $html);
         $this->assertStringNotContainsString(e(__('staff.ready_help')), $html);
     }

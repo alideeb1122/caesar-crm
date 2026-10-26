@@ -48,7 +48,7 @@ toggles.forEach(toggle => {
 });
 
 function trapDrawerFocus(event) {
-    const focusable = Array.from(sidebar.querySelectorAll('button, a[href]')).filter(el => el.getClientRects().length);
+    const focusable = Array.from(sidebar.querySelectorAll('button, a[href], input')).filter(el => el.getClientRects().length);
     const first = focusable[0];
     const last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -57,8 +57,8 @@ function trapDrawerFocus(event) {
 
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
-        if (!searchPanel.hidden) search.focus();
-        searchPanel.hidden = true;
+        // The filter sits inside the drawer: first Escape only dismisses its results, a second one closes the drawer.
+        if (!searchPanel.hidden) { search.focus(); searchPanel.hidden = true; return; }
         if (account.open) { account.open = false; account.querySelector('summary').focus(); }
         if (smallScreen.matches && !Helpers.isCollapsed()) closeDrawer();
     }
@@ -103,6 +103,5 @@ document.addEventListener('click', event => {
 });
 
 document.querySelector('.workspace-search').hidden = false;
-document.querySelector('.workspace-area').hidden = true;
 root.classList.remove('no-js');
 syncMenuAccessibility();

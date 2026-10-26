@@ -30,6 +30,12 @@
                     <i class="ti menu-toggle-icon d-none d-xl-block" aria-hidden="true"></i><i class="ti tabler-x d-xl-none" aria-hidden="true"></i>
                 </button>
             </div>
+            {{-- Menu filter lives with the menu it filters, never beside the top-bar request search; revealed by JS only. --}}
+            <div class="workspace-search" role="search" hidden>
+                <i class="ti tabler-search" aria-hidden="true"></i>
+                <input class="form-control form-control-sm" id="workspace-menu-search" type="search" autocomplete="off" placeholder="{{ __('ui_reference.filter_menu') }}" aria-label="{{ __('ui_reference.filter_menu') }}">
+                <div id="workspace-search-results" class="workspace-search-results" aria-live="polite" hidden><ul class="list-unstyled mb-0" aria-label="{{ __('ui_reference.menu_results') }}"></ul><p class="mb-0 p-3" data-search-empty hidden>{{ __('ui_reference.no_menu_results') }}</p></div>
+            </div>
             <div class="menu-inner-shadow"></div>
             @yield('workspace_menu')
         </aside>
@@ -47,11 +53,6 @@
                             <button class="btn btn-icon btn-text-secondary" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __('visa_workspace.search_submit') }}" title="{{ __('visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
                         </form>
                     @endisset
-                    <div class="workspace-search" role="search" hidden>
-                        <i class="ti tabler-search" aria-hidden="true"></i>
-                        <input class="form-control border-0 shadow-none" id="workspace-menu-search" type="search" autocomplete="off" placeholder="{{ __('ui_reference.filter_menu') }}" aria-label="{{ __('ui_reference.filter_menu') }}">
-                        <div id="workspace-search-results" class="workspace-search-results card" aria-live="polite" hidden><ul class="list-unstyled mb-0" aria-label="{{ __('ui_reference.menu_results') }}"></ul><p class="mb-0 p-4" data-search-empty hidden>{{ __('ui_reference.no_menu_results') }}</p></div>
-                    </div>
                     <span class="workspace-area text-body-secondary small">{{ $workspaceArea }}</span>
                     <div class="navbar-actions d-flex align-items-center gap-3">
                     @yield('workspace_tools')

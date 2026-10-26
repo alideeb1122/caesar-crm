@@ -21,8 +21,8 @@ body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;backg
 .workspace-identity span{font-size:.8125rem;color:var(--bs-body-color)}
 .workspace-account{position:relative}.workspace-account>summary{display:flex;align-items:center;gap:.625rem;cursor:pointer;list-style:none;min-height:44px}.workspace-account>summary::-webkit-details-marker{display:none}
 .workspace-account-panel{position:absolute;inset-inline-end:0;top:calc(100% + .75rem);width:17rem;max-width:calc(100vw - 2rem);z-index:1090}
-.workspace-search{position:relative;min-width:0;flex:1;align-items:center;gap:.75rem}.workspace-search:not([hidden]){display:flex}.workspace-search input{min-width:0;background:transparent}
-.workspace-search-results{position:absolute;top:calc(100% + .75rem);inset-inline-start:0;width:100%;min-width:14rem;max-height:65vh;overflow-y:auto;z-index:1090}.workspace-search-results a{display:block;padding:.75rem 1rem}.workspace-search-results a:hover{background:#eee5d5}
+.workspace-search{flex-wrap:wrap;flex-shrink:0;align-items:center;gap:.5rem;padding:.25rem 1.25rem .75rem}.workspace-search:not([hidden]){display:flex}.workspace-search input{flex:1 1 0;min-width:0}
+.workspace-search-results{flex:1 0 100%;max-height:40vh;overflow-y:auto;border:1px solid var(--bs-border-color);border-radius:.375rem;background:var(--bs-paper-bg)}.workspace-search-results a{display:block;padding:.625rem 1rem}.workspace-search-results a:hover,.workspace-search-results a:focus-visible{background:#eee5d5}
 .vuexy-workspace main{min-width:0}
 .vuexy-workspace h1{font-size:1.5rem;font-weight:600;line-height:1.5;margin-bottom:.5rem}
 .vuexy-workspace h2{font-size:1.125rem;font-weight:600;line-height:1.5}
@@ -76,10 +76,10 @@ html.workspace-drawer-open{overflow:hidden}
 @media(max-width:1199.98px){html.no-js .workspace-mobile-menu{display:block;width:calc(100% - 3rem);margin:1rem auto 0;background:var(--bs-paper-bg);border-radius:.375rem}html.no-js .workspace-mobile-menu>summary{cursor:pointer;min-height:48px;padding:.75rem 1rem}html.no-js #layout-menu{display:none}.department-management{grid-template-columns:1fr}.department-create{order:-1}.workspace-identity strong{display:none}}
 @media(max-width:575.98px){.navbar-actions{gap:.25rem!important}.workspace-identity{max-width:5.5rem}.workspace-identity span{font-size:.6875rem}.workspace-account>summary{gap:.375rem}.workspace-search{min-width:36px}.workspace-search input{padding-inline:.25rem;font-size:.8125rem}.workspace-search>.ti{display:none}.workspace-language{padding-inline:.5rem!important}.vuexy-workspace .layout-navbar{padding-inline:.75rem}.workspace-search-results{width:calc(100vw - 3rem);min-width:0}.department-row{flex-direction:column;padding:1.25rem}.record-status{padding:0}.session-grid{grid-template-columns:1fr}.session-grid dl{grid-template-columns:1fr}.session-grid dd{margin-bottom:.5rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-@media(max-width:575.98px){.workspace-search:focus-within{position:absolute;inset-inline:.75rem;background:var(--bs-paper-bg);z-index:1090;padding:.5rem}.workspace-search:focus-within input{font-size:1rem}.workspace-search:focus-within>.ti{display:inline-block}}
-.workspace-request-search{display:flex;align-items:center;gap:.25rem;min-width:0;flex:0 1 18rem;margin:0}.workspace-request-search input{min-width:0;flex:1 1 auto}
+/* D-257: the top bar holds only the request search; the menu filter stays inside the sidebar and hides with the collapsed icon rail. */
+.workspace-request-search{display:flex;align-items:center;gap:.25rem;min-width:0;flex:1 1 auto;max-width:34rem;margin:0}.workspace-request-search input{min-width:0;flex:1 1 auto}
 .has-request-search .workspace-area{display:none}
-@media(max-width:767.98px){.has-request-search .workspace-search:not([hidden]){display:none}.workspace-request-search{flex:1 1 auto}}
+@media(min-width:1200px){html.layout-menu-collapsed:not(.layout-menu-hover) .layout-menu .workspace-search{display:none}}
 @media(max-width:575.98px){.workspace-request-search input{padding-inline:.375rem;font-size:.8125rem}}
 /* Give the real request search its own row instead of squeezing it between account controls. Native/no-JS uses the same layout. */
 @media(max-width:575.98px){.workspace-has-request-search .layout-navbar{block-size:7rem}.workspace-has-request-search .layout-page{padding-block-start:8rem!important}.has-request-search{flex-wrap:wrap;row-gap:.375rem}.has-request-search .workspace-request-search{order:2;flex:1 0 100%}.has-request-search .navbar-actions{margin-inline-start:auto}}

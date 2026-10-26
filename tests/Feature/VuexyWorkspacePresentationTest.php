@@ -105,6 +105,9 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//button['.$this->cls('layout-overlay').'][@hidden]')->length);
         $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@hidden]')->length);
         $this->assertSame(1, $xpath->query('//*['.$this->cls('workspace-search').'][@role="search"][@hidden]')->length);
+        // D-257: the menu filter belongs to the sidebar, outside the top bar and the duplicated no-JS menu.
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]/*['.$this->cls('workspace-search').']//input[@id="workspace-menu-search"]')->length);
+        $this->assertSame(0, $xpath->query('//header//*['.$this->cls('workspace-search').']')->length);
         $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']/summary[not(@aria-label)]/span['.$this->cls('visually-hidden').']')->length);
         $this->assertSame(1, $xpath->query('//details['.$this->cls('workspace-account').']//form[@id="workspace-logout"]')->length);
         $this->assertSame($links, $xpath->query($this->desktopLinks().'/div')->length);
