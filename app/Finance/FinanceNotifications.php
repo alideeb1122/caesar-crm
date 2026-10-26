@@ -3,6 +3,8 @@
 namespace App\Finance;
 
 use App\Visa\VisaFileReadiness;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -86,6 +88,89 @@ final class FinanceNotifications
                 'profit_amount' => $this->profit($snapshot['sale_amount'], $snapshot['cost_amount'])],
             'display' => $this->display($record, (int) $actor->id), 'locale' => $this->locale(),
         ], $recipients, $files);
+    }
+
+    /**
+     * The air ticket creation notice (D-091: no head approval), called by the creating transaction after the ticket, its fare
+     * lines and its pending files were stored. The caller holds a shared lock on the department row (TicketCreatorAccess), so
+     * the recipient set cannot change underneath. Files are frozen while still pending_scan: the notice stays queued with no
+     * due time until TicketFinancePreparation finds every frozen file genuinely available; nothing here sends or schedules.
+     */
+    public function airTicket(int $ticketId, object $actor, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('An air ticket finance notice is written only inside the creating transaction.');
+        }
+        $ticket = $database->table('air_tickets')->where('id', $ticketId)->first();
+        if ($ticket === null || (int) $ticket->version !== 1 || (int) $ticket->creator_user_id !== (int) $actor->id || $ticket->created_at !== $now
+            || $database->table('finance_notifications')->where('air_ticket_id', $ticketId)->sharedLock()->exists()) {
+            throw new RuntimeException('An air ticket finance notice needs the ticket just created by the actor.');
+        }
+        $recipients = $this->recipients($ticket, 'request', $now, 'finance_recipients.ticket_missing');
+        $files = $database->table('reservation_attachments')->where('air_ticket_id', $ticketId)->whereNull('removed_at')->orderBy('id')
+            ->get(['id', 'safe_name', 'mime_type', 'size_bytes', 'sha256', 'scan_status']);
+        if ($files->isEmpty() || $files->count() > 10) {
+            throw new RuntimeException('An air ticket finance notice needs the ticket\'s 1-10 files.');
+        }
+        $lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticketId)->orderBy('id')
+            ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount']);
+        $refund = in_array($ticket->operation_type, ['full_refund', 'partial_refund'], true);
+        $record = [
+            'operation_type' => $ticket->operation_type, 'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr,
+            'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
+            'supplier_name_snapshot' => $ticket->supplier_name_snapshot, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
+            'flight_at_utc' => $ticket->flight_at_utc,
+            // The form's own business time zone (TicketInput::TIMEZONE), frozen as text so a later rule change never rewrites it.
+            'flight_at_local' => (new DateTimeImmutable($ticket->flight_at_utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Damascus'))->format('Y-m-d H:i'),
+            'currency_code' => $ticket->currency, 'adult_count' => (int) $ticket->adult_count, 'child_count' => (int) $ticket->child_count,
+            'infant_count' => (int) $ticket->infant_count, 'fare_mode' => $ticket->fare_mode,
+            'sale_amount' => $ticket->total_sale_amount, 'cost_amount' => $ticket->total_cost_amount,
+            'refund_from_supplier' => $ticket->refund_from_supplier, 'refund_to_customer' => $ticket->refund_to_customer,
+            // Ordinary: sale - cost. Refund: what the supplier returns minus what the customer receives.
+            'result_amount' => $refund ? $this->profit($ticket->refund_from_supplier, $ticket->refund_to_customer) : $this->profit($ticket->total_sale_amount, $ticket->total_cost_amount),
+            'fare_lines' => $ticket->fare_mode === 'per_category' ? $lines->map(fn (object $line): array => ['passenger_count_snapshot' => (int) $line->passenger_count_snapshot] + (array) $line)->all() : [],
+            'notes' => $ticket->notes,
+        ];
+        $supplier = $database->table('reservation_suppliers')->where('id', $ticket->supplier_id)->first(['name_ar', 'name_en']);
+        $payload = [
+            'module' => 'air_ticket', 'public_id' => $ticket->public_id, 'event_type' => 'request', 'record_version' => 1,
+            'department_id' => (int) $ticket->department_id, 'creator_user_id' => (int) $ticket->creator_user_id, 'created_at' => $now,
+            'record' => $record + ['supplier_name_ar_snapshot' => $supplier?->name_ar ?? $ticket->supplier_name_snapshot, 'supplier_name_en_snapshot' => $supplier?->name_en],
+            'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
+            'display' => $this->display($ticket, (int) $ticket->creator_user_id), 'locale' => $this->locale(),
+        ];
+        $id = (int) $database->table('finance_notifications')->insertGetId([
+            'visa_request_id' => null, 'air_ticket_id' => $ticketId, 'record_version' => 1, 'department_id' => $ticket->department_id,
+            'creator_user_id' => $ticket->creator_user_id, 'event_type' => 'request', 'event_key' => 'air_ticket:'.$ticketId.':v1:request',
+            'payload_snapshot' => $this->json($payload),
+            // Queued without a due time: the delivery worker selects nothing until preparation confirms every frozen file.
+            'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => null, 'delivered_at' => null,
+            'previous_notification_id' => null, 'superseded_by_id' => null,
+        ]);
+        foreach ($recipients as $email) {
+            $database->table('finance_recipients')->insert([
+                'finance_notification_id' => $id, 'email_snapshot' => $email, 'delivery_status' => 'queued', 'delivered_at' => null,
+            ]);
+        }
+        foreach ($files as $file) {
+            $database->table('finance_notification_attachments')->insert([
+                'finance_notification_id' => $id, 'visa_attachment_id' => null, 'reservation_attachment_id' => $file->id,
+                'filename_snapshot' => $file->safe_name, 'sha256_snapshot' => $file->sha256,
+            ]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Pre-save check for ticket creation: the department must already have effective request recipients, otherwise creation
+     * is refused as a validation error before any number or file is used. The creating transaction checks again under its lock.
+     */
+    public function requireRecipients(int $departmentId, string $missing): void
+    {
+        $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $this->recipients((object) ['department_id' => $departmentId], 'request', $now, $missing);
     }
 
     /** The department's effective addresses for $event now, read under a shared lock; none refuses the approval. */

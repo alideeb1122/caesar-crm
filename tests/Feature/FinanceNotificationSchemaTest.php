@@ -149,7 +149,8 @@ class FinanceNotificationSchemaTest extends TestCase
         $optionalTime = ['datetime(6)', 'YES', null];
         $expected = [
             'finance_notifications' => [
-                'id' => $id, 'visa_request_id' => $id, 'record_version' => ['int(10) unsigned', 'NO', null], 'department_id' => $id, 'creator_user_id' => $id,
+                // 000053: exactly one typed owner, visa request or air ticket (chk_finance_notifications_owner).
+                'id' => $id, 'visa_request_id' => $ref, 'air_ticket_id' => $ref, 'preparation_checked_at' => $optionalTime, 'record_version' => ['int(10) unsigned', 'NO', null], 'department_id' => $id, 'creator_user_id' => $id,
                 'event_type' => ['varchar(32)', 'NO', 'ascii_bin'], 'event_key' => ['varchar(191)', 'NO', 'ascii_bin'], 'payload_snapshot' => ['longtext', 'NO', '*'],
                 'status' => ['varchar(24)', 'NO', 'ascii_bin'], 'created_at' => ['datetime(6)', 'NO', null], 'next_attempt_at' => $optionalTime,
                 'delivered_at' => $optionalTime, 'previous_notification_id' => $ref, 'superseded_by_id' => $ref,
@@ -159,7 +160,7 @@ class FinanceNotificationSchemaTest extends TestCase
                 'delivery_status' => ['varchar(24)', 'NO', 'ascii_bin'], 'delivered_at' => $optionalTime,
             ],
             'finance_notification_attachments' => [
-                'id' => $id, 'finance_notification_id' => $id, 'visa_attachment_id' => $id, 'filename_snapshot' => ['varchar(255)', 'NO', 'utf8mb4_unicode_ci'],
+                'id' => $id, 'finance_notification_id' => $id, 'visa_attachment_id' => $ref, 'reservation_attachment_id' => $ref, 'filename_snapshot' => ['varchar(255)', 'NO', 'utf8mb4_unicode_ci'],
                 'sha256_snapshot' => ['char(64)', 'NO', 'ascii_bin'],
             ],
         ];
@@ -190,6 +191,11 @@ class FinanceNotificationSchemaTest extends TestCase
                 'finance_notifications_status_schedule_index:1' => ['status', 'next_attempt_at', 'id'],
                 'finance_notifications_department_status_index:1' => ['department_id', 'status', 'created_at', 'id'],
                 'finance_notifications_creator_index:1' => ['creator_user_id'],
+                'finance_notifications_ticket_event_unique:0' => ['air_ticket_id', 'record_version', 'event_type'],
+                'finance_notifications_ticket_id_unique:0' => ['air_ticket_id', 'id'],
+                'finance_notifications_ticket_previous_index:1' => ['air_ticket_id', 'previous_notification_id'],
+                'finance_notifications_ticket_superseded_index:1' => ['air_ticket_id', 'superseded_by_id'],
+                'finance_notifications_ticket_preparation_index:1' => ['status', 'next_attempt_at', 'preparation_checked_at', 'id'],
             ], [['visa_request_id', 'previous_notification_id'], ['visa_request_id', 'superseded_by_id']]],
             'finance_recipients' => [[
                 'PRIMARY:0' => ['id'], 'finance_recipients_notification_email_unique:0' => ['finance_notification_id', 'email_snapshot'],
@@ -198,6 +204,8 @@ class FinanceNotificationSchemaTest extends TestCase
             'finance_notification_attachments' => [[
                 'PRIMARY:0' => ['id'], 'finance_notification_attachments_pair_unique:0' => ['finance_notification_id', 'visa_attachment_id'],
                 'finance_notification_attachments_visa_index:1' => ['visa_attachment_id'],
+                'finance_notification_attachments_reservation_pair_unique:0' => ['finance_notification_id', 'reservation_attachment_id'],
+                'finance_notification_attachments_reservation_index:1' => ['reservation_attachment_id'],
             ], []],
         ];
         foreach ($expected as $table => [$named, $generated]) {
@@ -219,12 +227,16 @@ class FinanceNotificationSchemaTest extends TestCase
         $restrict = fn (string $table, string $name, string $columns, string $target, string $targetColumns = 'id') => [$table, $name, $columns, $target, $targetColumns, 'RESTRICT', 'RESTRICT'];
         $this->assertSame([
             $restrict('finance_notification_attachments', 'finance_notification_attachments_notification_foreign', 'finance_notification_id', 'finance_notifications'),
+            $restrict('finance_notification_attachments', 'finance_notification_attachments_reservation_foreign', 'reservation_attachment_id', 'reservation_attachments'),
             $restrict('finance_notification_attachments', 'finance_notification_attachments_visa_foreign', 'visa_attachment_id', 'visa_attachments'),
             $restrict('finance_notifications', 'finance_notifications_creator_foreign', 'creator_user_id', 'users'),
             $restrict('finance_notifications', 'finance_notifications_department_foreign', 'department_id', 'departments'),
             $restrict('finance_notifications', 'finance_notifications_previous_foreign', 'visa_request_id,previous_notification_id', 'finance_notifications', 'visa_request_id,id'),
             $restrict('finance_notifications', 'finance_notifications_request_foreign', 'visa_request_id', 'visa_requests'),
             $restrict('finance_notifications', 'finance_notifications_superseded_by_foreign', 'visa_request_id,superseded_by_id', 'finance_notifications', 'visa_request_id,id'),
+            $restrict('finance_notifications', 'finance_notifications_ticket_foreign', 'air_ticket_id', 'air_tickets'),
+            $restrict('finance_notifications', 'finance_notifications_ticket_previous_foreign', 'air_ticket_id,previous_notification_id', 'finance_notifications', 'air_ticket_id,id'),
+            $restrict('finance_notifications', 'finance_notifications_ticket_superseded_by_foreign', 'air_ticket_id,superseded_by_id', 'finance_notifications', 'air_ticket_id,id'),
             $restrict('finance_notifications', 'finance_notifications_version_foreign', 'visa_request_id,record_version', 'visa_request_versions', 'visa_request_id,version_number'),
             $restrict('finance_recipients', 'finance_recipients_notification_foreign', 'finance_notification_id', 'finance_notifications'),
         ], array_map(fn ($reference) => array_values((array) $reference), $references));
@@ -235,8 +247,8 @@ class FinanceNotificationSchemaTest extends TestCase
         }
         $prefixed = fn (string $prefix, array $names) => array_map(fn ($name) => "chk_{$prefix}_$name", $names);
         $this->assertSame([
-            'finance_notification_attachments' => $prefixed('finance_notification_attachments', ['filename', 'sha256']),
-            'finance_notifications' => $prefixed('finance_notifications', ['delivery', 'event_key', 'event_type', 'payload', 'references', 'schedule', 'status', 'supersession', 'times']),
+            'finance_notification_attachments' => $prefixed('finance_notification_attachments', ['filename', 'owner', 'sha256']),
+            'finance_notifications' => $prefixed('finance_notifications', ['delivery', 'event_key', 'event_type', 'owner', 'payload', 'preparation', 'references', 'schedule', 'status', 'supersession', 'ticket_links', 'times']),
             'finance_recipients' => $prefixed('finance_recipients', ['delivery', 'email', 'status']),
         ], $named);
     }
@@ -484,5 +496,81 @@ class FinanceNotificationSchemaTest extends TestCase
             $this->assertSame($count, $this->database->table($table)->count(), $table);
         }
         $this->assertSame(1, $this->database->transactionLevel());
+    }
+
+    /** 000053: two disposable air tickets of the fixture department, each with one pending file. */
+    private function ticketFixtures(): void
+    {
+        $times = ['created_at' => self::CREATED, 'updated_at' => self::CREATED];
+        $supplier = $this->database->table('reservation_suppliers')->insertGetId(['name_ar' => 'مورد', 'name_en' => null, 'normalized_name' => 'مورد-fnotify', 'status' => 'active'] + $times);
+        foreach (['ticket' => 'TKT-FN-1', 'other_ticket' => 'TKT-FN-2'] as $fixture => $publicId) {
+            $this->ids[$fixture] = $this->database->table('air_tickets')->insertGetId([
+                'public_id' => $publicId, 'creator_user_id' => $this->ids['user'], 'department_id' => $this->ids['department'], 'operation_type' => 'issued',
+                'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer', 'agent_rep_name' => null, 'customer_name' => 'عميل',
+                'passenger_name' => 'مسافر', 'supplier_id' => $supplier, 'supplier_name_snapshot' => 'مورد', 'pnr' => 'AB12', 'flight_at_utc' => self::T1,
+                'currency' => 'USD', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only', 'total_sale_amount' => '1.000',
+                'total_cost_amount' => '0.000', 'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000', 'notes' => null, 'version' => 1,
+            ] + $times);
+            $this->ids[$fixture.'_file'] = $this->database->table('reservation_attachments')->insertGetId([
+                'air_ticket_id' => $this->ids[$fixture], 'storage_key' => hash('sha256', "fnotify-$fixture"), 'original_name' => 'ticket.pdf', 'safe_name' => 'ticket.pdf',
+                'mime_type' => 'application/pdf', 'size_bytes' => 1, 'sha256' => str_repeat('c', 64), 'scan_status' => 'pending_scan',
+                'uploaded_by_user_id' => $this->ids['user'], 'created_at' => self::CREATED,
+            ]);
+        }
+    }
+
+    public function test_air_ticket_references_are_typed_exclusive_restrictive_and_stay_inside_one_ticket(): void
+    {
+        $this->ticketFixtures();
+        $ticket = ['visa_request_id' => null, 'air_ticket_id' => '@ticket', 'record_version' => 1, 'event_type' => 'request', 'next_attempt_at' => null];
+        // A waiting ticket notice: queued with no due time, as the producer stores it while files are pending.
+        $this->ids['ticket_notification'] = $this->insertId('notification', $ticket + ['event_key' => 'fin-ticket-1']);
+        $this->insertId('attachment', ['finance_notification_id' => '@ticket_notification', 'visa_attachment_id' => null, 'reservation_attachment_id' => '@ticket_file', 'sha256_snapshot' => str_repeat('c', 64)]);
+        $this->ids['other_ticket_notification'] = $this->insertId('notification', array_replace($ticket, ['air_ticket_id' => '@other_ticket', 'event_key' => 'fin-ticket-2']));
+        // Same ticket, later version: the previous link is accepted only inside the same ticket.
+        $this->insertId('notification', array_replace($ticket, ['record_version' => 2, 'event_type' => 'approved_change', 'event_key' => 'fin-ticket-3', 'previous_notification_id' => '@ticket_notification']));
+
+        $notifications = $this->database->table('finance_notifications');
+        $attachments = $this->database->table('finance_notification_attachments');
+        foreach ([
+            'both owners' => [fn () => $notifications->insert($this->row('notification', ['air_ticket_id' => '@ticket', 'event_key' => 'fin-bad-1'])), 4025],
+            'no owner' => [fn () => $notifications->insert($this->row('notification', ['visa_request_id' => null, 'event_key' => 'fin-bad-2'])), 4025],
+            'missing ticket' => [fn () => $notifications->insert($this->row('notification', array_replace($ticket, ['air_ticket_id' => '#air_tickets', 'event_key' => 'fin-bad-3']))), 1452],
+            'duplicate ticket event' => [fn () => $notifications->insert($this->row('notification', $ticket + ['event_key' => 'fin-bad-4'])), 1062],
+            'cross-ticket previous' => [fn () => $notifications->insert($this->row('notification', array_replace($ticket, ['air_ticket_id' => '@other_ticket', 'record_version' => 2, 'event_type' => 'approved_change', 'event_key' => 'fin-bad-5', 'previous_notification_id' => '@ticket_notification']))), 1452],
+            'visa previous on ticket' => [fn () => $notifications->insert($this->row('notification', array_replace($ticket, ['record_version' => 3, 'event_type' => 'approved_change', 'event_key' => 'fin-bad-6', 'previous_notification_id' => '@notification']))), 1452],
+            'first ticket version linked' => [fn () => $notifications->insert($this->row('notification', array_replace($ticket, ['air_ticket_id' => '@other_ticket', 'event_type' => 'void', 'event_key' => 'fin-bad-7', 'previous_notification_id' => '@other_ticket_notification']))), 4025],
+            'preparation marker on visa' => [fn () => $notifications->where('id', $this->ids['notification'])->update(['preparation_checked_at' => self::T1]), 4025],
+            'preparation before creation' => [fn () => $notifications->where('id', $this->ids['ticket_notification'])->update(['preparation_checked_at' => self::CREATED]), 4025],
+            'both attachment owners' => [fn () => $attachments->insert($this->row('attachment', ['finance_notification_id' => '@other_notification', 'reservation_attachment_id' => '@ticket_file'])), 4025],
+            'no attachment owner' => [fn () => $attachments->insert($this->row('attachment', ['finance_notification_id' => '@other_notification', 'visa_attachment_id' => null])), 4025],
+            'missing reservation file' => [fn () => $attachments->insert($this->row('attachment', ['finance_notification_id' => '@other_ticket_notification', 'visa_attachment_id' => null, 'reservation_attachment_id' => '#reservation_attachments'])), 1452],
+            'duplicate reservation file' => [fn () => $attachments->insert($this->row('attachment', ['finance_notification_id' => '@ticket_notification', 'visa_attachment_id' => null, 'reservation_attachment_id' => '@ticket_file'])), 1062],
+            'referenced ticket delete' => [fn () => $this->database->table('air_tickets')->where('id', $this->ids['ticket'])->delete(), 1451],
+            'referenced file delete' => [fn () => $this->database->table('reservation_attachments')->where('id', $this->ids['ticket_file'])->delete(), 1451],
+        ] as $case => [$operation, $code]) {
+            $this->database->statement('SAVEPOINT ticket_case');
+            try {
+                $this->assertRejected($operation, $code);
+            } finally {
+                $this->database->statement('ROLLBACK TO SAVEPOINT ticket_case');
+            }
+        }
+        $this->assertSame(1, $notifications->newQuery()->from('finance_notifications')->where('id', $this->ids['ticket_notification'])->whereNull('next_attempt_at')->where('status', 'queued')->count());
+        $this->assertSame(1, $this->database->table('finance_notifications')->where('id', $this->ids['ticket_notification'])->update(['preparation_checked_at' => self::T1]));
+    }
+
+    public function test_populated_air_ticket_finance_rows_refuse_rollback_of_000053(): void
+    {
+        $this->ticketFixtures();
+        $this->insertId('notification', ['visa_request_id' => null, 'air_ticket_id' => '@ticket', 'record_version' => 1, 'event_type' => 'request', 'event_key' => 'fin-ticket-down', 'next_attempt_at' => null]);
+        config()->set('database.default', 'mariadb');
+        try {
+            (require database_path('migrations/2026_10_26_000053_add_air_ticket_finance_references.php'))->down();
+            $this->fail('000053 must refuse rollback while air ticket finance rows exist.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Refusing rollback of populated air ticket finance notifications.', $error->getMessage());
+        }
+        $this->assertTrue($this->database->getSchemaBuilder()->hasColumn('finance_notifications', 'air_ticket_id'));
     }
 }

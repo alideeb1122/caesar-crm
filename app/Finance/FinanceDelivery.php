@@ -194,13 +194,15 @@ final class FinanceDelivery
 
         return $database->transaction(function () use ($database, $notificationId, $recipientId, $delays): ?array {
             $notification = $database->table('finance_notifications')->where('id', $notificationId)->whereIn('event_type', FinanceNotifications::SENDABLE)->lockForUpdate()
-                ->first(['id', 'visa_request_id', 'status', 'created_at', 'payload_snapshot']);
+                ->first(['id', 'visa_request_id', 'air_ticket_id', 'status', 'created_at', 'next_attempt_at', 'payload_snapshot']);
             $recipient = $database->table('finance_recipients')->where('id', $recipientId)->where('finance_notification_id', $notificationId)->lockForUpdate()->first();
             $attempts = $database->table('finance_delivery_attempts')->where('finance_recipient_id', $recipientId)->orderBy('attempt_number')->lockForUpdate()->get();
             $request = $database->table('finance_manual_retries')->where('finance_recipient_id', $recipientId)->whereNull('delivery_attempt_id')
                 ->whereNull('cancelled_at')->lockForUpdate()->first(['id', 'actor_user_id', 'requested_at']);
             $now = $this->now();
+            // An air ticket notice without a due time is still waiting for its files (TicketFinancePreparation); no attempt opens.
             if ($notification === null || $recipient === null || $notification->status === 'superseded_by_correction'
+                || ($notification->air_ticket_id !== null && $notification->next_attempt_at === null)
                 || ! in_array($recipient->delivery_status, self::PENDING, true) || $attempts->contains('finished_at', null)) {
                 return null;
             }

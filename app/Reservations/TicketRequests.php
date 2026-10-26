@@ -56,6 +56,8 @@ final class TicketRequests
                 ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])->all();
             $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
                 ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
+            // Delivery state only, never recipient addresses: the head follows details through the shared finance tracking page.
+            $ticket->finance = $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)->orderBy('id')->first(['id', 'status', 'next_attempt_at']);
             unset($ticket->creation_command_id);
 
             return $ticket;

@@ -44,6 +44,8 @@
         @if($ticketLink)
             <li class="menu-item {{ request()->routeIs('staff.reservation-tickets.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.menu') }}" @if(request()->routeIs('staff.reservation-tickets.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-plane" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.menu') }}</div></a></li>
             @if($role === 'department_head')
+                <li class="menu-item {{ request()->routeIs('staff.finance-recipients.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-mail" aria-hidden="true"></i><div>{{ __('finance_recipients.menu') }}</div></a></li>
+                <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div></a></li>
                 <li class="menu-item {{ request()->routeIs('staff.reservation-suppliers.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.suppliers_menu') }}" @if(request()->routeIs('staff.reservation-suppliers.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-sitemap" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.suppliers_menu') }}</div></a></li>
             @endif
         @endif

@@ -17,7 +17,7 @@
 <section class="card mb-6" aria-labelledby="finance-delivery-summary-title">
     <div class="card-header"><h2 id="finance-delivery-summary-title" class="h5 mb-0"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('finance_delivery.summary') }}</h2></div>
     <div class="card-body">
-        <div class="mb-4">@include('finance.delivery._status', ['state' => $n->status, 'help' => true])</div>
+        <div class="mb-4">@include('finance.delivery._status', ['state' => ($n->air_ticket_id ?? null) !== null && $n->status === 'queued' && $n->next_attempt_at === null ? 'waiting_files' : $n->status, 'help' => true])</div>
         <dl class="finance-delivery-summary mb-0">
             <div><dt>{{ __('finance_delivery.reference') }}</dt><dd dir="ltr">{{ $n->public_id }}</dd></div>
             <div><dt>{{ __('finance_delivery.version') }}</dt><dd>{{ $n->record_version }}</dd></div>

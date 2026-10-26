@@ -14,7 +14,7 @@ use Tests\Unit\TicketPendingUploadsTest;
 /** Real routes, staff session, CSRF, uploads and MariaDB for the S-04-U2 ticket screens. */
 class TicketRequestHttpTest extends StaffSetupTestCase
 {
-    private const TABLES = ['reservation_attachments', 'ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
+    private const TABLES = ['finance_notification_attachments', 'finance_recipients', 'finance_notifications', 'finance_routes', 'reservation_attachments', 'ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
 
     private const PASSENGER = 'مسافر سري';
 
@@ -60,6 +60,11 @@ class TicketRequestHttpTest extends StaffSetupTestCase
             app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الحجوزات']);
         }
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => $code]);
+        // D-087: ticket creation freezes a finance notice, so the department needs an effective request recipient first.
+        $this->database->table('finance_routes')->insert([
+            'department_id' => $this->staff['department'], 'event_type' => 'request', 'email_address' => 'finance@example.test',
+            'effective_from' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND'), 'effective_until' => null, 'created_by_user_id' => $this->staff['id'], 'ended_by_user_id' => null,
+        ]);
         $this->supplier = (int) $this->database->table('reservation_suppliers')->insertGetId(['name_ar' => 'مورد الطيران', 'name_en' => 'Sky Air', 'normalized_name' => 'مورد الطيران',
             'status' => 'active', 'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)')]);
         $this->enableHttp();
@@ -301,5 +306,30 @@ class TicketRequestHttpTest extends StaffSetupTestCase
         $this->assertSame(2, $this->database->table('audit_events')->where('event_type', 'reservation_supplier.created')->count());
         $this->httpRequest('/staff/reservations/tickets?lang=ar', $this->fields($this->formKey()))->assertStatus(303);
         $this->assertStringContainsString($this->database->table('air_tickets')->value('public_id'), $this->httpRequest('/staff/reservations/tickets?lang=ar')->assertOk()->getContent());
+    }
+
+    public function test_employee_sees_finance_waiting_but_cannot_read_addresses_or_retry(): void
+    {
+        $this->signIn();
+        $this->httpRequest('/staff/reservations/tickets?lang=ar', $this->fields($this->formKey()))->assertStatus(303);
+        $ticket = $this->database->table('air_tickets')->sole();
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->httpRequest('/staff/reservations/tickets/'.$ticket->public_id.'?lang=ar')->assertOk()
+            ->assertSee('data-ticket-finance-status="waiting_files"', false)->assertDontSee('finance@example.test');
+        $this->httpRequest('/staff/finance/recipients?lang=ar')->assertForbidden();
+        $this->httpRequest('/staff/finance/delivery?lang=ar')->assertForbidden();
+        $this->httpRequest('/staff/finance/delivery/'.$notice->id.'?lang=ar')->assertForbidden();
+    }
+
+    public function test_reservations_head_can_follow_finance_but_not_a_foreign_notice(): void
+    {
+        $this->signIn('department_head');
+        $this->httpRequest('/staff/finance/recipients?lang=ar')->assertOk()->assertSee('finance@example.test');
+        $this->httpRequest('/staff/reservations/tickets?lang=ar', $this->fields($this->formKey()))->assertStatus(303);
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->httpRequest('/staff/finance/delivery/'.$notice->id.'?lang=ar')->assertOk()->assertSee('finance@example.test');
+        $foreign = app(Departments::class)->createForOwner($this->session, ['code' => 'OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other', 'display_order' => 2]);
+        $this->database->table('finance_notifications')->where('id', $notice->id)->update(['department_id' => $foreign]);
+        $this->httpRequest('/staff/finance/delivery/'.$notice->id.'?lang=ar')->assertNotFound();
     }
 }

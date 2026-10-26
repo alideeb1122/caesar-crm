@@ -33,7 +33,7 @@
                 @if(($unscanned ?? null) !== null)
                     <p style="margin:0 0 16px;padding:12px;background-color:#f0e8d7;border-radius:8px;color:#735625;font-size:14px;line-height:1.9;{{ $wrap }}">{{ $unscanned }}</p>
                 @endif
-                @foreach([['approval_title', $approval], ['record_title', $rows]] as [$heading, $section])
+                @foreach([[$contextTitle ?? 'approval_title', $approval], [$recordTitle ?? 'record_title', $rows]] as [$heading, $section])
                     <h2 style="margin:20px 0 8px;font-size:17px;color:#735625;">{{ $copy($heading) }}</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{{ $table }}">
                         @foreach($section as [$label, $value])
@@ -56,7 +56,7 @@
                     @endforeach
                 </table>
                 @endif
-                <p style="margin:20px 0 0;font-size:13px;line-height:1.9;color:#465566;">{{ $copy('attachments') }}</p>
+                <p style="margin:20px 0 0;font-size:13px;line-height:1.9;color:#465566;">{{ $copy($attachmentsNote ?? 'attachments') }}</p>
             </td></tr>
             <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:16px 8px;color:#647385;font-size:12px;line-height:1.9;{{ $wrap }}">{{ $copy('automatic') }}</td></tr>
         </table>

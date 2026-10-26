@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Finance\FinanceDelivery;
+use App\Finance\FinanceManualRetry;
 use App\Identity\StaffLogin;
 use App\Identity\StaffSessions;
 use App\Organization\Departments;
 use App\Reservations\TicketCreation;
+use App\Reservations\TicketFinancePreparation;
 use App\Reservations\TicketNumbers;
 use App\Reservations\TicketPendingUploads;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -14,11 +17,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use OverflowException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Process\Process;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\TicketPendingUploadsTest;
@@ -30,13 +35,15 @@ use Tests\Unit\TicketPendingUploadsTest;
  */
 class TicketCreationTest extends StaffSetupTestCase
 {
-    private const TABLES = ['reservation_attachments', 'ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
+    private const TABLES = ['user_notifications', 'notification_events', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_notification_attachments', 'finance_recipients', 'finance_notifications', 'finance_routes', 'reservation_attachments', 'ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
 
     private TicketCreation $creation;
 
     private int $supplier;
 
     private string $files;
+
+    private ?EsmtpTransport $ticketTransport = null;
 
     protected function setUp(): void
     {
@@ -54,7 +61,9 @@ class TicketCreationTest extends StaffSetupTestCase
 
     protected function tearDown(): void
     {
+        $this->ticketTransport?->stop();
         if (isset($this->database)) {
+            $this->database->statement('SET timestamp = DEFAULT');
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
@@ -68,6 +77,104 @@ class TicketCreationTest extends StaffSetupTestCase
             (new Filesystem)->deleteDirectory($this->files);
         }
         parent::tearDown();
+    }
+
+    /** Reuse the existing scripted SMTP server, not its test case: no network connection or business service is mocked. */
+    private function smtp(): FinanceSmtpStream
+    {
+        require_once __DIR__.'/FinanceDeliveryTest.php';
+        config()->set('mail.default', 'smtp');
+        config()->set('mail.mailers.smtp', ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 2525, 'timeout' => 30]);
+        config()->set('mail.from', ['address' => 'crm-sender@example.test', 'name' => 'Caesar CRM']);
+        config()->set('finance.delivery_delays', [0, 1, 1]);
+        $smtp = new FinanceSmtpStream;
+        $smtp->setTimeout(30);
+        Mail::purge('smtp');
+        $this->ticketTransport = new EsmtpTransport('127.0.0.1', 2525, false, null, null, $smtp);
+        Mail::mailer('smtp')->setSymfonyTransport($this->ticketTransport);
+
+        return $smtp;
+    }
+
+    /** Test fixture only: a future scanner's coherent state; the application has no command that marks a file clean. */
+    private function readyFiles(): void
+    {
+        $this->database->table('reservation_attachments')->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        app(TicketFinancePreparation::class)->prepare();
+    }
+
+    public static function financeOperations(): array
+    {
+        return [['issued'], ['change'], ['split'], ['full_refund'], ['partial_refund']];
+    }
+
+    #[DataProvider('financeOperations')]
+    public function test_worker_sends_the_frozen_ticket_and_files_only_after_readiness(string $operation): void
+    {
+        $this->creator();
+        $smtp = $this->smtp();
+        $input = in_array($operation, ['full_refund', 'partial_refund'], true) ? $this->refundInput('75.25', '80') : $this->input();
+        $input['operation_type'] = $operation;
+        $this->create($this->staffSession, $this->key(), $input);
+        $worker = app(FinanceDelivery::class);
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertSame(0, $this->database->table('finance_delivery_attempts')->count());
+        $this->assertCount(0, $smtp->accepted);
+
+        // Later changes of a record/name must not rewrite the frozen email being delivered.
+        $this->database->table('air_tickets')->update(['customer_name' => 'Changed after snapshot', 'pnr' => 'NEWPNR']);
+        $this->readyFiles();
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertCount(1, $smtp->accepted);
+        $wire = $smtp->accepted[0][1];
+        $this->assertSame('finance@example.test', $smtp->accepted[0][0]);
+        $this->assertStringContainsString('ab12Cd', $wire);
+        $this->assertStringNotContainsString('NEWPNR', $wire);
+        $this->assertStringContainsString(base64_encode(TicketPendingUploadsTest::bytes('png')), preg_replace('/\s+/', '', $wire));
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertCount(1, $smtp->accepted);
+        $this->assertSame(1, $this->database->table('finance_notifications')->count());
+        $this->assertSame('delivered', $this->database->table('finance_notifications')->sole()->status);
+    }
+
+    public function test_unknown_ticket_delivery_is_never_automatically_sent_again(): void
+    {
+        $this->creator();
+        $smtp = $this->smtp();
+        $smtp->replies['.'] = null;
+        $this->create($this->staffSession, $this->key(), $this->input());
+        $this->readyFiles();
+        $worker = app(FinanceDelivery::class);
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 1], $worker->deliverDue());
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertSame(1, $smtp->dataCount);
+        $this->assertSame(1, $this->database->table('finance_delivery_attempts')->count());
+    }
+
+    public function test_head_manual_retry_reuses_the_failed_ticket_notice_and_resolves_its_alert(): void
+    {
+        $this->creator('department_head');
+        $smtp = $this->smtp();
+        $smtp->replies['.'] = "550 rejected\r\n";
+        $this->create($this->staffSession, $this->key(), $this->input());
+        $this->readyFiles();
+        $worker = app(FinanceDelivery::class);
+        foreach (range(1, 3) as $attempt) {
+            $this->assertSame(['delivered' => 0, 'failed' => 1, 'unknown' => 0], $worker->deliverDue());
+            $this->database->statement('SET timestamp = UNIX_TIMESTAMP() + 2');
+        }
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->assertSame('failed_attention', $notice->status);
+        $this->assertSame('reservations', $this->database->table('notification_events')->sole()->source_module);
+        $retry = app(FinanceManualRetry::class);
+        $first = $retry->head($this->staffSession, 'ticket-finance-manual-0001', (int) $notice->id);
+        $this->assertFalse($first['replayed']);
+        $this->assertTrue($retry->head($this->staffSession, 'ticket-finance-manual-0001', (int) $notice->id)['replayed']);
+        $smtp->replies['.'] = "250 accepted\r\n";
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertSame(1, $this->database->table('finance_notifications')->count());
+        $this->assertSame(4, $this->database->table('finance_delivery_attempts')->count());
+        $this->assertSame('resolved', $this->database->table('notification_events')->sole()->state);
     }
 
     /** The real service with one valid PNG unless a test passes its own files; the service itself has no default. */
@@ -98,6 +205,11 @@ class TicketCreationTest extends StaffSetupTestCase
             app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الحجوزات']);
         }
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'RESERVATIONS']);
+        // D-087: creation freezes a finance notice, so the department needs an effective request recipient first.
+        $this->database->table('finance_routes')->insert([
+            'department_id' => $this->staff['department'], 'event_type' => 'request', 'email_address' => 'finance@example.test',
+            'effective_from' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND'), 'effective_until' => null, 'created_by_user_id' => $this->staff['id'], 'ended_by_user_id' => null,
+        ]);
         $this->supplier = $this->database->table('reservation_suppliers')->insertGetId([
             'name_ar' => 'مورد الطيران', 'name_en' => 'Air supplier', 'normalized_name' => 'مورد الطيران', 'status' => 'active',
             'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
@@ -211,7 +323,16 @@ class TicketCreationTest extends StaffSetupTestCase
         $outbox = $this->database->table('outbox_events')->where('event_type', 'air_ticket.created')->sole();
         $this->assertSame(['air_ticket.created:'.$ticket->id, 'air_ticket', (int) $ticket->id, 'air_tickets:'.$ticket->id.':v1', 'queued', 0],
             [$outbox->event_key, $outbox->aggregate_kind, (int) $outbox->aggregate_id, $outbox->payload_ref, $outbox->state, (int) $outbox->attempt_count]);
-        $this->assertSame(0, $this->database->table('finance_notifications')->count());
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->assertSame([null, (int) $ticket->id, 1, (int) $this->staff['department'], $this->staff['id'], 'request', 'air_ticket:'.$ticket->id.':v1:request', 'queued', $now, null, null, null],
+            [$notice->visa_request_id, (int) $notice->air_ticket_id, (int) $notice->record_version, (int) $notice->department_id, (int) $notice->creator_user_id,
+                $notice->event_type, $notice->event_key, $notice->status, $notice->created_at, $notice->next_attempt_at, $notice->delivered_at, $notice->previous_notification_id]);
+        $payload = json_decode($notice->payload_snapshot, true);
+        $this->assertSame(['air_ticket', $this->number(1), '79.500', '2026-11-01 14:30', 'مورد الطيران', 'Air supplier', []],
+            [$payload['module'], $payload['public_id'], $payload['record']['result_amount'], $payload['record']['flight_at_local'],
+                $payload['record']['supplier_name_ar_snapshot'], $payload['record']['supplier_name_en_snapshot'], $payload['record']['fare_lines']]);
+        $this->assertSame(['finance@example.test'], $this->database->table('finance_recipients')->where('finance_notification_id', $notice->id)->pluck('email_snapshot')->all());
+        $this->assertSame(0, $this->database->table('finance_delivery_attempts')->count());
         $this->assertSame('2', $this->nextNumber());
 
         $file = $this->database->table('reservation_attachments')->sole();
@@ -349,6 +470,11 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->prepareStaff('employee');
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'RESERVATIONS']);
+        // D-087: creation freezes a finance notice, so the department needs an effective request recipient first.
+        $this->database->table('finance_routes')->insert([
+            'department_id' => $this->staff['department'], 'event_type' => 'request', 'email_address' => 'finance@example.test',
+            'effective_from' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND'), 'effective_until' => null, 'created_by_user_id' => $this->staff['id'], 'ended_by_user_id' => null,
+        ]);
         $this->refused(fn () => $this->create($this->staffSession, $this->key(), []), ValidationException::class, 'login');
     }
 
@@ -461,6 +587,9 @@ class TicketCreationTest extends StaffSetupTestCase
         $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 0, 'command_attempts' => 0, 'audit' => 0, 'outbox' => 0, 'attachments' => 0], $this->counts());
         $this->assertSame('2', $this->nextNumber());
         $this->assertSame(0, $this->stored(), 'Staged copies of a rolled-back save are removed.');
+        foreach (['finance_notifications', 'finance_recipients', 'finance_notification_attachments'] as $table) {
+            $this->assertSame(0, $this->database->table($table)->count(), $table);
+        }
 
         $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->staffSession, $this->key(), $input));
         $this->assertSame(1, $this->stored());
@@ -476,6 +605,9 @@ class TicketCreationTest extends StaffSetupTestCase
             'command completion' => ['update `command_attempts`'],
             'audit' => ['insert into `audit_events`'],
             'outbox' => ['insert into `outbox_events`'],
+            'finance notice' => ['insert into `finance_notifications`'],
+            'finance recipient' => ['insert into `finance_recipients`'],
+            'finance attachment' => ['insert into `finance_notification_attachments`'],
         ];
     }
 
@@ -562,6 +694,7 @@ class TicketCreationTest extends StaffSetupTestCase
 
         config()->set('database.default', 'mariadb');
         foreach ([
+            '2026_10_26_000053_add_air_ticket_finance_references.php' => 'Refusing rollback of populated air ticket finance notifications.',
             '2026_10_26_000052_create_reservation_attachments_table.php' => 'Refusing rollback of populated reservation attachments.',
             '2026_10_26_000051_add_creation_command_to_air_tickets.php' => 'Refusing rollback of air ticket creation command links.',
             '2026_10_26_000050_initialize_ticket_sequences.php' => 'Cannot roll back ticket sequence initialization after any number was reserved.',
@@ -688,5 +821,84 @@ class TicketCreationTest extends StaffSetupTestCase
             }
             usleep(10000);
         }
+    }
+
+    public function test_missing_finance_recipients_refuse_creation_before_any_number_file_or_row(): void
+    {
+        $this->creator();
+        $this->database->table('finance_routes')->where('department_id', $this->staff['department'])->update(['effective_until' => DB::raw('UTC_TIMESTAMP(6)'), 'ended_by_user_id' => $this->staff['id']]);
+
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'finance_recipients');
+        $this->assertSame(0, $this->database->table('finance_notifications')->count());
+        $this->assertSame(0, $this->database->table('air_tickets')->count());
+    }
+
+    public function test_refund_notice_freezes_supplier_minus_customer_and_replay_adds_no_second_notice(): void
+    {
+        $this->creator();
+        $first = $this->create($this->staffSession, $this->key(), $this->refundInput('75.25', '80'));
+        $this->assertTrue($this->create($this->staffSession, $this->key(), $this->refundInput('75.25', '80'))['replayed']);
+
+        $notice = $this->database->table('finance_notifications')->sole();
+        $payload = json_decode($notice->payload_snapshot, true);
+        $this->assertSame([$first['public_id'], 'full_refund', '80.000', '75.250', '4.750'],
+            [$payload['public_id'], $payload['record']['operation_type'], $payload['record']['refund_from_supplier'], $payload['record']['refund_to_customer'], $payload['record']['result_amount']]);
+        $file = $this->database->table('reservation_attachments')->sole();
+        $this->assertSame([[(int) $file->id, $file->safe_name, $file->sha256]], array_map(fn (array $item): array => [$item['id'], $item['name'], $item['sha256']], $payload['files']));
+        $this->assertSame([[null, (int) $file->id, $file->safe_name, $file->sha256]], $this->database->table('finance_notification_attachments')->get()
+            ->map(fn (object $row): array => [$row->visa_attachment_id, (int) $row->reservation_attachment_id, $row->filename_snapshot, $row->sha256_snapshot])->all());
+    }
+
+    public function test_pending_files_keep_the_notice_waiting_until_genuinely_available_without_using_attempts(): void
+    {
+        $this->creator();
+        $this->create($this->staffSession, $this->key(), $this->input());
+        $preparation = app(TicketFinancePreparation::class);
+
+        // pending_scan: nothing is released, scanned, marked clean or attempted.
+        $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
+        $this->assertSame(['queued', null], array_values((array) $this->database->table('finance_notifications')->sole(['status', 'next_attempt_at'])));
+        $this->assertSame('pending_scan', $this->database->table('reservation_attachments')->sole()->scan_status);
+
+        // Disposable test data only: a coherent available state as a future real scanner would write it, but with altered bytes.
+        $file = $this->database->table('reservation_attachments')->sole();
+        $this->database->table('reservation_attachments')->where('id', $file->id)
+            ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $original = Storage::disk(TicketPendingUploads::DISK)->get($file->storage_key);
+        Storage::disk(TicketPendingUploads::DISK)->put($file->storage_key, $original.'x');
+        $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
+        $this->assertNull($this->database->table('finance_notifications')->sole()->next_attempt_at);
+
+        Storage::disk(TicketPendingUploads::DISK)->put($file->storage_key, $original);
+        usleep(1000);
+        $this->assertSame(['prepared' => 1, 'waiting' => 0], $preparation->prepare());
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->assertSame('queued', $notice->status);
+        $this->assertNotNull($notice->next_attempt_at);
+        $this->assertGreaterThanOrEqual($notice->created_at, $notice->next_attempt_at);
+        $this->assertSame(['prepared' => 0, 'waiting' => 0], $preparation->prepare());
+        $this->assertSame(0, $this->database->table('finance_delivery_attempts')->count());
+    }
+
+    public function test_waiting_notices_beyond_the_batch_cannot_starve_a_later_ready_notice(): void
+    {
+        $this->creator();
+        foreach (range(1, 3) as $index) {
+            $this->create($this->staffSession, $this->key((string) $index), $this->input(['pnr' => 'PNR'.$index]), [$this->upload('t'.$index.'.png')]);
+        }
+        // Only the last ticket's file becomes genuinely available (disposable test data); the first two keep waiting.
+        $last = $this->database->table('reservation_attachments')->orderByDesc('id')->first();
+        $this->database->table('reservation_attachments')->where('id', $last->id)
+            ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        usleep(1000);
+        $preparation = app(TicketFinancePreparation::class);
+
+        $this->assertSame(['prepared' => 0, 'waiting' => 2], $preparation->prepare(2));
+        $this->assertSame(['prepared' => 1, 'waiting' => 1], $preparation->prepare(2));
+        $ready = $this->database->table('finance_notifications')->whereNotNull('next_attempt_at')->sole();
+        $this->assertSame((int) $last->air_ticket_id, (int) $ready->air_ticket_id);
+        $this->assertSame(2, $this->database->table('finance_notifications')->whereNull('next_attempt_at')->where('status', 'queued')->whereNotNull('preparation_checked_at')->count());
+        $this->assertSame(['pending_scan', 'pending_scan'], $this->database->table('reservation_attachments')->where('id', '<>', $last->id)->orderBy('id')->pluck('scan_status')->all());
+        $this->assertSame(0, $this->database->table('finance_delivery_attempts')->count());
     }
 }

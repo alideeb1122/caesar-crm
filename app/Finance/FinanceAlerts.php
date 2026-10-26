@@ -73,7 +73,7 @@ final class FinanceAlerts
                 $database->table('users')->whereIn('id', $candidates)->orderBy('id')->sharedLock()->get(['id']);
                 $database->table('departments')->where('id', $notification->department_id)->sharedLock()->first(['id']);
                 $locked = $database->table('finance_notifications')->where('id', $notification->id)->lockForUpdate()
-                    ->first(['id', 'visa_request_id', 'record_version', 'department_id', 'creator_user_id', 'event_type', 'status']);
+                    ->first(['id', 'visa_request_id', 'air_ticket_id', 'record_version', 'department_id', 'creator_user_id', 'event_type', 'status']);
                 $attempts = $this->attempts($notification->id);
                 $event = $database->table('notification_events')->where('finance_notification_id', $notification->id)->lockForUpdate()->first();
                 if ($event !== null) {
@@ -194,9 +194,11 @@ final class FinanceAlerts
     private function insert(object $notification, array $recipients, string $occurred): void
     {
         $database = DB::connection('mariadb');
-        $publicId = $database->table('visa_requests')->where('id', $notification->visa_request_id)->value('public_id');
+        $ticket = $notification->air_ticket_id !== null;
+        $publicId = $ticket ? $database->table('air_tickets')->where('id', $notification->air_ticket_id)->value('public_id')
+            : $database->table('visa_requests')->where('id', $notification->visa_request_id)->value('public_id');
         $event = (int) $database->table('notification_events')->insertGetId([
-            'event_key' => self::KIND.':'.$notification->id, 'kind' => self::KIND, 'source_module' => 'visa', 'department_id' => $notification->department_id,
+            'event_key' => self::KIND.':'.$notification->id, 'kind' => self::KIND, 'source_module' => $ticket ? 'reservations' : 'visa', 'department_id' => $notification->department_id,
             'finance_notification_id' => $notification->id, 'state' => 'open', 'occurred_at' => $occurred,
         ]);
         $users = $database->table('users as u')->join('roles as r', 'r.id', '=', 'u.current_role_id')->whereIn('u.id', $recipients)->orderBy('u.id')
@@ -207,7 +209,7 @@ final class FinanceAlerts
             $database->table('user_notifications')->insert([
                 'notification_event_id' => $event, 'recipient_user_id' => $user->id, 'title_key' => self::TITLE,
                 'safe_summary' => mb_substr(__('finance_alerts.delivery_failed_summary', ['request' => $publicId], $user->preferred_locale), 0, 255),
-                'target_path' => $head ? route('staff.finance-delivery.show', ['id' => $notification->id], false) : route('staff.visa-requests.show', ['publicId' => $publicId], false),
+                'target_path' => $head ? route('staff.finance-delivery.show', ['id' => $notification->id], false) : ($ticket ? route('staff.reservation-tickets.show', ['publicId' => $publicId], false) : route('staff.visa-requests.show', ['publicId' => $publicId], false)),
                 'priority' => 'critical', 'read_at' => null, 'created_at' => $now,
             ]);
         }
@@ -216,6 +218,12 @@ final class FinanceAlerts
     /** Only the request and approved_change producers and sender exist; each event is tied to a locked approved version. */
     private function supported(object $notification): bool
     {
+        if ($notification->air_ticket_id !== null) {
+            // D-091: a ticket notice is tied to the saved ticket version itself; there is no approval lock.
+            return $notification->event_type === 'request' && (int) $notification->record_version === 1
+                && DB::connection('mariadb')->table('air_tickets')->where('id', $notification->air_ticket_id)->exists();
+        }
+
         return in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && DB::connection('mariadb')->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
@@ -224,7 +232,7 @@ final class FinanceAlerts
     /** The stored event must be this notification's own; the foreign key alone does not prove its kind or department. */
     private function matches(object $event, object $notification): void
     {
-        if ($event->kind !== self::KIND || $event->source_module !== 'visa' || (int) $event->department_id !== (int) $notification->department_id) {
+        if ($event->kind !== self::KIND || $event->source_module !== ($notification->air_ticket_id !== null ? 'reservations' : 'visa') || (int) $event->department_id !== (int) $notification->department_id) {
             throw new RuntimeException('finance_alert_inconsistent');
         }
     }

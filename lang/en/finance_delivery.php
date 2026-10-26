@@ -33,6 +33,7 @@ return [
         'administrative_correction' => 'Administrative correction', 'void' => 'Void',
     ],
     'statuses' => [
+        'waiting_files' => 'Waiting for files',
         'queued' => 'Queued for sending',
         'processing' => 'Sending in progress',
         'retry_wait' => 'Waiting for automatic retry',
@@ -44,6 +45,7 @@ return [
         'superseded' => 'Not sent — replaced by a correction',
     ],
     'status_help' => [
+        'waiting_files' => 'The notice is saved. Email attempts have not started; its files await scanning and safe availability.',
         'queued' => 'Waiting for its first sending attempt.',
         'processing' => 'An attempt has started and its result is not recorded yet.',
         'retry_wait' => 'The last attempt failed; another automatic attempt is scheduled.',

@@ -15,6 +15,16 @@
     <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
 </div>
 
+{{-- Delivery state of the frozen finance notice; addresses are never shown here. The head follows details on the shared tracking page. --}}
+@php($finance = $ticket->finance ?? null)
+<div class="alert {{ $finance === null || in_array($finance->status, ['failed_attention', 'unknown'], true) ? 'alert-warning' : 'alert-info' }} mb-6" role="status" data-ticket-finance-status="{{ $finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status) }}">
+    <strong>{{ __('finance_recipients.ticket_finance.title') }}:</strong>
+    {{ __('finance_recipients.ticket_finance.'.($finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status))) }}
+    @if($finance !== null && $role === 'department_head')
+        <a class="alert-link ms-2" href="{{ route('staff.finance-delivery.show', ['id' => $finance->id, 'lang' => $locale]) }}">{{ __('finance_recipients.ticket_finance.details') }}</a>
+    @endif
+</div>
+
 <section class="card mb-6" aria-labelledby="ticket-detail-trip">
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ticket-detail-trip"><i class="ti tabler-plane" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.trip') }}</h2>

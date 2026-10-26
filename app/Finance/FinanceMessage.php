@@ -147,6 +147,9 @@ final class FinanceMessage
      */
     private function files(object $notification, array &$spools): array|string
     {
+        if (($notification->air_ticket_id ?? null) !== null) {
+            return $this->ticketFiles($notification, $spools);
+        }
         $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('visa_attachments as a', 'a.id', '=', 's.visa_attachment_id')
             ->leftJoin('visa_attachment_test_releases as t', fn ($join) => $join->on('t.visa_attachment_id', '=', 'a.id')->on('t.visa_request_id', '=', 'a.visa_request_id'))
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
@@ -155,7 +158,7 @@ final class FinanceMessage
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES) {
             return 'attachment_unavailable';
         }
-        $root = $this->root();
+        $root = $this->root('visa_attachments');
         $files = [];
         foreach ($rows as $row) {
             $historical = $row->scan_status === 'removed' && $row->available_at !== null && ($row->scanned_at === null || $row->scanned_at <= $row->available_at);
@@ -165,33 +168,110 @@ final class FinanceMessage
                 || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
                 return 'attachment_unavailable';
             }
-            $path = $root === null ? null : $root.DIRECTORY_SEPARATOR.$row->storage_key;
-            if ($path === null || is_link($path) || ! is_file($path) || ! $this->same(realpath($path), $path)) {
-                return 'attachment_missing';
+            $file = $this->spool($root, $row, $spools);
+            if (is_string($file)) {
+                return $file;
             }
-            $spool = tmpfile();
-            if ($spool === false) {
-                return 'attachment_unreadable';
-            }
-            $spools[] = $spool;
-            $uri = stream_get_meta_data($spool)['uri'];
-            if ($this->exposed($uri)) {
-                return 'attachment_unreadable';
-            }
-            if (! $this->copy($path, $spool, (int) $row->size_bytes, $row->sha256_snapshot) || (new finfo(FILEINFO_MIME_TYPE))->file($uri) !== $row->mime_type) {
-                return 'attachment_mismatch';
-            }
-            rewind($spool);
-            $files[] = [$spool, $row->filename_snapshot, $row->mime_type];
+            $files[] = $file;
         }
 
         return $files;
     }
 
-    /** The private local attachment root: never served, not a link and outside both public web roots. */
-    private function root(): ?string
+    /**
+     * Air ticket files: the ticket's own frozen rows, each genuinely available (scanned, available by now, not removed or
+     * quarantined) with the frozen hash. No test release, historical or pending_scan exception exists for bookings, whatever
+     * the payload says; the same bounded private spool copy then re-checks size, hash and MIME. No scan state is written.
+     *
+     * @param  list<resource>  $spools
+     * @return list<array{0: resource, 1: string, 2: string}>|string
+     */
+    private function ticketFiles(object $notification, array &$spools): array|string
     {
-        $disk = config('filesystems.disks.visa_attachments');
+        $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+            ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
+            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.scanned_at', 'a.available_at', 'a.removed_at',
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+        $frozen = DB::connection('mariadb')->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
+        if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
+            return 'attachment_unavailable';
+        }
+        $root = $this->root('reservation_attachments');
+        $files = [];
+        foreach ($rows as $row) {
+            if ((int) $row->air_ticket_id !== (int) $notification->air_ticket_id || ! self::ticketFileReady($row)
+                || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
+                || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
+                return 'attachment_unavailable';
+            }
+            $file = $this->spool($root, $row, $spools);
+            if (is_string($file)) {
+                return $file;
+            }
+            $files[] = $file;
+        }
+
+        return $files;
+    }
+
+    /**
+     * Whether an air ticket notice's frozen files would pass the sender's own checks now (owner, availability, private path,
+     * size, SHA-256, MIME), through the same spool copy; nothing is sent and no state is written.
+     */
+    public function ticketFilesReady(object $notification): bool
+    {
+        $spools = [];
+        try {
+            return is_array($this->ticketFiles($notification, $spools));
+        } finally {
+            foreach ($spools as $spool) {
+                if (is_resource($spool)) {
+                    fclose($spool);
+                }
+            }
+        }
+    }
+
+    /** One reservation file row is genuinely available now: scanned, made available after its scan and not later than now. */
+    public static function ticketFileReady(object $row): bool
+    {
+        return $row->scan_status === 'available' && $row->removed_at === null && $row->scanned_at !== null && $row->available_at !== null
+            && $row->available_at >= $row->scanned_at && $row->available_at <= $row->checked_at;
+    }
+
+    /**
+     * Bounded private spool copy of one checked row: present on the private root, not a link, then size, SHA-256 and MIME.
+     *
+     * @param  list<resource>  $spools
+     * @return array{0: resource, 1: string, 2: string}|string
+     */
+    private function spool(?string $root, object $row, array &$spools): array|string
+    {
+        $path = $root === null ? null : $root.DIRECTORY_SEPARATOR.$row->storage_key;
+        if ($path === null || is_link($path) || ! is_file($path) || ! $this->same(realpath($path), $path)) {
+            return 'attachment_missing';
+        }
+        $spool = tmpfile();
+        if ($spool === false) {
+            return 'attachment_unreadable';
+        }
+        $spools[] = $spool;
+        $uri = stream_get_meta_data($spool)['uri'];
+        if ($this->exposed($uri)) {
+            return 'attachment_unreadable';
+        }
+        if (! $this->copy($path, $spool, (int) $row->size_bytes, $row->sha256_snapshot) || (new finfo(FILEINFO_MIME_TYPE))->file($uri) !== $row->mime_type) {
+            return 'attachment_mismatch';
+        }
+        rewind($spool);
+
+        return [$spool, $row->filename_snapshot, $row->mime_type];
+    }
+
+    /** A private local attachment root: never served, not a link and outside both public web roots. */
+    private function root(string $name): ?string
+    {
+        $disk = config('filesystems.disks.'.$name);
         $configured = $disk['root'] ?? null;
         if (! is_array($disk) || ($disk['driver'] ?? null) !== 'local' || ($disk['visibility'] ?? null) !== 'private' || ($disk['serve'] ?? null) !== false
             || ! is_string($configured) || is_link(rtrim($configured, '/\\'))) {
@@ -268,6 +348,9 @@ final class FinanceMessage
      */
     public function render(array $payload, int $attempt): array
     {
+        if (($payload['module'] ?? null) === 'air_ticket') {
+            return $this->renderTicket($payload, $attempt);
+        }
         // A request notice is the new record alone; an approved change also carries its before/after values.
         $request = ($payload['event_type'] ?? null) === 'request';
         if (! ($request || ($payload['event_type'] ?? null) === 'approved_change') || ! is_array($payload['record'] ?? null)
@@ -326,6 +409,79 @@ final class FinanceMessage
 
         return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
             'text' => implode("\n", [...$text, '', $copy('automatic')])];
+    }
+
+    /**
+     * The air ticket creation notice (D-091) from its frozen payload only: creation context instead of an approval (there is
+     * none), the full saved values with the ordinary or refund result, per-category lines when stored, and the frozen files.
+     *
+     * @return array{locale: string, subject: string, html: string, text: string}
+     */
+    private function renderTicket(array $payload, int $attempt): array
+    {
+        if (($payload['event_type'] ?? null) !== 'request' || ! is_array($payload['record'] ?? null) || array_key_exists('changes', $payload)) {
+            throw new RuntimeException('finance_payload_unsupported');
+        }
+        $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
+        $other = $locale === 'ar' ? 'en' : 'ar';
+        $copy = fn (string $key, array $replace = []): string => trans('finance_mail.'.$key, $replace, $locale);
+        $record = $payload['record'];
+        $code = fn (string $group, ?string $value): ?string => $value === null ? null
+            : (Lang::has('finance_mail.ticket.'.$group.'.'.$value, $locale, false) ? $copy('ticket.'.$group.'.'.$value) : $value);
+        $money = fn (?string $amount): ?string => $amount === null ? null : $amount.' '.($record['currency_code'] ?? '');
+        $refund = in_array($record['operation_type'] ?? null, ['full_refund', 'partial_refund'], true);
+        $supplier = $record['supplier_name_'.$locale.'_snapshot'] ?? $record['supplier_name_'.$other.'_snapshot'] ?? $record['supplier_name_snapshot'] ?? null;
+        $values = [
+            'operation_type' => $code('operations', $record['operation_type'] ?? null), 'passenger_name' => $record['passenger_name'] ?? null,
+            'pnr' => $record['pnr'] ?? null, 'customer_type' => $code('customer_types', $record['customer_type'] ?? null),
+            'customer_name' => $record['customer_name'] ?? null, 'agent_rep_name' => $record['agent_rep_name'] ?? null, 'supplier' => $supplier,
+            'payment_status' => $code('payment_statuses', $record['payment_status'] ?? null), 'cash_location' => $code('cash_locations', $record['cash_location'] ?? null),
+            'flight_at' => isset($record['flight_at_local']) ? $record['flight_at_local'].' '.$copy('ticket.damascus') : null,
+            'currency_code' => $record['currency_code'] ?? null, 'adult_count' => (string) ($record['adult_count'] ?? 0),
+            'child_count' => (string) ($record['child_count'] ?? 0), 'infant_count' => (string) ($record['infant_count'] ?? 0),
+            'fare_mode' => $code('fare_modes', $record['fare_mode'] ?? null),
+            ...($refund ? ['refund_from_supplier' => $money($record['refund_from_supplier'] ?? null), 'refund_to_customer' => $money($record['refund_to_customer'] ?? null)]
+                : ['sale_amount' => $money($record['sale_amount'] ?? null), 'cost_amount' => $money($record['cost_amount'] ?? null)]),
+            ($refund ? 'refund_result' : 'profit_amount') => $money($record['result_amount'] ?? null),
+            'notes' => $record['notes'] ?? null,
+        ];
+        $rows = [];
+        foreach ($values as $field => $value) {
+            if ($value !== null && $value !== '') {
+                $rows[] = [$copy('ticket.fields.'.$field), $value];
+            }
+        }
+        foreach (is_array($record['fare_lines'] ?? null) ? $record['fare_lines'] : [] as $line) {
+            $rows[] = [$copy('ticket.line', ['category' => (string) $code('categories', $line['passenger_category'] ?? null)]),
+                $copy('ticket.line_value', ['count' => (string) ($line['passenger_count_snapshot'] ?? ''), 'sale' => (string) $money($line['unit_sale_amount'] ?? null),
+                    'cost' => (string) $money($line['unit_cost_amount'] ?? null), 'line_sale' => (string) $money($line['line_sale_amount'] ?? null),
+                    'line_cost' => (string) $money($line['line_cost_amount'] ?? null)])];
+        }
+        $display = $payload['display'] ?? [];
+        $name = fn (string $role, string $idKey): string => match (true) {
+            is_string($display[$role][$locale] ?? null) && $display[$role][$locale] !== '' => $display[$role][$locale],
+            is_string($display[$role][$other] ?? null) && $display[$role][$other] !== '' => $display[$role][$other],
+            default => $copy('unavailable', ['id' => (string) ($payload[$idKey] ?? '—')]),
+        };
+        $files = is_array($payload['files'] ?? null) ? array_map(fn (mixed $file): string => (string) ($file['name'] ?? ''), $payload['files']) : [];
+        $context = [
+            [$copy('approval.department'), $name('department', 'department_id')], [$copy('ticket.creator'), $name('creator', 'creator_user_id')],
+            [$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC'], [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
+        ];
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('ticket.subject', ['id' => (string) $payload['public_id']]);
+        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('ticket.title', ['id' => (string) $payload['public_id']]),
+            'intro' => $copy('ticket.intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => null, 'approval' => $context, 'unscanned' => null,
+            'contextTitle' => 'ticket.context_title', 'recordTitle' => 'ticket.record_title', 'attachmentsNote' => 'ticket.attachments'];
+        $text = [$subject, ''];
+        foreach ([$context, $rows] as $section) {
+            foreach ($section as [$label, $value]) {
+                $text[] = $label.': '.$value;
+            }
+            $text[] = '';
+        }
+
+        return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
+            'text' => implode("\n", [...$text, $copy('automatic')])];
     }
 
     private function value(string $field, array $record, string $locale): ?string

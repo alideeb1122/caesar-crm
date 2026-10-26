@@ -270,6 +270,8 @@ class FinanceAlertSchemaTest extends TestCase
     {
         return [
             'open failure keeps microseconds' => [['occurred_at' => '2026-10-23 08:00:00.123456']],
+            // 000053: an air ticket notice's failure comes from reservations; the alert service binds the source to the notification owner.
+            'reservations source' => [['source_module' => 'reservations']],
             'resolved in the occurrence microsecond' => [['state' => 'resolved', 'resolved_at' => self::T0, 'resolved_by_attempt_id' => '@delivered']],
             'resolved later with punctuated key' => [['event_key' => 'visa.finance_delivery_failed:VIS-950043/request#1', 'state' => 'resolved', 'resolved_at' => self::T2, 'resolved_by_attempt_id' => '@delivered']],
         ];
@@ -290,6 +292,8 @@ class FinanceAlertSchemaTest extends TestCase
             'overlong key' => [['event_key' => str_repeat('k', 192)], 1406],
             'unsupported kind' => [['kind' => 'reservation_failed'], 4025],
             'unsupported source' => [['source_module' => 'transport'], 4025],
+            // 000053 adds only the exact reservations source; no case-folded or other module is accepted.
+            'case-folded reservations source' => [['source_module' => 'Reservations'], 4025],
             'finance failure without its notification' => [['finance_notification_id' => null], 4025],
             'open with resolution time' => [['resolved_at' => self::T2], 4025],
             'open with resolution attempt' => [['resolved_by_attempt_id' => '@delivered'], 4025],

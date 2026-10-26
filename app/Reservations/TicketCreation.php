@@ -2,6 +2,7 @@
 
 namespace App\Reservations;
 
+use App\Finance\FinanceNotifications;
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Throwable;
  * authorize -> normalize and inspect 1-10 files -> locked replay/supplier precheck -> reserve TKT outside any transaction ->
  * stage files once -> locked save (re-authorize, re-check replay and supplier, insert ticket, lines, pending_scan file rows,
  * command, audit and outbox together) -> keep or discard the staged files.
- * The air_ticket.created outbox row is a creation intent only: no finance notice or email is produced here.
+ * The same save freezes the single finance notice (D-091: no head approval); no email is sent here or in this request.
  */
 final class TicketCreation
 {
@@ -34,6 +35,7 @@ final class TicketCreation
         private readonly TicketNumbers $numbers,
         private readonly UserSessionRows $digests,
         private readonly TicketPendingUploads $uploads,
+        private readonly FinanceNotifications $finance,
     ) {}
 
     /**
@@ -54,6 +56,8 @@ final class TicketCreation
         $replay = $this->access->asCreator($session, function (object $user) use ($idempotencyKey, $hash, $values): ?array {
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
+                // Missing recipients are a configuration problem shown on the form, never a later SMTP failure.
+                $this->finance->requireRecipients((int) $user->current_department_id, 'finance_recipients.ticket_missing');
                 $this->lockSupplier($values['supplier_id']);
             }
 
@@ -183,6 +187,7 @@ final class TicketCreation
             'aggregate_id' => $ticketId, 'payload_ref' => 'air_tickets:'.$ticketId.':v1',
             'state' => 'queued', 'available_at' => $now, 'created_at' => $now,
         ]);
+        $this->finance->airTicket($ticketId, $user, $now);
 
         return ['public_id' => $command['public_id'], 'replayed' => false];
     }

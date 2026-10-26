@@ -39,6 +39,9 @@
     </div>
 @endif
 @if($notice)<div class="alert alert-warning" role="status">{{ $notice }}</div>@endif
+@if($bag->has('form') && $role === 'department_head')
+    <p><a href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}">{{ __('finance_recipients.menu') }}</a></p>
+@endif
 
 {{-- The supplier search is its own GET form; its controls sit inside the ticket form through the form attribute and are never posted with the ticket. --}}
 <form id="ticket-supplier-search" method="get" action="{{ route('staff.reservation-tickets.create') }}" role="search" aria-label="{{ __('reservation_ticket_ui.picker_search') }}">

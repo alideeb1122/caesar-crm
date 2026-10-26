@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Who may read or change finance recipients (D-087). Writers and daily readers are the current active system department
- * head of an active department in the reviewed recipient-settings scope (VISA only for now; other modules are added
- * with their reviewed integration). Employees and HR never read addresses. The Owner reads every department, never writes.
+ * head of an active department in the reviewed recipient-settings scope (VISA and, for air ticket creation notices,
+ * RESERVATIONS; other modules are added with their reviewed integration). Employees and HR never read addresses. The Owner reads every department, never writes.
  */
 final class FinanceRouteAccess
 {
     /** Department codes whose finance recipients can be managed now. */
-    public const DEPARTMENTS = ['VISA'];
+    public const DEPARTMENTS = ['VISA', 'RESERVATIONS'];
 
     public function __construct(private readonly StaffSessions $staff, private readonly OwnerSessions $owners) {}
 
