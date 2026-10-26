@@ -29,7 +29,11 @@ return new class extends Migration
                 ADD UNIQUE KEY finance_notifications_ticket_event_unique (air_ticket_id, record_version, event_type),
                 ADD UNIQUE KEY finance_notifications_ticket_id_unique (air_ticket_id, id),
                 ADD KEY finance_notifications_ticket_previous_index (air_ticket_id, previous_notification_id),
-                ADD KEY finance_notifications_ticket_superseded_index (air_ticket_id, superseded_by_id),
+                ADD KEY finance_notifications_ticket_superseded_index (air_ticket_id, superseded_by_id)
+            SQL);
+        // Materialize the new self-reference columns/indexes before InnoDB resolves foreign-key metadata.
+        DB::statement(<<<'SQL'
+            ALTER TABLE finance_notifications
                 ADD CONSTRAINT finance_notifications_request_foreign FOREIGN KEY (visa_request_id) REFERENCES visa_requests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
                 ADD CONSTRAINT finance_notifications_version_foreign FOREIGN KEY (visa_request_id, record_version) REFERENCES visa_request_versions (visa_request_id, version_number) ON DELETE RESTRICT ON UPDATE RESTRICT,
                 ADD CONSTRAINT finance_notifications_previous_foreign FOREIGN KEY (visa_request_id, previous_notification_id) REFERENCES finance_notifications (visa_request_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -114,7 +118,10 @@ return new class extends Migration
                 DROP INDEX finance_notifications_ticket_preparation_index,
                 DROP COLUMN preparation_checked_at,
                 DROP COLUMN air_ticket_id,
-                MODIFY visa_request_id BIGINT UNSIGNED NOT NULL,
+                MODIFY visa_request_id BIGINT UNSIGNED NOT NULL
+            SQL);
+        DB::statement(<<<'SQL'
+            ALTER TABLE finance_notifications
                 ADD CONSTRAINT finance_notifications_request_foreign FOREIGN KEY (visa_request_id) REFERENCES visa_requests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
                 ADD CONSTRAINT finance_notifications_version_foreign FOREIGN KEY (visa_request_id, record_version) REFERENCES visa_request_versions (visa_request_id, version_number) ON DELETE RESTRICT ON UPDATE RESTRICT,
                 ADD CONSTRAINT finance_notifications_previous_foreign FOREIGN KEY (visa_request_id, previous_notification_id) REFERENCES finance_notifications (visa_request_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
