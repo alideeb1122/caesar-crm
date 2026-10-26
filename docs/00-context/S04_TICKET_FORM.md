@@ -1,6 +1,6 @@
 # S-04-U2 — Air ticket form and private files
 
-Status: implemented locally; real MariaDB and full CI acceptance pending. Not deployed.
+Status: accepted on exact runtime source `8c35df0dcf95afce5c5b1d92f9ff37a104f87d5b`. Not deployed.
 
 ## Scope
 
@@ -20,9 +20,11 @@ Claude session `ea920f18-8828-43c6-8da4-ff4f3c3b2186` implemented the majority, 
 - Form Node: 10 passed. Existing finance/menu Node: 15 passed. Existing presentation PHP: 13 / 393 assertions.
 - Scoped Pint, Blade cache/clear and diff whitespace checks passed.
 - Synthetic browser harness outside repository: 40 states (5 screens × AR/EN × 1440/768/390/320), two no-JS views passed. Uses rendered actual Blade/assets with synthetic data and a mock supplier lookup; not proof of accounts, persistence, delivery, hosting or database behavior. Native-batch selection/removal/combined-limit, next/previous supplier pages, selection retention, error focus, duplicate-submit and pageshow reset also passed. AR desktop and AR mobile detail / EN desktop list visually inspected.
-- Full CI and strict MariaDB gates including migration rollback/recreation must pass on the exact committed source before this card is accepted.
+- [General CI 40301674381](https://github.com/alideeb1122/caesar-crm/actions/runs/40301674381) and [MariaDB 40301674304](https://github.com/alideeb1122/caesar-crm/actions/runs/40301674304), job `121500808539`, both SUCCESS on the exact source above. Strict new suite: 32 tests / 477 assertions initially and after full recreation; isolated migration-52 rollback/recreation: 2 schema tests / 47 assertions. Creation: 37 / 914 three passes; base reservation schema: 87 / 726 three passes. All existing identity/Visa/finance gates and isolated/full rollback/recreation passed, with no skipped tests or warnings in the strict gates.
 - First candidate `9ae068d` passed General PHP quality/secret gates and the creation suite (37 / 914) on real MariaDB, but the new strict suite failed one fixture: Laravel trims an edge U+3164 before validation, so it reached the controller as an ordinary name. The fixture now uses an embedded filler to exercise the same 422 refusal without changing production normalization or weakening the assertion. Run `40301198736`, job `121499230815`, is not acceptance evidence.
 
 ## Not completed by this card
 
 No hosting upload, live migrations, account changes, SMTP actions, actual financial producer/delivery, correction lifecycle, ground transport or malware scanner. The `air_ticket.created` outbox intent is not a financial-delivery success. Next: accepted creation slice, then the approved financial/correction workflow in bounded cards.
+
+Deployment preflight must verify actual PHP upload/post limits and private-storage capacity against the promised maximum (ten 10-MiB files plus form overhead). This card did not inspect or change hosted PHP settings.

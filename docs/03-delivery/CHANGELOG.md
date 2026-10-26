@@ -1,5 +1,25 @@
 # سجل التغييرات
 
+2026-10-26 S-04-U2 accepted `8c35df0`: full General and actual MariaDB gates passed including strict screens/uploads, concurrency, rollback and recreation. Creation UI/private files/scoped read/search/supplier-add card is closed; financial delivery/corrections/ground transport and hosting remain separate. [Evidence](../00-context/S04_TICKET_FORM.md). The pending candidate below is now accepted.
+
+2026-10-26 S-04-U2 مرشح8c35df0: ربط Vuexy AR/EN لإنشاء تذكرة عادية/ريفوند، قائمة وتفاصيل مقيدتين، بحث وفلاتر حقيقية، موردون قابلون للبحث بصفحات25 وإضافة الرئيس، ودفعات ملفات native تحفظ خصوصياًpending_scan مع التذكرة ومنع التكرار. يتضمن إصلاح البحث المشتركD257 فيad92989. Claude أغلب التنفيذ وCodex مراجعة/تصحيحات/تحقق. General ناجح وMariaDBقيدالفحص؛ لا نشر أو مالية تشغيلية أو تنزيل/ادعاء فحص. [النطاق](../00-context/S04_TICKET_FORM.md).
+
+2026-10-26 S-04-C1 accepted59ccc0c: real transactional ordinary/refund ticket persistence, permanent TKT numbering, active creator/supplier checks, replay/conflict protection with restrictive command FK, bounded loss audit and one creation outbox intent. Claude majority implementation/Codex review and test-fixture corrections. GeneralCI and actual MariaDB including initial/isolated/full recreation successful. Not an operational HTTP form, attachment pipeline, financial sender or hosted release. ../00-context/S04_TICKET_CREATION.md.
+
+2026-10-26 S-04-DB1: restrictive MariaDB supplier/ticket/fare-line schema for ordinary tickets and both refunds, with legacy text bounds enforced by TicketInput. Claude implementation/Codex review; exact8dffa33 GeneralCI and actual MariaDB including three schema passes and all old rollback gates successful. Storage foundation only, no save endpoint or hosting migration/deployment. ../00-context/S04_RESERVATION_SCHEMA.md.
+
+2026-10-25 S-04-U1 local: operation labels/order matched legacy, reusable Vuexy financial-input component with exact client preview, explicit currency-bearing ordinary loss warning/confirmation, and separate refund fields. Codex completed timeout recovery/review and corrected numeric/count/icon/contrast issues. No form endpoint/save/deployment. ../00-context/S04_TICKET_FINANCE_UI.md.
+
+2026-10-25 S-04-RF1 local: full/partial refunds added to ticket input using exact supplier-minus-customer math, zero ordinary fares/no fabricated rows, shared input checks and no required original ticket. Ordinary negative confirmation stays ordinary-only. No schema/form/save/financial delivery/deployment. ../00-context/S04_TICKET_INPUT.md.
+
+2026-10-25 S-04-T2: ordinary-ticket input normalization now calls TicketFares, validates independent payment/client axes, explicit Damascus time and loss confirmation, with field-keyed AR/EN errors. Codex review preserves legitimate name joiners while refusing bidi overrides. No endpoint/form/schema/save/deployment yet. ../00-context/S04_TICKET_INPUT.md.
+
+2026-10-25 S-04-T1: added pure ordinary-ticket fare calculations for direct totals and passenger-category unit fares, preserving exact amounts and distinguishing unit/category totals. No runtime caller, booking form, persistence, refund flow or financial delivery yet. Claude implementation/Codex review; local evidence ../00-context/S04_TICKET_FARES.md.
+
+2026-10-25 S-04-H0/V-UX3c local candidate: D-257 single shared-header request search, separate sidebar menu filtering, drawer input focus and Escape regressions; existing scopes/GET/backend unchanged. Claude majority implementation, Codex review/fix and local verification. No reservation domain implementation or deployment. Evidence ../00-context/S03_VISA_STAGING_FEEDBACK.md.
+
+2026-10-24 نشرStagingلـUX3بإيصالالمستخدم:6a703ed2533a-b6c5c06fbd985b476d65ed45f2fe76d1،السابقة546f628محفوظة،البصماتمطابقة. دخولعامAR/ENوأصولواجهةوحدودزائرنجحتبـHTTP؛تجربةالحساباتوالماليةلاحقاًبعدفحصالإعدادات. لاترحيلاتجديدةولاإغلاقللفيزاأوالشيت. التفصيل../00-context/S03_VISA_STAGING_FEEDBACK.md.
+
 2026-10-24 V-UX3b accepted6a703ed: ملخصاتوقوائمفعليةمقيدةبالصلاحيات،إظهارالإرجاعوإعادةالتصحيح،بحثوفلاترطلباتحقيقيةوالـOwnerللقراءةفقط،وحقولالنقلمجموعةسياقيةعندالرئيس. أصلحتالمراجعةالبحثالعربيمعASCIIوأيقوناتوضيقالبحثوالتباينوالتكسير،دونتغييرسياسةالدخولأوالماسحأوالاعتمادوالإرسال. CI/MariaDBناجحتانوالحزمةمفحوصةمحلياً،لانشر. الدليل../00-context/S03_VISA_STAGING_FEEDBACK.md.
 
 2026-10-24 V-UX3b implemented candidate: real scoped employee/head workspace counts and returned/resubmitted queues, separate native request search and functional filters/pagination, Owner all-department read-only list, contextual head route-field group. Claude majority implementation/Codex independent review and UI repairs; no schema/permissions/commands/sender changes. Actual DB/full CI acceptance pending; not deployed. Evidence ../00-context/S03_VISA_STAGING_FEEDBACK.md.
