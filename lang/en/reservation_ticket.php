@@ -70,4 +70,11 @@ return [
     'idempotency_key' => 'The submission key is missing or invalid. Reload the form and try again.',
     'idempotency_conflict' => 'This submission key was already used with different data. Reload the form to start a new ticket.',
     'idempotency_pending' => 'This submission is still being processed.',
+
+    // Ticket files (S-04-U2): content checks only; none of these is a malware scan.
+    'files_count' => 'Attach between 1 and :max files.',
+    'file_invalid' => 'The file did not upload completely. Choose it again.',
+    'file_size' => 'Each file must be between 1 byte and 10 MiB.',
+    'file_name' => 'The file name is empty, contains a folder path or contains unsupported characters. Rename the file and choose it again.',
+    'file_type' => 'Only real JPG, JPEG, PNG, WEBP or PDF files are accepted, with an extension that matches the content.',
 ];

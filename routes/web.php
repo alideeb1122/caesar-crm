@@ -14,6 +14,8 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
+use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TicketSupplierController;
 use App\Http\Controllers\VisaAttachmentController;
 use App\Http\Controllers\VisaCatalogController;
 use App\Http\Controllers\VisaChangeReviewController;
@@ -85,6 +87,18 @@ if (app()->environment(['local', 'testing', 'staging'])) {
                 ->whereIn('command', EmployeeVisaChangeController::COMMANDS)->name('change-command');
             Route::get('{publicId}/files/{id}', [VisaAttachmentController::class, 'download'])->where(['publicId' => 'VIS-[0-9]{6,20}', 'id' => '[1-9][0-9]{0,18}'])->name('file');
             Route::post('{publicId}/files/release', [VisaAttachmentController::class, 'release'])->where('publicId', 'VIS-[0-9]{6,20}')->name('files-release');
+        });
+        Route::prefix('reservations/tickets')->name('reservation-tickets.')->group(function (): void {
+            Route::get('/', [TicketController::class, 'index'])->name('index');
+            Route::get('create', [TicketController::class, 'create'])->name('create');
+            // Same purpose as the visa catalog lookup: a per-session limit on in-place picker searches, not a shared IP limit.
+            Route::get('options', [TicketController::class, 'options'])->middleware('throttle:visa-options')->name('options');
+            Route::post('/', [TicketController::class, 'store'])->name('store');
+            Route::get('{publicId}', [TicketController::class, 'show'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
+        });
+        Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
+            Route::get('/', [TicketSupplierController::class, 'index'])->name('index');
+            Route::post('/', [TicketSupplierController::class, 'store'])->name('store');
         });
         Route::prefix('finance/recipients')->name('finance-recipients.')->group(function (): void {
             Route::get('/', [FinanceRecipientsController::class, 'index'])->name('index');

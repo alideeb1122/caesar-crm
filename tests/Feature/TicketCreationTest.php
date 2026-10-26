@@ -7,27 +7,36 @@ use App\Identity\StaffSessions;
 use App\Organization\Departments;
 use App\Reservations\TicketCreation;
 use App\Reservations\TicketNumbers;
+use App\Reservations\TicketPendingUploads;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use OverflowException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\Support\StaffSetupTestCase;
+use Tests\Unit\TicketPendingUploadsTest;
 
 /**
  * Real MariaDB ticket creation without an outer test transaction: the TKT reservation commits independently.
  * Test-owned rows are removed and the disposable counter restored before the shared staff/Owner fixture cleanup.
+ * Files are staged on a disposable private disk root that is deleted afterwards.
  */
 class TicketCreationTest extends StaffSetupTestCase
 {
-    private const TABLES = ['ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
+    private const TABLES = ['reservation_attachments', 'ticket_fare_lines', 'air_tickets', 'command_attempts', 'reservation_suppliers'];
 
     private TicketCreation $creation;
 
     private int $supplier;
+
+    private string $files;
 
     protected function setUp(): void
     {
@@ -36,6 +45,10 @@ class TicketCreationTest extends StaffSetupTestCase
             $this->assertSame(0, $this->database->table($table)->count(), $table);
         }
         $this->assertSame('1', $this->nextNumber());
+        $this->files = sys_get_temp_dir().'/crm-ticket-create-'.bin2hex(random_bytes(8));
+        mkdir($this->files.'/in', 0700, true);
+        config()->set('filesystems.disks.reservation_attachments.root', $this->files.'/disk');
+        Storage::forgetDisk(TicketPendingUploads::DISK);
         $this->creation = app(TicketCreation::class);
     }
 
@@ -50,7 +63,30 @@ class TicketCreationTest extends StaffSetupTestCase
             }
             $this->database->table('ticket_sequences')->where('id', 1)->update(['next_value' => 1]);
         }
+        Storage::forgetDisk(TicketPendingUploads::DISK);
+        if (isset($this->files)) {
+            (new Filesystem)->deleteDirectory($this->files);
+        }
         parent::tearDown();
+    }
+
+    /** The real service with one valid PNG unless a test passes its own files; the service itself has no default. */
+    private function create(Session $session, string $key, array $input, mixed $files = null): array
+    {
+        return $this->creation->create($session, $key, $input, $files ?? [$this->upload()]);
+    }
+
+    private function upload(string $name = 'ticket.png', string $type = 'png'): UploadedFile
+    {
+        $path = $this->files.'/in/'.bin2hex(random_bytes(8));
+        file_put_contents($path, TicketPendingUploadsTest::bytes($type));
+
+        return new UploadedFile($path, $name, null, UPLOAD_ERR_OK, true);
+    }
+
+    private function stored(): int
+    {
+        return count(Storage::disk(TicketPendingUploads::DISK)->allFiles());
     }
 
     /** Active staff of an active RESERVATIONS department with an authenticated session, and one active supplier. */
@@ -106,13 +142,15 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         return array_map(fn (string $table): int => $this->database->table($table)->count(), ['ticket_fare_lines' => 'ticket_fare_lines', 'air_tickets' => 'air_tickets', 'command_attempts' => 'command_attempts'])
             + ['audit' => $this->database->table('audit_events')->where('event_type', 'air_ticket.created')->count(),
-                'outbox' => $this->database->table('outbox_events')->where('event_type', 'air_ticket.created')->count()];
+                'outbox' => $this->database->table('outbox_events')->where('event_type', 'air_ticket.created')->count(),
+                'attachments' => $this->database->table('reservation_attachments')->count()];
     }
 
     private function refused(callable $action, string $exception, ?string $field = null): void
     {
         $counts = $this->counts();
         $next = $this->nextNumber();
+        $stored = $this->stored();
         try {
             $action();
             $this->fail('Creation must be refused.');
@@ -125,6 +163,7 @@ class TicketCreationTest extends StaffSetupTestCase
         }
         $this->assertSame($counts, $this->counts());
         $this->assertSame($next, $this->nextNumber(), 'A refused precheck must not consume a TKT number.');
+        $this->assertSame($stored, $this->stored(), 'A refused precheck must not leave staged files.');
         $this->assertSame(0, $this->database->transactionLevel());
     }
 
@@ -141,7 +180,7 @@ class TicketCreationTest extends StaffSetupTestCase
     public function test_employee_creates_one_linked_canonical_ticket_with_command_audit_and_outbox(): void
     {
         $this->creator();
-        $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->creation->create($this->staffSession, $this->key(), $this->input()));
+        $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->create($this->staffSession, $this->key(), $this->input()));
 
         $ticket = $this->ticket($this->number(1));
         $user = $this->database->table('users')->where('id', $this->staff['id'])->first();
@@ -174,12 +213,48 @@ class TicketCreationTest extends StaffSetupTestCase
             [$outbox->event_key, $outbox->aggregate_kind, (int) $outbox->aggregate_id, $outbox->payload_ref, $outbox->state, (int) $outbox->attempt_count]);
         $this->assertSame(0, $this->database->table('finance_notifications')->count());
         $this->assertSame('2', $this->nextNumber());
+
+        $file = $this->database->table('reservation_attachments')->sole();
+        $this->assertSame([(int) $ticket->id, 'ticket.png', 'ticket.png', 'image/png', strlen(TicketPendingUploadsTest::bytes('png')), hash('sha256', TicketPendingUploadsTest::bytes('png')),
+            'pending_scan', $this->staff['id'], $now, null, null],
+            [(int) $file->air_ticket_id, $file->original_name, $file->safe_name, $file->mime_type, (int) $file->size_bytes, $file->sha256,
+                $file->scan_status, (int) $file->uploaded_by_user_id, $file->created_at, $file->removed_at, $file->removed_by_user_id]);
+        $this->assertSame(TicketPendingUploadsTest::bytes('png'), Storage::disk(TicketPendingUploads::DISK)->get($file->storage_key));
+        $this->assertSame([$file->storage_key], Storage::disk(TicketPendingUploads::DISK)->allFiles());
+    }
+
+    public function test_files_are_mandatory_ordered_and_validated_before_any_number_or_copy(): void
+    {
+        $this->creator();
+        foreach ([[], 'file', [1 => $this->upload()], array_fill(0, 11, $this->upload())] as $files) {
+            $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input(), $files), ValidationException::class, 'attachments');
+        }
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input(), [$this->upload(), $this->upload('scan.pdf', 'png')]), ValidationException::class, 'attachments.1');
+
+        $result = $this->create($this->staffSession, $this->key(), $this->input(), [$this->upload('b.pdf', 'pdf'), $this->upload('a.png')]);
+        $ticket = $this->ticket($result['public_id']);
+        $this->assertSame(['b.pdf', 'a.png'], $this->database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->orderBy('id')->pluck('original_name')->all());
+        $this->assertSame(2, $this->stored());
+    }
+
+    public function test_same_key_replays_identical_files_without_new_copies_and_refuses_changed_files(): void
+    {
+        $this->creator();
+        $first = $this->create($this->staffSession, $this->key(), $this->input());
+        $counts = $this->counts();
+
+        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->create($this->staffSession, $this->key(), $this->input()));
+        $this->assertSame([$counts, 1], [$this->counts(), $this->stored()]);
+        foreach ([[$this->upload('other.png')], [$this->upload('ticket.pdf', 'pdf')], [$this->upload(), $this->upload()]] as $files) {
+            $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input(), $files), ValidationException::class, 'idempotency_key');
+        }
+        $this->assertSame('2', $this->nextNumber());
     }
 
     public function test_per_category_ticket_stores_recomputed_exact_lines_and_totals(): void
     {
         $this->creator();
-        $result = $this->creation->create($this->staffSession, $this->key(), $this->input([
+        $result = $this->create($this->staffSession, $this->key(), $this->input([
             'fare_mode' => 'per_category', 'adult_count' => '2', 'child_count' => '0', 'infant_count' => '3',
             'adult_unit_sale_amount' => '100.5', 'adult_unit_cost_amount' => '80', 'infant_unit_sale_amount' => '0.333', 'infant_unit_cost_amount' => '0.1',
             'child_unit_sale_amount' => '999', 'total_sale_amount' => '1', 'total_cost_amount' => '1',
@@ -200,7 +275,7 @@ class TicketCreationTest extends StaffSetupTestCase
     public function test_payment_and_client_combinations_store_only_their_canonical_fields(array $overrides, ?string $location, ?string $customer, ?string $agent): void
     {
         $this->creator();
-        $ticket = $this->ticket($this->creation->create($this->staffSession, $this->key(), $this->input($overrides))['public_id']);
+        $ticket = $this->ticket($this->create($this->staffSession, $this->key(), $this->input($overrides))['public_id']);
 
         $this->assertSame([$location, $customer, $agent], [$ticket->cash_location, $ticket->customer_name, $ticket->agent_rep_name]);
     }
@@ -220,7 +295,7 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->creator();
         $input = array_replace($this->refundInput($toCustomer, $fromSupplier), ['operation_type' => $operation, 'adult_unit_sale_amount' => 'stale']);
-        $ticket = $this->ticket($this->creation->create($this->staffSession, $this->key(), $input)['public_id']);
+        $ticket = $this->ticket($this->create($this->staffSession, $this->key(), $input)['public_id']);
 
         $this->assertSame([$operation, 'total_only', '0.000', '0.000', $toCustomer, $fromSupplier],
             [$ticket->operation_type, $ticket->fare_mode, $ticket->total_sale_amount, $ticket->total_cost_amount, $ticket->refund_to_customer, $ticket->refund_from_supplier]);
@@ -240,9 +315,9 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->creator();
         $loss = $this->input(['total_sale_amount' => '400', 'total_cost_amount' => '420.5']);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $loss), ValidationException::class, 'loss_confirmed');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $loss), ValidationException::class, 'loss_confirmed');
 
-        $ticket = $this->ticket($this->creation->create($this->staffSession, $this->key(), $loss + ['loss_confirmed' => '1'])['public_id']);
+        $ticket = $this->ticket($this->create($this->staffSession, $this->key(), $loss + ['loss_confirmed' => '1'])['public_id']);
         $this->assertSame(['400.000', '420.500'], [$ticket->total_sale_amount, $ticket->total_cost_amount]);
         $this->assertSame(['loss_amount' => '-20.500', 'loss_confirmed' => true], array_slice($this->audit($ticket->id), 4));
         $this->assertSame($this->number(1), $ticket->public_id);
@@ -251,7 +326,7 @@ class TicketCreationTest extends StaffSetupTestCase
     public function test_reservations_head_creates_like_an_employee(): void
     {
         $this->creator('department_head');
-        $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->creation->create($this->staffSession, $this->key(), $this->input()));
+        $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->create($this->staffSession, $this->key(), $this->input()));
         $this->assertSame($this->staff['id'], (int) $this->ticket($this->number(1))->creator_user_id);
     }
 
@@ -259,22 +334,22 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->creator();
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'VISA']);
-        $this->refused(fn () => $this->creation->create($this->staffSession, 'bad', ['public_id' => 'TKT-1']), AuthorizationException::class);
-        $this->refused(fn () => $this->creation->create($this->session, $this->key(), $this->input()), ValidationException::class, 'login');
+        $this->refused(fn () => $this->create($this->staffSession, 'bad', ['public_id' => 'TKT-1']), AuthorizationException::class);
+        $this->refused(fn () => $this->create($this->session, $this->key(), $this->input()), ValidationException::class, 'login');
     }
 
     public function test_hr_cannot_create(): void
     {
         $this->activeStaff('hr');
         $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
-        $this->refused(fn () => $this->creation->create($this->staffSession, 'bad', []), AuthorizationException::class);
+        $this->refused(fn () => $this->create($this->staffSession, 'bad', []), AuthorizationException::class);
     }
 
     public function test_unprepared_staff_cannot_create(): void
     {
         $this->prepareStaff('employee');
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'RESERVATIONS']);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), []), ValidationException::class, 'login');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), []), ValidationException::class, 'login');
     }
 
     #[DataProvider('unavailableCreators')]
@@ -294,7 +369,7 @@ class TicketCreationTest extends StaffSetupTestCase
         } else {
             app(StaffSessions::class)->logout($this->staffSession);
         }
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'login');
     }
 
     public static function unavailableCreators(): array
@@ -306,31 +381,31 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->creator();
         foreach (['short', str_repeat('a', 65), 'ticket key with spaces', "ticket-key-0001\n"] as $key) {
-            $this->refused(fn () => $this->creation->create($this->staffSession, $key, $this->input()), ValidationException::class, 'idempotency_key');
+            $this->refused(fn () => $this->create($this->staffSession, $key, $this->input()), ValidationException::class, 'idempotency_key');
         }
         foreach (['public_id' => 'TKT-2026-999999', 'creator_user_id' => '1', 'department_id' => '1', 'profit_amount' => '9', 'supplier_name_snapshot' => 'x', 'version' => '2'] as $field => $value) {
-            $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input([$field => $value])), ValidationException::class, $field);
+            $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input([$field => $value])), ValidationException::class, $field);
         }
     }
 
     public function test_missing_or_inactive_supplier_is_refused_without_a_number(): void
     {
         $this->creator();
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input(['supplier_id' => (string) ($this->supplier + 1000)])), ValidationException::class, 'supplier_id');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input(['supplier_id' => (string) ($this->supplier + 1000)])), ValidationException::class, 'supplier_id');
         $this->database->table('reservation_suppliers')->where('id', $this->supplier)->update(['status' => 'inactive']);
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'supplier_id');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input()), ValidationException::class, 'supplier_id');
     }
 
     public function test_replay_returns_the_original_even_after_supplier_rename_or_deactivation_without_new_rows(): void
     {
         $this->creator();
-        $first = $this->creation->create($this->staffSession, $this->key(), $this->input());
+        $first = $this->create($this->staffSession, $this->key(), $this->input());
         $counts = $this->counts();
         $this->database->table('reservation_suppliers')->where('id', $this->supplier)->update(['name_ar' => 'اسم جديد', 'normalized_name' => 'اسم جديد', 'status' => 'inactive']);
 
         // A discarded hidden field and a retained confirmation on a non-loss ticket do not change the canonical payload.
         $retained = $this->input(['customer_name' => 'Ali Hassan', 'loss_confirmed' => '1', 'refund_to_customer' => '0']);
-        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->creation->create($this->staffSession, $this->key(), $retained));
+        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->create($this->staffSession, $this->key(), $retained));
         $this->assertSame($counts, $this->counts());
         $this->assertSame('2', $this->nextNumber());
         $this->assertSame('مورد الطيران', $this->ticket($first['public_id'])->supplier_name_snapshot);
@@ -339,22 +414,22 @@ class TicketCreationTest extends StaffSetupTestCase
     public function test_same_key_with_changed_payload_is_refused_and_a_new_key_creates_the_next_number(): void
     {
         $this->creator();
-        $this->creation->create($this->staffSession, $this->key(), $this->input());
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input(['pnr' => 'ZZ99'])), ValidationException::class, 'idempotency_key');
-        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key(), $this->input(['payment_status' => 'installment'])), ValidationException::class, 'idempotency_key');
+        $this->create($this->staffSession, $this->key(), $this->input());
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input(['pnr' => 'ZZ99'])), ValidationException::class, 'idempotency_key');
+        $this->refused(fn () => $this->create($this->staffSession, $this->key(), $this->input(['payment_status' => 'installment'])), ValidationException::class, 'idempotency_key');
 
-        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->creation->create($this->staffSession, $this->key('2'), $this->input(['pnr' => 'ZZ99'])));
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->staffSession, $this->key('2'), $this->input(['pnr' => 'ZZ99'])));
     }
 
     public function test_inconsistent_creation_reference_fails_explicitly_without_a_second_ticket(): void
     {
         $this->creator();
-        $first = $this->creation->create($this->staffSession, $this->key(), $this->input());
+        $first = $this->create($this->staffSession, $this->key(), $this->input());
         $this->database->table('air_tickets')->update(['creation_command_id' => null]);
         $counts = $this->counts();
 
         try {
-            $this->creation->create($this->staffSession, $this->key(), $this->input());
+            $this->create($this->staffSession, $this->key(), $this->input());
             $this->fail('A missing creation link must not be treated as a new command.');
         } catch (RuntimeException $error) {
             $this->assertSame('Air ticket create command result is inconsistent.', $error->getMessage());
@@ -376,18 +451,20 @@ class TicketCreationTest extends StaffSetupTestCase
         });
         $input = $this->input(['fare_mode' => 'per_category', 'adult_unit_sale_amount' => '10', 'adult_unit_cost_amount' => '5']);
         try {
-            $this->creation->create($this->staffSession, $this->key(), $input);
+            $this->create($this->staffSession, $this->key(), $input);
             $this->fail('A write failure must propagate.');
         } catch (QueryException $error) {
             $this->assertStringContainsString('Injected write failure.', $error->getMessage());
         }
         $this->assertFalse($armed);
         $this->assertSame(0, $this->database->transactionLevel());
-        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 0, 'command_attempts' => 0, 'audit' => 0, 'outbox' => 0], $this->counts());
+        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 0, 'command_attempts' => 0, 'audit' => 0, 'outbox' => 0, 'attachments' => 0], $this->counts());
         $this->assertSame('2', $this->nextNumber());
+        $this->assertSame(0, $this->stored(), 'Staged copies of a rolled-back save are removed.');
 
-        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->creation->create($this->staffSession, $this->key(), $input));
-        $this->assertSame(['ticket_fare_lines' => 1, 'air_tickets' => 1, 'command_attempts' => 1, 'audit' => 1, 'outbox' => 1], $this->counts());
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->staffSession, $this->key(), $input));
+        $this->assertSame(1, $this->stored());
+        $this->assertSame(['ticket_fare_lines' => 1, 'air_tickets' => 1, 'command_attempts' => 1, 'audit' => 1, 'outbox' => 1, 'attachments' => 1], $this->counts());
     }
 
     public static function failingStatements(): array
@@ -395,6 +472,7 @@ class TicketCreationTest extends StaffSetupTestCase
         return [
             'ticket' => ['insert into `air_tickets`'],
             'fare line' => ['insert into `ticket_fare_lines`'],
+            'attachment' => ['insert into `reservation_attachments`'],
             'command completion' => ['update `command_attempts`'],
             'audit' => ['insert into `audit_events`'],
             'outbox' => ['insert into `outbox_events`'],
@@ -414,7 +492,7 @@ class TicketCreationTest extends StaffSetupTestCase
             }
         });
         try {
-            $this->creation->create($this->staffSession, $this->key(), $this->input());
+            $this->create($this->staffSession, $this->key(), $this->input());
             $this->fail('A stale precheck must not save.');
         } catch (AuthorizationException|ValidationException $error) {
             $this->assertInstanceOf($exception, $error);
@@ -423,8 +501,9 @@ class TicketCreationTest extends StaffSetupTestCase
             }
         }
         $this->assertFalse($armed);
-        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 0, 'command_attempts' => 0, 'audit' => 0, 'outbox' => 0], $this->counts());
+        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 0, 'command_attempts' => 0, 'audit' => 0, 'outbox' => 0, 'attachments' => 0], $this->counts());
         $this->assertSame('2', $this->nextNumber());
+        $this->assertSame(0, $this->stored());
     }
 
     public static function staleChanges(): array
@@ -439,7 +518,7 @@ class TicketCreationTest extends StaffSetupTestCase
     {
         $this->creator();
         $this->database->table('ticket_sequences')->where('id', 1)->update(['next_value' => 1234567]);
-        $this->assertSame($this->number(1234567), $this->creation->create($this->staffSession, $this->key(), $this->input())['public_id']);
+        $this->assertSame($this->number(1234567), $this->create($this->staffSession, $this->key(), $this->input())['public_id']);
 
         $this->database->table('ticket_sequences')->where('id', 1)->update(['next_value' => PHP_INT_MAX - 1]);
         $this->assertSame($this->number(PHP_INT_MAX - 1), app(TicketNumbers::class)->reserve());
@@ -464,7 +543,7 @@ class TicketCreationTest extends StaffSetupTestCase
     public function test_creation_link_is_a_unique_restrictive_foreign_key_and_rollbacks_refuse_used_state(): void
     {
         $this->creator();
-        $ticket = $this->ticket($this->creation->create($this->staffSession, $this->key(), $this->input())['public_id']);
+        $ticket = $this->ticket($this->create($this->staffSession, $this->key(), $this->input())['public_id']);
         $commandId = (int) $ticket->creation_command_id;
         $copy = array_replace((array) $ticket, ['public_id' => 'TKT-COPY']);
         unset($copy['id']);
@@ -483,6 +562,7 @@ class TicketCreationTest extends StaffSetupTestCase
 
         config()->set('database.default', 'mariadb');
         foreach ([
+            '2026_10_26_000052_create_reservation_attachments_table.php' => 'Refusing rollback of populated reservation attachments.',
             '2026_10_26_000051_add_creation_command_to_air_tickets.php' => 'Refusing rollback of air ticket creation command links.',
             '2026_10_26_000050_initialize_ticket_sequences.php' => 'Cannot roll back ticket sequence initialization after any number was reserved.',
             '2026_10_26_000049_create_ticket_sequences_table.php' => 'Refusing rollback of an initialized ticket sequence.',
@@ -507,8 +587,9 @@ class TicketCreationTest extends StaffSetupTestCase
         $winner = $this->database->table('air_tickets')->sole()->public_id;
         $this->assertContains($winner, [$this->number(1), $this->number(2)]);
         $this->assertSame([['public_id' => $winner, 'replayed' => false], ['public_id' => $winner, 'replayed' => true]], $results);
-        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 1, 'command_attempts' => 1, 'audit' => 1, 'outbox' => 1], $this->counts());
+        $this->assertSame(['ticket_fare_lines' => 0, 'air_tickets' => 1, 'command_attempts' => 1, 'audit' => 1, 'outbox' => 1, 'attachments' => 1], $this->counts());
         $this->assertSame('3', $this->nextNumber());
+        $this->assertSame(1, $this->stored(), 'The losing worker removes its own staged copy.');
     }
 
     public function test_concurrent_same_key_with_different_payload_creates_one_and_refuses_the_other(): void
@@ -546,7 +627,8 @@ class TicketCreationTest extends StaffSetupTestCase
             require getcwd().'/vendor/autoload.php';
             $app = require getcwd().'/bootstrap/app.php';
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            [, $sessionId, $directory, $timestamp, $key, $payload] = $argv;
+            [, $sessionId, $directory, $timestamp, $key, $payload, $diskRoot, $filePath] = $argv;
+            config()->set('filesystems.disks.reservation_attachments.root', $diskRoot);
             config()->set('database.connections.mariadb', array_merge(config('database.connections.mariadb'), [
                 'url' => null, 'host' => '127.0.0.1', 'port' => 3306, 'database' => 'crm_ci_test',
                 'username' => getenv('CRM_MARIADB_USERNAME'), 'password' => getenv('CRM_MARIADB_PASSWORD'),
@@ -559,7 +641,8 @@ class TicketCreationTest extends StaffSetupTestCase
             $session->start();
             fwrite(STDERR, "READY\n");
             try {
-                echo json_encode(app(App\Reservations\TicketCreation::class)->create($session, $key, json_decode($payload, true)));
+                $files = [new Illuminate\Http\UploadedFile($filePath, 'ticket.png', null, UPLOAD_ERR_OK, true)];
+                echo json_encode(app(App\Reservations\TicketCreation::class)->create($session, $key, json_decode($payload, true), $files));
             } catch (Illuminate\Validation\ValidationException $error) {
                 echo json_encode(['errors' => $error->errors()]);
             }
@@ -568,7 +651,7 @@ class TicketCreationTest extends StaffSetupTestCase
         $processes = [];
         foreach ($commands as [$key, $input]) {
             $processes[] = new Process([PHP_BINARY, '-r', $script, $this->staffSession->getId(), $this->sessionDirectory, $timestamp, $key,
-                json_encode($input, JSON_THROW_ON_ERROR)], base_path(), ['APP_KEY' => config('app.key')], null, 60);
+                json_encode($input, JSON_THROW_ON_ERROR), $this->files.'/disk', $this->upload()->getRealPath()], base_path(), ['APP_KEY' => config('app.key')], null, 60);
         }
         $this->database->beginTransaction();
         $this->database->table('ticket_sequences')->where('id', 1)->lockForUpdate()->first();

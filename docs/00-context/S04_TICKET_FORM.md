@@ -1,0 +1,27 @@
+# S-04-U2 — Air ticket form and private files
+
+Status: implemented locally; real MariaDB and full CI acceptance pending. Not deployed.
+
+## Scope
+
+Claude session `ea920f18-8828-43c6-8da4-ff4f3c3b2186` implemented the majority, then a bounded review delta. Both runs finished; no implementer owns paths now. Codex independently reviewed the implementation, corrected paging, signed detail results, error focus, RTL table containment and the attachment constraint fixture, and extended authorization/browser coverage.
+
+- Employee/head creation, per-category or total fares, ordinary loss confirmation, independent full/partial refunds. D-091 remains: the reservations head creates; no visa initial-approval workflow was copied.
+- In-place active supplier search, 25 per page with next/previous and current-selection retention; no-JS GET search. Head can add a normalized unique supplier. Editing/deactivation remains outside this card.
+- Native repeated file batches, total 1–10 files, 10 MiB each, JPG/JPEG/PNG/WEBP/PDF content/extension checks. This is not malware scanning.
+- Migration 52 stores real ticket/uploader references and private metadata. Runtime writes only `pending_scan`; no file-serving route or clean claim, and no extension of Visa's staging exception.
+- Atomic ticket/lines/metadata/command/audit/outbox, ordered file digest for replay, owned-copy cleanup after rollback/losing concurrent save. Ambiguous commit keeps bytes conservatively; retention is not a completed orphan-reconciliation mechanism.
+- Actual scoped lists and detail: employee own department/own creator, head own department. Functional text/operation filtering. Booking header uses its own list action/label, not a passport/Visa search.
+- POST validation preserves scalar input/key in the response, not personal input in the session. Files must be reselected. Uncertain outcomes are not reported as successful saves.
+
+## Verification checkpoint
+
+- Local PHP: 158 passed / 509 assertions, 51 MariaDB-dependent tests skipped. Skips are not acceptance evidence.
+- Form Node: 10 passed. Existing finance/menu Node: 15 passed. Existing presentation PHP: 13 / 393 assertions.
+- Scoped Pint, Blade cache/clear and diff whitespace checks passed.
+- Synthetic browser harness outside repository: 40 states (5 screens × AR/EN × 1440/768/390/320), two no-JS views passed. Uses rendered actual Blade/assets with synthetic data and a mock supplier lookup; not proof of accounts, persistence, delivery, hosting or database behavior. Additional native-batch/paging/pageshow checks are being run before acceptance.
+- Full CI and strict MariaDB gates including migration rollback/recreation must pass on the exact committed source before this card is accepted.
+
+## Not completed by this card
+
+No hosting upload, live migrations, account changes, SMTP actions, actual financial producer/delivery, correction lifecycle, ground transport or malware scanner. The `air_ticket.created` outbox intent is not a financial-delivery success. Next: accepted creation slice, then the approved financial/correction workflow in bounded cards.

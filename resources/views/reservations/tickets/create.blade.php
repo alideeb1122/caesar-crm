@@ -1,0 +1,198 @@
+@extends('staff.layout')
+@php
+    $catalogTitle = __('reservation_ticket_ui.create_title');
+    $bag = $errors->getBag('default');
+    // Old values are untrusted shapes: only strings are restored; files are never restored.
+    $value = fn (string $field): string => is_string($old[$field] ?? null) ? $old[$field] : '';
+    $id = fn (string $field): string => 'ticket-'.str_replace('_', '-', $field);
+    $error = fn (string $field): ?string => $bag->has($field) ? $id($field).'-error' : null;
+    $described = fn (string $field, string $help = ''): string => trim($help.' '.$error($field));
+    $supplierName = fn (object $row): string => ($locale === 'ar' ? $row->name_ar : ($row->name_en ?: $row->name_ar));
+    $choices = [
+        'customer_type' => __('reservation_ticket_ui.customer_types'),
+        'payment_status' => __('reservation_ticket_ui.payment_statuses'),
+        'cash_location' => __('reservation_ticket_ui.cash_locations'),
+    ];
+    $listed = collect($options?->items() ?? [])->reject(fn ($row) => $chosen !== null && (int) $row->id === (int) $chosen->id);
+    $summary = $failed ? collect($bag->toArray())->map(fn ($messages, $field) => ['field' => $field, 'message' => $messages[0]]) : collect();
+@endphp
+@section('content')
+<link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
+<div class="page-heading">
+    <div><h1>{{ __('reservation_ticket_ui.create_title') }}</h1><p>{{ __('reservation_ticket_ui.create_help') }}</p></div>
+    <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
+</div>
+
+@if($outcome === 'uncertain')
+    <div class="alert alert-danger" role="alert" id="ticket-outcome" tabindex="-1">{{ __('reservation_ticket_ui.uncertain') }} {{ __('reservation_ticket_ui.files_reselect') }}</div>
+@endif
+@if($summary->isNotEmpty())
+    <div class="alert alert-danger ticket-error-summary" role="alert" id="ticket-error-summary" tabindex="-1">
+        <h2 class="h6">{{ __('reservation_ticket_ui.fix_errors') }}</h2>
+        <ul class="mb-2">
+            @foreach($summary as $item)
+                <li>@if($item['field'] === 'form' || $item['field'] === 'idempotency_key'){{ $item['message'] }}@else<a href="#{{ $item['field'] === 'fares' ? 'ticket-finance-result' : $id($item['field']) }}">{{ $item['message'] }}</a>@endif</li>
+            @endforeach
+        </ul>
+        @if($keyProblem)<p class="mb-2">{{ __('reservation_ticket_ui.key_problem') }} <a href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.new_ticket') }}</a></p>@endif
+        <p class="mb-0">{{ __('reservation_ticket_ui.files_reselect') }}</p>
+    </div>
+@endif
+@if($notice)<div class="alert alert-warning" role="status">{{ $notice }}</div>@endif
+
+{{-- The supplier search is its own GET form; its controls sit inside the ticket form through the form attribute and are never posted with the ticket. --}}
+<form id="ticket-supplier-search" method="get" action="{{ route('staff.reservation-tickets.create') }}" role="search" aria-label="{{ __('reservation_ticket_ui.picker_search') }}">
+    <input type="hidden" name="lang" value="{{ $locale }}">
+    @if($chosen)<input type="hidden" name="supplier_id" value="{{ $chosen->id }}">@endif
+</form>
+
+<form class="ticket-form" id="ticket-form" method="post" action="{{ route('staff.reservation-tickets.store', ['lang' => $locale]) }}" enctype="multipart/form-data" data-ticket-form
+    data-saving="{{ __('reservation_ticket_ui.saving') }}">
+    @csrf
+    <input type="hidden" name="idempotency_key" value="{{ $key }}">
+
+    <section class="card mb-6" aria-labelledby="ticket-section-trip">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-section-trip"><i class="ti tabler-plane" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.trip') }}</h2>
+            <div class="ticket-grid">
+                <div class="ticket-supplier" data-ticket-supplier data-options-url="{{ route('staff.reservation-tickets.options', ['lang' => $locale]) }}" data-locale="{{ $locale }}"
+                    data-message-loading="{{ __('reservation_ticket_ui.lookup_loading') }}" data-message-empty="{{ __('reservation_ticket_ui.lookup_empty') }}"
+                    data-message-short="{{ __('reservation_ticket_ui.lookup_short') }}" data-message-failed="{{ __('reservation_ticket_ui.lookup_failed') }}"
+                    data-message-results="{{ __('reservation_ticket_ui.lookup_results') }}" data-message-session="{{ __('reservation_ticket_ui.session_expired') }}">
+                    <label class="form-label" for="ticket-supplier-q">{{ __('reservation_ticket_ui.fields.supplier_search') }}</label>
+                    <div class="ticket-search-row">
+                        <input type="search" class="form-control" id="ticket-supplier-q" name="q" form="ticket-supplier-search" value="{{ $q }}" maxlength="100" autocomplete="off"
+                            aria-describedby="ticket-supplier-warning ticket-supplier-status" data-ticket-supplier-q>
+                        <button type="submit" class="btn btn-outline-primary" form="ticket-supplier-search"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_ui.picker_search') }}</button>
+                    </div>
+                    <p class="form-text" id="ticket-supplier-warning" data-ticket-nojs-warning>{{ __('reservation_ticket_ui.picker_warning') }}</p>
+                    <p class="form-text mb-2" id="ticket-supplier-status" role="status" aria-live="polite" data-ticket-supplier-status>{{ $searchError ?? '' }}@if($options && $options->total() === 0 && ! $searchError){{ __('reservation_ticket_ui.lookup_empty') }}@endif</p>
+
+                    <label class="form-label" for="{{ $id('supplier_id') }}">{{ __('reservation_ticket_ui.fields.supplier_id') }}</label>
+                    <select class="form-select{{ $error('supplier_id') ? ' is-invalid' : '' }}" id="{{ $id('supplier_id') }}" name="supplier_id" required data-ticket-supplier-select
+                        @if($error('supplier_id')) aria-invalid="true" aria-describedby="{{ $error('supplier_id') }}" @endif>
+                        <option value="">{{ __('reservation_ticket_ui.choose_supplier') }}</option>
+                        @if($chosen)<option value="{{ $chosen->id }}" selected>{{ $supplierName($chosen) }}</option>@endif
+                        @foreach($listed as $row)<option value="{{ $row->id }}">{{ $supplierName($row) }}</option>@endforeach
+                    </select>
+                    @if($error('supplier_id'))<div class="invalid-feedback" id="{{ $error('supplier_id') }}">{{ $bag->first('supplier_id') }}</div>@endif
+                    <div class="d-flex gap-2 mt-2" data-ticket-supplier-pages hidden>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-ticket-supplier-prev disabled>{{ __('reservation_ticket_ui.previous_page') }}</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-ticket-supplier-next disabled>{{ __('reservation_ticket_ui.next_page') }}</button>
+                    </div>
+                    @if($options && $options->hasPages())<div class="mt-2" data-ticket-supplier-nojs-pages>{{ $options->links() }}</div>@endif
+                    @if($options && $options->total() === 0 && $q === '')
+                        <p class="form-text mb-0">{{ __($role === 'department_head' ? 'reservation_ticket_ui.no_suppliers_head' : 'reservation_ticket_ui.no_suppliers_employee') }}</p>
+                    @endif
+                    @if($role === 'department_head')<p class="form-text mb-0"><a href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.manage_suppliers') }}</a></p>@endif
+                </div>
+                <div>
+                    <label class="form-label" for="{{ $id('pnr') }}">{{ __('reservation_ticket_ui.fields.pnr') }}</label>
+                    <input type="text" class="form-control{{ $error('pnr') ? ' is-invalid' : '' }}" id="{{ $id('pnr') }}" name="pnr" value="{{ $value('pnr') }}" maxlength="50" required dir="ltr" autocomplete="off"
+                        @if($error('pnr')) aria-invalid="true" aria-describedby="{{ $error('pnr') }}" @endif>
+                    @if($error('pnr'))<div class="invalid-feedback" id="{{ $error('pnr') }}">{{ $bag->first('pnr') }}</div>@endif
+                </div>
+                <div>
+                    <label class="form-label" for="{{ $id('flight_datetime') }}">{{ __('reservation_ticket_ui.fields.flight_datetime') }}</label>
+                    <input type="datetime-local" class="form-control{{ $error('flight_datetime') ? ' is-invalid' : '' }}" id="{{ $id('flight_datetime') }}" name="flight_datetime" value="{{ $value('flight_datetime') }}" step="60" required dir="ltr"
+                        aria-describedby="{{ $described('flight_datetime', 'ticket-flight-help') }}" @if($error('flight_datetime')) aria-invalid="true" @endif>
+                    <p class="form-text mb-0" id="ticket-flight-help">{{ __('reservation_ticket_ui.flight_help') }}</p>
+                    @if($error('flight_datetime'))<div class="invalid-feedback" id="{{ $error('flight_datetime') }}">{{ $bag->first('flight_datetime') }}</div>@endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-6" aria-labelledby="ticket-section-parties">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-section-parties"><i class="ti tabler-users" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.parties') }}</h2>
+            <div class="ticket-grid">
+                <div class="ticket-wide">
+                    <label class="form-label" for="{{ $id('passenger_name') }}">{{ __('reservation_ticket_ui.fields.passenger_name') }}</label>
+                    <input type="text" class="form-control{{ $error('passenger_name') ? ' is-invalid' : '' }}" id="{{ $id('passenger_name') }}" name="passenger_name" value="{{ $value('passenger_name') }}" maxlength="190" required dir="auto" autocomplete="off"
+                        @if($error('passenger_name')) aria-invalid="true" aria-describedby="{{ $error('passenger_name') }}" @endif>
+                    @if($error('passenger_name'))<div class="invalid-feedback" id="{{ $error('passenger_name') }}">{{ $bag->first('passenger_name') }}</div>@endif
+                </div>
+                @foreach(['customer_type' => null, 'payment_status' => null] as $field => $unused)
+                    <div>
+                        <label class="form-label" for="{{ $id($field) }}">{{ __('reservation_ticket_ui.fields.'.$field) }}</label>
+                        <select class="form-select{{ $error($field) ? ' is-invalid' : '' }}" id="{{ $id($field) }}" name="{{ $field }}" required data-ticket-{{ str_replace('_', '-', $field) }}
+                            @if($error($field)) aria-invalid="true" aria-describedby="{{ $error($field) }}" @endif>
+                            <option value="">{{ __('reservation_ticket.choose') }}</option>
+                            @foreach($choices[$field] as $choice => $label)<option value="{{ $choice }}" @selected($value($field) === $choice)>{{ $label }}</option>@endforeach
+                        </select>
+                        @if($error($field))<div class="invalid-feedback" id="{{ $error($field) }}">{{ $bag->first($field) }}</div>@endif
+                    </div>
+                @endforeach
+                <div data-ticket-when="customer_name">
+                    <label class="form-label" for="{{ $id('customer_name') }}">{{ __('reservation_ticket_ui.fields.customer_name') }}</label>
+                    <input type="text" class="form-control{{ $error('customer_name') ? ' is-invalid' : '' }}" id="{{ $id('customer_name') }}" name="customer_name" data-ticket-control value="{{ $value('customer_name') }}" maxlength="190" dir="auto" autocomplete="off"
+                        aria-describedby="{{ $described('customer_name', 'ticket-customer-help') }}" @if($error('customer_name')) aria-invalid="true" @endif>
+                    <p class="form-text mb-0" id="ticket-customer-help">{{ __('reservation_ticket_ui.customer_name_help') }}</p>
+                    @if($error('customer_name'))<div class="invalid-feedback" id="{{ $error('customer_name') }}">{{ $bag->first('customer_name') }}</div>@endif
+                </div>
+                <div data-ticket-when="agent">
+                    <label class="form-label" for="{{ $id('agent_rep_name') }}">{{ __('reservation_ticket_ui.fields.agent_rep_name') }}</label>
+                    <input type="text" class="form-control{{ $error('agent_rep_name') ? ' is-invalid' : '' }}" id="{{ $id('agent_rep_name') }}" name="agent_rep_name" data-ticket-control value="{{ $value('agent_rep_name') }}" maxlength="190" dir="auto" autocomplete="off"
+                        aria-describedby="{{ $described('agent_rep_name', 'ticket-agent-help') }}" @if($error('agent_rep_name')) aria-invalid="true" @endif>
+                    <p class="form-text mb-0" id="ticket-agent-help">{{ __('reservation_ticket_ui.agent_help') }}</p>
+                    @if($error('agent_rep_name'))<div class="invalid-feedback" id="{{ $error('agent_rep_name') }}">{{ $bag->first('agent_rep_name') }}</div>@endif
+                </div>
+                <div data-ticket-when="cash">
+                    <label class="form-label" for="{{ $id('cash_location') }}">{{ __('reservation_ticket_ui.fields.cash_location') }}</label>
+                    <select class="form-select{{ $error('cash_location') ? ' is-invalid' : '' }}" id="{{ $id('cash_location') }}" name="cash_location" data-ticket-control
+                        aria-describedby="{{ $described('cash_location', 'ticket-cash-help') }}" @if($error('cash_location')) aria-invalid="true" @endif>
+                        <option value="">{{ __('reservation_ticket.choose') }}</option>
+                        @foreach($choices['cash_location'] as $choice => $label)<option value="{{ $choice }}" @selected($value('cash_location') === $choice)>{{ $label }}</option>@endforeach
+                    </select>
+                    <p class="form-text mb-0" id="ticket-cash-help">{{ __('reservation_ticket_ui.cash_help') }}</p>
+                    @if($error('cash_location'))<div class="invalid-feedback" id="{{ $error('cash_location') }}">{{ $bag->first('cash_location') }}</div>@endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-6" aria-labelledby="ticket-section-finance">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-section-finance"><i class="ti tabler-chart-bar" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.finance') }}</h2>
+            <x-reservation-ticket-finance :values="$old" />
+        </div>
+    </section>
+
+    <section class="card mb-6" aria-labelledby="ticket-section-files">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-section-files"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.files') }}</h2>
+            <div class="ticket-grid">
+                <div class="ticket-wide">
+                    <label class="form-label" for="{{ $id('attachments') }}">{{ __('reservation_ticket_ui.fields.attachments') }}</label>
+                    <div class="ticket-batches" data-ticket-batches data-max="{{ \App\Reservations\TicketPendingUploads::MAX_FILES }}"
+                        data-message-selected="{{ __('reservation_ticket_ui.files_selected') }}" data-message-too-many="{{ __('reservation_ticket_ui.files_too_many', ['max' => \App\Reservations\TicketPendingUploads::MAX_FILES]) }}"
+                        data-label-batch="{{ __('reservation_ticket_ui.files_batch') }}" data-label-remove="{{ __('reservation_ticket_ui.files_remove_batch') }}">
+                        <div class="ticket-batch" data-ticket-batch>
+                            <input type="file" class="form-control{{ $error('attachments') ? ' is-invalid' : '' }}" id="{{ $id('attachments') }}" name="attachments[]" multiple required
+                                accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" data-ticket-files
+                                aria-describedby="{{ $described('attachments', 'ticket-files-help ticket-files-status') }}" @if($error('attachments')) aria-invalid="true" @endif>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-ticket-add-files hidden><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.files_add') }}</button>
+                    <p class="form-text mb-0" id="ticket-files-help">{{ __('reservation_ticket_ui.files_help') }}@if($failed) {{ __('reservation_ticket_ui.files_reselect') }}@endif</p>
+                    <p class="form-text mb-0" id="ticket-files-status" aria-live="polite" data-ticket-files-status></p>
+                    @if($error('attachments'))<div class="invalid-feedback" id="{{ $error('attachments') }}">@foreach($bag->get('attachments') as $message)<span class="d-block">{{ $message }}</span>@endforeach</div>@endif
+                </div>
+                <div class="ticket-wide">
+                    <label class="form-label" for="{{ $id('notes') }}">{{ __('reservation_ticket_ui.fields.notes') }}</label>
+                    <textarea class="form-control{{ $error('notes') ? ' is-invalid' : '' }}" id="{{ $id('notes') }}" name="notes" rows="3" dir="auto"
+                        @if($error('notes')) aria-invalid="true" aria-describedby="{{ $error('notes') }}" @endif>{{ $value('notes') }}</textarea>
+                    @if($error('notes'))<div class="invalid-feedback" id="{{ $error('notes') }}">{{ $bag->first('notes') }}</div>@endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="ticket-actions">
+        <button type="submit" class="btn btn-primary" data-ticket-submit><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __('reservation_ticket_ui.save') }}</button>
+        <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.cancel') }}</a>
+    </div>
+</form>
+<script src="{{ asset('js/reservation-ticket-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-form.js')), 0, 12) }}" defer></script>
+@endsection

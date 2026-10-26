@@ -45,12 +45,12 @@
                 <div class="navbar-nav-right d-flex align-items-center justify-content-between w-100 {{ isset($workspaceRequestSearch) ? 'has-request-search' : '' }}">
                     @isset($workspaceRequestSearch)
                         {{-- A plain GET to the reader's own scoped list, separate from the menu filter; nothing is sent until submitted. --}}
-                        <form class="workspace-request-search" method="get" action="{{ $workspaceRequestSearch['action'] }}" role="search" aria-label="{{ __('visa_workspace.search_label') }}">
+                        <form class="workspace-request-search" method="get" action="{{ $workspaceRequestSearch['action'] }}" role="search" aria-label="{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_label') }}">
                             <input type="hidden" name="lang" value="{{ $locale }}">
-                            <label class="visually-hidden" for="workspace-request-q">{{ __('visa_workspace.search_label') }}</label>
-                            <input class="form-control" id="workspace-request-q" type="search" name="q" maxlength="120" autocomplete="off" dir="auto" placeholder="{{ __('visa_workspace.search_placeholder') }}">
+                            <label class="visually-hidden" for="workspace-request-q">{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_label') }}</label>
+                            <input class="form-control" id="workspace-request-q" type="search" name="q" maxlength="{{ $workspaceRequestSearch['max'] ?? 120 }}" autocomplete="off" dir="auto" placeholder="{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_placeholder') }}">
                             {{-- The only (default) submit button carries the list view, so Enter submits it too without another hidden field. --}}
-                            <button class="btn btn-icon btn-text-secondary" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __('visa_workspace.search_submit') }}" title="{{ __('visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
+                            <button class="btn btn-icon btn-text-secondary" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}" title="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
                         </form>
                     @endisset
                     <span class="workspace-area text-body-secondary small">{{ $workspaceArea }}</span>

@@ -57,6 +57,16 @@ return [
             'report' => false,
         ],
 
+        // Air ticket files (S-04-U2): private bytes only, never served or linked; no scanner or download exists yet.
+        'reservation_attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/reservation-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

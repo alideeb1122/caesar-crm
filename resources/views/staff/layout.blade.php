@@ -12,11 +12,15 @@
     $visaCatalogLink = ($role ?? null) === 'department_head' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
     // Presentation only: EmployeeVisaRequests independently rejects every role except the active VISA employee.
     $visaRequestsLink = ($role ?? null) === 'employee' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
+    // Presentation only: TicketRequests, TicketSuppliers and TicketCreation independently re-check the active RESERVATIONS role.
+    $ticketLink = in_array($role ?? null, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && ($department->status ?? null) === 'active';
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     if ($visaRequestsLink) {
         $workspaceRequestSearch = ['action' => route('staff.visa-requests.index')];
     } elseif ($visaCatalogLink) {
         $workspaceRequestSearch = ['action' => route('staff.visa-reviews.index'), 'view' => 'all'];
+    } elseif ($ticketLink) {
+        $workspaceRequestSearch = ['action' => route('staff.reservation-tickets.index'), 'label' => 'reservation_ticket_ui.search_label', 'submit' => 'reservation_ticket_ui.apply', 'max' => 100];
     }
 @endphp
 @section('workspace_menu')
@@ -36,6 +40,12 @@
             <li class="menu-item {{ request()->routeIs('staff.finance-recipients.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}" title="{{ __('finance_recipients.menu') }}" @if(request()->routeIs('staff.finance-recipients.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-mail" aria-hidden="true"></i><div>{{ __('finance_recipients.menu') }}</div></a></li>
             {{-- Presentation only: FinanceDeliveryReads independently rejects every role except the active head. --}}
             <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}" title="{{ __('finance_delivery.menu') }}" @if(request()->routeIs('staff.finance-delivery.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div></a></li>
+        @endif
+        @if($ticketLink)
+            <li class="menu-item {{ request()->routeIs('staff.reservation-tickets.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.menu') }}" @if(request()->routeIs('staff.reservation-tickets.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-plane" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.menu') }}</div></a></li>
+            @if($role === 'department_head')
+                <li class="menu-item {{ request()->routeIs('staff.reservation-suppliers.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.suppliers_menu') }}" @if(request()->routeIs('staff.reservation-suppliers.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-sitemap" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.suppliers_menu') }}</div></a></li>
+            @endif
         @endif
         @if($visaRequestsLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div></a></li>

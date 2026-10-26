@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Reservations;
+
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Air ticket reads for the current creator (D-091): an employee sees only their own tickets of the current department,
+ * the reservations head every ticket of that department. Each read re-checks the session, role and department.
+ * Rows are addressed by public ID only; storage keys, hashes and internal JSON are never selected.
+ */
+final class TicketRequests
+{
+    public const PER_PAGE = 25;
+
+    public const SEARCH_MAX = 100;
+
+    private const LIST_COLUMNS = ['t.id', 't.public_id', 't.operation_type', 't.customer_type', 't.customer_name', 't.agent_rep_name', 't.passenger_name',
+        't.pnr', 't.currency', 't.flight_at_utc', 't.supplier_name_snapshot', 't.created_at', 't.creator_user_id'];
+
+    public function __construct(private readonly TicketCreatorAccess $access) {}
+
+    /** @param  array{q: ?string, operation: ?string, page: int}  $filters */
+    public function list(Session $session, array $filters): LengthAwarePaginator
+    {
+        return $this->access->asCreator($session, function (object $user) use ($filters): LengthAwarePaginator {
+            $query = $this->scoped($user);
+            if ($filters['operation'] !== null) {
+                $query->where('t.operation_type', $filters['operation']);
+            }
+            if ($filters['q'] !== null) {
+                $like = '%'.addcslashes($filters['q'], '\\%_').'%';
+                $query->where(fn ($where) => $where->where('t.public_id', 'like', $like)->orWhere('t.pnr', 'like', $like)
+                    ->orWhere('t.customer_name', 'like', $like)->orWhere('t.agent_rep_name', 'like', $like)->orWhere('t.passenger_name', 'like', $like));
+            }
+
+            return $query->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
+                ->orderByDesc('t.created_at')->orderByDesc('t.id')
+                ->paginate(self::PER_PAGE, [...self::LIST_COLUMNS, 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en'], 'page', $filters['page']);
+        });
+    }
+
+    /** The ticket with its fare lines and file labels, or null when it is not in the reader's scope. */
+    public function detail(Session $session, string $publicId): ?object
+    {
+        return $this->access->asCreator($session, function (object $user) use ($publicId): ?object {
+            $ticket = $this->scoped($user)->where('t.public_id', $publicId)->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
+                ->first(['t.*', 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en']);
+            if ($ticket === null) {
+                return null;
+            }
+            $database = DB::connection('mariadb');
+            $ticket->lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticket->id)->orderBy('id')
+                ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])->all();
+            $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
+                ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
+            unset($ticket->creation_command_id);
+
+            return $ticket;
+        });
+    }
+
+    /** The role key the current creator holds; read with the same fresh authorization. */
+    public function role(Session $session): string
+    {
+        return $this->access->asCreator($session, fn (object $user): string => DB::connection('mariadb')->table('roles')->where('id', $user->current_role_id)->value('key'));
+    }
+
+    private function scoped(object $user)
+    {
+        $query = DB::connection('mariadb')->table('air_tickets as t')->where('t.department_id', $user->current_department_id);
+        $role = DB::connection('mariadb')->table('roles')->where('id', $user->current_role_id)->value('key');
+
+        return $role === 'department_head' ? $query : $query->where('t.creator_user_id', $user->id);
+    }
+}

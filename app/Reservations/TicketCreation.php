@@ -7,12 +7,14 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 /**
  * Idempotent ordinary/refund air ticket creation (D-072..D-076, D-091, D-130). Order:
- * authorize -> normalize -> locked replay/supplier precheck -> reserve TKT outside any transaction ->
- * locked save (re-authorize, re-check replay and supplier, insert ticket, lines, command, audit and outbox together).
- * The air_ticket.created outbox row is a creation intent only: no finance notice, file or email is produced here.
+ * authorize -> normalize and inspect 1-10 files -> locked replay/supplier precheck -> reserve TKT outside any transaction ->
+ * stage files once -> locked save (re-authorize, re-check replay and supplier, insert ticket, lines, pending_scan file rows,
+ * command, audit and outbox together) -> keep or discard the staged files.
+ * The air_ticket.created outbox row is a creation intent only: no finance notice or email is produced here.
  */
 final class TicketCreation
 {
@@ -31,17 +33,23 @@ final class TicketCreation
         private readonly TicketInput $input,
         private readonly TicketNumbers $numbers,
         private readonly UserSessionRows $digests,
+        private readonly TicketPendingUploads $uploads,
     ) {}
 
-    /** @return array{public_id: string, replayed: bool} */
-    public function create(Session $session, string $idempotencyKey, array $input): array
+    /**
+     * $files is the ordered list of uploaded files and is always required: a ticket is never saved without 1-10 files.
+     *
+     * @return array{public_id: string, replayed: bool}
+     */
+    public function create(Session $session, string $idempotencyKey, array $input, mixed $files): array
     {
         $this->access->asCreator($session, fn (): null => null);
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ticket.idempotency_key')]]);
         }
         $values = $this->input->normalize($input);
-        $hash = $this->payloadHash($values);
+        $inspected = $this->uploads->inspect($files);
+        $hash = $this->payloadHash($values, $inspected);
 
         $replay = $this->access->asCreator($session, function (object $user) use ($idempotencyKey, $hash, $values): ?array {
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
@@ -55,20 +63,43 @@ final class TicketCreation
             return $replay;
         }
 
-        $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values];
+        $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values, 'files' => $inspected];
+        $command['storage_keys'] = $this->uploads->stage($inspected);
 
-        return $this->access->asCreator($session, fn (object $user): array => $this->priorResult($user, $command['key'], $command['hash'])
-            ?? $this->save($user, $command));
+        // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
+        $phase = 'running';
+        try {
+            $result = $this->access->asCreator($session, function (object $user) use ($command, &$phase): array {
+                $result = $this->priorResult($user, $command['key'], $command['hash']) ?? $this->save($user, $command);
+                $phase = 'completed';
+
+                return $result;
+            });
+        } catch (Throwable $error) {
+            if ($phase === 'completed') {
+                // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
+                throw $error;
+            }
+            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+        }
+        if ($result['replayed']) {
+            // Another identical command committed first; only this invocation's unused copies are removed.
+            $this->uploads->discard($command['storage_keys']);
+        }
+
+        return $result;
     }
 
     /**
-     * The normalized values only: discarded hidden fields never reach the digest, and the confirmation counts only where it
-     * is required, so a retained checkbox on a non-loss ticket does not turn a retry into a conflict.
+     * The normalized values and the ordered file metadata (name, type, size, content hash; never paths or storage keys):
+     * discarded hidden fields never reach the digest, and the confirmation counts only where it is required, so a
+     * retained checkbox on a non-loss ticket does not turn a retry into a conflict.
      */
-    private function payloadHash(array $values): string
+    private function payloadHash(array $values, array $inspected): string
     {
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
-        $canonical = json_encode($values, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $inspected);
+        $canonical = json_encode(['ticket' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->digests->digest('caesar:command:'.self::COMMAND.':v1', $canonical);
     }
@@ -135,6 +166,14 @@ final class TicketCreation
         ]);
         foreach ($values['lines'] as $line) {
             $database->table('ticket_fare_lines')->insert($line + ['air_ticket_id' => $ticketId, 'fare_mode' => $values['fare_mode']]);
+        }
+        foreach ($command['files'] as $index => $file) {
+            // Every file waits for a future real scanner; nothing here can mark it clean or available.
+            $database->table('reservation_attachments')->insert([
+                'air_ticket_id' => $ticketId, 'storage_key' => $command['storage_keys'][$index], 'original_name' => $file['original_name'],
+                'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'],
+                'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
+            ]);
         }
         $database->table('command_attempts')->where('id', $commandId)->where('state', 'processing')
             ->update(['state' => 'completed', 'result_kind' => 'air_ticket', 'result_id' => $ticketId, 'completed_at' => $now]);
