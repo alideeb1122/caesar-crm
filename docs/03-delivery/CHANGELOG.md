@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-26 S-05-F1 accepted `f0fc0db`: immutable shared finance creation notices for all five air-ticket operations, typed real references, head recipient/tracking/retry access, fair file-readiness preparation, creation-specific branded AR/EN mail and safe employee status. No head approval copied from Visa; no SMTP inside save, unscanned-file bypass or deployment. Claude majority implementation, Codex completion/review and real integration verification. General40310001924/MariaDB40310001925 SUCCESS. [Scope and limits](../00-context/S05_TICKET_FINANCE.md).
+
 2026-10-26 S-04-U2 accepted `8c35df0`: full General and actual MariaDB gates passed including strict screens/uploads, concurrency, rollback and recreation. Creation UI/private files/scoped read/search/supplier-add card is closed; financial delivery/corrections/ground transport and hosting remain separate. [Evidence](../00-context/S04_TICKET_FORM.md). The pending candidate below is now accepted.
 
 2026-10-26 S-04-U2 مرشح8c35df0: ربط Vuexy AR/EN لإنشاء تذكرة عادية/ريفوند، قائمة وتفاصيل مقيدتين، بحث وفلاتر حقيقية، موردون قابلون للبحث بصفحات25 وإضافة الرئيس، ودفعات ملفات native تحفظ خصوصياًpending_scan مع التذكرة ومنع التكرار. يتضمن إصلاح البحث المشتركD257 فيad92989. Claude أغلب التنفيذ وCodex مراجعة/تصحيحات/تحقق. General ناجح وMariaDBقيدالفحص؛ لا نشر أو مالية تشغيلية أو تنزيل/ادعاء فحص. [النطاق](../00-context/S04_TICKET_FORM.md).

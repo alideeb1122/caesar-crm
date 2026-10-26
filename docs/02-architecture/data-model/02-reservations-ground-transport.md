@@ -1,5 +1,7 @@
 # المخطط التقني — الحجوزات والنقل البري
 
+2026-10-26 S-05-F1 accepted `f0fc0db`: creation finance uses shared notifications/recipients/files with typed real references from53 and frozen ordinary/refund snapshots. The file-readiness inspection marker schedules only genuinely available files; no scanner or staging bypass is added. Real SMTP-boundary/HTTP/schema and full rollback/recreation passed in MariaDB40310001925. Corrections and ground transport remain separate, no live migration. [Evidence](../../00-context/S05_TICKET_FINANCE.md).
+
 قبول2026-10-26: schema52 ومسار الفورم/الملفات مقبولان على `8c35df0` في General40301674381 وMariaDB40301674304، مع كل قيود/بوابات الرجوع والإعادة. لا نشر أو نقل بري عامل أو مالية تشغيلية. [الأدلة والحدود](../../00-context/S04_TICKET_FORM.md). فقرات الترشيح التالية تاريخية وقد حُلّت.
 
 تحديث تنفيذ مرشح2026-10-26 S-04-U2: migration52 يضيف `reservation_attachments` لتذاكر الطيران فقط بمفتاح `air_ticket_id` حقيقي؛ لا علاقةpolymorphic أو FKوهمي للنقل. metadata/المرفقاتpending_scan تحفظ مع التذكرة ضمن منع التكرار، والبايتاتخاصة. scanned_at/available_at لاحقة الاستخدام بحدودتماسك، لاscannerأوتنزيلعامل. General8c35df0ناجح وMariaDBقيدالقبول؛ لاDDLحي. [التفاصيل](../../00-context/S04_TICKET_FORM.md).

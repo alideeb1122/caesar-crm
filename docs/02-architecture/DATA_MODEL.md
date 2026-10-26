@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-26 migration53 مقبولة على `f0fc0db`: typed `air_ticket_id` فيfinance_notifications و`reservation_attachment_id` فيfinance_notification_attachments، XOR مع مراجع الفيزا وFK حقيقيةRESTRICT وروابط نفس التذكرة. `preparation_checked_at` لترتيب فحص الجاهزية، وsource_module=reservations لإنذار المالية. nullableمراجعالفيزا لا يلغي وجوب مالك واحد. MariaDB40310001925 أثبتت القيود والرجوع إلى شكلVisa السابق ثم الإعادة؛ لاDDLحي. [العقد](../00-context/S05_TICKET_FINANCE.md).
+
 2026-10-26 قبول migration52 على `8c35df0`: MariaDB40301674304/job121500808539 ناجحة، مجموعة32/477 قبل وبعد الإعادة وschema52 المعزول2/47؛ down يرفض الجدول المستخدم، والرجوع الفارغ وإعادة الإنشاء ناجحان. كل قيود52 مقبولة في قاعدة الاختبار فقط؛ لاDDLحي. [الدليل](../00-context/S04_TICKET_FORM.md). حالة الترشيح أدناه تاريخية.
 
 2026-10-26 S-04-U2 مرشح8c35df0: migration52 `reservation_attachments` بمفتاح تذكرة حقيقي وFK رافع/مزيل RESTRICT، storage_key عشوائي فريد، حدودMIME/الحجم/hash، وتماسك scan/removal timestamps. runtime يكتبpending_scan فقط؛ الملفات علىdiskخاص لاwebroot ولاserve. downيرفضالجدولالمستخدم. قبولMariaDBالكامل قيدالفحص، لاDDLحي. [العقد والدليل](../00-context/S04_TICKET_FORM.md).
