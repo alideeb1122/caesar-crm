@@ -295,7 +295,8 @@ class TicketRequestHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => 'x', 'status' => 'inactive'])->assertStatus(422);
         // 190 accepted characters that NFKC expands far beyond the 190-character key, and an invisible filler, are field errors.
         $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => str_repeat("\u{FDFA}", 190)])->assertStatus(422)->assertSee(__('reservation_ticket_ui.supplier_name_normalized'));
-        $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => "مورد\u{3164}"])->assertStatus(422);
+        // Laravel trims invisible fillers at input edges before the controller; put it inside to exercise refusal.
+        $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => "مور\u{3164}د"])->assertStatus(422);
         $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => "مورد\u{200C}ي"])->assertStatus(303);
         $this->assertSame(2, $this->database->table('audit_events')->where('event_type', 'reservation_supplier.created')->count());
         $this->httpRequest('/staff/reservations/tickets?lang=ar', $this->fields($this->formKey()))->assertStatus(303);

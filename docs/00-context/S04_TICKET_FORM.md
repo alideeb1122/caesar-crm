@@ -19,8 +19,9 @@ Claude session `ea920f18-8828-43c6-8da4-ff4f3c3b2186` implemented the majority, 
 - Local PHP: 158 passed / 509 assertions, 51 MariaDB-dependent tests skipped. Skips are not acceptance evidence.
 - Form Node: 10 passed. Existing finance/menu Node: 15 passed. Existing presentation PHP: 13 / 393 assertions.
 - Scoped Pint, Blade cache/clear and diff whitespace checks passed.
-- Synthetic browser harness outside repository: 40 states (5 screens × AR/EN × 1440/768/390/320), two no-JS views passed. Uses rendered actual Blade/assets with synthetic data and a mock supplier lookup; not proof of accounts, persistence, delivery, hosting or database behavior. Additional native-batch/paging/pageshow checks are being run before acceptance.
+- Synthetic browser harness outside repository: 40 states (5 screens × AR/EN × 1440/768/390/320), two no-JS views passed. Uses rendered actual Blade/assets with synthetic data and a mock supplier lookup; not proof of accounts, persistence, delivery, hosting or database behavior. Native-batch selection/removal/combined-limit, next/previous supplier pages, selection retention, error focus, duplicate-submit and pageshow reset also passed. AR desktop and AR mobile detail / EN desktop list visually inspected.
 - Full CI and strict MariaDB gates including migration rollback/recreation must pass on the exact committed source before this card is accepted.
+- First candidate `9ae068d` passed General PHP quality/secret gates and the creation suite (37 / 914) on real MariaDB, but the new strict suite failed one fixture: Laravel trims an edge U+3164 before validation, so it reached the controller as an ordinary name. The fixture now uses an embedded filler to exercise the same 422 refusal without changing production normalization or weakening the assertion. Run `40301198736`, job `121499230815`, is not acceptance evidence.
 
 ## Not completed by this card
 
