@@ -46,6 +46,14 @@ final class FinanceMessage
 
     private const FLAGS = ['requires_transport_route_snapshot'];
 
+    /** Air ticket record codes and their finance_mail.ticket translation groups. */
+    private const TICKET_CODES = ['operation_type' => 'operations', 'customer_type' => 'customer_types', 'payment_status' => 'payment_statuses',
+        'cash_location' => 'cash_locations', 'fare_mode' => 'fare_modes'];
+
+    /** Frozen air ticket record keys whose correction row uses another ticket field label. */
+    private const TICKET_CHANGE_LABELS = ['supplier_name_snapshot' => 'supplier', 'supplier_id' => 'supplier_id', 'flight_at_local' => 'flight_at',
+        'sale_amount' => 'sale_amount', 'cost_amount' => 'cost_amount', 'result_amount' => 'result_amount', 'fare_lines' => 'fare_lines'];
+
     public function __construct(private readonly IdentityEmailTransport $guard, private readonly VisaFileReadiness $readiness) {}
 
     /**
@@ -419,7 +427,10 @@ final class FinanceMessage
      */
     private function renderTicket(array $payload, int $attempt): array
     {
-        if (($payload['event_type'] ?? null) !== 'request' || ! is_array($payload['record'] ?? null) || array_key_exists('changes', $payload)) {
+        // A creation notice is the saved ticket alone; a head correction (approved_change) also carries before/after and its reason.
+        $correction = ($payload['event_type'] ?? null) === 'approved_change';
+        if (! ($correction || ($payload['event_type'] ?? null) === 'request') || ! is_array($payload['record'] ?? null)
+            || ($correction ? ! is_array($payload['changes'] ?? null) || ! is_string($payload['reason'] ?? null) : array_key_exists('changes', $payload))) {
             throw new RuntimeException('finance_payload_unsupported');
         }
         $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
@@ -466,17 +477,44 @@ final class FinanceMessage
         $files = is_array($payload['files'] ?? null) ? array_map(fn (mixed $file): string => (string) ($file['name'] ?? ''), $payload['files']) : [];
         $context = [
             [$copy('approval.department'), $name('department', 'department_id')], [$copy('ticket.creator'), $name('creator', 'creator_user_id')],
-            [$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC'], [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
+            ...($correction ? [
+                [$copy('ticket.correction.by'), $name('approver', 'corrected_by_user_id')], [$copy('ticket.correction.at'), (string) ($payload['corrected_at'] ?? '').' UTC'],
+                [$copy('approval.versions'), $copy('versions', ['before' => (string) ($payload['previous_version'] ?? ''), 'after' => (string) ($payload['record_version'] ?? '')])],
+                [$copy('ticket.correction.reason'), $payload['reason']],
+            ] : [[$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC']]),
+            [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
         ];
-        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('ticket.subject', ['id' => (string) $payload['public_id']]);
-        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('ticket.title', ['id' => (string) $payload['public_id']]),
-            'intro' => $copy('ticket.intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => null, 'approval' => $context, 'unscanned' => null,
-            'contextTitle' => 'ticket.context_title', 'recordTitle' => 'ticket.record_title', 'attachmentsNote' => 'ticket.attachments'];
+        // Before/after are shown as frozen; amounts carry no currency here because a changed currency is its own row.
+        $show = fn (string $field, mixed $value): string => match (true) {
+            $value === null || $value === '' || $value === [] => '—',
+            $field === 'fare_lines' && is_array($value) => implode("\n", array_map(fn (mixed $line): string => (string) $code('categories', $line['passenger_category'] ?? null).': '
+                .$copy('ticket.line_value', ['count' => (string) ($line['passenger_count_snapshot'] ?? ''), 'sale' => (string) ($line['unit_sale_amount'] ?? ''),
+                    'cost' => (string) ($line['unit_cost_amount'] ?? ''), 'line_sale' => (string) ($line['line_sale_amount'] ?? ''), 'line_cost' => (string) ($line['line_cost_amount'] ?? '')]), $value)),
+            isset(self::TICKET_CODES[$field]) && is_string($value) => (string) $code(self::TICKET_CODES[$field], $value),
+            default => is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE),
+        };
+        $changes = [];
+        foreach ($correction ? $payload['changes'] : [] as $field => $change) {
+            $label = self::TICKET_CHANGE_LABELS[$field] ?? (string) $field;
+            $changes[] = [Lang::has('finance_mail.ticket.fields.'.$label, $locale, false) ? $copy('ticket.fields.'.$label) : (string) $field,
+                $show((string) $field, $change['before'] ?? null), $show((string) $field, $change['after'] ?? null)];
+        }
+        $event = $correction ? 'ticket.correction.' : 'ticket.';
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
+            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $correction ? $changes : null, 'approval' => $context, 'unscanned' => null,
+            'contextTitle' => $event.'context_title', 'recordTitle' => $event.'record_title', 'attachmentsNote' => 'ticket.attachments'];
         $text = [$subject, ''];
         foreach ([$context, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;
             }
+            $text[] = '';
+        }
+        foreach ($changes as [$label, $before, $after]) {
+            $text[] = $label.' — '.$copy('before').': '.$before.' / '.$copy('after').': '.$after;
+        }
+        if ($changes !== []) {
             $text[] = '';
         }
 

@@ -549,3 +549,6 @@ ORG1c-2 reviewed code13cd887 accepted by Claude and all four CI workflows; verif
 # 2026-10-06 ORG1c-2b candidate
 
 Shared RecoveryEmailDelivery now drives unchanged Owner wrapper and isolated staff delivery command. Shared staff setup test fixture and real MariaDB delivery tests added. Claude ACCEPT, strict database acceptance pending. No scheduling or live delivery/publication; HTTP next.
+# 2026-10-27 — S-06-C1 candidate
+
+Head-only air-ticket scalar/fare correction backend, additive revision migration54 and immutable correction finance notices implemented with Claude; independent review/local checks completed, real MariaDB acceptance pending. No HTTP/UI/file correction or deployment. [Scope and evidence](../00-context/S06_TICKET_CORRECTION.md).

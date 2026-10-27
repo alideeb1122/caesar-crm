@@ -219,9 +219,8 @@ final class FinanceAlerts
     private function supported(object $notification): bool
     {
         if ($notification->air_ticket_id !== null) {
-            // D-091: a ticket notice is tied to the saved ticket version itself; there is no approval lock.
-            return $notification->event_type === 'request' && (int) $notification->record_version === 1
-                && DB::connection('mariadb')->table('air_tickets')->where('id', $notification->air_ticket_id)->exists();
+            // D-091: a ticket notice is tied to the saved ticket version itself (creation or a persisted revision); there is no approval lock.
+            return FinanceNotifications::ticketNoticeBacked($notification);
         }
 
         return in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1

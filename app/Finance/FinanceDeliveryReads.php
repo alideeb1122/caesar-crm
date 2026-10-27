@@ -186,7 +186,7 @@ final class FinanceDeliveryReads
         $open = $database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->whereNull('finished_at')
             ->groupBy('trigger_kind')->selectRaw('trigger_kind, COUNT(*) AS total')->pluck('total', 'trigger_kind')->all();
         $supported = $notification->air_ticket_id !== null
-            ? $notification->event_type === 'request' && (int) $notification->record_version === 1 && $database->table('air_tickets')->where('id', $notification->air_ticket_id)->exists()
+            ? FinanceNotifications::ticketNoticeBacked($notification)
             : in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();

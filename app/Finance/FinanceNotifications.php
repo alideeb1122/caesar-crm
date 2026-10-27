@@ -5,6 +5,7 @@ namespace App\Finance;
 use App\Visa\VisaFileReadiness;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -108,15 +109,107 @@ final class FinanceNotifications
             throw new RuntimeException('An air ticket finance notice needs the ticket just created by the actor.');
         }
         $recipients = $this->recipients($ticket, 'request', $now, 'finance_recipients.ticket_missing');
-        $files = $database->table('reservation_attachments')->where('air_ticket_id', $ticketId)->whereNull('removed_at')->orderBy('id')
+        $files = $this->ticketFiles($ticketId);
+        $lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticketId)->orderBy('id')
+            ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount']);
+        $payload = [
+            'module' => 'air_ticket', 'public_id' => $ticket->public_id, 'event_type' => 'request', 'record_version' => 1,
+            'department_id' => (int) $ticket->department_id, 'creator_user_id' => (int) $ticket->creator_user_id, 'created_at' => $now,
+            'record' => $this->ticketRecord($ticket, $lines) + $this->supplierNames($ticket),
+            'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
+            'display' => $this->display($ticket, (int) $ticket->creator_user_id), 'locale' => $this->locale(),
+        ];
+
+        return $this->storeTicket($ticket, $payload, $recipients, $files, $now);
+    }
+
+    /**
+     * The air ticket financial correction notice (S-06-C1), called by TicketCorrection after it stored the revision now. The
+     * existing approved_change event carries it; no approval workflow exists. The full corrected record, before/after of every
+     * changed value, the reason, the head and the UTC time are frozen from the revision snapshots; earlier notices stay as
+     * they are and the new one links the latest of them. Same file wait as creation: queued with no due time.
+     */
+    public function airTicketCorrection(int $revisionId, object $actor, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('An air ticket correction notice is written only inside the correcting transaction.');
+        }
+        $revision = $database->table('reservation_revisions')->where('id', $revisionId)->first();
+        $ticket = $revision === null ? null : $database->table('air_tickets')->where('id', $revision->air_ticket_id)->first();
+        if ($ticket === null || (int) $ticket->version !== (int) $revision->to_version || (int) $revision->actor_user_id !== (int) $actor->id
+            || $revision->created_at !== $now || $ticket->updated_at !== $now) {
+            throw new RuntimeException('An air ticket correction notice needs the revision just stored by the actor.');
+        }
+        $recipients = $this->recipients($ticket, 'approved_change', $now, 'reservation_ticket.correction_recipients_missing');
+        $files = $this->ticketFiles((int) $ticket->id);
+        $snapshots = [json_decode($revision->before_snapshot, true, 512, JSON_THROW_ON_ERROR), json_decode($revision->after_snapshot, true, 512, JSON_THROW_ON_ERROR)];
+        [$old, $new] = array_map(fn (array $snapshot): array => $this->ticketRecord((object) $snapshot, collect($snapshot['fare_lines'])->map(fn (array $line): object => (object) $line)), $snapshots);
+        $changes = [];
+        foreach ($new as $field => $value) {
+            // The local flight time already shows a changed UTC instant.
+            if ($field !== 'flight_at_utc' && $old[$field] !== $value) {
+                $changes[$field] = ['before' => $old[$field], 'after' => $value];
+            }
+        }
+        if ($snapshots[0]['supplier_id'] !== $snapshots[1]['supplier_id']) {
+            $changes['supplier_id'] = ['before' => $snapshots[0]['supplier_id'], 'after' => $snapshots[1]['supplier_id']];
+        }
+        $payload = [
+            'module' => 'air_ticket', 'public_id' => $ticket->public_id, 'event_type' => 'approved_change', 'record_version' => (int) $revision->to_version,
+            'previous_version' => (int) $revision->from_version, 'revision_id' => (int) $revision->id,
+            'department_id' => (int) $ticket->department_id, 'creator_user_id' => (int) $ticket->creator_user_id, 'created_at' => $now,
+            'corrected_by_user_id' => (int) $actor->id, 'corrected_at' => $now, 'reason' => $revision->reason,
+            'record' => $new + $this->supplierNames($ticket), 'changes' => $changes,
+            'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
+            'display' => $this->display($ticket, (int) $actor->id), 'locale' => $this->locale(),
+        ];
+
+        return $this->storeTicket($ticket, $payload, $recipients, $files, $now);
+    }
+
+    /**
+     * Whether a ticket notice belongs to a version the ticket really saved: the creation notice to version 1, a correction
+     * notice to the exact persisted revision that produced its version. Used by retry, alerts and delivery reads.
+     */
+    public static function ticketNoticeBacked(object $notification): bool
+    {
+        $database = DB::connection('mariadb');
+
+        return match ($notification->event_type) {
+            'request' => (int) $notification->record_version === 1 && $database->table('air_tickets')->where('id', $notification->air_ticket_id)->exists(),
+            'approved_change' => (int) $notification->record_version >= 2 && $database->table('reservation_revisions')
+                ->where('air_ticket_id', $notification->air_ticket_id)->where('to_version', $notification->record_version)->exists(),
+            default => false,
+        };
+    }
+
+    /** The ticket's active 1-10 files, frozen while still pending_scan. */
+    private function ticketFiles(int $ticketId): Collection
+    {
+        $files = DB::connection('mariadb')->table('reservation_attachments')->where('air_ticket_id', $ticketId)->whereNull('removed_at')->orderBy('id')
             ->get(['id', 'safe_name', 'mime_type', 'size_bytes', 'sha256', 'scan_status']);
         if ($files->isEmpty() || $files->count() > 10) {
             throw new RuntimeException('An air ticket finance notice needs the ticket\'s 1-10 files.');
         }
-        $lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticketId)->orderBy('id')
-            ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount']);
+
+        return $files;
+    }
+
+    /** Current bilingual supplier names, frozen beside the saved Arabic snapshot. */
+    private function supplierNames(object $ticket): array
+    {
+        $supplier = DB::connection('mariadb')->table('reservation_suppliers')->where('id', $ticket->supplier_id)->first(['name_ar', 'name_en']);
+
+        return ['supplier_name_ar_snapshot' => $supplier?->name_ar ?? $ticket->supplier_name_snapshot, 'supplier_name_en_snapshot' => $supplier?->name_en];
+    }
+
+    /** The full saved ticket for a notice, from the ticket row or a revision snapshot of the same columns. */
+    private function ticketRecord(object $ticket, Collection $lines): array
+    {
         $refund = in_array($ticket->operation_type, ['full_refund', 'partial_refund'], true);
-        $record = [
+
+        return [
             'operation_type' => $ticket->operation_type, 'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr,
             'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
             'supplier_name_snapshot' => $ticket->supplier_name_snapshot, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
@@ -132,21 +225,25 @@ final class FinanceNotifications
             'fare_lines' => $ticket->fare_mode === 'per_category' ? $lines->map(fn (object $line): array => ['passenger_count_snapshot' => (int) $line->passenger_count_snapshot] + (array) $line)->all() : [],
             'notes' => $ticket->notes,
         ];
-        $supplier = $database->table('reservation_suppliers')->where('id', $ticket->supplier_id)->first(['name_ar', 'name_en']);
-        $payload = [
-            'module' => 'air_ticket', 'public_id' => $ticket->public_id, 'event_type' => 'request', 'record_version' => 1,
-            'department_id' => (int) $ticket->department_id, 'creator_user_id' => (int) $ticket->creator_user_id, 'created_at' => $now,
-            'record' => $record + ['supplier_name_ar_snapshot' => $supplier?->name_ar ?? $ticket->supplier_name_snapshot, 'supplier_name_en_snapshot' => $supplier?->name_en],
-            'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
-            'display' => $this->display($ticket, (int) $ticket->creator_user_id), 'locale' => $this->locale(),
-        ];
+    }
+
+    /** The queued ticket intent with its recipient and file snapshots; a later version links the latest earlier notice. */
+    private function storeTicket(object $ticket, array $payload, array $recipients, Collection $files, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        [$version, $event] = [$payload['record_version'], $payload['event_type']];
+        $previous = $version === 1 ? null : $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)->where('record_version', '<', $version)
+            ->orderByDesc('record_version')->orderByDesc('id')->sharedLock()->value('id');
+        if ($version > 1 && $previous === null) {
+            throw new RuntimeException('An air ticket correction notice needs the earlier notice of the same ticket.');
+        }
         $id = (int) $database->table('finance_notifications')->insertGetId([
-            'visa_request_id' => null, 'air_ticket_id' => $ticketId, 'record_version' => 1, 'department_id' => $ticket->department_id,
-            'creator_user_id' => $ticket->creator_user_id, 'event_type' => 'request', 'event_key' => 'air_ticket:'.$ticketId.':v1:request',
+            'visa_request_id' => null, 'air_ticket_id' => $ticket->id, 'record_version' => $version, 'department_id' => $ticket->department_id,
+            'creator_user_id' => $ticket->creator_user_id, 'event_type' => $event, 'event_key' => 'air_ticket:'.$ticket->id.':v'.$version.':'.$event,
             'payload_snapshot' => $this->json($payload),
             // Queued without a due time: the delivery worker selects nothing until preparation confirms every frozen file.
             'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => null, 'delivered_at' => null,
-            'previous_notification_id' => null, 'superseded_by_id' => null,
+            'previous_notification_id' => $previous, 'superseded_by_id' => null,
         ]);
         foreach ($recipients as $email) {
             $database->table('finance_recipients')->insert([

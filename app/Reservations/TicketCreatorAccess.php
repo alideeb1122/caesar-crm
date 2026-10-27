@@ -21,18 +21,28 @@ final class TicketCreatorAccess
     public function asCreator(Session $session, callable $action): mixed
     {
         return $this->sessions->transactionAsCurrent($session, function (object $user) use ($action): mixed {
-            $this->authorize($user);
+            $this->authorize($user, self::ROLES);
 
             return $action($user);
         });
     }
 
-    private function authorize(object $user): void
+    /** The same fresh locked check limited to the RESERVATIONS department head, who alone corrects saved tickets (S-06-C1). */
+    public function asHead(Session $session, callable $action): mixed
+    {
+        return $this->sessions->transactionAsCurrent($session, function (object $user) use ($action): mixed {
+            $this->authorize($user, ['department_head']);
+
+            return $action($user);
+        });
+    }
+
+    private function authorize(object $user, array $roles): void
     {
         $database = DB::connection('mariadb');
         $role = $database->table('roles')->where('id', $user->current_role_id)->sharedLock()->first(['is_system', 'key']);
         $department = $database->table('departments')->where('id', $user->current_department_id)->sharedLock()->first(['code', 'status']);
-        if ($role === null || $department === null || (int) $role->is_system !== 1 || ! in_array($role->key, self::ROLES, true)
+        if ($role === null || $department === null || (int) $role->is_system !== 1 || ! in_array($role->key, $roles, true)
             || $department->code !== 'RESERVATIONS' || $department->status !== 'active') {
             throw new AuthorizationException(__('reservation_ticket.forbidden'));
         }

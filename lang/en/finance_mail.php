@@ -62,6 +62,7 @@ return [
             'child_count' => 'Children', 'infant_count' => 'Infants', 'fare_mode' => 'Fare entry', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost',
             'profit_amount' => 'Profit (sale − cost)', 'refund_from_supplier' => 'Refund from supplier', 'refund_to_customer' => 'Refund to customer',
             'refund_result' => 'Refund result (supplier refund − customer refund)', 'notes' => 'Notes',
+            'supplier_id' => 'Supplier record number', 'result_amount' => 'Result (profit or refund result)', 'fare_lines' => 'Fare lines',
         ],
         'operations' => ['issued' => 'Issued', 'change' => 'Change', 'split' => 'Split', 'full_refund' => 'Full refund', 'partial_refund' => 'Partial refund'],
         'customer_types' => ['cash_customer' => 'Cash customer', 'agent_representative' => 'Agency or representative'],
@@ -69,5 +70,13 @@ return [
         'cash_locations' => ['syria' => 'Syria', 'erbil' => 'Erbil', 'uae' => 'UAE'],
         'fare_modes' => ['total_only' => 'Totals only', 'per_category' => 'Per passenger category'],
         'categories' => ['adult' => 'Adult', 'child' => 'Child', 'infant' => 'Infant'],
+        'correction' => [
+            'subject' => 'Corrected air ticket :id',
+            'title' => 'Corrected air ticket :id',
+            'intro' => 'The reservations department head corrected this saved air ticket. The details below are the complete ticket after the correction, followed by every changed value before and after; earlier notices of this ticket are unchanged.',
+            'context_title' => 'Correction',
+            'record_title' => 'Complete ticket after correction',
+            'by' => 'Corrected by', 'at' => 'Corrected at', 'reason' => 'Correction reason',
+        ],
     ],
 ];

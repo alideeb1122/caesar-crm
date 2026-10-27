@@ -62,6 +62,7 @@ return [
             'child_count' => 'الأطفال', 'infant_count' => 'الرضّع', 'fare_mode' => 'طريقة التسعير', 'sale_amount' => 'إجمالي البيع', 'cost_amount' => 'إجمالي التكلفة',
             'profit_amount' => 'الربح (البيع − التكلفة)', 'refund_from_supplier' => 'المسترد من المورد', 'refund_to_customer' => 'المسترد للعميل',
             'refund_result' => 'نتيجة الاسترداد (المسترد من المورد − المسترد للعميل)', 'notes' => 'ملاحظات',
+            'supplier_id' => 'رقم سجل المورد', 'result_amount' => 'النتيجة (الربح أو نتيجة الاسترداد)', 'fare_lines' => 'أسطر التسعير',
         ],
         'operations' => ['issued' => 'إصدار', 'change' => 'تغيير', 'split' => 'تقسيم', 'full_refund' => 'استرداد كامل', 'partial_refund' => 'استرداد جزئي'],
         'customer_types' => ['cash_customer' => 'عميل نقدي', 'agent_representative' => 'وكالة أو مندوب'],
@@ -69,5 +70,13 @@ return [
         'cash_locations' => ['syria' => 'سوريا', 'erbil' => 'أربيل', 'uae' => 'الإمارات'],
         'fare_modes' => ['total_only' => 'إجماليات فقط', 'per_category' => 'حسب فئة المسافر'],
         'categories' => ['adult' => 'بالغ', 'child' => 'طفل', 'infant' => 'رضيع'],
+        'correction' => [
+            'subject' => 'تصحيح تذكرة طيران :id',
+            'title' => 'تصحيح تذكرة طيران :id',
+            'intro' => 'صحّح رئيس قسم الحجوزات هذه التذكرة المحفوظة. البيانات أدناه هي التذكرة كاملة بعد التصحيح، تليها كل قيمة تغيّرت قبل التصحيح وبعده؛ الإشعارات السابقة لهذه التذكرة لم تتغير.',
+            'context_title' => 'التصحيح',
+            'record_title' => 'بيانات التذكرة كاملة بعد التصحيح',
+            'by' => 'صحّحها', 'at' => 'وقت التصحيح', 'reason' => 'سبب التصحيح',
+        ],
     ],
 ];

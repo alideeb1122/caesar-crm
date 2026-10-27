@@ -108,9 +108,9 @@ final class FinanceManualRetry
             return ['id' => (int) $notification->id, 'replayed' => true];
         }
         // Only the request and approved_change producers and sender exist; each event is tied to a locked approved version.
-        // An air ticket notice (D-091) is tied to the saved ticket itself, never to a visa version.
+        // An air ticket notice (D-091) is tied to the saved ticket version itself (creation or a persisted revision), never to a visa version.
         $locked = $notification->air_ticket_id !== null
-            ? $notification->event_type === 'request' && (int) $notification->record_version === 1 && $database->table('air_tickets')->where('id', $notification->air_ticket_id)->exists()
+            ? FinanceNotifications::ticketNoticeBacked($notification)
             : in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
             && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
                 ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();

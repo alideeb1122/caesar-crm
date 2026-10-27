@@ -77,4 +77,8 @@ return [
     'file_size' => 'Each file must be between 1 byte and 10 MiB.',
     'file_name' => 'The file name is empty, contains a folder path or contains unsupported characters. Rename the file and choose it again.',
     'file_type' => 'Only real JPG, JPEG, PNG, WEBP or PDF files are accepted, with an extension that matches the content.',
+    'correction_forbidden' => 'Only the active reservations department head can correct a ticket of their own department.',
+    'correction_stale' => 'This ticket was changed after you opened it. Reload it and enter the correction again.',
+    'correction_unchanged' => 'The correction changes nothing. Change at least one value or cancel.',
+    'correction_recipients_missing' => 'This correction cannot be saved yet: the reservations department has no finance email recipient for corrections. The department head must add one under Finance recipients first. Nothing was saved and no email was attempted.',
 ];

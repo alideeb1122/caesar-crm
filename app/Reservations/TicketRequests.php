@@ -57,7 +57,9 @@ final class TicketRequests
             $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
                 ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
             // Delivery state only, never recipient addresses: the head follows details through the shared finance tracking page.
-            $ticket->finance = $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)->orderBy('id')->first(['id', 'status', 'next_attempt_at']);
+            // The latest notice: a correction's notice follows the creation notice, which stays unchanged.
+            $ticket->finance = $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)
+                ->orderByDesc('record_version')->orderByDesc('id')->first(['id', 'status', 'next_attempt_at']);
             unset($ticket->creation_command_id);
 
             return $ticket;

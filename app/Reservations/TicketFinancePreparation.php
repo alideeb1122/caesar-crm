@@ -33,12 +33,14 @@ final class TicketFinancePreparation
                 $locked = $database->table('finance_notifications')->where('id', $notification->id)->lockForUpdate()->first(['id', 'air_ticket_id', 'status', 'created_at', 'next_attempt_at']);
                 $frozen = $database->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
                     ->where('s.finance_notification_id', $notification->id)->sharedLock()
-                    ->get(['a.air_ticket_id', 'a.scan_status', 'a.scanned_at', 'a.available_at', 'a.removed_at', 'a.sha256', 's.sha256_snapshot', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+                    ->get(['a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at', 'a.sha256', 's.sha256_snapshot', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
                 $total = $database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
                 $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
                 if ($locked === null || $locked->status !== 'queued' || $locked->next_attempt_at !== null || $frozen->isEmpty() || $frozen->count() !== $total
                     || ! $frozen->every(fn (object $file): bool => (int) $file->air_ticket_id === (int) $locked->air_ticket_id
-                        && FinanceMessage::ticketFileReady($file) && $file->sha256 === $file->sha256_snapshot && $file->available_at >= $locked->created_at)
+                        // Availability follows the file's own upload, not the notice: a correction notice may freeze files
+                        // that were already scanned and made available before it was written.
+                        && FinanceMessage::ticketFileReady($file) && $file->sha256 === $file->sha256_snapshot && $file->available_at >= $file->created_at)
                     || $now < $locked->created_at) {
                     return false;
                 }

@@ -1512,3 +1512,6 @@ main 9a3d0b2: CI 36844967610 وMariaDB 36844967612 ناجحة. السجل الع
 2a ca4e394: Claude initial review2402f292 M1 followed by targeted a9471da9 ACCEPT; strict MariaDB run37438551928/job112186309950 staff24/331 + baseline535/8273 before/after reset passed. Local968 total401passed567skips2172assertions, Node5/5, Pint and diff passed.
 
 2b candidate: Claude9a9aac1c ACCEPT; local982 total401passed581skips2172assertions, Pint pass. StrictCI pending, skipped database tests are not acceptance. Fresh cPanel146902/200000files, current2b786066f67e-2a11dafdb218d5aa2d7b50676213c365/previousea4230e retained, staging90M/private deploy106M. SSH protocol2 upload-only ready/PHP8.4.26, no server writes or mail sent.
+# 2026-10-27 — S-06-C1 local candidate checks
+
+Independent selected PHP suite139passing/227assertions,24DBskips; skipped MariaDB tests are not acceptance. Four AR/EN synthetic correction email renders at320/1000px passed overflow/logo checks, Arabic mobile visually inspected. Strict prior-CI preservation script passed. Actual MariaDB and complete CI still required. [Current evidence and exclusions](../00-context/S06_TICKET_CORRECTION.md).

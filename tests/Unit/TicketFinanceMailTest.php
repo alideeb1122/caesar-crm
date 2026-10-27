@@ -97,4 +97,47 @@ class TicketFinanceMailTest extends TestCase
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['available_at' => '2026-10-26 07:59:59.000000'])));
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['available_at' => '2026-10-26 09:00:01.000000'])));
     }
+
+    /** A head correction (approved_change) renders the full corrected ticket, its reason, versions and before/after rows. */
+    public function test_correction_shows_reason_versions_and_frozen_before_after_values(): void
+    {
+        $changes = ['pnr' => ['before' => 'AB12CD', 'after' => 'ZZ99YY'], 'operation_type' => ['before' => 'issued', 'after' => 'change'],
+            'sale_amount' => ['before' => '200.000', 'after' => '250.000'], 'notes' => ['before' => null, 'after' => 'ملاحظة']];
+        $payload = $this->payload([], ['event_type' => 'approved_change', 'record_version' => 3, 'previous_version' => 2, 'revision_id' => 5,
+            'corrected_by_user_id' => 11, 'corrected_at' => '2026-10-27 08:00:00.000000', 'reason' => 'تصحيح <i>PNR</i>', 'changes' => $changes,
+            'display' => ['creator' => ['ar' => 'موظف الحجز', 'en' => 'Booking Clerk'], 'approver' => ['ar' => 'رئيس الحجوزات', 'en' => 'Head'],
+                'department' => ['ar' => 'الحجوزات', 'en' => 'Reservations']]]);
+        $mail = app(FinanceMessage::class)->render($payload, 1);
+
+        $this->assertSame('تصحيح تذكرة طيران TKT-2026-000007', $mail['subject']);
+        $this->assertStringContainsString('صحّحها: رئيس الحجوزات', $mail['text']);
+        $this->assertStringContainsString('وقت التصحيح: 2026-10-27 08:00:00.000000 UTC', $mail['text']);
+        $this->assertStringContainsString('من النسخة 2 إلى النسخة 3', $mail['text']);
+        $this->assertStringContainsString('سبب التصحيح: تصحيح <i>PNR</i>', $mail['text']);
+        $this->assertStringContainsString('تصحيح &lt;i&gt;PNR&lt;/i&gt;', $mail['html']);
+        $this->assertStringContainsString('PNR — قبل: AB12CD / بعد: ZZ99YY', $mail['text']);
+        $this->assertStringContainsString('العملية — قبل: إصدار / بعد: تغيير', str_replace(trans('finance_mail.ticket.fields.operation_type', [], 'ar'), 'العملية', $mail['text']));
+        $this->assertStringContainsString('ملاحظات — قبل: — / بعد: ملاحظة', $mail['text']);
+        $this->assertStringContainsString(trans('finance_mail.changes_title', [], 'ar'), $mail['html']);
+        $this->assertStringContainsString('الملفات: ticket.pdf', $mail['text']);
+        $this->assertStringNotContainsString(trans('finance_mail.ticket.created_at', [], 'ar'), $mail['text']);
+
+        $english = app(FinanceMessage::class)->render(['locale' => 'en'] + $payload, 2);
+        $this->assertStringStartsWith(trans('finance_mail.resend_prefix', [], 'en').' Corrected air ticket TKT-2026-000007', $english['subject']);
+        $this->assertStringContainsString('Correction reason: تصحيح <i>PNR</i>', $english['text']);
+        $this->assertStringContainsString('Corrected by: Head', $english['text']);
+    }
+
+    public function test_correction_without_reason_or_changes_and_request_with_changes_are_refused(): void
+    {
+        foreach ([['event_type' => 'approved_change', 'changes' => []], ['event_type' => 'approved_change', 'reason' => 'سبب'],
+            ['changes' => []], ['event_type' => 'void', 'changes' => [], 'reason' => 'سبب']] as $overrides) {
+            try {
+                app(FinanceMessage::class)->render($this->payload([], $overrides), 1);
+                $this->fail('An unsupported ticket payload must be refused.');
+            } catch (RuntimeException $error) {
+                $this->assertSame('finance_payload_unsupported', $error->getMessage());
+            }
+        }
+    }
 }
