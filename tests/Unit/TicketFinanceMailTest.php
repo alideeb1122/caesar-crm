@@ -87,15 +87,42 @@ class TicketFinanceMailTest extends TestCase
 
     public function test_only_a_genuinely_available_file_is_ready(): void
     {
-        $row = fn (array $values): object => (object) array_replace(['scan_status' => 'available', 'removed_at' => null,
-            'scanned_at' => '2026-10-26 08:00:00.000000', 'available_at' => '2026-10-26 08:00:01.000000', 'checked_at' => '2026-10-26 09:00:00.000000'], $values);
+        $row = fn (array $values): object => (object) array_replace(['scan_status' => 'available', 'removed_at' => null, 'created_at' => '2026-10-26 07:00:00.000000',
+            'scanned_at' => '2026-10-26 08:00:00.000000', 'available_at' => '2026-10-26 08:00:01.000000', 'notice_created_at' => '2026-10-26 07:00:00.000000',
+            'checked_at' => '2026-10-26 09:00:00.000000'], $values);
+        $removed = ['scan_status' => 'removed', 'removed_at' => '2026-10-26 08:30:00.000000', 'removal_proven' => 1];
 
         $this->assertTrue(FinanceMessage::ticketFileReady($row([])));
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['scan_status' => 'pending_scan', 'scanned_at' => null, 'available_at' => null])));
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['scan_status' => 'quarantined'])));
-        $this->assertFalse(FinanceMessage::ticketFileReady($row(['scan_status' => 'removed', 'removed_at' => '2026-10-26 08:30:00.000000'])));
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['available_at' => '2026-10-26 07:59:59.000000'])));
         $this->assertFalse(FinanceMessage::ticketFileReady($row(['available_at' => '2026-10-26 09:00:01.000000'])));
+        $this->assertFalse(FinanceMessage::ticketFileReady($row(['created_at' => '2026-10-26 08:00:02.000000'])), 'available before its own upload');
+        // D-194: a file removed after genuine availability still serves a notice written before the removal, and only that.
+        $this->assertTrue(FinanceMessage::ticketFileReady($row($removed)));
+        $this->assertFalse(FinanceMessage::ticketFileReady($row(['removal_proven' => 0] + $removed)), 'no revision proved it available at removal');
+        $this->assertFalse(FinanceMessage::ticketFileReady($row($removed + ['notice_created_at' => '2026-10-26 08:30:00.000000'])));
+        $this->assertFalse(FinanceMessage::ticketFileReady($row(['removed_at' => '2026-10-26 08:00:00.500000'] + $removed)), 'removed before it was available');
+        $this->assertFalse(FinanceMessage::ticketFileReady($row(['removed_at' => '2026-10-26 09:00:01.000000'] + $removed)), 'removed in the future');
+        $this->assertFalse(FinanceMessage::ticketFileReady($row($removed + ['scanned_at' => null, 'available_at' => null])), 'removed while pending');
+        $this->assertFalse(FinanceMessage::ticketFileReady($row($removed + ['scanned_at' => '2026-10-26 08:10:00.000000'])), 'later scan finding');
+    }
+
+    /** Each before/after amount names its own frozen currency, and file changes show readable names. */
+    public function test_correction_amounts_name_both_currencies_and_files_show_names(): void
+    {
+        $mail = app(FinanceMessage::class)->render($this->payload([], [
+            'event_type' => 'approved_change', 'record_version' => 2, 'previous_version' => 1, 'reason' => 'Supplier invoice', 'corrected_by_user_id' => 1,
+            'corrected_at' => '2026-10-27 08:00:00.000000', 'currency_before' => 'USD', 'currency_after' => 'EUR',
+            'changes' => ['sale_amount' => ['before' => '100.000', 'after' => '90.000'], 'currency_code' => ['before' => 'USD', 'after' => 'EUR'],
+                'attachments' => ['before' => ['old.pdf', 'keep.pdf'], 'after' => ['keep.pdf', 'new.pdf']]],
+        ]), 1);
+
+        $this->assertStringContainsString('100.000 USD', $mail['text']);
+        $this->assertStringContainsString('90.000 EUR', $mail['text']);
+        $this->assertStringContainsString('old.pdf, keep.pdf', $mail['text']);
+        $this->assertStringContainsString('keep.pdf, new.pdf', $mail['text']);
+        $this->assertStringNotContainsString('["', $mail['text']);
     }
 
     /** A head correction (approved_change) renders the full corrected ticket, its reason, versions and before/after rows. */

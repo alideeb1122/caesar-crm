@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Finance\FinanceDelivery;
+use App\Finance\FinanceMessage;
 use App\Finance\FinanceNotifications;
 use App\Identity\StaffLogin;
 use App\Organization\Departments;
@@ -194,7 +195,9 @@ class TicketCorrectionTest extends StaffSetupTestCase
         $new = json_decode($revision->after_snapshot, true);
         $this->assertSame(['AB12CD', 'ZZ99YY'], [$old['pnr'], $new['pnr']]);
         $this->assertSame($old['files'], $new['files']);
-        $this->assertSame(['id', 'name'], array_keys($new['files'][0]));
+        // Additive S-06-U1 contract: the scan status seen by the revision is the only proof a later removal may rely on.
+        $this->assertSame(['id', 'name', 'scan_status'], array_keys($new['files'][0]));
+        $this->assertSame('pending_scan', $new['files'][0]['scan_status']);
         foreach (['storage_key', 'sha256', 'password', 'session', 'token'] as $secret) {
             $this->assertStringNotContainsString($secret, $revision->before_snapshot.$revision->after_snapshot);
         }
@@ -440,5 +443,162 @@ class TicketCorrectionTest extends StaffSetupTestCase
         $this->assertCount(2, $wires);
         $this->assertSame(1, count(array_filter($wires, fn (string $wire): bool => str_contains($wire, 'AB12CD') && str_contains($wire, 'ZZ99YY'))));
         $this->assertSame(['delivered', 'delivered'], $this->database->table('finance_notifications')->orderBy('id')->pluck('status')->all());
+    }
+
+    private function file(string $name = 'new.pdf', string $type = 'pdf'): UploadedFile
+    {
+        $path = $this->files.'/in/'.bin2hex(random_bytes(8));
+        file_put_contents($path, TicketPendingUploadsTest::bytes($type));
+
+        return new UploadedFile($path, $name, null, UPLOAD_ERR_OK, true);
+    }
+
+    private function correctFiles(string $publicId, mixed $remove, array $add, int $version = 1, string $key = 'ticket-files-0001', array $input = []): array
+    {
+        return $this->correction->correct($this->staffSession, $publicId, $version, $key, $this->input($input), 'تبديل الملف', ['remove' => $remove, 'attachments' => $add]);
+    }
+
+    /** Private bytes on the attachment disk, so cleanup can prove only invocation-owned copies were ever removed. */
+    private function disk(): array
+    {
+        $files = Storage::disk(TicketPendingUploads::DISK)->allFiles();
+        sort($files);
+
+        return $files;
+    }
+
+    public function test_file_only_replacement_removes_logically_adds_pending_and_replays_after_removal(): void
+    {
+        $this->staffOf('department_head');
+        $publicId = $this->created();
+        $old = $this->database->table('reservation_attachments')->sole();
+        $creationNotice = $this->database->table('finance_notifications')->sole();
+        $new = $this->file();
+
+        $this->assertSame(['public_id' => $publicId, 'version' => 2, 'replayed' => false], $this->correctFiles($publicId, [(string) $old->id], [$new]));
+        $revision = $this->database->table('reservation_revisions')->sole();
+        $removed = $this->database->table('reservation_attachments')->where('id', $old->id)->sole();
+        $this->assertSame(['removed', $revision->created_at, $this->staff['id'], $old->storage_key, $old->sha256, $old->size_bytes, $old->created_at],
+            [$removed->scan_status, $removed->removed_at, (int) $removed->removed_by_user_id, $removed->storage_key, $removed->sha256, $removed->size_bytes, $removed->created_at]);
+        $added = $this->database->table('reservation_attachments')->where('id', '<>', $old->id)->sole();
+        $this->assertSame(['pending_scan', null, null, 'new.pdf'], [$added->scan_status, $added->scanned_at, $added->removed_at, $added->original_name]);
+        $this->assertTrue(Storage::disk(TicketPendingUploads::DISK)->exists($old->storage_key), 'old bytes are never deleted');
+        $this->assertSame(['files'], json_decode($revision->changed_fields, true));
+        $this->assertSame([['id' => (int) $old->id, 'name' => 'ticket.png', 'scan_status' => 'pending_scan']], json_decode($revision->before_snapshot, true)['files']);
+        $this->assertSame([['id' => (int) $added->id, 'name' => 'new.pdf', 'scan_status' => 'pending_scan']], json_decode($revision->after_snapshot, true)['files']);
+
+        $notice = $this->database->table('finance_notifications')->where('id', '<>', $creationNotice->id)->sole();
+        $payload = json_decode($notice->payload_snapshot, true);
+        $this->assertSame(['before' => ['ticket.png'], 'after' => ['new.pdf']], $payload['changes']['attachments']);
+        $this->assertSame([(int) $added->id], $this->database->table('finance_notification_attachments')->where('finance_notification_id', $notice->id)->pluck('reservation_attachment_id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertSame([(int) $old->id], $this->database->table('finance_notification_attachments')->where('finance_notification_id', $creationNotice->id)->pluck('reservation_attachment_id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertEquals($creationNotice, $this->database->table('finance_notifications')->where('id', $creationNotice->id)->sole());
+
+        // The committed retry replays after its removal and keeps no extra copy; a changed new file under the key is a conflict.
+        $disk = $this->disk();
+        $this->assertSame(['public_id' => $publicId, 'version' => 2, 'replayed' => true], $this->correctFiles($publicId, [(string) $old->id], [$this->file()]));
+        $this->assertSame($disk, $this->disk());
+        $this->refused(fn () => $this->correctFiles($publicId, [(string) $old->id], [$this->file('new.png', 'png')]), ValidationException::class, 'idempotency_key');
+        $this->assertSame($disk, $this->disk());
+
+        // An attachment-only no-op is refused: nothing to remove or add and identical fields.
+        $this->refused(fn () => $this->correctFiles($publicId, [], [], 2, 'ticket-files-0002'), ValidationException::class, 'correction');
+    }
+
+    public function test_file_count_and_removal_id_rules_refuse_without_writing_or_staging(): void
+    {
+        $this->staffOf('department_head');
+        $publicId = $this->created();
+        $only = (string) $this->database->table('reservation_attachments')->value('id');
+        $disk = $this->disk();
+        $this->refused(fn () => $this->correctFiles($publicId, [$only], []), ValidationException::class, 'attachments');
+        $this->refused(fn () => $this->correctFiles($publicId, [], array_map(fn (): UploadedFile => $this->file(), range(1, 10))), ValidationException::class, 'attachments');
+        foreach ([[$only, $only], ['0'], ['01'], [' 1'], 'x', [[$only]], ['a' => $only], [1.5], ['99999999999999999999']] as $malformed) {
+            $this->refused(fn () => $this->correctFiles($publicId, $malformed, [$this->file()]), ValidationException::class, 'remove_attachments');
+        }
+        $this->refused(fn () => $this->correctFiles($publicId, ['999999'], [$this->file()]), ValidationException::class, 'remove_attachments');
+
+        // A file of another ticket, and a file already removed, are refused rather than ignored.
+        $second = $this->created(['pnr' => 'SECOND']);
+        $foreign = (string) $this->database->table('reservation_attachments')->where('id', '<>', $only)->value('id');
+        $this->refused(fn () => $this->correctFiles($publicId, [$foreign], [$this->file()]), ValidationException::class, 'remove_attachments');
+        $this->correctFiles($second, [$foreign], [$this->file()], 1, 'ticket-files-0009', ['pnr' => 'SECOND']);
+        $this->refused(fn () => $this->correctFiles($second, [$foreign], [$this->file('other.pdf')], 2, 'ticket-files-0010', ['pnr' => 'SECOND']), ValidationException::class, 'remove_attachments');
+        $this->assertSame(1, $this->database->table('reservation_revisions')->count());
+        $this->assertCount(count($disk) + 2, $this->disk());
+
+        // Nine added to one active reaches the ten-file maximum exactly.
+        $this->correctFiles($publicId, [], array_map(fn (int $n): UploadedFile => $this->file('n'.$n.'.pdf'), range(1, 9)), 1, 'ticket-files-0011');
+        $this->assertSame(10, $this->database->table('reservation_attachments')->where('air_ticket_id', $this->database->table('air_tickets')->where('public_id', $publicId)->value('id'))->whereNull('removed_at')->count());
+    }
+
+    public function test_failed_save_discards_only_new_staged_bytes_and_keeps_old_bytes(): void
+    {
+        $this->staffOf('department_head');
+        $publicId = $this->created();
+        $old = $this->database->table('reservation_attachments')->sole();
+        $state = $this->state();
+        $disk = $this->disk();
+        $armed = true;
+        $this->database->beforeExecuting(function (string $query) use (&$armed): void {
+            if ($armed && str_starts_with($query, 'insert into `reservation_revisions`')) {
+                $armed = false;
+                throw new QueryException('mariadb', $query, [], new RuntimeException('injected failure'));
+            }
+        });
+        try {
+            $this->correctFiles($publicId, [(string) $old->id], [$this->file()]);
+            $this->fail('The injected failure must surface.');
+        } catch (QueryException $error) {
+            $this->assertStringContainsString('injected failure', $error->getMessage());
+        }
+        $this->assertSame($state, $this->state());
+        $this->assertSame($disk, $this->disk());
+        $this->assertSame((array) $old, (array) $this->database->table('reservation_attachments')->sole());
+        $this->assertSame(2, $this->correctFiles($publicId, [(string) $old->id], [$this->file()])['version']);
+    }
+
+    /**
+     * D-194 with proof: a removed file keeps serving the notice written before its removal only when the removing revision saw
+     * it available. Pending or quarantined at removal never qualifies, even with an older availability time, and a later scan
+     * finding blocks it again.
+     */
+    public function test_removed_file_serves_earlier_notices_only_with_the_removal_proof(): void
+    {
+        $this->staffOf('department_head');
+        $message = app(FinanceMessage::class);
+        $ready = fn (object $notice): bool => $message->ticketFilesReady($notice);
+        $scenarios = [];
+        foreach (['available', 'pending_scan', 'quarantined'] as $index => $status) {
+            $publicId = $this->created(['pnr' => 'PNR00'.$index]);
+            $ticketId = (int) $this->database->table('air_tickets')->where('public_id', $publicId)->value('id');
+            $times = $status === 'pending_scan' ? [] : ['scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')];
+            $this->database->table('reservation_attachments')->where('air_ticket_id', $ticketId)->update(['scan_status' => $status] + $times);
+            $scenarios[$status] = [$publicId, $ticketId, $this->database->table('finance_notifications')->where('air_ticket_id', $ticketId)->sole(['id', 'air_ticket_id'])];
+        }
+        $this->assertTrue($ready($scenarios['available'][2]));
+        $this->database->statement('SET timestamp = UNIX_TIMESTAMP() + 5');
+        foreach ($scenarios as $status => [$publicId, $ticketId]) {
+            $file = (string) $this->database->table('reservation_attachments')->where('air_ticket_id', $ticketId)->value('id');
+            $this->correctFiles($publicId, [$file], [$this->file()], 1, 'ticket-proof-'.str_replace('_', '-', $status), ['pnr' => $this->database->table('air_tickets')->where('id', $ticketId)->value('pnr')]);
+        }
+        $this->database->statement('SET timestamp = UNIX_TIMESTAMP() + 10');
+
+        $this->assertTrue($ready($scenarios['available'][2]), 'the earlier notice still sends its historical available file');
+        $this->assertFalse($ready($scenarios['pending_scan'][2]), 'pending at removal is never emailable');
+        $this->assertFalse($ready($scenarios['quarantined'][2]), 'quarantined at removal is never emailable, whatever the timestamps');
+        $this->assertSame(['prepared' => 1, 'waiting' => 5], app(TicketFinancePreparation::class)->prepare());
+        $this->assertNotNull($this->database->table('finance_notifications')->where('id', $scenarios['available'][2]->id)->value('next_attempt_at'));
+        foreach ($scenarios as [, $ticketId]) {
+            // Each correction notice freezes only its new pending file and waits.
+            $notice = $this->database->table('finance_notifications')->where('air_ticket_id', $ticketId)->where('event_type', 'approved_change')->sole(['id', 'air_ticket_id']);
+            $this->assertFalse($ready($notice));
+            $this->assertSame(1, $this->database->table('finance_notification_attachments')->where('finance_notification_id', $notice->id)->count());
+        }
+
+        // A later scan finding after removal blocks the historical file again.
+        $this->database->table('reservation_attachments')->where('air_ticket_id', $scenarios['available'][1])->where('scan_status', 'removed')
+            ->update(['scanned_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->assertFalse($ready($scenarios['available'][2]));
     }
 }

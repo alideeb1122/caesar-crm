@@ -66,6 +66,45 @@ final class TicketRequests
         });
     }
 
+    /**
+     * The head's correction view of a ticket of the current department: the row, its fare lines and its active files (ID
+     * and names only), or null outside that department. Employees and other roles are refused by asHead.
+     */
+    public function correctable(Session $session, string $publicId): ?object
+    {
+        return $this->access->asHead($session, function (object $user) use ($publicId): ?object {
+            $database = DB::connection('mariadb');
+            $ticket = $database->table('air_tickets')->where('department_id', $user->current_department_id)->where('public_id', $publicId)->first();
+            if ($ticket === null) {
+                return null;
+            }
+            $ticket->lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticket->id)->orderBy('id')
+                ->get(['passenger_category', 'unit_sale_amount', 'unit_cost_amount'])->all();
+            $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
+                ->get(['id', 'original_name', 'size_bytes', 'scan_status'])->all();
+            unset($ticket->creation_command_id);
+
+            return $ticket;
+        });
+    }
+
+    /**
+     * The head's correction history of a ticket of the current department, newest first, 25 per page: versions, actor,
+     * UTC time, reason and the stored before/after snapshots. Never finance recipients. Null outside the department.
+     */
+    public function history(Session $session, string $publicId, int $page): ?LengthAwarePaginator
+    {
+        return $this->access->asHead($session, function (object $user) use ($publicId, $page): ?LengthAwarePaginator {
+            $database = DB::connection('mariadb');
+            $ticketId = $database->table('air_tickets')->where('department_id', $user->current_department_id)->where('public_id', $publicId)->value('id');
+
+            return $ticketId === null ? null : $database->table('reservation_revisions as r')->leftJoin('users as u', 'u.id', '=', 'r.actor_user_id')
+                ->where('r.air_ticket_id', $ticketId)->orderByDesc('r.to_version')
+                ->paginate(self::PER_PAGE, ['r.from_version', 'r.to_version', 'r.before_snapshot', 'r.after_snapshot', 'r.changed_fields', 'r.reason', 'r.created_at',
+                    'u.display_name_ar as actor_name_ar', 'u.display_name_en as actor_name_en'], 'history_page', $page);
+        });
+    }
+
     /** The role key the current creator holds; read with the same fresh authorization. */
     public function role(Session $session): string
     {

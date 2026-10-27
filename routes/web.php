@@ -95,6 +95,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('options', [TicketController::class, 'options'])->middleware('throttle:visa-options')->name('options');
             Route::post('/', [TicketController::class, 'store'])->name('store');
             Route::get('{publicId}', [TicketController::class, 'show'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
+            Route::get('{publicId}/correct', [TicketController::class, 'edit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
+            Route::post('{publicId}/correct', [TicketController::class, 'correct'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
         });
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
             Route::get('/', [TicketSupplierController::class, 'index'])->name('index');

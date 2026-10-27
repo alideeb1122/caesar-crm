@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Identity\StaffSessions;
+use App\Reservations\TicketCorrection;
 use App\Reservations\TicketCreation;
 use App\Reservations\TicketFares;
 use App\Reservations\TicketInput;
@@ -40,6 +41,7 @@ final class TicketController extends Controller
         private readonly TicketRequests $tickets,
         private readonly TicketSuppliers $suppliers,
         private readonly TicketCreation $creation,
+        private readonly TicketCorrection $correction,
     ) {}
 
     /** Own tickets (employee) or department tickets (head), newest first; the search term stays in this no-store page. */
@@ -75,33 +77,14 @@ final class TicketController extends Controller
     public function create(Request $request): Response|RedirectResponse
     {
         $supplierId = $this->id($request->query('supplier_id'));
-        $q = $request->query('q');
-        $picker = is_string($q);
-        $page = $this->page($request->query('page'));
 
-        return $this->screen($request, function (array $shell) use ($request, $supplierId, $q, $picker, $page): Response {
+        return $this->screen($request, function (array $shell) use ($request, $supplierId): Response {
             $chosen = $this->suppliers->active($request->session(), $supplierId);
-            $options = null;
-            $searchError = null;
-            if ($picker) {
-                try {
-                    $term = mb_strlen(trim($q), 'UTF-8') === 1 ? null : $q;
-                    $searchError = $term === null && trim($q) !== '' ? __('reservation_ticket_ui.search_short') : null;
-                    $options = $this->suppliers->options($request->session(), $term, $page);
-                } catch (ValidationException $error) {
-                    if (isset($error->errors()['login'])) {
-                        throw $error;
-                    }
-                    $searchError = $error->errors()['q'][0] ?? __('reservation_ticket.invalid');
-                    $options = $this->suppliers->options($request->session(), null, 1);
-                }
-                $options->withPath(route('staff.reservation-tickets.create'))->appends(array_filter(['lang' => $shell['locale'], 'q' => is_string($q) ? $q : null,
-                    'supplier_id' => $chosen?->id], fn (mixed $value): bool => $value !== null));
-            }
+            [$options, $searchError, $q] = $this->picker($request, $shell, $chosen?->id, []);
 
             // A fresh key on every page load: each deliberate visit is a new intended ticket. A failed save keeps its key.
             return $this->form($request, $shell + [
-                'chosen' => $chosen, 'options' => $options, 'searchError' => $searchError, 'q' => $picker ? $q : '',
+                'chosen' => $chosen, 'options' => $options, 'searchError' => $searchError, 'q' => $q,
                 // A new form starts with one adult and no children or infants; a failed POST re-renders what was submitted.
                 'old' => ['adult_count' => '1', 'child_count' => '0', 'infant_count' => '0'],
                 'key' => bin2hex(random_bytes(16)), 'notice' => $supplierId !== null && $chosen === null ? __('reservation_ticket_ui.supplier_dropped') : null,
@@ -217,21 +200,211 @@ final class TicketController extends Controller
             ]);
             $ticket->result_amount = $result['profit_amount'];
             $ticket->is_loss = $result['is_loss'];
+            // Only the department head sees the correction link and history; an employee sees the current version alone.
+            $history = null;
+            if ($shell['role'] === 'department_head') {
+                $history = $this->tickets->history($request->session(), $ticket->public_id, $this->page($request->query('history_page')));
+                $history?->withPath(route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id]))->appends(['lang' => $shell['locale']]);
+                $history?->setCollection($history->getCollection()->map(fn (object $revision): object => $this->revision($revision)));
+            }
 
             return $this->view('reservations.tickets.show', $shell + [
-                'ticket' => $ticket,
+                'ticket' => $ticket, 'history' => $history,
                 'catalogLanguageUrl' => route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
             ]);
         });
     }
 
     /**
+     * The same one-page form, prefilled from the saved ticket for the department head's correction. A fresh key per visit;
+     * the version shown is the one the correction expects. The supplier search works as on the create page.
+     */
+    public function edit(Request $request, string $publicId): Response|RedirectResponse
+    {
+        $supplierId = $this->id($request->query('supplier_id'));
+
+        return $this->screen($request, function (array $shell) use ($request, $publicId, $supplierId): Response {
+            $ticket = $this->tickets->correctable($request->session(), $publicId);
+            abort_if($ticket === null, 404);
+            $picked = $supplierId !== null && $supplierId !== (int) $ticket->supplier_id ? $this->suppliers->active($request->session(), $supplierId) : null;
+            [$options, $searchError, $q] = $this->picker($request, $shell, $picked?->id ?? (int) $ticket->supplier_id, ['publicId' => $ticket->public_id]);
+
+            return $this->form($request, $shell + [
+                'ticket' => $ticket, 'chosen' => $picked ?? $this->savedSupplier($ticket), 'options' => $options, 'searchError' => $searchError, 'q' => $q,
+                'old' => $this->stored($ticket), 'reason' => '', 'removed' => [], 'expectedVersion' => (string) $ticket->version,
+                'key' => bin2hex(random_bytes(16)), 'notice' => $supplierId !== null && $picked === null && $supplierId !== (int) $ticket->supplier_id ? __('reservation_ticket_ui.supplier_dropped') : null,
+            ]);
+        });
+    }
+
+    /**
+     * Head correction POST. The protocol fields (expected_version, reason, remove_attachments[]) are separated from the
+     * ticket input; anything unknown is still refused by TicketInput. A failed save re-renders the attempted version,
+     * reason, removal choices and key, never the latest version; files must be chosen again.
+     */
+    public function correct(Request $request, string $publicId): Response|RedirectResponse
+    {
+        $submission = $this->submission($request, ['expected_version', 'reason', 'remove_attachments']);
+        $protocol = $submission['protocol'];
+        try {
+            $shell = $this->shell($request, $this->locale($request));
+            $ticket = $this->tickets->correctable($request->session(), $publicId);
+            $posted = $this->id($submission['old']['supplier_id'] ?? null);
+            $chosen = $ticket === null || $posted === null || $posted === (int) $ticket->supplier_id ? null : $this->suppliers->active($request->session(), $posted);
+        } catch (AuthorizationException|ValidationException $error) {
+            return $this->refused($request, $shell ?? [], $error);
+        } catch (Throwable $error) {
+            Log::warning('reservation_ticket_correct_unavailable', ['exception' => $error::class]);
+
+            return response(__('reservation_ticket_ui.unavailable_plain'), 503, self::HEADERS + ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+        abort_if($ticket === null, 404);
+        $chosen ??= $posted === (int) $ticket->supplier_id || $posted === null ? $this->savedSupplier($ticket) : null;
+        $version = is_string($protocol['expected_version'] ?? null) ? $protocol['expected_version'] : '';
+        $remove = $protocol['remove_attachments'] ?? [];
+        $page = $shell + ['ticket' => $ticket, 'chosen' => $chosen, 'key' => $submission['key'], 'old' => $submission['old'], 'options' => null, 'searchError' => null,
+            'q' => '', 'notice' => null, 'expectedVersion' => $version, 'reason' => is_string($protocol['reason'] ?? null) ? $protocol['reason'] : '',
+            'removed' => is_array($remove) ? array_filter($remove, 'is_string') : []];
+
+        try {
+            if ($submission['extra'] !== []) {
+                throw ValidationException::withMessages(array_fill_keys($submission['extra'], [__('reservation_ticket.unknown_field')]));
+            }
+            if (preg_match('/\A[1-9][0-9]{0,9}\z/', $version) !== 1) {
+                throw ValidationException::withMessages(['expected_version' => [__('reservation_ticket.invalid')]]);
+            }
+            $result = $this->correction->correct($request->session(), $publicId, (int) $version, $submission['key'], $submission['input'], $protocol['reason'] ?? null,
+                ['remove' => $remove, 'attachments' => $submission['attachments'] ?? []]);
+        } catch (AuthorizationException $error) {
+            return $this->refused($request, $shell, $error);
+        } catch (ValidationException $error) {
+            if (isset($error->errors()['login'])) {
+                return $this->refused($request, $shell, $error);
+            }
+
+            return $this->form($request, $page + ['errors' => $this->errors($error->errors()), 'keyProblem' => isset($error->errors()['idempotency_key'])], 422);
+        } catch (Throwable $error) {
+            // The correction may have committed: never report success, keep the key, log the exception class only.
+            Log::warning('reservation_ticket_correct_uncertain', ['exception' => $error::class]);
+
+            return $this->form($request, $page + ['outcome' => 'uncertain'], 503);
+        }
+
+        $request->session()->flash('status', __($result['replayed'] ? 'reservation_ticket_ui.correction_replayed' : 'reservation_ticket_ui.corrected',
+            ['id' => $result['public_id'], 'version' => $result['version']]));
+
+        return redirect()->to(route('staff.reservation-tickets.show', ['publicId' => $result['public_id'], 'lang' => $shell['locale']]), 303);
+    }
+
+    /**
+     * The no-JavaScript supplier search shared by the create and correction pages: the options page, its error and the term
+     * (empty when not searching). A blank search lists the first page; a one-character search asks to keep typing.
+     */
+    private function picker(Request $request, array $shell, ?int $chosenId, array $route): array
+    {
+        $q = $request->query('q');
+        if (! is_string($q)) {
+            return [null, null, ''];
+        }
+        $searchError = null;
+        try {
+            $term = mb_strlen(trim($q), 'UTF-8') === 1 ? null : $q;
+            $searchError = $term === null && trim($q) !== '' ? __('reservation_ticket_ui.search_short') : null;
+            $options = $this->suppliers->options($request->session(), $term, $this->page($request->query('page')));
+        } catch (ValidationException $error) {
+            if (isset($error->errors()['login'])) {
+                throw $error;
+            }
+            $searchError = $error->errors()['q'][0] ?? __('reservation_ticket.invalid');
+            $options = $this->suppliers->options($request->session(), null, 1);
+        }
+        $options->withPath(route('staff.reservation-tickets.'.($route === [] ? 'create' : 'edit'), $route))
+            ->appends(array_filter(['lang' => $shell['locale'], 'q' => $q, 'supplier_id' => $chosenId], fn (mixed $value): bool => $value !== null));
+
+        return [$options, $searchError, $q];
+    }
+
+    /** The saved supplier as the chosen option, by its saved name: it stays selectable even if deactivated since. */
+    private function savedSupplier(object $ticket): object
+    {
+        return (object) ['id' => (int) $ticket->supplier_id, 'name_ar' => $ticket->supplier_name_snapshot, 'name_en' => null];
+    }
+
+    /** The saved ticket as form strings: the flight time in the form's own Damascus time, amounts as stored. */
+    private function stored(object $ticket): array
+    {
+        $refund = in_array($ticket->operation_type, TicketInput::REFUND_OPERATIONS, true);
+        $old = [
+            'operation_type' => $ticket->operation_type, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
+            'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
+            'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr, 'supplier_id' => (string) $ticket->supplier_id, 'currency' => $ticket->currency,
+            'flight_datetime' => (new DateTimeImmutable($ticket->flight_at_utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(TicketInput::TIMEZONE))->format('Y-m-d\TH:i'),
+            'notes' => $ticket->notes, 'fare_mode' => $ticket->fare_mode,
+            'adult_count' => (string) $ticket->adult_count, 'child_count' => (string) $ticket->child_count, 'infant_count' => (string) $ticket->infant_count,
+        ];
+        if ($refund) {
+            $old += ['refund_to_customer' => $ticket->refund_to_customer, 'refund_from_supplier' => $ticket->refund_from_supplier];
+        } else {
+            $old += ['total_sale_amount' => $ticket->total_sale_amount, 'total_cost_amount' => $ticket->total_cost_amount];
+            foreach ($ticket->fare_mode === 'per_category' ? $ticket->lines : [] as $line) {
+                $old[$line->passenger_category.'_unit_sale_amount'] = $line->unit_sale_amount;
+                $old[$line->passenger_category.'_unit_cost_amount'] = $line->unit_cost_amount;
+            }
+        }
+
+        return array_filter($old, 'is_string');
+    }
+
+    /**
+     * One stored revision as readable rows: field label, before and after through the frozen finance labels and codes;
+     * never internal keys, IDs, hashes or JSON.
+     */
+    private function revision(object $revision): object
+    {
+        $before = json_decode($revision->before_snapshot, true, 512, JSON_THROW_ON_ERROR);
+        $after = json_decode($revision->after_snapshot, true, 512, JSON_THROW_ON_ERROR);
+        $codes = ['operation_type' => 'operations', 'customer_type' => 'customer_types', 'payment_status' => 'payment_statuses', 'cash_location' => 'cash_locations', 'fare_mode' => 'fare_modes'];
+        $labels = ['supplier_name_snapshot' => 'supplier', 'flight_at_utc' => 'flight_at', 'currency' => 'currency_code', 'total_sale_amount' => 'sale_amount',
+            'total_cost_amount' => 'cost_amount', 'files' => 'attachments'];
+        $show = function (string $field, mixed $value, array $snapshot) use ($codes): string {
+            $money = fn (mixed $amount): string => $amount.' '.($snapshot['currency'] ?? '');
+
+            return match (true) {
+                $value === null || $value === '' || $value === [] => '—',
+                $field === 'files' => implode(', ', array_column($value, 'name')),
+                $field === 'flight_at_utc' => (new DateTimeImmutable($value, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(TicketInput::TIMEZONE))->format('Y-m-d H:i'),
+                $field === 'fare_lines' => implode("\n", array_map(fn (array $line): string => __('finance_mail.ticket.categories.'.$line['passenger_category']).': '
+                    .$line['passenger_count_snapshot'].' × '.$money($line['unit_sale_amount']).' / '.$money($line['unit_cost_amount']), $value)),
+                in_array($field, ['total_sale_amount', 'total_cost_amount', 'refund_to_customer', 'refund_from_supplier'], true) => $money($value),
+                isset($codes[$field]) => __('finance_mail.ticket.'.$codes[$field].'.'.$value),
+                default => (string) $value,
+            };
+        };
+        $rows = [];
+        foreach (json_decode($revision->changed_fields, true, 512, JSON_THROW_ON_ERROR) as $field) {
+            // The supplier's name row already shows a changed supplier.
+            if ($field === 'supplier_id') {
+                continue;
+            }
+            $label = $labels[$field] ?? $field;
+            $rows[] = [__('finance_mail.ticket.fields.'.$label), $show($field, $before[$field] ?? null, $before), $show($field, $after[$field] ?? null, $after)];
+        }
+        $revision->rows = $rows;
+        unset($revision->before_snapshot, $revision->after_snapshot, $revision->changed_fields);
+
+        return $revision;
+    }
+
+    /**
      * Only the protocol keys (_token, idempotency_key, lang) are removed; every other body field reaches TicketInput,
      * which refuses unknown or server-owned fields. Uploaded files other than attachments[] are refused here.
      */
-    private function submission(Request $request): array
+    private function submission(Request $request, array $protocolFields = []): array
     {
         $body = $request->request->all();
+        // A correction's own protocol fields are never ticket input.
+        $protocol = array_intersect_key($body, array_flip($protocolFields));
+        $body = array_diff_key($body, $protocol);
         // Multipart test clients leave an empty body placeholder after separating uploaded files.
         $unexpectedBody = array_key_exists('attachments', $body) && $body['attachments'] !== [];
         unset($body['attachments']);
@@ -241,7 +414,7 @@ final class TicketController extends Controller
         unset($files['attachments']);
 
         return [
-            'input' => $body, 'key' => $key,
+            'input' => $body, 'key' => $key, 'protocol' => $protocol,
             'old' => array_filter($body, fn (mixed $value, mixed $field): bool => is_string($value) && in_array($field, TicketInput::FIELDS, true), ARRAY_FILTER_USE_BOTH),
             'attachments' => $this->attachments($request->file('attachments')),
             'extra' => [...array_map('strval', array_keys($files)), ...($unexpectedBody ? ['attachments'] : [])],
@@ -275,7 +448,7 @@ final class TicketController extends Controller
 
                 continue;
             }
-            $target = in_array($field, [...TicketInput::FIELDS, 'attachments', 'fares', 'idempotency_key'], true) ? $field : 'form';
+            $target = in_array($field, [...TicketInput::FIELDS, 'attachments', 'fares', 'idempotency_key', 'reason', 'remove_attachments', 'expected_version', 'correction'], true) ? $field : 'form';
             $mapped[$target] = [...($mapped[$target] ?? []), ...$messages];
         }
 
@@ -288,10 +461,14 @@ final class TicketController extends Controller
         // x-reservation-ticket-finance reads the shared bag, so its fields show the same server errors.
         view()->share('errors', $errors);
 
+        $ticket = $page['ticket'] ?? null;
+
         return $this->view('reservations.tickets.create', [
-            'old' => [], 'outcome' => null, 'keyProblem' => false, ...$page,
+            'old' => [], 'outcome' => null, 'keyProblem' => false, 'ticket' => null, ...$page,
             'errors' => $errors, 'failed' => $status !== 200,
-            'catalogLanguageUrl' => route('staff.reservation-tickets.create', array_filter(['lang' => $this->otherLocale($request), 'supplier_id' => $page['chosen']?->id])),
+            'catalogLanguageUrl' => $ticket === null
+                ? route('staff.reservation-tickets.create', array_filter(['lang' => $this->otherLocale($request), 'supplier_id' => $page['chosen']?->id]))
+                : route('staff.reservation-tickets.edit', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
         ], $status);
     }
 

@@ -62,7 +62,7 @@ return [
             'child_count' => 'Children', 'infant_count' => 'Infants', 'fare_mode' => 'Fare entry', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost',
             'profit_amount' => 'Profit (sale − cost)', 'refund_from_supplier' => 'Refund from supplier', 'refund_to_customer' => 'Refund to customer',
             'refund_result' => 'Refund result (supplier refund − customer refund)', 'notes' => 'Notes',
-            'supplier_id' => 'Supplier record number', 'result_amount' => 'Result (profit or refund result)', 'fare_lines' => 'Fare lines',
+            'supplier_id' => 'Supplier record number', 'result_amount' => 'Result (profit or refund result)', 'fare_lines' => 'Fare lines', 'attachments' => 'Files',
         ],
         'operations' => ['issued' => 'Issued', 'change' => 'Change', 'split' => 'Split', 'full_refund' => 'Full refund', 'partial_refund' => 'Partial refund'],
         'customer_types' => ['cash_customer' => 'Cash customer', 'agent_representative' => 'Agency or representative'],

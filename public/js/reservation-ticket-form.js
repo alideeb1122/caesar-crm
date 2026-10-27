@@ -133,10 +133,15 @@
         var max = Number(data.max);
         var serial = 1;
         var inputs = function () { return box.querySelectorAll('[data-ticket-files]'); };
+        // A correction keeps its saved files unless their removal box is checked; they count toward the same limit.
+        var retained = form.querySelectorAll('[data-ticket-retained]');
         var refresh = function () {
             var list = inputs();
             var total = 0;
             var last = null;
+            retained.forEach(function (box) {
+                total += box.checked ? 0 : 1;
+            });
             list.forEach(function (input) {
                 var count = input.files ? input.files.length : 0;
                 total += count;
@@ -149,7 +154,7 @@
             // Only an empty form needs a file: an empty first batch never blocks files chosen in a later batch.
             list[0].required = total === 0;
             if (total > max) {
-                last.setCustomValidity(data.messageTooMany);
+                (last || list[0]).setCustomValidity(data.messageTooMany);
                 status.textContent = data.messageTooMany;
             } else {
                 status.textContent = total > 0 ? format(data.messageSelected, { count: total }) : '';
@@ -205,6 +210,7 @@
             input.focus();
         });
         inputs().forEach(function (input) { input.addEventListener('change', refresh); });
+        retained.forEach(function (box) { box.addEventListener('change', refresh); });
         refresh();
         return refresh;
     }

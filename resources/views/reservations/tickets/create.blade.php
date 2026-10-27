@@ -1,6 +1,10 @@
 @extends('staff.layout')
 @php
-    $catalogTitle = __('reservation_ticket_ui.create_title');
+    // The same form corrects a saved ticket ($ticket set, department head only): prefilled values, reason and file changes.
+    $ticket ??= null;
+    $catalogTitle = $ticket ? __('reservation_ticket_ui.correct_title', ['id' => $ticket->public_id]) : __('reservation_ticket_ui.create_title');
+    $formRoute = $ticket ? ['staff.reservation-tickets.edit', ['publicId' => $ticket->public_id]] : ['staff.reservation-tickets.create', []];
+    $removed = $ticket ? array_map('strval', $removed ?? []) : [];
     $bag = $errors->getBag('default');
     // Old values are untrusted shapes: only strings are restored; files are never restored.
     $value = fn (string $field): string => is_string($old[$field] ?? null) ? $old[$field] : '';
@@ -19,7 +23,7 @@
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
 <div class="page-heading">
-    <div><h1>{{ __('reservation_ticket_ui.create_title') }}</h1><p>{{ __('reservation_ticket_ui.create_help') }}</p></div>
+    <div><h1>{{ $catalogTitle }}</h1><p>{{ __($ticket ? 'reservation_ticket_ui.correct_help' : 'reservation_ticket_ui.create_help') }}</p></div>
     <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
 </div>
 
@@ -34,7 +38,8 @@
                 <li>@if($item['field'] === 'form' || $item['field'] === 'idempotency_key'){{ $item['message'] }}@else<a href="#{{ $item['field'] === 'fares' ? 'ticket-finance-result' : $id($item['field']) }}">{{ $item['message'] }}</a>@endif</li>
             @endforeach
         </ul>
-        @if($keyProblem)<p class="mb-2">{{ __('reservation_ticket_ui.key_problem') }} <a href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.new_ticket') }}</a></p>@endif
+        @if($keyProblem)<p class="mb-2">{{ __('reservation_ticket_ui.key_problem') }} <a href="{{ route($formRoute[0], $formRoute[1] + ['lang' => $locale]) }}">{{ __($ticket ? 'reservation_ticket_ui.correct_reload' : 'reservation_ticket_ui.new_ticket') }}</a></p>@endif
+        @if($ticket && $bag->has('expected_version'))<p class="mb-2"><a href="{{ route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.correct_view_latest') }}</a></p>@endif
         <p class="mb-0">{{ __('reservation_ticket_ui.files_reselect') }}</p>
     </div>
 @endif
@@ -44,15 +49,36 @@
 @endif
 
 {{-- The supplier search is its own GET form; its controls sit inside the ticket form through the form attribute and are never posted with the ticket. --}}
-<form id="ticket-supplier-search" method="get" action="{{ route('staff.reservation-tickets.create') }}" role="search" aria-label="{{ __('reservation_ticket_ui.picker_search') }}">
+<form id="ticket-supplier-search" method="get" action="{{ route($formRoute[0], $formRoute[1]) }}" role="search" aria-label="{{ __('reservation_ticket_ui.picker_search') }}">
     <input type="hidden" name="lang" value="{{ $locale }}">
     @if($chosen)<input type="hidden" name="supplier_id" value="{{ $chosen->id }}">@endif
 </form>
 
-<form class="ticket-form" id="ticket-form" method="post" action="{{ route('staff.reservation-tickets.store', ['lang' => $locale]) }}" enctype="multipart/form-data" data-ticket-form
-    data-saving="{{ __('reservation_ticket_ui.saving') }}">
+<form class="ticket-form" id="ticket-form" method="post" enctype="multipart/form-data" data-ticket-form data-saving="{{ __('reservation_ticket_ui.saving') }}"
+    action="{{ $ticket ? route('staff.reservation-tickets.correct', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.store', ['lang' => $locale]) }}">
     @csrf
     <input type="hidden" name="idempotency_key" value="{{ $key }}">
+    @if($ticket)
+        {{-- The version this correction expects: a failed save keeps the attempted one and never jumps to the latest. --}}
+        <input type="hidden" name="expected_version" value="{{ $expectedVersion }}">
+        <section class="card mb-6" aria-labelledby="ticket-section-correction">
+            <div class="card-body">
+                <h2 class="h5 ticket-section-title" id="ticket-section-correction"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.correction') }}</h2>
+                <dl class="ticket-grid mb-3">
+                    <div><dt>{{ __('reservation_ticket_ui.correct_public_id') }}</dt><dd dir="ltr" class="mb-0">{{ $ticket->public_id }}</dd></div>
+                    <div><dt>{{ __('reservation_ticket_ui.correct_version') }}</dt><dd class="mb-0">{{ $expectedVersion }}</dd></div>
+                </dl>
+                <label class="form-label" for="{{ $id('reason') }}">{{ __('reservation_ticket_ui.fields.reason') }}</label>
+                <textarea class="form-control{{ $error('reason') ? ' is-invalid' : '' }}" id="{{ $id('reason') }}" name="reason" rows="3" dir="auto" required maxlength="{{ \App\Reservations\TicketCorrection::REASON_MAX }}"
+                    aria-describedby="{{ $described('reason', 'ticket-reason-help') }}" @if($error('reason')) aria-invalid="true" @endif>{{ $reason }}</textarea>
+                <p class="form-text mb-0" id="ticket-reason-help">{{ __('reservation_ticket_ui.reason_help', ['max' => \App\Reservations\TicketCorrection::REASON_MAX]) }}</p>
+                @if($error('reason'))<div class="invalid-feedback" id="{{ $error('reason') }}">{{ $bag->first('reason') }}</div>@endif
+                @foreach(['expected_version', 'correction'] as $field)
+                    @if($bag->has($field))<div class="alert alert-warning mt-3 mb-0" id="{{ $id($field) }}" tabindex="-1">{{ $bag->first($field) }}</div>@endif
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     <section class="card mb-6" aria-labelledby="ticket-section-trip">
         <div class="card-body">
@@ -167,12 +193,30 @@
             <h2 class="h5 ticket-section-title" id="ticket-section-files"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.files') }}</h2>
             <div class="ticket-grid">
                 <div class="ticket-wide">
-                    <label class="form-label" for="{{ $id('attachments') }}">{{ __('reservation_ticket_ui.fields.attachments') }}</label>
+                    @if($ticket)
+                        <fieldset class="mb-3" id="{{ $id('remove_attachments') }}" @if($error('remove_attachments')) aria-describedby="{{ $error('remove_attachments') }}" @endif>
+                            <legend class="form-label fs-6">{{ __('reservation_ticket_ui.files_current') }}</legend>
+                            @foreach($ticket->attachments as $file)
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="remove_attachments[]" value="{{ $file->id }}" id="ticket-remove-file-{{ $file->id }}" data-ticket-retained
+                                        @checked(in_array((string) $file->id, $removed, true))>
+                                    <label class="form-check-label" for="ticket-remove-file-{{ $file->id }}">{{ __('reservation_ticket_ui.files_remove_one', ['name' => $file->original_name]) }}</label>
+                                </div>
+                            @endforeach
+                            {{-- Attempted removals no longer listed (e.g. after an uncertain save) are resent as posted; the server still judges them. --}}
+                            @foreach(array_diff($removed, array_map(fn ($file) => (string) $file->id, $ticket->attachments)) as $attempted)
+                                <input type="hidden" name="remove_attachments[]" value="{{ $attempted }}">
+                            @endforeach
+                            <p class="form-text mb-0">{{ __('reservation_ticket_ui.files_remove_help', ['max' => \App\Reservations\TicketPendingUploads::MAX_FILES]) }}</p>
+                            @if($error('remove_attachments'))<div class="invalid-feedback d-block" id="{{ $error('remove_attachments') }}">{{ $bag->first('remove_attachments') }}</div>@endif
+                        </fieldset>
+                    @endif
+                    <label class="form-label" for="{{ $id('attachments') }}">{{ __($ticket ? 'reservation_ticket_ui.files_new' : 'reservation_ticket_ui.fields.attachments') }}</label>
                     <div class="ticket-batches" data-ticket-batches data-max="{{ \App\Reservations\TicketPendingUploads::MAX_FILES }}"
                         data-message-selected="{{ __('reservation_ticket_ui.files_selected') }}" data-message-too-many="{{ __('reservation_ticket_ui.files_too_many', ['max' => \App\Reservations\TicketPendingUploads::MAX_FILES]) }}"
                         data-label-batch="{{ __('reservation_ticket_ui.files_batch') }}" data-label-remove="{{ __('reservation_ticket_ui.files_remove_batch') }}">
                         <div class="ticket-batch" data-ticket-batch>
-                            <input type="file" class="form-control{{ $error('attachments') ? ' is-invalid' : '' }}" id="{{ $id('attachments') }}" name="attachments[]" multiple required
+                            <input type="file" class="form-control{{ $error('attachments') ? ' is-invalid' : '' }}" id="{{ $id('attachments') }}" name="attachments[]" multiple @required(! $ticket)
                                 accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" data-ticket-files
                                 aria-describedby="{{ $described('attachments', 'ticket-files-help ticket-files-status') }}" @if($error('attachments')) aria-invalid="true" @endif>
                         </div>
@@ -193,8 +237,8 @@
     </section>
 
     <div class="ticket-actions">
-        <button type="submit" class="btn btn-primary" data-ticket-submit><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __('reservation_ticket_ui.save') }}</button>
-        <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.cancel') }}</a>
+        <button type="submit" class="btn btn-primary" data-ticket-submit><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __($ticket ? 'reservation_ticket_ui.correct_save' : 'reservation_ticket_ui.save') }}</button>
+        <a class="btn btn-outline-secondary" href="{{ $ticket ? route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.cancel') }}</a>
     </div>
 </form>
 <script src="{{ asset('js/reservation-ticket-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-form.js')), 0, 12) }}" defer></script>

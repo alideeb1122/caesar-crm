@@ -9,12 +9,15 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 /**
- * Idempotent head correction of a saved air ticket's fields and fare lines (S-06-C1). Only the active RESERVATIONS head of
- * the ticket's own department corrects; the files stay as they are. One locked transaction compares the expected version,
- * rewrites the row and its lines, and stores the immutable revision, the command, audit, outbox and the frozen finance
- * correction notice together. No number is reserved and nothing is sent here; any refusal or failure writes nothing.
+ * Idempotent head correction of a saved air ticket's fields, fare lines and files (S-06-C1, S-06-U1). Only the active
+ * RESERVATIONS head of the ticket's own department corrects. Order like TicketCreation: authorize -> normalize and inspect
+ * new files -> locked replay/version/removal precheck -> stage new files once -> locked save (re-check replay, version and
+ * removals, rewrite the row and its lines, mark removed files logically, add pending_scan rows, and store the immutable
+ * revision, command, audit, outbox and frozen finance notice together) -> keep or discard the staged copies. Removed files
+ * keep their bytes and metadata. Nothing is sent here; any refusal or failure writes nothing.
  */
 final class TicketCorrection
 {
@@ -40,15 +43,18 @@ final class TicketCorrection
         private readonly TicketInput $input,
         private readonly UserSessionRows $digests,
         private readonly FinanceNotifications $finance,
+        private readonly TicketPendingUploads $uploads,
     ) {}
 
     /**
-     * $input is the full corrected form (TicketInput fields); $reason is required. The same actor, key and payload return the
-     * committed result even after later versions; a changed payload under the same key is refused.
+     * $input is the full corrected form (TicketInput fields); $reason is required. $files optionally changes the files:
+     * ['remove' => list of active file IDs of this ticket, 'attachments' => new uploads]; null keeps them as they are. The
+     * same actor, key and payload return the committed result even after later versions; a changed payload under the same
+     * key is refused.
      *
      * @return array{public_id: string, version: int, replayed: bool}
      */
-    public function correct(Session $session, string $publicId, int $expectedVersion, string $idempotencyKey, array $input, mixed $reason): array
+    public function correct(Session $session, string $publicId, int $expectedVersion, string $idempotencyKey, array $input, mixed $reason, ?array $files = null): array
     {
         $this->access->asHead($session, fn (): null => null);
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
@@ -56,25 +62,110 @@ final class TicketCorrection
         }
         $reason = $this->reason($reason);
         $values = $this->input->normalize($input);
-        $hash = $this->payloadHash($publicId, $expectedVersion, $values, $reason);
+        $remove = $this->removeIds($files['remove'] ?? []);
+        $uploads = $files['attachments'] ?? [];
+        $inspected = $uploads === [] ? [] : $this->uploads->inspect($uploads);
+        $hash = $this->payloadHash($publicId, $expectedVersion, $values, $reason, $files === null ? null : ['remove' => $remove, 'files' => $inspected]);
+        $command = ['key' => $idempotencyKey, 'hash' => $hash, 'values' => $values, 'reason' => $reason, 'remove' => $remove, 'files' => $inspected];
 
-        return $this->access->asHead($session, function (object $user) use ($publicId, $expectedVersion, $idempotencyKey, $values, $reason, $hash): array {
-            $database = DB::connection('mariadb');
-            $ticket = $database->table('air_tickets')->where('public_id', $publicId)->lockForUpdate()
-                ->first(['id', 'public_id', 'department_id', 'supplier_id', 'version']);
-            if ($ticket === null || (int) $ticket->department_id !== (int) $user->current_department_id) {
-                throw new AuthorizationException(__('reservation_ticket.correction_forbidden'));
-            }
-            $prior = $this->priorResult($user, $ticket, $idempotencyKey, $hash);
-            if ($prior !== null) {
-                return $prior;
-            }
-            if ((int) $ticket->version !== $expectedVersion) {
-                throw ValidationException::withMessages(['expected_version' => [__('reservation_ticket.correction_stale')]]);
-            }
+        // Replay is checked before the version and the file set, so a committed retry still answers after its removals.
+        $replay = $this->access->asHead($session, function (object $user) use ($publicId, $expectedVersion, $command): ?array {
+            $ticket = $this->lockTicket($user, $publicId);
 
-            return $this->save($user, $ticket, ['key' => $idempotencyKey, 'hash' => $hash, 'values' => $values, 'reason' => $reason]);
+            return $this->priorResult($user, $ticket, $command['key'], $command['hash'])
+                ?? $this->checkCurrent($ticket, $expectedVersion, $command);
         });
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        $command['storage_keys'] = $inspected === [] ? [] : $this->uploads->stage($inspected);
+        // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
+        $phase = 'running';
+        try {
+            $result = $this->access->asHead($session, function (object $user) use ($publicId, $expectedVersion, $command, &$phase): array {
+                $ticket = $this->lockTicket($user, $publicId);
+                $result = $this->priorResult($user, $ticket, $command['key'], $command['hash'])
+                    ?? $this->checkCurrent($ticket, $expectedVersion, $command) ?? $this->save($user, $ticket, $command);
+                $phase = 'completed';
+
+                return $result;
+            });
+        } catch (Throwable $error) {
+            if ($phase === 'completed') {
+                // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
+                throw $error;
+            }
+            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+        }
+        if ($result['replayed']) {
+            // Another identical command committed first; only this invocation's unused copies are removed.
+            $this->uploads->discard($command['storage_keys']);
+        }
+
+        return $result;
+    }
+
+    /** The locked ticket of the head's own department; any other ticket is refused like a missing one. */
+    private function lockTicket(object $user, string $publicId): object
+    {
+        $ticket = DB::connection('mariadb')->table('air_tickets')->where('public_id', $publicId)->lockForUpdate()
+            ->first(['id', 'public_id', 'department_id', 'supplier_id', 'version']);
+        if ($ticket === null || (int) $ticket->department_id !== (int) $user->current_department_id) {
+            throw new AuthorizationException(__('reservation_ticket.correction_forbidden'));
+        }
+
+        return $ticket;
+    }
+
+    /**
+     * The expected version is current, every file to remove is an active file of this ticket, and 1-10 files remain after
+     * the change. Always null: it only refuses.
+     */
+    private function checkCurrent(object $ticket, int $expectedVersion, array $command): null
+    {
+        if ((int) $ticket->version !== $expectedVersion) {
+            throw ValidationException::withMessages(['expected_version' => [__('reservation_ticket.correction_stale')]]);
+        }
+        $active = DB::connection('mariadb')->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')
+            ->lockForUpdate()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        if (array_diff($command['remove'], $active) !== []) {
+            throw ValidationException::withMessages(['remove_attachments' => [__('reservation_ticket.remove_unavailable')]]);
+        }
+        $total = count($active) - count($command['remove']) + count($command['files']);
+        if ($total < 1 || $total > TicketPendingUploads::MAX_FILES) {
+            throw ValidationException::withMessages(['attachments' => [__('reservation_ticket.files_count', ['max' => TicketPendingUploads::MAX_FILES])]]);
+        }
+
+        return null;
+    }
+
+    /**
+     * File IDs to remove: a plain list of unique positive decimal IDs (as posted or as integers), sorted for the digest.
+     * Anything else is refused rather than filtered.
+     *
+     * @return list<int>
+     */
+    private function removeIds(mixed $ids): array
+    {
+        $valid = is_array($ids) && array_is_list($ids) && count($ids) <= TicketPendingUploads::MAX_FILES;
+        $clean = [];
+        foreach ($valid ? $ids : [] as $id) {
+            $text = is_int($id) ? (string) $id : $id;
+            if (! is_string($text) || preg_match('/\A[1-9][0-9]{0,18}\z/', $text) !== 1 || (strlen($text) === 19 && strcmp($text, (string) PHP_INT_MAX) > 0)
+                || isset($clean[$text])) {
+                $valid = false;
+                break;
+            }
+            $clean[$text] = (int) $text;
+        }
+        if (! $valid) {
+            throw ValidationException::withMessages(['remove_attachments' => [__('reservation_ticket.invalid')]]);
+        }
+        $clean = array_values($clean);
+        sort($clean);
+
+        return $clean;
     }
 
     /** Required one bounded reason: safe UTF-8, line endings as \n, trimmed; nothing is truncated. */
@@ -94,12 +185,19 @@ final class TicketCorrection
         return $clean;
     }
 
-    /** Keyed digest of the target, expected version, normalized values and reason; the body itself is never stored. */
-    private function payloadHash(string $publicId, int $expectedVersion, array $values, string $reason): string
+    /**
+     * Keyed digest of the target, expected version, normalized values, reason and, when files change, the sorted removed IDs
+     * and the new files' metadata (name, type, size, content hash; never paths or storage keys). A correction without a file
+     * change keeps its original digest. The body itself is never stored.
+     */
+    private function payloadHash(string $publicId, int $expectedVersion, array $values, string $reason, ?array $files): string
     {
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
-        $canonical = json_encode(['ticket' => $publicId, 'expected_version' => $expectedVersion, 'values' => $values, 'reason' => $reason],
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $payload = ['ticket' => $publicId, 'expected_version' => $expectedVersion, 'values' => $values, 'reason' => $reason];
+        if ($files !== null && ($files['remove'] !== [] || $files['files'] !== [])) {
+            $payload['files'] = ['remove' => $files['remove'], 'add' => array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $files['files'])];
+        }
+        $canonical = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->digests->digest('caesar:command:'.self::COMMAND.':v1', $canonical);
     }
@@ -133,7 +231,7 @@ final class TicketCorrection
      * One atomic correction inside the caller's locked transaction. Lines are removed before the row changes so the
      * (id, fare_mode) key never blocks a mode switch, then the new lines follow. A normalized no-op rolls everything back.
      *
-     * @param  array{key: string, hash: string, values: array, reason: string}  $command
+     * @param  array{key: string, hash: string, values: array, reason: string, remove: list<int>, files: array, storage_keys: list<string>}  $command
      */
     private function save(object $user, object $ticket, array $command): array
     {
@@ -165,6 +263,19 @@ final class TicketCorrection
         foreach ($values['lines'] as $line) {
             $database->table('ticket_fare_lines')->insert($line + ['air_ticket_id' => $ticket->id, 'fare_mode' => $values['fare_mode']]);
         }
+        // Logical removal only: the bytes, hash and scan times stay for history and earlier notices (D-194).
+        if ($command['remove'] !== [] && $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereIn('id', $command['remove'])
+            ->whereNull('removed_at')->update(['scan_status' => 'removed', 'removed_at' => $now, 'removed_by_user_id' => $user->id]) !== count($command['remove'])) {
+            throw new RuntimeException('A locked air ticket file changed during correction.');
+        }
+        foreach ($command['files'] as $index => $file) {
+            // Like creation, every new file waits for a future real scanner.
+            $database->table('reservation_attachments')->insert([
+                'air_ticket_id' => $ticket->id, 'storage_key' => $command['storage_keys'][$index], 'original_name' => $file['original_name'],
+                'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'],
+                'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
+            ]);
+        }
         $after = $this->snapshot((int) $ticket->id);
         $changed = array_keys(array_filter($after, fn (mixed $value, string $field): bool => $before[$field] !== $value, ARRAY_FILTER_USE_BOTH));
         if ($changed === []) {
@@ -189,7 +300,7 @@ final class TicketCorrection
         return ['public_id' => $ticket->public_id, 'version' => $version + 1, 'replayed' => false];
     }
 
-    /** Business fields, fare lines and active file IDs/names as stored now; never storage keys, hashes or paths. */
+    /** Business fields, fare lines and active file IDs, names and scan status as stored now; never storage keys, hashes or paths. */
     private function snapshot(int $ticketId): array
     {
         $database = DB::connection('mariadb');
@@ -201,7 +312,9 @@ final class TicketCorrection
             ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])
             ->map(fn (object $line): array => ['passenger_count_snapshot' => (int) $line->passenger_count_snapshot] + (array) $line)->all();
         $snapshot['files'] = $database->table('reservation_attachments')->where('air_ticket_id', $ticketId)->whereNull('removed_at')->orderBy('id')
-            ->get(['id', 'safe_name'])->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name])->all();
+            // The scan status as seen here is the removal's proof (FinanceMessage::ticketRemovalProof): only a file this
+            // revision saw available may keep serving earlier notices after it is removed.
+            ->get(['id', 'safe_name', 'scan_status'])->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'scan_status' => $file->scan_status])->all();
 
         return $snapshot;
     }

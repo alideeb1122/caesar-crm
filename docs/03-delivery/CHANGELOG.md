@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-27 S-06-U1 candidate: reused Vuexy ticket form for head correction, private file additions/logical removals, scoped readable revision history, financial before/after currencies and historical-file scan proof. Tests/local renders passed; strict MariaDB/CI pending, no deployment or whole-bookings completion. [Evidence](../00-context/S06_TICKET_CORRECTION_UI.md).
+
 2026-10-27 S-06-C1 backend accepted `ebca621`: head-only atomic ticket/fare correction, immutable revision54 and correction finance notice, latest financial state/retry/alerts and previously available file readiness fix. General40474067957/MariaDB40474068114 SUCCESS with all old gates. No correction HTTP/UI, file mutation, Owner exception or deployment. [Evidence](../00-context/S06_TICKET_CORRECTION.md).
 
 2026-10-26 S-05-F1 accepted `f0fc0db`: immutable shared finance creation notices for all five air-ticket operations, typed real references, head recipient/tracking/retry access, fair file-readiness preparation, creation-specific branded AR/EN mail and safe employee status. No head approval copied from Visa; no SMTP inside save, unscanned-file bypass or deployment. Claude majority implementation, Codex completion/review and real integration verification. General40310001924/MariaDB40310001925 SUCCESS. [Scope and limits](../00-context/S05_TICKET_FINANCE.md).

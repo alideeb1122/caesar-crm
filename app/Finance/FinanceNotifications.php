@@ -155,11 +155,17 @@ final class FinanceNotifications
         if ($snapshots[0]['supplier_id'] !== $snapshots[1]['supplier_id']) {
             $changes['supplier_id'] = ['before' => $snapshots[0]['supplier_id'], 'after' => $snapshots[1]['supplier_id']];
         }
+        // Added or removed files: the frozen active names before and after; earlier notices keep their own file sets.
+        if (array_column($snapshots[0]['files'] ?? [], 'id') !== array_column($snapshots[1]['files'] ?? [], 'id')) {
+            $changes['attachments'] = ['before' => array_column($snapshots[0]['files'] ?? [], 'name'), 'after' => array_column($snapshots[1]['files'] ?? [], 'name')];
+        }
         $payload = [
             'module' => 'air_ticket', 'public_id' => $ticket->public_id, 'event_type' => 'approved_change', 'record_version' => (int) $revision->to_version,
             'previous_version' => (int) $revision->from_version, 'revision_id' => (int) $revision->id,
             'department_id' => (int) $ticket->department_id, 'creator_user_id' => (int) $ticket->creator_user_id, 'created_at' => $now,
             'corrected_by_user_id' => (int) $actor->id, 'corrected_at' => $now, 'reason' => $revision->reason,
+            // Both currencies are frozen so every before/after amount names its own currency.
+            'currency_before' => $old['currency_code'], 'currency_after' => $new['currency_code'],
             'record' => $new + $this->supplierNames($ticket), 'changes' => $changes,
             'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
             'display' => $this->display($ticket, (int) $actor->id), 'locale' => $this->locale(),

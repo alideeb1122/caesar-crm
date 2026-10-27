@@ -62,7 +62,7 @@ return [
             'child_count' => 'الأطفال', 'infant_count' => 'الرضّع', 'fare_mode' => 'طريقة التسعير', 'sale_amount' => 'إجمالي البيع', 'cost_amount' => 'إجمالي التكلفة',
             'profit_amount' => 'الربح (البيع − التكلفة)', 'refund_from_supplier' => 'المسترد من المورد', 'refund_to_customer' => 'المسترد للعميل',
             'refund_result' => 'نتيجة الاسترداد (المسترد من المورد − المسترد للعميل)', 'notes' => 'ملاحظات',
-            'supplier_id' => 'رقم سجل المورد', 'result_amount' => 'النتيجة (الربح أو نتيجة الاسترداد)', 'fare_lines' => 'أسطر التسعير',
+            'supplier_id' => 'رقم سجل المورد', 'result_amount' => 'النتيجة (الربح أو نتيجة الاسترداد)', 'fare_lines' => 'أسطر التسعير', 'attachments' => 'الملفات',
         ],
         'operations' => ['issued' => 'إصدار', 'change' => 'تغيير', 'split' => 'تقسيم', 'full_refund' => 'استرداد كامل', 'partial_refund' => 'استرداد جزئي'],
         'customer_types' => ['cash_customer' => 'عميل نقدي', 'agent_representative' => 'وكالة أو مندوب'],

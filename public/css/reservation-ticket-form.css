@@ -125,3 +125,6 @@
     flex: 1 1 14rem;
     min-width: 0;
 }
+
+/* Correction history: multi-line before/after values keep their line breaks. */
+.ticket-pre { white-space: pre-line; overflow-wrap: anywhere; }

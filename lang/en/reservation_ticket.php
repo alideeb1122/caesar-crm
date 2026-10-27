@@ -81,4 +81,5 @@ return [
     'correction_stale' => 'This ticket was changed after you opened it. Reload it and enter the correction again.',
     'correction_unchanged' => 'The correction changes nothing. Change at least one value or cancel.',
     'correction_recipients_missing' => 'This correction cannot be saved yet: the reservations department has no finance email recipient for corrections. The department head must add one under Finance recipients first. Nothing was saved and no email was attempted.',
+    'remove_unavailable' => 'A file selected for removal is no longer a current file of this ticket. Reload the ticket and select the files again.',
 ];

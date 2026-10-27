@@ -6,6 +6,7 @@ use App\Identity\IdentityEmailTransport;
 use App\Visa\VisaFileReadiness;
 use Closure;
 use finfo;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use RuntimeException;
@@ -52,7 +53,10 @@ final class FinanceMessage
 
     /** Frozen air ticket record keys whose correction row uses another ticket field label. */
     private const TICKET_CHANGE_LABELS = ['supplier_name_snapshot' => 'supplier', 'supplier_id' => 'supplier_id', 'flight_at_local' => 'flight_at',
-        'sale_amount' => 'sale_amount', 'cost_amount' => 'cost_amount', 'result_amount' => 'result_amount', 'fare_lines' => 'fare_lines'];
+        'sale_amount' => 'sale_amount', 'cost_amount' => 'cost_amount', 'result_amount' => 'result_amount', 'fare_lines' => 'fare_lines', 'attachments' => 'attachments'];
+
+    /** Frozen air ticket amounts; a correction row shows each side with that side's frozen currency. */
+    private const TICKET_AMOUNTS = ['sale_amount', 'cost_amount', 'result_amount', 'refund_from_supplier', 'refund_to_customer'];
 
     public function __construct(private readonly IdentityEmailTransport $guard, private readonly VisaFileReadiness $readiness) {}
 
@@ -187,9 +191,10 @@ final class FinanceMessage
     }
 
     /**
-     * Air ticket files: the ticket's own frozen rows, each genuinely available (scanned, available by now, not removed or
-     * quarantined) with the frozen hash. No test release, historical or pending_scan exception exists for bookings, whatever
-     * the payload says; the same bounded private spool copy then re-checks size, hash and MIME. No scan state is written.
+     * Air ticket files: the ticket's own frozen rows, each ready through ticketFileReady (genuinely available now, or removed
+     * later after genuine availability for a notice written before the removal, D-194) with the frozen hash. No test release
+     * or pending_scan exception exists for bookings, whatever the payload says; the same bounded private spool copy then
+     * re-checks size, hash and MIME. No scan state is written.
      *
      * @param  list<resource>  $spools
      * @return list<array{0: resource, 1: string, 2: string}>|string
@@ -197,9 +202,10 @@ final class FinanceMessage
     private function ticketFiles(object $notification, array &$spools): array|string
     {
         $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+            ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
-            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(), DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
         $frozen = DB::connection('mariadb')->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
             return 'attachment_unavailable';
@@ -240,11 +246,39 @@ final class FinanceMessage
         }
     }
 
-    /** One reservation file row is genuinely available now: scanned, made available after its scan and not later than now. */
+    /**
+     * One frozen reservation file row may be sent now, shared by the sender and TicketFinancePreparation. It was scanned and
+     * made available after its scan and its own upload, not later than now. An active file must still be available; a
+     * logically removed one keeps serving only a notice written before its removal, and only if the removal followed that
+     * availability (D-194), and only with removal_proven (ticketRemovalProof): its own correction revision saw it available.
+     * A pending or quarantined file, removed or not, never qualifies. Needs created_at, notice_created_at, removal_proven
+     * and the database checked_at on the row.
+     */
     public static function ticketFileReady(object $row): bool
     {
-        return $row->scan_status === 'available' && $row->removed_at === null && $row->scanned_at !== null && $row->available_at !== null
-            && $row->available_at >= $row->scanned_at && $row->available_at <= $row->checked_at;
+        $available = $row->scanned_at !== null && $row->available_at !== null && $row->available_at >= $row->scanned_at
+            && $row->available_at >= $row->created_at && $row->available_at <= $row->checked_at;
+
+        return $available && match ($row->scan_status) {
+            'available' => $row->removed_at === null,
+            'removed' => (bool) ($row->removal_proven ?? false) && $row->removed_at !== null && $row->available_at <= $row->removed_at
+                && $row->removed_at <= $row->checked_at && $row->notice_created_at < $row->removed_at,
+            default => false,
+        };
+    }
+
+    /**
+     * Select expression `removal_proven` for a row joined as `a` (reservation_attachments): the removing correction of the
+     * same ticket, by the same head at the same instant, froze this file as available in its before snapshot. Timestamps
+     * alone never requalify a file that was pending or quarantined when removed; revisions without the scan status prove
+     * nothing, so such a removed file stays held.
+     */
+    public static function ticketRemovalProof(): Expression
+    {
+        return DB::raw("(a.removed_at IS NOT NULL AND EXISTS (SELECT 1 FROM reservation_revisions AS rp WHERE rp.air_ticket_id = a.air_ticket_id
+            AND rp.created_at = a.removed_at AND rp.actor_user_id = a.removed_by_user_id
+            AND JSON_CONTAINS(rp.before_snapshot, JSON_OBJECT('id', a.id, 'scan_status', 'available'), '$.files')
+            AND NOT JSON_CONTAINS(rp.after_snapshot, JSON_OBJECT('id', a.id), '$.files'))) AS removal_proven");
     }
 
     /**
@@ -484,20 +518,26 @@ final class FinanceMessage
             ] : [[$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC']]),
             [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
         ];
-        // Before/after are shown as frozen; amounts carry no currency here because a changed currency is its own row.
-        $show = fn (string $field, mixed $value): string => match (true) {
+        // Before/after are shown as frozen; each amount names its own side's frozen currency (older notices: the record's).
+        $at = fn (mixed $amount, string $currency): string => (string) $amount.($currency === '' ? '' : ' '.$currency);
+        $show = fn (string $field, mixed $value, string $currency): string => match (true) {
             $value === null || $value === '' || $value === [] => '—',
             $field === 'fare_lines' && is_array($value) => implode("\n", array_map(fn (mixed $line): string => (string) $code('categories', $line['passenger_category'] ?? null).': '
-                .$copy('ticket.line_value', ['count' => (string) ($line['passenger_count_snapshot'] ?? ''), 'sale' => (string) ($line['unit_sale_amount'] ?? ''),
-                    'cost' => (string) ($line['unit_cost_amount'] ?? ''), 'line_sale' => (string) ($line['line_sale_amount'] ?? ''), 'line_cost' => (string) ($line['line_cost_amount'] ?? '')]), $value)),
+                .$copy('ticket.line_value', ['count' => (string) ($line['passenger_count_snapshot'] ?? ''), 'sale' => $at($line['unit_sale_amount'] ?? '', $currency),
+                    'cost' => $at($line['unit_cost_amount'] ?? '', $currency), 'line_sale' => $at($line['line_sale_amount'] ?? '', $currency),
+                    'line_cost' => $at($line['line_cost_amount'] ?? '', $currency)]), $value)),
+            $field === 'attachments' && is_array($value) => implode(', ', array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $value)),
+            in_array($field, self::TICKET_AMOUNTS, true) && is_scalar($value) => $at($value, $currency),
             isset(self::TICKET_CODES[$field]) && is_string($value) => (string) $code(self::TICKET_CODES[$field], $value),
             default => is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE),
         };
+        $currencies = [is_string($payload['currency_before'] ?? null) ? $payload['currency_before'] : (string) ($record['currency_code'] ?? ''),
+            is_string($payload['currency_after'] ?? null) ? $payload['currency_after'] : (string) ($record['currency_code'] ?? '')];
         $changes = [];
         foreach ($correction ? $payload['changes'] : [] as $field => $change) {
             $label = self::TICKET_CHANGE_LABELS[$field] ?? (string) $field;
             $changes[] = [Lang::has('finance_mail.ticket.fields.'.$label, $locale, false) ? $copy('ticket.fields.'.$label) : (string) $field,
-                $show((string) $field, $change['before'] ?? null), $show((string) $field, $change['after'] ?? null)];
+                $show((string) $field, $change['before'] ?? null, $currencies[0]), $show((string) $field, $change['after'] ?? null, $currencies[1])];
         }
         $event = $correction ? 'ticket.correction.' : 'ticket.';
         $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);

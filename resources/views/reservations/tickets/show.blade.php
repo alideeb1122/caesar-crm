@@ -12,8 +12,12 @@
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
 <div class="page-heading">
     <div><h1>{{ __('reservation_ticket_ui.detail_title', ['id' => '']) }}<span dir="ltr">{{ $ticket->public_id }}</span></h1><p>{{ __('reservation_ticket.operations.'.$ticket->operation_type) }}</p></div>
-    <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
+    <div class="d-flex gap-2 flex-wrap">
+        @if(($history ?? null) !== null)<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.edit', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('reservation_ticket_ui.correct_link') }}</a>@endif
+        <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
+    </div>
 </div>
+@if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
 
 {{-- Delivery state of the frozen finance notice; addresses are never shown here. The head follows details on the shared tracking page. --}}
 @php($finance = $ticket->finance ?? null)
@@ -102,7 +106,12 @@
             @foreach($ticket->attachments as $file)
                 <li><span dir="auto" class="ticket-file-name">{{ $file->original_name }}</span>
                     <span class="text-body-secondary small" dir="ltr">{{ __('reservation_ticket_ui.size_kib', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
-                    <span class="badge bg-label-warning">{{ __('reservation_ticket_ui.file_pending') }}</span></li>
+                    @php([$scanTone, $scanLabel] = match ($file->scan_status) {
+                        'available' => ['success', 'file_available'],
+                        'quarantined' => ['danger', 'file_quarantined'],
+                        default => ['warning', 'file_pending'],
+                    })
+                    <span class="badge bg-label-{{ $scanTone }}">{{ __('reservation_ticket_ui.'.$scanLabel) }}</span></li>
             @endforeach
         </ul>
         @if($ticket->notes !== null)
@@ -111,4 +120,32 @@
         @endif
     </div>
 </section>
+@if(($history ?? null) !== null)
+    {{-- Head only: each correction with its actor, UTC time, reason, versions and readable before/after values. --}}
+    <section class="card mb-6" aria-labelledby="ticket-history-title">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-history-title"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('reservation_ticket_ui.history_title') }}</h2>
+            @forelse($history as $revision)
+                <article class="ticket-revision mb-4">
+                    <h3 class="h6">{{ __('reservation_ticket_ui.history_versions', ['before' => $revision->from_version, 'after' => $revision->to_version]) }}</h3>
+                    <p class="mb-1">{{ __('reservation_ticket_ui.history_by', ['name' => ($locale === 'ar' ? $revision->actor_name_ar : ($revision->actor_name_en ?: $revision->actor_name_ar)) ?? '—']) }} · <span dir="ltr">{{ $revision->created_at }} UTC</span></p>
+                    <p class="mb-2">{{ __('reservation_ticket_ui.history_reason') }}: <span dir="auto" class="ticket-pre">{{ $revision->reason }}</span></p>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead><tr><th scope="col">{{ __('reservation_ticket_ui.history_field') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_before') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_after') }}</th></tr></thead>
+                            <tbody>
+                                @foreach($revision->rows as [$label, $before, $after])
+                                    <tr><th scope="row">{{ $label }}</th><td dir="auto" class="ticket-pre">{{ $before }}</td><td dir="auto" class="ticket-pre">{{ $after }}</td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            @empty
+                <p class="mb-0">{{ __('reservation_ticket_ui.history_empty') }}</p>
+            @endforelse
+            @if($history->hasPages()){{ $history->links() }}@endif
+        </div>
+    </section>
+@endif
 @endsection

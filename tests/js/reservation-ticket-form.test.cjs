@@ -139,7 +139,7 @@ class El {
 
 function node(label) { return { label, cloneNode() { return node(label); } }; }
 
-function fixture() {
+function fixture(retained = 0) {
     const root = new El('body');
     const add = (parent, tag, attrs, dataset) => parent.appendChild(new El(tag, attrs, dataset));
     const f = add(root, 'form', { 'data-ticket-form': '' }, { saving: 'Saving' });
@@ -158,6 +158,7 @@ function fixture() {
     const first = add(batch, 'input', { 'data-ticket-files': '', required: '' });
     const addButton = add(f, 'button', { 'data-ticket-add-files': '', hidden: '' });
     const status = add(f, 'p', { 'data-ticket-files-status': '' });
+    const kept = Array.from({ length: retained }, () => add(f, 'input', { 'data-ticket-retained': '' }));
     const submit = add(f, 'button', { 'data-ticket-submit': '' });
     submit.childNodes = [node('icon'), node('Save ticket')];
     const doc = {
@@ -168,7 +169,7 @@ function fixture() {
     const win = new El('window');
     Object.assign(win, { fetch: () => Promise.reject(new Error('unused')), setTimeout: () => 0, clearTimeout() {} });
     const api = form.init(doc, win);
-    return { f, customer, payment, groups, box, first, addButton, status, submit, win, api };
+    return { f, customer, payment, groups, box, first, addButton, status, submit, win, api, kept };
 }
 
 const flags = (g) => [g.wrapper.hidden, g.control.disabled, g.control.required];
@@ -225,6 +226,24 @@ test('repeated native batches share one count, limit and requiredness without to
     second.files = [];
     t.api.refreshFiles();
     assert.deepEqual([inputs().length, second.value, second.required], [1, '', true]);
+});
+
+test('a correction counts kept saved files with new uploads; removing every saved file requires an upload', () => {
+    const t = fixture(2);
+    assert.deepEqual([t.first.required, t.status.textContent], [false, '2 selected']);
+    t.first.files = new Array(8).fill(0);
+    t.first.fire('change');
+    assert.deepEqual([t.first.validity, t.status.textContent], ['', '10 selected']);
+    t.first.files = new Array(9).fill(0);
+    t.first.fire('change');
+    assert.equal(t.first.validity, 'too many');
+    t.kept[0].checked = true;
+    t.kept[0].fire('change');
+    assert.deepEqual([t.first.validity, t.status.textContent], ['', '10 selected']);
+    t.first.files = [];
+    t.kept[1].checked = true;
+    t.kept[1].fire('change');
+    assert.deepEqual([t.first.required, t.status.textContent], [true, '']);
 });
 
 test('double submit is blocked until a back/forward restore resets the button', () => {

@@ -1518,3 +1518,6 @@ Independent selected PHP suite139passing/227assertions,24DBskips; skipped MariaD
 # 2026-10-27 — S-06-C1 accepted backend evidence
 
 Exact runtime `ebca621ec447e423916d580b1c71ecef5b8cf497`: General40474067957/MariaDB40474068114(job122087838372)SUCCESS;24newtests/719assertions initial and after full recreation,75/2420isolated54, all old gates/rollback retained. LocalNode25/Pint/Blade/diff and4mailrenders passed. Full localPHP has a Windows ZIP duplicate-load warning in an unrelated old bundle test; no claim of full local green. [Full acceptance and exclusions](../00-context/S06_TICKET_CORRECTION.md).
+# 2026-10-27 — S-06-U1 candidate verification
+
+PHPselected116passing/256assertions with DBskips (not acceptance),Node26/26, prior54-gate preservation, Pint/Blade/diff and40synthetic browser states+2noJS passed. New real HTTP/backend MariaDB gates added initial and after recreation. Exact-source CI still required. [Review and exclusions](../00-context/S06_TICKET_CORRECTION_UI.md).
