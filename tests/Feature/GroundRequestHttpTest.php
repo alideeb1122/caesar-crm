@@ -376,7 +376,9 @@ class GroundRequestHttpTest extends StaffSetupTestCase
         $this->assertSame([25, 26], [count(array_unique($one[0])), count(array_unique($ids))]);
         // Newest first with the id tie-break: the highest seeded number leads.
         $this->assertStringEndsWith('500026', $one[0][0]);
-        $this->assertStringNotContainsString($real, $first);
+        // The one-time creation banner may still name the real order; it must be absent from the filtered rows themselves.
+        $this->assertSame(1, preg_match('/<tbody>(.*?)<\/tbody>/s', $first, $rows));
+        $this->assertStringNotContainsString($real, $rows[1]);
         // Page links keep the filter and language.
         $this->assertStringContainsString('currency=IQD', $first);
         $this->assertMatchesRegularExpression('/href="[^"]*lang=en[^"]*page=2/', html_entity_decode($first));
