@@ -186,6 +186,8 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
         // No Owner create or supplier route exists; the staff ones refuse the Owner session.
         $this->httpRequest('/owner/reservations/tickets/create')->assertNotFound();
         $this->httpRequest('/owner/reservations/tickets', $this->fields(['idempotency_key' => bin2hex(random_bytes(16))]))->assertStatus(405);
+        // Unmatched routes do not start the session; reload a real Owner page before the next CSRF-protected request.
+        $this->httpRequest('/owner/reservations/tickets?lang=ar')->assertOk();
         $this->httpRequest('/staff/reservations/tickets?lang=ar', $this->fields(['idempotency_key' => bin2hex(random_bytes(16))]))->assertRedirect(route('login', ['lang' => 'ar']));
         $this->httpRequest('/staff/reservations/suppliers?lang=ar', ['name_ar' => 'مورد الأونر'])->assertRedirect(route('login', ['lang' => 'ar']));
         $this->assertSame([1, 1], [$this->database->table('air_tickets')->count(), $this->database->table('reservation_suppliers')->count()]);
