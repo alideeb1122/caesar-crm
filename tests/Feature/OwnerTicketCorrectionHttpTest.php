@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Reservations\TicketPendingUploads;
 use Carbon\CarbonImmutable;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -136,6 +138,11 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
             $list = route('owner.reservation-tickets.index', ['lang' => $lang]);
             $this->assertStringContainsString(e($list), $this->httpRequest('/owner/workspace/reservations?lang='.$lang)->assertOk()->getContent());
             $html = $this->httpRequest('/owner/reservations/tickets?lang='.$lang)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->getContent();
+            $dom = new DOMDocument;
+            @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+            $search = (new DOMXPath($dom))->query('//header//form[contains(@class,"workspace-request-search")]');
+            $this->assertSame(1, $search->length);
+            $this->assertSame(route('owner.reservation-tickets.index'), $search->item(0)->getAttribute('action'));
             foreach ([$publicId, __('reservation_ticket_ui.list_help_owner', [], $lang), e(route('owner.reservation-tickets.show', ['publicId' => $publicId, 'lang' => $lang]))] as $text) {
                 $this->assertStringContainsString($text, $html, $lang.': '.$text);
             }
@@ -152,6 +159,8 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
             $this->assertStringNotContainsString('/staff/reservations', $form);
         }
         $this->httpRequest('/owner/reservations/tickets/options?lang=en')->assertOk()->assertJsonPath('total', 1);
+        $this->httpRequest('/owner/reservations/tickets?q=AB12CD&lang=en')->assertOk()->assertSee($publicId);
+        $this->httpRequest('/owner/reservations/tickets?q=not-a-ticket&lang=en')->assertOk()->assertDontSee($publicId);
 
         $key = $this->editKey($publicId, 'en');
         $before = $this->written();
