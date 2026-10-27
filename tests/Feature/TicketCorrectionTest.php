@@ -65,7 +65,14 @@ class TicketCorrectionTest extends StaffSetupTestCase
                 $this->database->rollBack();
             }
             foreach (self::TABLES as $table) {
-                $this->database->table($table)->delete();
+                if ($table === 'finance_notifications') {
+                    // Corrections reference older notices: remove test-owned children first without disabling real FKs.
+                    foreach ($this->database->table($table)->orderByDesc('id')->pluck('id') as $id) {
+                        $this->database->table($table)->where('id', $id)->delete();
+                    }
+                } else {
+                    $this->database->table($table)->delete();
+                }
             }
             $this->database->table('ticket_sequences')->where('id', 1)->update(['next_value' => 1]);
         }

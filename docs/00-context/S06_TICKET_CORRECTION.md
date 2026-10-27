@@ -15,6 +15,8 @@ Sources: [reservations workflow](../01-planning/RESERVATIONS_WORKFLOW_SPEC.md), 
 
 ## Verification so far
 
+First candidate `48f8d4f`: general CI40473293659 succeeded. MariaDB40473293679/job122085313181 migrated54 and passed old schema87/726, creation51/1701 and screens/files34/588. Correction happy-path assertions ran, then its test cleanup failed on the genuine self-FK from a correction notice to its previous notice; remaining cases inherited dirty fixtures. Fixed test-only cleanup to delete newest notices first, without disabling FKs or changing runtime/constraints; all gates will rerun.
+
 - Independently rerun selected PHP suite: 139 passing tests / 227 assertions, 24 MariaDB-dependent tests skipped locally. Skips are NOT persistence acceptance.
 - External workflow verifier confirms every prior strict gate and SQL assertion retained, with only expected migration54 rollback offsets/counts plus additive correction gates.
 - Four synthetic correction email renders, AR/EN at320 and1000px, no horizontal overflow or missing embedded logo; Arabic mobile visually inspected. No account, live DB, SMTP delivery or mailbox test.
