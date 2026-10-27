@@ -1515,3 +1515,6 @@ main 9a3d0b2: CI 36844967610 وMariaDB 36844967612 ناجحة. السجل الع
 # 2026-10-27 — S-06-C1 local candidate checks
 
 Independent selected PHP suite139passing/227assertions,24DBskips; skipped MariaDB tests are not acceptance. Four AR/EN synthetic correction email renders at320/1000px passed overflow/logo checks, Arabic mobile visually inspected. Strict prior-CI preservation script passed. Actual MariaDB and complete CI still required. [Current evidence and exclusions](../00-context/S06_TICKET_CORRECTION.md).
+# 2026-10-27 — S-06-C1 accepted backend evidence
+
+Exact runtime `ebca621ec447e423916d580b1c71ecef5b8cf497`: General40474067957/MariaDB40474068114(job122087838372)SUCCESS;24newtests/719assertions initial and after full recreation,75/2420isolated54, all old gates/rollback retained. LocalNode25/Pint/Blade/diff and4mailrenders passed. Full localPHP has a Windows ZIP duplicate-load warning in an unrelated old bundle test; no claim of full local green. [Full acceptance and exclusions](../00-context/S06_TICKET_CORRECTION.md).
