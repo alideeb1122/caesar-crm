@@ -144,7 +144,7 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
             $this->assertStringContainsString(e(route('owner.reservation-tickets.edit', ['publicId' => $publicId, 'lang' => $lang])), $detail);
             $this->assertStringContainsString(__('reservation_ticket_ui.owner_correct_link', [], $lang), $detail);
             $form = $this->httpRequest('/owner/reservations/tickets/'.$publicId.'/correct?lang='.$lang)->assertOk()->getContent();
-            foreach (['data-owner-exception', __('reservation_ticket_ui.owner_exception', [], $lang), 'name="reason"', 'name="expected_version" value="1"',
+            foreach (['data-owner-exception', e(__('reservation_ticket_ui.owner_exception', [], $lang)), 'name="reason"', 'name="expected_version" value="1"',
                 e(route('owner.reservation-tickets.correct', ['publicId' => $publicId, 'lang' => $lang])), e(route('owner.reservation-tickets.options', ['lang' => $lang]))] as $text) {
                 $this->assertStringContainsString($text, $form, $lang.': '.$text);
             }
