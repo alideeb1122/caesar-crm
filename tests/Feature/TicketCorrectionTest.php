@@ -347,8 +347,9 @@ class TicketCorrectionTest extends StaffSetupTestCase
     {
         $this->staffOf('department_head');
         $publicId = $this->created();
-        $other = $this->database->table('departments')->where('id', '<>', $this->staff['department'])->value('id');
-        $this->assertNotNull($other);
+        $other = app(Departments::class)->createForOwner($this->session, [
+            'code' => 'OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other department', 'display_order' => 2,
+        ]);
         $this->database->table('air_tickets')->where('public_id', $publicId)->update(['department_id' => $other]);
         $this->refused(fn () => $this->correct($publicId, $this->input(['pnr' => 'ZZ99YY'])), AuthorizationException::class);
         $this->refused(fn () => $this->correct('TKT-2026-999999', $this->input(['pnr' => 'ZZ99YY'])), AuthorizationException::class);
