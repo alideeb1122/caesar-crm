@@ -128,3 +128,7 @@
 
 /* Correction history: multi-line before/after values keep their line breaks. */
 .ticket-pre { white-space: pre-line; overflow-wrap: anywhere; }
+.ticket-history-value { overflow-wrap: normal; word-break: normal; }
+.ticket-heading { flex-wrap: wrap; align-items: flex-start; }
+.ticket-heading > div:first-child { flex: 1 1 18rem; min-inline-size: 0; }
+.ticket-reference { display: block; font-size: 1rem; line-height: 1.6; unicode-bidi: isolate; overflow-wrap: anywhere; }

@@ -10,8 +10,8 @@
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
-<div class="page-heading">
-    <div><h1>{{ __('reservation_ticket_ui.detail_title', ['id' => '']) }}<span dir="ltr">{{ $ticket->public_id }}</span></h1><p>{{ __('reservation_ticket.operations.'.$ticket->operation_type) }}</p></div>
+<div class="page-heading ticket-heading">
+    <div><h1>{{ __('reservation_ticket_ui.detail_title', ['id' => '']) }}<span dir="ltr" class="ticket-reference">{{ $ticket->public_id }}</span></h1><p>{{ __('reservation_ticket.operations.'.$ticket->operation_type) }}</p></div>
     <div class="d-flex gap-2 flex-wrap">
         @if(($history ?? null) !== null)<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.edit', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('reservation_ticket_ui.correct_link') }}</a>@endif
         <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
@@ -135,7 +135,7 @@
                             <thead><tr><th scope="col">{{ __('reservation_ticket_ui.history_field') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_before') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_after') }}</th></tr></thead>
                             <tbody>
                                 @foreach($revision->rows as [$label, $before, $after])
-                                    <tr><th scope="row">{{ $label }}</th><td dir="auto" class="ticket-pre">{{ $before }}</td><td dir="auto" class="ticket-pre">{{ $after }}</td></tr>
+                                    <tr><th scope="row">{{ $label }}</th><td dir="auto" class="ticket-pre ticket-history-value">{{ $before }}</td><td dir="auto" class="ticket-pre ticket-history-value">{{ $after }}</td></tr>
                                 @endforeach
                             </tbody>
                         </table>
