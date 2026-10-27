@@ -276,7 +276,10 @@ class GroundFinanceTest extends GroundTestCase
             $this->clock($start + 2 * $round);
         }
         $this->assertSame('failed_attention', $this->fresh($notice)->status);
-        $this->assertSame(['delivered', 'failed_attention'], $this->database->table('finance_recipients')->where('finance_notification_id', $notice->id)->orderBy('email_snapshot')->pluck('delivery_status')->all());
+        $recipientStates = $this->database->table('finance_recipients')->where('finance_notification_id', $notice->id)->pluck('delivery_status', 'email_snapshot')->all();
+        $this->assertCount(2, $recipientStates);
+        $this->assertSame('delivered', $recipientStates['finance@example.test']);
+        $this->assertSame('failed_attention', $recipientStates['finance-b@example.test']);
         $event = $this->database->table('notification_events')->sole();
         $this->assertSame(['reservations', 'open', (int) $notice->id], [$event->source_module, $event->state, (int) $event->finance_notification_id]);
         $inbox = $this->database->table('user_notifications')->sole();
