@@ -353,18 +353,27 @@ class GroundCreationTest extends GroundTestCase
         }
         $this->database->beginTransaction();
         $this->database->table('ground_sequences')->where('id', 1)->lockForUpdate()->first();
+        $barrierReached = false;
         try {
             foreach ($processes as $process) {
                 $process->start();
             }
             foreach ($processes as $process) {
-                $this->assertTrue($process->waitUntil(fn (string $type, string $output): bool => $type === Process::ERR && str_contains($output, 'AT_SEQUENCE')), $process->getErrorOutput());
+                $this->waitForSequence($process);
             }
             foreach ($processes as $process) {
                 $this->assertTrue($process->isRunning(), $process->getErrorOutput().$process->getOutput());
             }
+            $barrierReached = true;
         } finally {
             $this->database->rollBack();
+            if (! $barrierReached) {
+                foreach ($processes as $process) {
+                    if ($process->isRunning()) {
+                        $process->stop(0);
+                    }
+                }
+            }
         }
         $results = [];
         foreach ($processes as $process) {
@@ -374,6 +383,18 @@ class GroundCreationTest extends GroundTestCase
         }
 
         return $results;
+    }
+
+    /** Process may buffer stderr before waitUntil installs a callback; inspect the complete buffer, not only new chunks. */
+    private function waitForSequence(Process $process): void
+    {
+        $deadline = microtime(true) + 20;
+        while (! str_contains($process->getErrorOutput(), 'AT_SEQUENCE')) {
+            if (! $process->isRunning() || microtime(true) >= $deadline) {
+                $this->fail('Ground worker did not reach its sequence reservation: '.$process->getErrorOutput().$process->getOutput());
+            }
+            usleep(10000);
+        }
     }
 
     public function test_populated_orders_refuse_rollback_of_the_ground_migrations(): void
