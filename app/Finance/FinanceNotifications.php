@@ -126,7 +126,7 @@ final class FinanceNotifications
     /**
      * The air ticket financial correction notice (S-06-C1), called by TicketCorrection after it stored the revision now. The
      * existing approved_change event carries it; no approval workflow exists. The full corrected record, before/after of every
-     * changed value, the reason, the head and the UTC time are frozen from the revision snapshots; earlier notices stay as
+     * changed value, the reason, the correcting actor and the UTC time are frozen from the revision snapshots; earlier notices stay as
      * they are and the new one links the latest of them. Same file wait as creation: queued with no due time.
      */
     public function airTicketCorrection(int $revisionId, object $actor, string $now): int

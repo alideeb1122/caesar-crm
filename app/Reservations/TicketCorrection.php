@@ -12,8 +12,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Idempotent head correction of a saved air ticket's fields, fare lines and files (S-06-C1, S-06-U1). Only the active
- * RESERVATIONS head of the ticket's own department corrects. Order like TicketCreation: authorize -> normalize and inspect
+ * Idempotent correction of a saved air ticket's fields, fare lines and files (S-06-C1/U1/O1): the active RESERVATIONS head
+ * stays in the ticket's own department; the exceptional Owner path requires its real Owner session. Order like TicketCreation: authorize -> normalize and inspect
  * new files -> locked replay/version/removal precheck -> stage new files once -> locked save (re-check replay, version and
  * removals, rewrite the row and its lines, mark removed files logically, add pending_scan rows, and store the immutable
  * revision, command, audit, outbox and frozen finance notice together) -> keep or discard the staged copies. Removed files

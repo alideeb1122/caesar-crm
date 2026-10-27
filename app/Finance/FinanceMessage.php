@@ -269,7 +269,7 @@ final class FinanceMessage
 
     /**
      * Select expression `removal_proven` for a row joined as `a` (reservation_attachments): the removing correction of the
-     * same ticket, by the same head at the same instant, froze this file as available in its before snapshot. Timestamps
+     * same ticket, by the same correcting actor at the same instant, froze this file as available in its before snapshot. Timestamps
      * alone never requalify a file that was pending or quarantined when removed; revisions without the scan status prove
      * nothing, so such a removed file stays held.
      */
@@ -461,7 +461,7 @@ final class FinanceMessage
      */
     private function renderTicket(array $payload, int $attempt): array
     {
-        // A creation notice is the saved ticket alone; a head correction (approved_change) also carries before/after and its reason.
+        // A creation notice is the saved ticket alone; a correction (approved_change) also carries before/after and its reason.
         $correction = ($payload['event_type'] ?? null) === 'approved_change';
         if (! ($correction || ($payload['event_type'] ?? null) === 'request') || ! is_array($payload['record'] ?? null)
             || ($correction ? ! is_array($payload['changes'] ?? null) || ! is_string($payload['reason'] ?? null) : array_key_exists('changes', $payload))) {

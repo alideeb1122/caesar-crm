@@ -122,7 +122,7 @@
     </div>
 </section>
 @if(($history ?? null) !== null)
-    {{-- Head only: each correction with its actor, UTC time, reason, versions and readable before/after values. --}}
+    {{-- Head/Owner history: actor, UTC time, reason, versions and readable before/after values for each correction. --}}
     <section class="card mb-6" aria-labelledby="ticket-history-title">
         <div class="card-body">
             <h2 class="h5 ticket-section-title" id="ticket-history-title"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('reservation_ticket_ui.history_title') }}</h2>

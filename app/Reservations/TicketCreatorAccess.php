@@ -28,7 +28,7 @@ final class TicketCreatorAccess
         });
     }
 
-    /** The same fresh locked check limited to the RESERVATIONS department head, who alone corrects saved tickets (S-06-C1). */
+    /** The daily correction boundary: the same fresh locked check limited to the RESERVATIONS department head. */
     public function asHead(Session $session, callable $action): mixed
     {
         return $this->sessions->transactionAsCurrent($session, function (object $user) use ($action): mixed {

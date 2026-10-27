@@ -60,7 +60,7 @@ final class TicketRequests
                 ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])->all();
             $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
                 ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
-            // Delivery state only, never recipient addresses: the head follows details through the shared finance tracking page.
+            // Delivery state only, never recipient addresses: the head/Owner follows the shared finance tracking page.
             // The latest notice: a correction's notice follows the creation notice, which stays unchanged.
             $ticket->finance = $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)
                 ->orderByDesc('record_version')->orderByDesc('id')->first(['id', 'status', 'next_attempt_at']);
@@ -71,8 +71,8 @@ final class TicketRequests
     }
 
     /**
-     * The head's correction view of a ticket of the current department: the row, its fare lines and its active files (ID
-     * and names only), or null outside that department. Employees and other roles are refused by asHead. The Owner's
+     * The head's correction view of a ticket of the current department: row, fare lines and active file labels/metadata,
+     * or null outside that department. Employees and other roles are refused by asHead. The Owner's
      * exceptional correction reads the ticket in its original department, whatever the Owner's own department.
      */
     public function correctable(Session $session, string $publicId, bool $asOwner = false): ?object
@@ -95,7 +95,8 @@ final class TicketRequests
 
     /**
      * The head's correction history of a ticket of the current department, newest first, 25 per page: versions, actor,
-     * UTC time, reason and the stored before/after snapshots. Never finance recipients. Null outside the department.
+     * UTC time, reason and the stored before/after snapshots. Never finance recipients. The explicit Owner context reads
+     * company-wide; the head gets null outside the current department.
      */
     public function history(Session $session, string $publicId, int $page, bool $asOwner = false): ?LengthAwarePaginator
     {
