@@ -1,0 +1,26 @@
+/* S-07-U1 ground transport screens: layout only on top of reservation-ticket-form.css; colours and type come from the workspace theme. */
+.ground-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1rem;
+    align-items: end;
+}
+
+.ground-filter-q {
+    grid-column: 1 / -1;
+}
+
+/* Route text is unbounded by characters: wrap it in the table instead of stretching the row. */
+.ground-table td.ground-route-cell {
+    white-space: normal;
+    min-inline-size: 12rem;
+    max-inline-size: 22rem;
+}
+
+.ground-route-text {
+    overflow-wrap: anywhere;
+}
+
+.ground-fact-wide {
+    grid-column: 1 / -1;
+}

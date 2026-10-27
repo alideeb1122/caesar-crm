@@ -36,7 +36,11 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $this->assertSame(1, $xpath->query('//form[@method="post"]')->length);
         $search = $xpath->query('//header//form[contains(@class,"workspace-request-search")]');
         $this->assertSame(1, $search->length);
-        $this->assertSame($page === 'reservations' ? route('owner.reservation-tickets.index') : route('owner.page', ['page' => 'visa']), $search->item(0)->getAttribute('action'));
+        $this->assertSame(match ($page) {
+            'reservations' => route('owner.reservation-tickets.index'),
+            'transport' => route('owner.reservation-ground.index'),
+            default => route('owner.page', ['page' => 'visa']),
+        }, $search->item(0)->getAttribute('action'));
         $this->assertSame('get', $search->item(0)->getAttribute('method'));
         $this->assertSame(['lang', 'q'], array_map(fn ($input) => $input->getAttribute('name'), iterator_to_array($xpath->query('.//input', $search->item(0)))));
         $this->assertSame($locale, $xpath->query('.//input[@name="lang"]', $search->item(0))->item(0)->getAttribute('value'));

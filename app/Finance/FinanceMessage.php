@@ -162,6 +162,9 @@ final class FinanceMessage
         if (($notification->air_ticket_id ?? null) !== null) {
             return $this->ticketFiles($notification, $spools);
         }
+        if (($notification->ground_transport_order_id ?? null) !== null) {
+            return $this->groundFiles($notification, $spools);
+        }
         $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('visa_attachments as a', 'a.id', '=', 's.visa_attachment_id')
             ->leftJoin('visa_attachment_test_releases as t', fn ($join) => $join->on('t.visa_attachment_id', '=', 'a.id')->on('t.visa_request_id', '=', 'a.visa_request_id'))
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
@@ -244,6 +247,71 @@ final class FinanceMessage
                 }
             }
         }
+    }
+
+    /**
+     * Ground transport files (D-054: 0-10): the order's own frozen rows, each genuinely available now and not removed, with the
+     * frozen hash, through the same private spool copy. The frozen payload must name exactly the stored snapshot rows, so a
+     * notice is sent without attachments only when it froze none. A removed file fails closed until a ground correction can
+     * prove its revision; no test release or pending_scan exception exists. No scan state is written.
+     *
+     * @param  list<resource>  $spools
+     * @return list<array{0: resource, 1: string, 2: string}>|string
+     */
+    private function groundFiles(object $notification, array &$spools): array|string
+    {
+        $database = DB::connection('mariadb');
+        $rows = $database->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+            ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
+            ->get(['a.id as attachment_id', 's.filename_snapshot', 's.sha256_snapshot', 'a.ground_transport_order_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at',
+                'a.removed_at', 'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+        $frozen = $database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
+        $payload = json_decode($database->table('finance_notifications')->where('id', $notification->id)->value('payload_snapshot') ?? 'null', true);
+        $snapshots = $rows->map(fn (object $row): array => ['id' => (int) $row->attachment_id, 'name' => $row->filename_snapshot, 'sha256' => $row->sha256_snapshot])->all();
+        if (! is_array($payload['files'] ?? null) || ! array_is_list($payload['files']) || $snapshots !== $payload['files']
+            || $rows->count() !== $frozen || $frozen > self::MAX_FILES) {
+            return 'attachment_unavailable';
+        }
+        $root = $frozen === 0 ? null : $this->root('reservation_attachments');
+        $files = [];
+        foreach ($rows as $row) {
+            if ((int) $row->ground_transport_order_id !== (int) $notification->ground_transport_order_id || ! self::groundFileReady($row)
+                || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
+                || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
+                return 'attachment_unavailable';
+            }
+            $file = $this->spool($root, $row, $spools);
+            if (is_string($file)) {
+                return $file;
+            }
+            $files[] = $file;
+        }
+
+        return $files;
+    }
+
+    /** Whether a ground notice's frozen files (possibly none) would pass the sender's own checks now; nothing is sent or written. */
+    public function groundFilesReady(object $notification): bool
+    {
+        $spools = [];
+        try {
+            return is_array($this->groundFiles($notification, $spools));
+        } finally {
+            foreach ($spools as $spool) {
+                if (is_resource($spool)) {
+                    fclose($spool);
+                }
+            }
+        }
+    }
+
+    /**
+     * One frozen ground file row may be sent now: still active and genuinely available by ticketFileReady's availability rule.
+     * Removed, pending and quarantined files never qualify. Needs created_at and the database checked_at on the row.
+     */
+    public static function groundFileReady(object $row): bool
+    {
+        return $row->scan_status === 'available' && $row->removed_at === null && self::ticketFileReady($row);
     }
 
     /**
@@ -392,6 +460,9 @@ final class FinanceMessage
     {
         if (($payload['module'] ?? null) === 'air_ticket') {
             return $this->renderTicket($payload, $attempt);
+        }
+        if (($payload['module'] ?? null) === 'ground_transport') {
+            return $this->renderGround($payload, $attempt);
         }
         // A request notice is the new record alone; an approved change also carries its before/after values.
         $request = ($payload['event_type'] ?? null) === 'request';
@@ -555,6 +626,69 @@ final class FinanceMessage
             $text[] = $label.' — '.$copy('before').': '.$before.' / '.$copy('after').': '.$after;
         }
         if ($changes !== []) {
+            $text[] = '';
+        }
+
+        return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
+            'text' => implode("\n", [...$text, $copy('automatic')])];
+    }
+
+    /**
+     * The ground transport creation notice from its frozen payload only: creation context (no approval exists), the full saved
+     * order with the derived profit in its own currency, the Damascus trip time, the reminder and the frozen file names, if any.
+     *
+     * @return array{locale: string, subject: string, html: string, text: string}
+     */
+    private function renderGround(array $payload, int $attempt): array
+    {
+        if (($payload['event_type'] ?? null) !== 'request' || ! is_array($payload['record'] ?? null) || array_key_exists('changes', $payload)) {
+            throw new RuntimeException('finance_payload_unsupported');
+        }
+        $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
+        $other = $locale === 'ar' ? 'en' : 'ar';
+        $copy = fn (string $key, array $replace = []): string => trans('finance_mail.'.$key, $replace, $locale);
+        $record = $payload['record'];
+        $code = fn (string $group, ?string $value): ?string => $value === null ? null
+            : (Lang::has('finance_mail.ticket.'.$group.'.'.$value, $locale, false) ? $copy('ticket.'.$group.'.'.$value) : $value);
+        $money = fn (?string $amount): ?string => $amount === null ? null : $amount.' '.($record['currency_code'] ?? '');
+        $values = [
+            'passenger_name' => $record['passenger_name'] ?? null, 'customer_type' => $code('customer_types', $record['customer_type'] ?? null),
+            'customer_name' => $record['customer_name'] ?? null, 'agent_rep_name' => $record['agent_rep_name'] ?? null,
+            'supplier' => $record['supplier_name_'.$locale.'_snapshot'] ?? $record['supplier_name_'.$other.'_snapshot'] ?? $record['supplier_name_snapshot'] ?? null,
+            'payment_status' => $code('payment_statuses', $record['payment_status'] ?? null), 'cash_location' => $code('cash_locations', $record['cash_location'] ?? null),
+            'origin_location' => $record['origin_location'] ?? null, 'destination_location' => $record['destination_location'] ?? null,
+            'trip_at' => isset($record['trip_at_local']) ? $record['trip_at_local'].' '.$copy('ticket.damascus') : null,
+            'reminder_offset_hours' => isset($record['reminder_offset_hours']) ? $copy('ground.reminder', ['hours' => (string) $record['reminder_offset_hours']]) : null,
+            'currency_code' => $record['currency_code'] ?? null, 'sale_amount' => $money($record['sale_amount'] ?? null),
+            'cost_amount' => $money($record['cost_amount'] ?? null), 'profit_amount' => $money($record['profit_amount'] ?? null), 'notes' => $record['notes'] ?? null,
+        ];
+        $rows = [];
+        foreach ($values as $field => $value) {
+            if ($value !== null && $value !== '') {
+                $rows[] = [$copy('ground.fields.'.$field), $value];
+            }
+        }
+        $display = $payload['display'] ?? [];
+        $name = fn (string $role, string $idKey): string => match (true) {
+            is_string($display[$role][$locale] ?? null) && $display[$role][$locale] !== '' => $display[$role][$locale],
+            is_string($display[$role][$other] ?? null) && $display[$role][$other] !== '' => $display[$role][$other],
+            default => $copy('unavailable', ['id' => (string) ($payload[$idKey] ?? '—')]),
+        };
+        $files = is_array($payload['files'] ?? null) ? array_map(fn (mixed $file): string => (string) ($file['name'] ?? ''), $payload['files']) : [];
+        $context = [
+            [$copy('approval.department'), $name('department', 'department_id')], [$copy('ticket.creator'), $name('creator', 'creator_user_id')],
+            [$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC'],
+            [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
+        ];
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('ground.subject', ['id' => (string) $payload['public_id']]);
+        $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('ground.title', ['id' => (string) $payload['public_id']]),
+            'intro' => $copy('ground.intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => null, 'approval' => $context, 'unscanned' => null,
+            'contextTitle' => 'ground.context_title', 'recordTitle' => 'ground.record_title', 'attachmentsNote' => $files === [] ? 'ground.no_files' : 'ground.attachments'];
+        $text = [$subject, ''];
+        foreach ([$context, $rows] as $section) {
+            foreach ($section as [$label, $value]) {
+                $text[] = $label.': '.$value;
+            }
             $text[] = '';
         }
 

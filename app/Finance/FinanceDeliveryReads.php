@@ -111,7 +111,7 @@ final class FinanceDeliveryReads
         ]);
         if ($filters['q'] !== '') {
             $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-            $query->where(fn (Builder $reference) => $reference->where('vr.public_id', 'like', $like)->orWhere('t.public_id', 'like', $like));
+            $query->where(fn (Builder $reference) => $reference->where('vr.public_id', 'like', $like)->orWhere('t.public_id', 'like', $like)->orWhere('g.public_id', 'like', $like));
         }
         foreach (['status' => 'n.status', 'event' => 'n.event_type'] as $key => $column) {
             if ($filters[$key] !== '') {
@@ -125,13 +125,14 @@ final class FinanceDeliveryReads
     private function notifications(): Builder
     {
         return DB::connection('mariadb')->table('finance_notifications as n')
-            // Exactly one typed owner per notification (D-145): the business reference is the visa request or the air ticket.
+            // Exactly one typed owner per notification (D-145): the business reference is the visa request, air ticket or ground order.
             ->leftJoin('visa_requests as vr', 'vr.id', '=', 'n.visa_request_id')
             ->leftJoin('air_tickets as t', 't.id', '=', 'n.air_ticket_id')
+            ->leftJoin('ground_transport_orders as g', 'g.id', '=', 'n.ground_transport_order_id')
             ->join('departments as d', 'd.id', '=', 'n.department_id')
             ->select([
-                'n.id', 'n.visa_request_id', 'n.air_ticket_id', 'n.record_version', 'n.event_type', 'n.status', 'n.created_at', 'n.next_attempt_at', 'n.delivered_at',
-                'n.previous_notification_id', 'n.superseded_by_id', DB::raw('COALESCE(vr.public_id, t.public_id) AS public_id'), 'd.name_ar as department_name_ar', 'd.name_en as department_name_en',
+                'n.id', 'n.visa_request_id', 'n.air_ticket_id', 'n.ground_transport_order_id', 'n.record_version', 'n.event_type', 'n.status', 'n.created_at', 'n.next_attempt_at', 'n.delivered_at',
+                'n.previous_notification_id', 'n.superseded_by_id', DB::raw('COALESCE(vr.public_id, t.public_id, g.public_id) AS public_id'), 'd.name_ar as department_name_ar', 'd.name_en as department_name_en',
             ]);
     }
 
@@ -144,8 +145,12 @@ final class FinanceDeliveryReads
         if ($notification === null) {
             return null;
         }
-        $related = $database->table('finance_notifications')
-            ->where($notification->air_ticket_id !== null ? 'air_ticket_id' : 'visa_request_id', $notification->air_ticket_id ?? $notification->visa_request_id)
+        $owner = match (true) {
+            $notification->air_ticket_id !== null => 'air_ticket_id',
+            $notification->ground_transport_order_id !== null => 'ground_transport_order_id',
+            default => 'visa_request_id',
+        };
+        $related = $database->table('finance_notifications')->where($owner, $notification->{$owner})
             ->whereIn('id', array_filter([$notification->previous_notification_id, $notification->superseded_by_id]))
             ->get(['id', 'record_version', 'event_type'])->keyBy('id');
         $recipients = $database->table('finance_recipients')->where('finance_notification_id', $id)
@@ -185,11 +190,13 @@ final class FinanceDeliveryReads
             ->whereNull('delivery_attempt_id')->whereNull('cancelled_at')->selectRaw('COUNT(*) AS total, MAX(requested_at) AS latest')->first();
         $open = $database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->whereNull('finished_at')
             ->groupBy('trigger_kind')->selectRaw('trigger_kind, COUNT(*) AS total')->pluck('total', 'trigger_kind')->all();
-        $supported = $notification->air_ticket_id !== null
-            ? FinanceNotifications::ticketNoticeBacked($notification)
-            : in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
-            && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
-                ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
+        $supported = match (true) {
+            $notification->air_ticket_id !== null => FinanceNotifications::ticketNoticeBacked($notification),
+            $notification->ground_transport_order_id !== null => FinanceNotifications::groundNoticeBacked($notification),
+            default => in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
+                && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
+                    ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists(),
+        };
         $count = fn (string ...$states): int => array_sum(array_map(fn (string $state): int => $counts[$state] ?? 0, $states));
         $phase = match (true) {
             $notification->status === 'superseded_by_correction' => 'superseded',

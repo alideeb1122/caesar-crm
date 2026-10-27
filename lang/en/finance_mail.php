@@ -79,4 +79,20 @@ return [
             'by' => 'Corrected by', 'at' => 'Corrected at', 'reason' => 'Correction reason',
         ],
     ],
+    'ground' => [
+        'subject' => 'New ground transport :id',
+        'title' => 'New ground transport :id',
+        'intro' => 'A reservations staff member created this ground transport order. Ground transport needs no department head approval and no arrival confirmation; the details below are the order as saved at creation.',
+        'context_title' => 'Creation',
+        'record_title' => 'Complete saved ground transport',
+        'attachments' => 'Any files saved with the order are attached to this message.',
+        'no_files' => 'No files were saved with this order.',
+        'reminder' => ':hours hours before the trip',
+        'fields' => [
+            'passenger_name' => 'Passenger name', 'customer_type' => 'Customer type', 'customer_name' => 'Customer name',
+            'agent_rep_name' => 'Agency or representative', 'supplier' => 'Supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location',
+            'origin_location' => 'From', 'destination_location' => 'To', 'trip_at' => 'Trip date and time', 'reminder_offset_hours' => 'Trip reminder',
+            'currency_code' => 'Currency', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost', 'profit_amount' => 'Profit (sale − cost)', 'notes' => 'Notes',
+        ],
+    ],
 ];

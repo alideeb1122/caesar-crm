@@ -60,7 +60,7 @@ final class FinanceManualRetry
     private function notification(int $id): Builder
     {
         return DB::connection('mariadb')->table('finance_notifications')->where('id', $id)
-            ->select(['id', 'visa_request_id', 'air_ticket_id', 'record_version', 'department_id', 'event_type', 'status']);
+            ->select(['id', 'visa_request_id', 'air_ticket_id', 'ground_transport_order_id', 'record_version', 'department_id', 'event_type', 'status']);
     }
 
     private function found(?object $notification): object
@@ -109,11 +109,14 @@ final class FinanceManualRetry
         }
         // Only the request and approved_change producers and sender exist; each event is tied to a locked approved version.
         // An air ticket notice (D-091) is tied to the saved ticket version itself (creation or a persisted revision), never to a visa version.
-        $locked = $notification->air_ticket_id !== null
-            ? FinanceNotifications::ticketNoticeBacked($notification)
-            : in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
-            && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
-                ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists();
+        // A ground notice (creation only so far) is tied to the saved order version 1.
+        $locked = match (true) {
+            $notification->air_ticket_id !== null => FinanceNotifications::ticketNoticeBacked($notification),
+            $notification->ground_transport_order_id !== null => FinanceNotifications::groundNoticeBacked($notification),
+            default => in_array($notification->event_type, FinanceNotifications::SENDABLE, true) && (int) $notification->record_version >= 1
+                && $database->table('visa_request_versions')->where('visa_request_id', $notification->visa_request_id)
+                    ->where('version_number', $notification->record_version)->whereNotNull('locked_at')->exists(),
+        };
         $queued = $locked ? $this->delivery->queueManual($notification, (int) $actor->id) : 'unsupported';
         if (is_string($queued)) {
             throw ValidationException::withMessages(['notification' => [__('finance_retry.'.$queued)]]);

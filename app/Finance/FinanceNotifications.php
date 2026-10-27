@@ -120,7 +120,7 @@ final class FinanceNotifications
             'display' => $this->display($ticket, (int) $ticket->creator_user_id), 'locale' => $this->locale(),
         ];
 
-        return $this->storeTicket($ticket, $payload, $recipients, $files, $now);
+        return $this->storeReservation($ticket, $payload, $recipients, $files);
     }
 
     /**
@@ -171,7 +171,58 @@ final class FinanceNotifications
             'display' => $this->display($ticket, (int) $actor->id), 'locale' => $this->locale(),
         ];
 
-        return $this->storeTicket($ticket, $payload, $recipients, $files, $now);
+        return $this->storeReservation($ticket, $payload, $recipients, $files);
+    }
+
+    /**
+     * The ground transport creation notice (no head approval, no arrival confirmation), called by GroundCreation after the order
+     * and its optional pending files were stored; same lock assumptions as airTicket. Without files it is due at once; with files
+     * it waits with no due time until GroundFinancePreparation finds every frozen file genuinely available. Nothing is sent here.
+     */
+    public function groundTransport(int $orderId, object $actor, string $now): int
+    {
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('A ground transport finance notice is written only inside the creating transaction.');
+        }
+        $order = $database->table('ground_transport_orders')->where('id', $orderId)->first();
+        if ($order === null || (int) $order->version !== 1 || (int) $order->creator_user_id !== (int) $actor->id || $order->created_at !== $now
+            || (int) $order->department_id !== (int) $actor->current_department_id
+            || $database->table('finance_notifications')->where('ground_transport_order_id', $orderId)->sharedLock()->exists()) {
+            throw new RuntimeException('A ground transport finance notice needs the order just created by the actor.');
+        }
+        $recipients = $this->recipients($order, 'request', $now, 'finance_recipients.ground_missing');
+        $files = $database->table('reservation_attachments')->where('ground_transport_order_id', $orderId)->whereNull('removed_at')->orderBy('id')
+            ->get(['id', 'safe_name', 'mime_type', 'size_bytes', 'sha256', 'scan_status']);
+        if ($files->count() > 10) {
+            throw new RuntimeException('A ground transport finance notice needs the order\'s 0-10 files.');
+        }
+        $payload = [
+            'module' => 'ground_transport', 'public_id' => $order->public_id, 'event_type' => 'request', 'record_version' => 1,
+            'department_id' => (int) $order->department_id, 'creator_user_id' => (int) $order->creator_user_id, 'created_at' => $now,
+            'record' => [
+                'passenger_name' => $order->passenger_name, 'customer_type' => $order->customer_type, 'customer_name' => $order->customer_name,
+                'agent_rep_name' => $order->agent_rep_name, 'supplier_name_snapshot' => $order->supplier_name_snapshot, 'payment_status' => $order->payment_status,
+                'cash_location' => $order->cash_location, 'origin_location' => $order->origin_location, 'destination_location' => $order->destination_location,
+                'trip_at_utc' => $order->trip_at_utc,
+                // The form's own business time zone, frozen as text so a later rule change never rewrites it.
+                'trip_at_local' => (new DateTimeImmutable($order->trip_at_utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Damascus'))->format('Y-m-d H:i'),
+                'reminder_offset_hours' => (int) $order->reminder_offset_hours, 'currency_code' => $order->currency,
+                'sale_amount' => $order->total_sale_amount, 'cost_amount' => $order->total_cost_amount,
+                'profit_amount' => $this->profit($order->total_sale_amount, $order->total_cost_amount), 'notes' => $order->notes,
+            ] + $this->supplierNames($order),
+            'files' => $files->map(fn (object $file): array => ['id' => (int) $file->id, 'name' => $file->safe_name, 'sha256' => $file->sha256])->all(),
+            'display' => $this->display($order, (int) $order->creator_user_id), 'locale' => $this->locale(),
+        ];
+
+        return $this->storeReservation($order, $payload, $recipients, $files);
+    }
+
+    /** A ground notice belongs to the order's saved creation version; no ground correction notice exists yet. */
+    public static function groundNoticeBacked(object $notification): bool
+    {
+        return $notification->event_type === 'request' && (int) $notification->record_version === 1
+            && DB::connection('mariadb')->table('ground_transport_orders')->where('id', $notification->ground_transport_order_id)->exists();
     }
 
     /**
@@ -233,22 +284,33 @@ final class FinanceNotifications
         ];
     }
 
-    /** The queued ticket intent with its recipient and file snapshots; a later version links the latest earlier notice. */
-    private function storeTicket(object $ticket, array $payload, array $recipients, Collection $files, string $now): int
+    /**
+     * Internal producers supply the module and creation time in their frozen payload. Ticket notices wait for files;
+     * ground notices may legitimately have none and then become due at creation. No caller chooses a foreign-key column.
+     */
+    private function storeReservation(object $record, array $payload, array $recipients, Collection $files): int
     {
         $database = DB::connection('mariadb');
+        $prefix = $payload['module'];
+        $owner = match ($prefix) {
+            'air_ticket' => 'air_ticket_id',
+            'ground_transport' => 'ground_transport_order_id',
+        };
+        $now = $payload['created_at'];
+        $due = $prefix === 'ground_transport' && $files->isEmpty() ? $now : null;
         [$version, $event] = [$payload['record_version'], $payload['event_type']];
-        $previous = $version === 1 ? null : $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)->where('record_version', '<', $version)
+        $previous = $version === 1 ? null : $database->table('finance_notifications')->where($owner, $record->id)->where('record_version', '<', $version)
             ->orderByDesc('record_version')->orderByDesc('id')->sharedLock()->value('id');
         if ($version > 1 && $previous === null) {
             throw new RuntimeException('An air ticket correction notice needs the earlier notice of the same ticket.');
         }
         $id = (int) $database->table('finance_notifications')->insertGetId([
-            'visa_request_id' => null, 'air_ticket_id' => $ticket->id, 'record_version' => $version, 'department_id' => $ticket->department_id,
-            'creator_user_id' => $ticket->creator_user_id, 'event_type' => $event, 'event_key' => 'air_ticket:'.$ticket->id.':v'.$version.':'.$event,
+            'visa_request_id' => null, 'air_ticket_id' => null, 'ground_transport_order_id' => null, $owner => $record->id,
+            'record_version' => $version, 'department_id' => $record->department_id,
+            'creator_user_id' => $record->creator_user_id, 'event_type' => $event, 'event_key' => $prefix.':'.$record->id.':v'.$version.':'.$event,
             'payload_snapshot' => $this->json($payload),
-            // Queued without a due time: the delivery worker selects nothing until preparation confirms every frozen file.
-            'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => null, 'delivered_at' => null,
+            // Without a due time the delivery worker selects nothing until preparation confirms every frozen file.
+            'status' => 'queued', 'created_at' => $now, 'next_attempt_at' => $due, 'delivered_at' => null,
             'previous_notification_id' => $previous, 'superseded_by_id' => null,
         ]);
         foreach ($recipients as $email) {

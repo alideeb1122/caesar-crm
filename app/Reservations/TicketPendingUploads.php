@@ -86,6 +86,17 @@ final class TicketPendingUploads
     }
 
     /**
+     * Optional intake for ground transport (D-054: 0-10 files): only null or an empty list means no files; anything else goes
+     * through the same 1-10 inspection, so ticket intake is never weakened.
+     *
+     * @return list<array{path: string, original_name: string, safe_name: string, mime_type: string, size_bytes: int, sha256: string}>
+     */
+    public function inspectOptional(mixed $files): array
+    {
+        return $files === null || $files === [] ? [] : $this->inspect($files);
+    }
+
+    /**
      * Copies inspected files to the private disk and re-hashes each copy; returns storage keys in the same order.
      * On failure the keys written by this call are removed before the original error propagates.
      *

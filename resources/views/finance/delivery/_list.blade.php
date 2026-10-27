@@ -50,11 +50,11 @@
                     <tbody class="table-border-bottom-0">
                     @foreach($list as $row)
                         <tr>
-                            <td data-label="{{ __('finance_delivery.columns.reference') }}"><span dir="ltr" class="fw-medium">{{ $row->public_id }}</span></td>
+                            <td data-label="{{ __('finance_delivery.columns.reference') }}">@if(($row->ground_transport_order_id ?? null) !== null)<a dir="ltr" class="fw-medium" href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ $row->public_id }}</a>@else<span dir="ltr" class="fw-medium">{{ $row->public_id }}</span>@endif</td>
                             <td data-label="{{ __('finance_delivery.columns.version') }}">{{ $row->record_version }}</td>
                             <td data-label="{{ __('finance_delivery.columns.event') }}">{{ __('finance_delivery.events.'.$row->event_type) }}</td>
                             @if($withDepartment)<td data-label="{{ __('finance_delivery.columns.department') }}">{{ ($locale === 'ar' ? $row->department_name_ar : $row->department_name_en) ?: $row->department_name_ar }}</td>@endif
-                            <td data-label="{{ __('finance_delivery.columns.status') }}">@include('finance.delivery._status', ['state' => ($row->air_ticket_id ?? null) !== null && $row->status === 'queued' && $row->next_attempt_at === null ? 'waiting_files' : $row->status])</td>
+                            <td data-label="{{ __('finance_delivery.columns.status') }}">@include('finance.delivery._status', ['state' => (($row->air_ticket_id ?? null) !== null || ($row->ground_transport_order_id ?? null) !== null) && $row->status === 'queued' && $row->next_attempt_at === null ? 'waiting_files' : $row->status])</td>
                             <td data-label="{{ __('finance_delivery.columns.recipients') }}">{{ __('finance_delivery.accepted_count', ['delivered' => $row->recipients_delivered, 'total' => $row->recipients_total]) }}</td>
                             <td data-label="{{ __('finance_delivery.columns.created') }}"><time dir="ltr" datetime="{{ str_replace(' ', 'T', $time($row->created_at)) }}Z">{{ $time($row->created_at) }}</time></td>
                             <td data-label="{{ __('finance_delivery.columns.due') }}">@if($row->next_attempt_at !== null)<time dir="ltr" datetime="{{ str_replace(' ', 'T', $time($row->next_attempt_at)) }}Z">{{ $time($row->next_attempt_at) }}</time>@else{{ __('finance_delivery.none') }}@endif</td>

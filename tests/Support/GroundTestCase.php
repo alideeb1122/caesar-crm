@@ -4,20 +4,29 @@ namespace Tests\Support;
 
 use App\Identity\StaffLogin;
 use App\Organization\Departments;
+use App\Reservations\TicketPendingUploads;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Tests\Unit\TicketPendingUploadsTest;
 
 /**
  * Real MariaDB ground transport fixtures without an outer test transaction: the GRD reservation commits independently.
- * Test-owned rows are removed and the disposable counter restored before the shared staff/Owner cleanup, so the
- * isolated and full rollbacks that run after these tests still see empty ground tables and an unused counter.
+ * Test-owned rows are removed child first (alerts, attempts, finance snapshots, files, orders) and the disposable counter
+ * restored before the shared staff/Owner cleanup, so the isolated and full rollbacks that run after these tests still see empty
+ * ground tables, no ground file or finance row and an unused counter. Files are staged on a disposable private disk root.
  */
 abstract class GroundTestCase extends StaffSetupTestCase
 {
-    protected const TABLES = ['ground_transport_orders', 'command_attempts', 'reservation_suppliers'];
+    protected const TABLES = ['user_notifications', 'notification_events', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_notification_attachments',
+        'finance_recipients', 'finance_notifications', 'finance_routes', 'reservation_attachments', 'ground_transport_orders', 'command_attempts', 'reservation_suppliers'];
 
     protected int $supplier;
+
+    protected string $files;
 
     protected function setUp(): void
     {
@@ -26,6 +35,10 @@ abstract class GroundTestCase extends StaffSetupTestCase
             $this->assertSame(0, $this->database->table($table)->count(), $table);
         }
         $this->assertSame('1', $this->nextNumber());
+        $this->files = sys_get_temp_dir().'/crm-ground-create-'.bin2hex(random_bytes(8));
+        mkdir($this->files.'/in', 0700, true);
+        config()->set('filesystems.disks.reservation_attachments.root', $this->files.'/disk');
+        Storage::forgetDisk(TicketPendingUploads::DISK);
     }
 
     protected function tearDown(): void
@@ -44,10 +57,17 @@ abstract class GroundTestCase extends StaffSetupTestCase
                 $this->database->table('ground_sequences')->insert(['id' => 1, 'next_value' => 1, 'updated_at' => DB::raw('UTC_TIMESTAMP(6)')]);
             }
         }
+        Storage::forgetDisk(TicketPendingUploads::DISK);
+        if (isset($this->files)) {
+            (new Filesystem)->deleteDirectory($this->files);
+        }
         parent::tearDown();
     }
 
-    /** Active staff of an active RESERVATIONS department with an authenticated session, and one active supplier. */
+    /**
+     * Active staff of an active RESERVATIONS department with an authenticated session, one active supplier and, since creation
+     * freezes a finance notice, an effective request recipient of that department.
+     */
     protected function creator(string $role = 'employee'): void
     {
         $this->activeStaff($role);
@@ -56,6 +76,10 @@ abstract class GroundTestCase extends StaffSetupTestCase
             app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الحجوزات']);
         }
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'RESERVATIONS']);
+        $this->database->table('finance_routes')->insert([
+            'department_id' => $this->staff['department'], 'event_type' => 'request', 'email_address' => 'finance@example.test',
+            'effective_from' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND'), 'effective_until' => null, 'created_by_user_id' => $this->staff['id'], 'ended_by_user_id' => null,
+        ]);
         $this->supplier = $this->database->table('reservation_suppliers')->insertGetId([
             'name_ar' => 'مورد النقل', 'name_en' => 'Transport supplier', 'normalized_name' => 'مورد النقل', 'status' => 'active',
             'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
@@ -71,6 +95,20 @@ abstract class GroundTestCase extends StaffSetupTestCase
             'trip_datetime' => '2026-11-01T14:30', 'reminder_offset_hours' => '24',
             'total_sale_amount' => '150', 'total_cost_amount' => '120.5',
         ], $overrides);
+    }
+
+    /** A real uploaded file of the shared ticket fixture bytes; never a placeholder. */
+    protected function upload(string $name = 'ground.png', string $type = 'png'): UploadedFile
+    {
+        $path = $this->files.'/in/'.bin2hex(random_bytes(8));
+        file_put_contents($path, TicketPendingUploadsTest::bytes($type));
+
+        return new UploadedFile($path, $name, null, UPLOAD_ERR_OK, true);
+    }
+
+    protected function stored(): int
+    {
+        return count(Storage::disk(TicketPendingUploads::DISK)->allFiles());
     }
 
     protected function key(string $suffix = '1'): string
@@ -95,14 +133,17 @@ abstract class GroundTestCase extends StaffSetupTestCase
             'commands' => $this->database->table('command_attempts')->count(),
             'audit' => $this->database->table('audit_events')->where('event_type', 'ground_transport.created')->count(),
             'outbox' => $this->database->table('outbox_events')->where('event_type', 'ground_transport.created')->count(),
+            'files' => $this->database->table('reservation_attachments')->count(),
+            'notices' => $this->database->table('finance_notifications')->count(),
         ];
     }
 
-    /** The command is refused before any write or number: rows, counter and transaction level stay as they were. */
+    /** The command is refused before any write, number or staged copy: rows, counter, disk and transaction level stay as they were. */
     protected function refused(callable $action, string $exception, ?string $field = null): void
     {
         $counts = $this->counts();
         $next = $this->nextNumber();
+        $stored = $this->stored();
         try {
             $action();
             $this->fail('Creation must be refused.');
@@ -115,6 +156,7 @@ abstract class GroundTestCase extends StaffSetupTestCase
         }
         $this->assertSame($counts, $this->counts());
         $this->assertSame($next, $this->nextNumber(), 'A refused precheck must not consume a GRD number.');
+        $this->assertSame($stored, $this->stored(), 'A refused precheck must not leave staged files.');
         $this->assertSame(0, $this->database->transactionLevel());
     }
 

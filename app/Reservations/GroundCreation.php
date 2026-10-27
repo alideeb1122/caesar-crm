@@ -2,18 +2,20 @@
 
 namespace App\Reservations;
 
+use App\Finance\FinanceNotifications;
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 /**
- * Idempotent internal ground transport creation (S-07-C1; D-075, D-076, D-130). Order:
- * authorize -> normalize -> locked replay/supplier precheck -> reserve GRD outside any transaction -> locked save
- * (re-authorize, re-check replay and supplier, insert order, command, audit and outbox together).
- * Deliberately partial: no files, HTTP route, finance notice or trip reminder exists yet, so nothing here sends or
- * schedules anything; the queued outbox event has no delivery worker.
+ * Idempotent internal ground transport creation (S-07-C1/S-07-F1; D-054, D-075, D-076, D-130). Order:
+ * authorize -> normalize and inspect 0-10 optional files -> locked replay/recipient/supplier precheck -> reserve GRD outside any
+ * transaction -> stage files once -> locked save (re-authorize, re-check replay and supplier, insert order, pending_scan file rows,
+ * command, audit, outbox and the finance notice together) -> keep or discard the staged files.
+ * The same save freezes the single creation finance notice (no head approval); no email is sent here or in this request.
  */
 final class GroundCreation
 {
@@ -32,21 +34,31 @@ final class GroundCreation
         private readonly GroundInput $input,
         private readonly GroundNumbers $numbers,
         private readonly UserSessionRows $digests,
+        private readonly TicketPendingUploads $uploads,
+        private readonly FinanceNotifications $finance,
     ) {}
 
-    /** @return array{public_id: string, replayed: bool} */
-    public function create(Session $session, string $idempotencyKey, array $input): array
+    /**
+     * $files is the ordered list of uploaded files; null or an empty list means none (D-054), never a placeholder file.
+     *
+     * @return array{public_id: string, replayed: bool}
+     */
+    public function create(Session $session, string $idempotencyKey, array $input, mixed $files = []): array
     {
         $this->access->asCreator($session, fn (): null => null);
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ground.idempotency_key')]]);
         }
         $values = $this->input->normalize($input);
-        $hash = $this->payloadHash($values);
+        $inspected = $this->uploads->inspectOptional($files);
+        $hash = $this->payloadHash($values, $inspected);
 
         $replay = $this->access->asCreator($session, function (object $user) use ($idempotencyKey, $hash, $values): ?array {
+            // A replay returns the original even after its supplier or recipients changed; only a new command checks them.
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
+                // Missing recipients are a configuration problem shown on the form, never a later SMTP failure.
+                $this->finance->requireRecipients((int) $user->current_department_id, 'finance_recipients.ground_missing');
                 $this->lockSupplier($values['supplier_id']);
             }
 
@@ -56,19 +68,43 @@ final class GroundCreation
             return $replay;
         }
 
-        $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values];
+        $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values, 'files' => $inspected];
+        $command['storage_keys'] = $this->uploads->stage($inspected);
 
-        return $this->access->asCreator($session, fn (object $user): array => $this->priorResult($user, $command['key'], $command['hash']) ?? $this->save($user, $command));
+        // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
+        $phase = 'running';
+        try {
+            $result = $this->access->asCreator($session, function (object $user) use ($command, &$phase): array {
+                $result = $this->priorResult($user, $command['key'], $command['hash']) ?? $this->save($user, $command);
+                $phase = 'completed';
+
+                return $result;
+            });
+        } catch (Throwable $error) {
+            if ($phase === 'completed') {
+                // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
+                throw $error;
+            }
+            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+        }
+        if ($result['replayed']) {
+            // Another identical command committed first; only this invocation's unused copies are removed.
+            $this->uploads->discard($command['storage_keys']);
+        }
+
+        return $result;
     }
 
     /**
-     * The normalized values: discarded hidden fields never reach the digest, and the confirmation counts only where it
-     * is required, so a retained checkbox on a non-loss order does not turn a retry into a conflict.
+     * The normalized values and the ordered file metadata (name, type, size, content hash; never paths or storage keys):
+     * discarded hidden fields never reach the digest, and the confirmation counts only where it is required, so a
+     * retained checkbox on a non-loss order does not turn a retry into a conflict.
      */
-    private function payloadHash(array $values): string
+    private function payloadHash(array $values, array $inspected): string
     {
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
-        $canonical = json_encode(['ground_transport' => $values], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $inspected);
+        $canonical = json_encode(['ground_transport' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->digests->digest('caesar:command:'.self::COMMAND.':v1', $canonical);
     }
@@ -114,7 +150,7 @@ final class GroundCreation
      * One atomic save inside the caller's locked transaction. The command starts as processing so the order is inserted
      * already linked to it, then completes with the order as its result.
      *
-     * @param  array{key: string, hash: string, public_id: string, values: array}  $command
+     * @param  array{key: string, hash: string, public_id: string, values: array, files: list<array>, storage_keys: list<string>}  $command
      */
     private function save(object $user, array $command): array
     {
@@ -133,6 +169,14 @@ final class GroundCreation
             'supplier_name_snapshot' => $supplierName, 'version' => 1, 'creation_command_id' => $commandId,
             'created_at' => $now, 'updated_at' => $now,
         ]);
+        foreach ($command['files'] as $index => $file) {
+            // Every file waits for a future real scanner; nothing here can mark it clean or available.
+            $database->table('reservation_attachments')->insert([
+                'air_ticket_id' => null, 'ground_transport_order_id' => $orderId, 'storage_key' => $command['storage_keys'][$index],
+                'original_name' => $file['original_name'], 'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'],
+                'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'], 'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
+            ]);
+        }
         $database->table('command_attempts')->where('id', $commandId)->where('state', 'processing')
             ->update(['state' => 'completed', 'result_kind' => 'ground_transport', 'result_id' => $orderId, 'completed_at' => $now]);
         $this->audit($user, $orderId, $command, $now);
@@ -141,6 +185,7 @@ final class GroundCreation
             'aggregate_id' => $orderId, 'payload_ref' => 'ground_transport_orders:'.$orderId.':v1',
             'state' => 'queued', 'available_at' => $now, 'created_at' => $now,
         ]);
+        $this->finance->groundTransport($orderId, $user, $now);
 
         return ['public_id' => $command['public_id'], 'replayed' => false];
     }

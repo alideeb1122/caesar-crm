@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\Support\StaffSetupTestCase;
 
-/** Real MariaDB constraints of reservation_attachments (migration 52) and its rollback guard. */
+/** Real MariaDB constraints of reservation_attachments (migration 52, typed ground owner from 58) and its rollback guard. */
 class ReservationAttachmentsSchemaTest extends StaffSetupTestCase
 {
     private int $ticket;
@@ -88,6 +88,9 @@ class ReservationAttachmentsSchemaTest extends StaffSetupTestCase
         $this->database->table('reservation_attachments')->insert($this->row(['storage_key' => str_repeat('f', 64), 'scan_status' => 'available',
             'scanned_at' => '2026-10-26 11:00:00', 'available_at' => '2026-10-26 11:00:00']));
         $this->refused($this->row(['storage_key' => str_repeat('e', 64), 'air_ticket_id' => $this->ticket + 1000]), 1452);
+        // 000058: exactly one owner; a file without a ticket or ground order is refused, and a missing order is a real FK failure.
+        $this->refused($this->row(['storage_key' => str_repeat('e', 64), 'air_ticket_id' => null]), 4025);
+        $this->refused($this->row(['storage_key' => str_repeat('e', 64), 'air_ticket_id' => null, 'ground_transport_order_id' => PHP_INT_MAX]), 1452);
         $this->refused($this->row(['storage_key' => str_repeat('e', 64), 'uploaded_by_user_id' => $this->staff['id'] + 1000]), 1452);
         try {
             $this->database->table('air_tickets')->where('id', $this->ticket)->delete();
@@ -99,7 +102,7 @@ class ReservationAttachmentsSchemaTest extends StaffSetupTestCase
 
     public function test_columns_are_exact_and_rollback_refuses_populated_table(): void
     {
-        $this->assertSame(['id', 'air_ticket_id', 'storage_key', 'original_name', 'safe_name', 'mime_type', 'size_bytes', 'sha256', 'scan_status',
+        $this->assertSame(['id', 'air_ticket_id', 'ground_transport_order_id', 'storage_key', 'original_name', 'safe_name', 'mime_type', 'size_bytes', 'sha256', 'scan_status',
             'uploaded_by_user_id', 'created_at', 'scanned_at', 'available_at', 'removed_at', 'removed_by_user_id'],
             array_column($this->database->select("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservation_attachments' ORDER BY ORDINAL_POSITION"), 'COLUMN_NAME'));
         $this->seedTicket();

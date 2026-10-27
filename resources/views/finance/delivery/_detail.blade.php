@@ -17,9 +17,9 @@
 <section class="card mb-6" aria-labelledby="finance-delivery-summary-title">
     <div class="card-header"><h2 id="finance-delivery-summary-title" class="h5 mb-0"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('finance_delivery.summary') }}</h2></div>
     <div class="card-body">
-        <div class="mb-4">@include('finance.delivery._status', ['state' => ($n->air_ticket_id ?? null) !== null && $n->status === 'queued' && $n->next_attempt_at === null ? 'waiting_files' : $n->status, 'help' => true])</div>
+        <div class="mb-4">@include('finance.delivery._status', ['state' => (($n->air_ticket_id ?? null) !== null || ($n->ground_transport_order_id ?? null) !== null) && $n->status === 'queued' && $n->next_attempt_at === null ? 'waiting_files' : $n->status, 'help' => true])</div>
         <dl class="finance-delivery-summary mb-0">
-            <div><dt>{{ __('finance_delivery.reference') }}</dt><dd dir="ltr">{{ $n->public_id }}</dd></div>
+            <div><dt>{{ __('finance_delivery.reference') }}</dt><dd dir="ltr">@if(($n->ground_transport_order_id ?? null) !== null)<a href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $n->public_id, 'lang' => $locale]) }}">{{ $n->public_id }}</a>@else{{ $n->public_id }}@endif</dd></div>
             <div><dt>{{ __('finance_delivery.version') }}</dt><dd>{{ $n->record_version }}</dd></div>
             <div><dt>{{ __('finance_delivery.event') }}</dt><dd>{{ __('finance_delivery.events.'.$n->event_type) }}</dd></div>
             @if($withDepartment)<div><dt>{{ __('finance_delivery.department') }}</dt><dd>{{ ($locale === 'ar' ? $n->department_name_ar : $n->department_name_en) ?: $n->department_name_ar }}</dd></div>@endif

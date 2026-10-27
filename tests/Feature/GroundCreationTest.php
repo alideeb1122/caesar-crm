@@ -5,21 +5,30 @@ namespace Tests\Feature;
 use App\Identity\StaffLogin;
 use App\Identity\StaffSessions;
 use App\Reservations\GroundCreation;
+use App\Reservations\TicketPendingUploads;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\Support\GroundTestCase;
+use Tests\Unit\TicketPendingUploadsTest;
 
-/** Real MariaDB internal ground transport creation (S-07-C1): no files, finance notice, reminder or route is involved. */
+/**
+ * Real MariaDB internal ground transport creation (S-07-C1/S-07-F1): optional pending files and the single creation finance notice
+ * are frozen in the same save; no reminder, HTTP route or email is involved.
+ */
 class GroundCreationTest extends GroundTestCase
 {
-    private function create(string $key, array $input): array
+    /** The real service; files are passed only when a test gives them, otherwise the public default (none) is used. */
+    private function create(string $key, array $input, mixed ...$files): array
     {
-        return app(GroundCreation::class)->create($this->staffSession, $key, $input);
+        return app(GroundCreation::class)->create($this->staffSession, $key, $input, ...$files);
     }
 
     private function audit(int $orderId): array
@@ -27,7 +36,7 @@ class GroundCreationTest extends GroundTestCase
         return json_decode($this->database->table('audit_events')->where('event_type', 'ground_transport.created')->where('subject_id', $orderId)->sole()->after_json, true);
     }
 
-    public function test_employee_creates_one_linked_canonical_order_with_command_audit_and_outbox_only(): void
+    public function test_employee_creates_one_linked_canonical_order_with_command_audit_outbox_and_finance_notice(): void
     {
         $this->creator();
         $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->create($this->key(), $this->input(['notes' => " pick up \r\n at gate 2 "])));
@@ -61,10 +70,18 @@ class GroundCreationTest extends GroundTestCase
         $outbox = $this->database->table('outbox_events')->where('event_type', 'ground_transport.created')->sole();
         $this->assertSame(['ground_transport.created:'.$order->id, 'ground_transport', (int) $order->id, 'ground_transport_orders:'.$order->id.':v1', 'queued', 0],
             [$outbox->event_key, $outbox->aggregate_kind, (int) $outbox->aggregate_id, $outbox->payload_ref, $outbox->state, (int) $outbox->attempt_count]);
-        $this->assertSame(1, $this->database->table('outbox_events')->count(), 'No other event, finance notice or reminder is produced.');
-        foreach (['finance_notifications', 'finance_recipients', 'notification_events', 'user_notifications'] as $table) {
+        $this->assertSame(1, $this->database->table('outbox_events')->count(), 'No other event or reminder is produced.');
+        // Without files the single creation notice is due at once; nothing was sent or attempted.
+        $notice = $this->database->table('finance_notifications')->sole();
+        $this->assertSame([null, null, (int) $order->id, 1, 'request', 'ground_transport:'.$order->id.':v1:request', 'queued', $now, $now, null, null, $this->staff['department'], $this->staff['id']],
+            [$notice->visa_request_id, $notice->air_ticket_id, (int) $notice->ground_transport_order_id, (int) $notice->record_version, $notice->event_type, $notice->event_key,
+                $notice->status, $notice->created_at, $notice->next_attempt_at, $notice->previous_notification_id, $notice->preparation_checked_at, (int) $notice->department_id, (int) $notice->creator_user_id]);
+        $this->assertSame([['finance@example.test', 'queued']], $this->database->table('finance_recipients')->where('finance_notification_id', $notice->id)->get(['email_snapshot', 'delivery_status'])->map(fn (object $row): array => array_values((array) $row))->all());
+        $this->assertSame([], json_decode($notice->payload_snapshot, true)['files']);
+        foreach (['finance_notification_attachments', 'reservation_attachments', 'finance_delivery_attempts', 'notification_events', 'user_notifications'] as $table) {
             $this->assertSame(0, $this->database->table($table)->count(), $table);
         }
+        $this->assertSame(0, $this->stored());
         $this->assertSame('2', $this->nextNumber());
         $this->assertSame('1', (string) $this->database->table('ticket_sequences')->where('id', 1)->value('next_value'), 'GRD never consumes a TKT number.');
     }
@@ -174,6 +191,8 @@ class GroundCreationTest extends GroundTestCase
         $first = $this->create($this->key(), $this->input());
         $counts = $this->counts();
         $this->database->table('reservation_suppliers')->where('id', $this->supplier)->update(['name_ar' => 'اسم جديد', 'normalized_name' => 'اسم جديد', 'status' => 'inactive']);
+        // Ended recipients refuse a new command, never the replay of a committed one.
+        $this->database->table('finance_routes')->where('department_id', $this->staff['department'])->update(['effective_until' => DB::raw('UTC_TIMESTAMP(6)'), 'ended_by_user_id' => $this->staff['id']]);
 
         // Equivalent spellings and a retained confirmation on a non-loss order do not change the canonical payload.
         $retained = $this->input(['customer_name' => 'Ali Hassan', 'loss_confirmed' => '1', 'reminder_offset_hours' => 24, 'total_sale_amount' => '150.000']);
@@ -181,6 +200,7 @@ class GroundCreationTest extends GroundTestCase
         $this->assertSame($counts, $this->counts());
         $this->assertSame('2', $this->nextNumber());
         $this->assertSame('مورد النقل', $this->order($first['public_id'])->supplier_name_snapshot);
+        $this->assertSame(1, $this->database->table('finance_notifications')->count(), 'A replay adds no second notice.');
     }
 
     public function test_same_key_with_changed_payload_is_refused_and_a_new_key_creates_the_next_number(): void
@@ -206,19 +226,24 @@ class GroundCreationTest extends GroundTestCase
             }
         });
         try {
-            $this->create($this->key(), $this->input());
+            $this->create($this->key(), $this->input(), [$this->upload()]);
             $this->fail('A write failure must propagate.');
         } catch (QueryException $error) {
             $this->assertStringContainsString('Injected write failure.', $error->getMessage());
         }
         $this->assertFalse($armed);
         $this->assertSame(0, $this->database->transactionLevel());
-        $this->assertSame(['orders' => 0, 'commands' => 0, 'audit' => 0, 'outbox' => 0], $this->counts());
+        $this->assertSame(['orders' => 0, 'commands' => 0, 'audit' => 0, 'outbox' => 0, 'files' => 0, 'notices' => 0], $this->counts());
         $this->assertSame('2', $this->nextNumber());
+        $this->assertSame(0, $this->stored(), 'Staged copies of a rolled-back save are removed.');
+        foreach (['finance_recipients', 'finance_notification_attachments'] as $table) {
+            $this->assertSame(0, $this->database->table($table)->count(), $table);
+        }
 
         // The burnt number is a permanent gap, never reused.
-        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->key(), $this->input()));
-        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1], $this->counts());
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->key(), $this->input(), [$this->upload()]));
+        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1, 'files' => 1, 'notices' => 1], $this->counts());
+        $this->assertSame(1, $this->stored());
     }
 
     public static function failingStatements(): array
@@ -229,6 +254,10 @@ class GroundCreationTest extends GroundTestCase
             'command completion' => ['update `command_attempts`'],
             'audit' => ['insert into `audit_events`'],
             'outbox' => ['insert into `outbox_events`'],
+            'file' => ['insert into `reservation_attachments`'],
+            'finance notice' => ['insert into `finance_notifications`'],
+            'finance recipient' => ['insert into `finance_recipients`'],
+            'finance attachment' => ['insert into `finance_notification_attachments`'],
         ];
     }
 
@@ -241,11 +270,15 @@ class GroundCreationTest extends GroundTestCase
             if ($armed && str_starts_with($query, 'update `ground_sequences`')) {
                 $armed = false;
                 [$table, $values] = $change;
-                $this->database->table($table)->where('id', $table === 'departments' ? $this->staff['department'] : $this->supplier)->update($values);
+                if ($table === 'finance_routes') {
+                    $this->database->table($table)->where('department_id', $this->staff['department'])->update($values + ['effective_until' => DB::raw('UTC_TIMESTAMP(6)'), 'ended_by_user_id' => $this->staff['id']]);
+                } else {
+                    $this->database->table($table)->where('id', $table === 'departments' ? $this->staff['department'] : $this->supplier)->update($values);
+                }
             }
         });
         try {
-            $this->create($this->key(), $this->input());
+            $this->create($this->key(), $this->input(), [$this->upload()]);
             $this->fail('A stale precheck must not save.');
         } catch (AuthorizationException|ValidationException $error) {
             $this->assertInstanceOf($exception, $error);
@@ -254,8 +287,9 @@ class GroundCreationTest extends GroundTestCase
             }
         }
         $this->assertFalse($armed);
-        $this->assertSame(['orders' => 0, 'commands' => 0, 'audit' => 0, 'outbox' => 0], $this->counts());
+        $this->assertSame(['orders' => 0, 'commands' => 0, 'audit' => 0, 'outbox' => 0, 'files' => 0, 'notices' => 0], $this->counts());
         $this->assertSame('2', $this->nextNumber());
+        $this->assertSame(0, $this->stored(), 'The staged copy of a refused save is removed.');
     }
 
     public static function staleChanges(): array
@@ -263,6 +297,7 @@ class GroundCreationTest extends GroundTestCase
         return [
             'department moved out of reservations' => [['departments', ['code' => 'VISA']], AuthorizationException::class, null],
             'supplier deactivated' => [['reservation_suppliers', ['status' => 'inactive']], ValidationException::class, 'supplier_id'],
+            'recipients ended' => [['finance_routes', []], ValidationException::class, 'finance_recipients'],
         ];
     }
 
@@ -303,7 +338,7 @@ class GroundCreationTest extends GroundTestCase
         $winner = $this->database->table('ground_transport_orders')->sole()->public_id;
         $this->assertContains($winner, [$this->number(1), $this->number(2)]);
         $this->assertSame([['public_id' => $winner, 'replayed' => false], ['public_id' => $winner, 'replayed' => true]], $results);
-        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1], $this->counts());
+        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1, 'files' => 0, 'notices' => 1], $this->counts());
         $this->assertSame('3', $this->nextNumber(), 'The losing worker burns its number as a gap.');
 
         $results = $this->concurrently([[$this->key('2'), $this->input()], [$this->key('2'), $this->input(['destination_location' => 'Zakho'])]]);
@@ -311,7 +346,7 @@ class GroundCreationTest extends GroundTestCase
         $refused = array_values(array_filter($results, fn (array $result): bool => isset($result['errors'])));
         $this->assertCount(1, $refused);
         $this->assertArrayHasKey('idempotency_key', $refused[0]['errors']);
-        $this->assertSame(['orders' => 2, 'commands' => 2, 'audit' => 2, 'outbox' => 2], $this->counts());
+        $this->assertSame(['orders' => 2, 'commands' => 2, 'audit' => 2, 'outbox' => 2, 'files' => 0, 'notices' => 2], $this->counts());
     }
 
     /** Real PHP workers share the creator session; a held sequence lock keeps both after their prechecks until released. */
@@ -404,6 +439,7 @@ class GroundCreationTest extends GroundTestCase
 
         config()->set('database.default', 'mariadb');
         foreach ([
+            '2026_10_28_000058_add_ground_finance_references.php' => 'Refusing rollback of populated ground transport files or finance notifications.',
             '2026_10_27_000057_initialize_ground_sequences.php' => 'Cannot roll back ground transport sequence initialization after any number was reserved.',
             '2026_10_27_000056_create_ground_sequences_table.php' => 'Refusing rollback of an initialized ground transport sequence.',
             '2026_10_27_000055_create_ground_transport_orders_table.php' => 'Refusing rollback of populated ground transport orders.',
@@ -417,5 +453,146 @@ class GroundCreationTest extends GroundTestCase
         }
         $this->assertSame(1, $this->database->table('ground_transport_orders')->count());
         $this->assertSame('2', $this->nextNumber());
+        $this->assertTrue($this->database->getSchemaBuilder()->hasColumn('finance_notifications', 'ground_transport_order_id'));
+    }
+
+    public function test_files_are_optional_ordered_and_validated_before_any_number_or_copy(): void
+    {
+        $this->creator();
+        // Only null or an empty list means no files; anything else is checked exactly like ticket intake.
+        foreach (['file', [1 => $this->upload()], array_fill(0, 11, $this->upload())] as $files) {
+            $this->refused(fn () => $this->create($this->key(), $this->input(), $files), ValidationException::class, 'attachments');
+        }
+        $this->refused(fn () => $this->create($this->key(), $this->input(), [$this->upload(), $this->upload('scan.pdf', 'png')]), ValidationException::class, 'attachments.1');
+
+        $this->assertSame(['public_id' => $this->number(1), 'replayed' => false], $this->create($this->key(), $this->input(), null));
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], $this->create($this->key('2'), $this->input(), []));
+        $this->assertSame(0, $this->database->table('reservation_attachments')->count(), 'No file means no row and no placeholder.');
+
+        $order = $this->order($this->create($this->key('3'), $this->input(), [$this->upload('b.pdf', 'pdf'), $this->upload('a.png')])['public_id']);
+        $files = $this->database->table('reservation_attachments')->where('ground_transport_order_id', $order->id)->orderBy('id')->get();
+        $this->assertSame([['b.pdf', 'application/pdf', null, 'pending_scan'], ['a.png', 'image/png', null, 'pending_scan']],
+            $files->map(fn (object $file): array => [$file->original_name, $file->mime_type, $file->air_ticket_id, $file->scan_status])->all());
+        $this->assertSame([hash('sha256', TicketPendingUploadsTest::bytes('pdf')), hash('sha256', TicketPendingUploadsTest::bytes('png'))], $files->pluck('sha256')->all());
+        foreach ($files as $file) {
+            $this->assertSame(TicketPendingUploadsTest::bytes($file->mime_type === 'image/png' ? 'png' : 'pdf'), Storage::disk(TicketPendingUploads::DISK)->get($file->storage_key));
+        }
+        $this->assertSame(2, $this->stored());
+        $this->assertSame(['orders' => 3, 'commands' => 3, 'audit' => 3, 'outbox' => 3, 'files' => 2, 'notices' => 3], $this->counts());
+    }
+
+    public function test_same_key_replays_identical_files_without_new_copies_and_refuses_changed_or_missing_files(): void
+    {
+        $this->creator();
+        $first = $this->create($this->key(), $this->input(), [$this->upload('a.png')]);
+        $counts = $this->counts();
+
+        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->create($this->key(), $this->input(), [$this->upload('a.png')]));
+        $this->assertSame([$counts, 1], [$this->counts(), $this->stored()]);
+        // Content, type, name, order and count are all part of the command; a path or storage key never is.
+        foreach ([[$this->upload('other.png')], [$this->upload('a.webp', 'webp')], [$this->upload('a.png'), $this->upload('a.png')], [], null] as $files) {
+            $this->refused(fn () => $this->create($this->key(), $this->input(), $files), ValidationException::class, 'idempotency_key');
+        }
+        $this->refused(fn () => $this->create($this->key(), $this->input()), ValidationException::class, 'idempotency_key');
+        $this->assertSame('2', $this->nextNumber());
+    }
+
+    public function test_missing_finance_recipients_refuse_creation_before_any_number_file_or_row(): void
+    {
+        $this->creator();
+        $this->database->table('finance_routes')->where('department_id', $this->staff['department'])->update(['effective_until' => DB::raw('UTC_TIMESTAMP(6)'), 'ended_by_user_id' => $this->staff['id']]);
+        foreach ([[], [$this->upload()]] as $files) {
+            $this->refused(fn () => $this->create($this->key(), $this->input(), $files), ValidationException::class, 'finance_recipients');
+        }
+        try {
+            $this->create($this->key(), $this->input());
+        } catch (ValidationException $error) {
+            $this->assertSame([__('finance_recipients.ground_missing')], $error->errors()['finance_recipients']);
+        }
+        // Recipients of another event never count as request recipients.
+        $this->database->table('finance_routes')->insert([
+            'department_id' => $this->staff['department'], 'event_type' => 'approved_change', 'email_address' => 'change@example.test',
+            'effective_from' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND'), 'effective_until' => null, 'created_by_user_id' => $this->staff['id'], 'ended_by_user_id' => null,
+        ]);
+        $this->refused(fn () => $this->create($this->key(), $this->input()), ValidationException::class, 'finance_recipients');
+    }
+
+    public function test_failure_after_commit_keeps_the_committed_rows_and_their_private_bytes(): void
+    {
+        $this->creator();
+        $armed = false;
+        $this->database->beforeExecuting(function (string $query) use (&$armed): void {
+            if (str_starts_with($query, 'insert into `ground_transport_orders`')) {
+                $armed = true;
+            }
+        });
+        Event::listen(TransactionCommitted::class, function () use (&$armed): void {
+            if ($armed) {
+                $armed = false;
+                throw new RuntimeException('Injected after-commit failure.');
+            }
+        });
+        try {
+            $this->create($this->key(), $this->input(), [$this->upload()]);
+            $this->fail('An after-commit failure must propagate.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Injected after-commit failure.', $error->getMessage());
+        }
+        // The outcome reached the database, so the bytes it references must not be deleted.
+        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1, 'files' => 1, 'notices' => 1], $this->counts());
+        $file = $this->database->table('reservation_attachments')->sole();
+        $this->assertSame([$file->storage_key], Storage::disk(TicketPendingUploads::DISK)->allFiles());
+        $this->assertSame(['public_id' => $this->number(1), 'replayed' => true], $this->create($this->key(), $this->input(), [$this->upload()]));
+        $this->assertSame(1, $this->stored());
+    }
+
+    public function test_replay_found_in_the_final_save_removes_only_this_invocations_copy(): void
+    {
+        $this->creator();
+        $this->staffSession->save();
+        $script = <<<'PHP'
+            require getcwd().'/vendor/autoload.php';
+            $app = require getcwd().'/bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            [, $sessionId, $directory, $timestamp, $key, $payload, $file, $disk] = $argv;
+            config()->set('database.connections.mariadb', array_merge(config('database.connections.mariadb'), [
+                'url' => null, 'host' => '127.0.0.1', 'port' => 3306, 'database' => 'crm_ci_test',
+                'username' => getenv('CRM_MARIADB_USERNAME'), 'password' => getenv('CRM_MARIADB_PASSWORD'),
+                'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci',
+            ]));
+            config()->set('session.driver', 'file');
+            config()->set('filesystems.disks.reservation_attachments.root', $disk);
+            Illuminate\Support\Facades\DB::connection('mariadb')->statement('SET timestamp = '.(int) $timestamp);
+            $session = new Illuminate\Session\Store('owner', new Illuminate\Session\FileSessionHandler(new Illuminate\Filesystem\Filesystem, $directory, 120));
+            $session->setId($sessionId);
+            $session->start();
+            $files = [new Illuminate\Http\UploadedFile($file, 'ground.png', null, UPLOAD_ERR_OK, true)];
+            echo json_encode(app(App\Reservations\GroundCreation::class)->create($session, $key, json_decode($payload, true), $files));
+            PHP;
+        $upload = $this->upload();
+        $other = $this->files.'/in/worker.png';
+        file_put_contents($other, TicketPendingUploadsTest::bytes('png'));
+        $timestamp = (string) $this->database->selectOne('SELECT UNIX_TIMESTAMP() AS now')->now;
+        $worker = new Process([PHP_BINARY, '-r', $script, $this->staffSession->getId(), $this->sessionDirectory, $timestamp, $this->key(), json_encode($this->input(), JSON_THROW_ON_ERROR),
+            $other, $this->files.'/disk'], base_path(), ['APP_KEY' => config('app.key')], null, 60);
+        // After this invocation reserved its number and staged its copy, an identical command commits before its final save starts.
+        [$reserved, $ran] = [false, false];
+        $this->database->beforeExecuting(function (string $query) use (&$reserved, &$ran, $worker): void {
+            if (str_starts_with($query, 'update `ground_sequences`')) {
+                $reserved = true;
+            } elseif ($reserved && ! $ran && $this->database->transactionLevel() === 1) {
+                $ran = true;
+                $this->assertSame(1, $this->stored(), 'This invocation staged its copy before the final save.');
+                $worker->run();
+                $this->assertTrue($worker->isSuccessful(), $worker->getErrorOutput());
+            }
+        });
+
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => true], $this->create($this->key(), $this->input(), [$upload]));
+        $this->assertTrue($ran);
+        $this->assertSame(['public_id' => $this->number(2), 'replayed' => false], json_decode($worker->getOutput(), true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame(['orders' => 1, 'commands' => 1, 'audit' => 1, 'outbox' => 1, 'files' => 1, 'notices' => 1], $this->counts());
+        $this->assertSame([$this->database->table('reservation_attachments')->sole()->storage_key], Storage::disk(TicketPendingUploads::DISK)->allFiles());
+        $this->assertSame('3', $this->nextNumber(), 'The replaying invocation burns its number as a gap.');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Reservations\GroundFinancePreparation;
 use App\Reservations\TicketFinancePreparation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ Schedule::command('identity:deliver-staff-email-verifications --limit=10')->ever
 Schedule::command('identity:deliver-password-recovery --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 // Air ticket notices wait without a due time until every frozen file is genuinely available; this only sets that time.
 Schedule::command('finance:prepare-ticket-notices --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// Ground notices with files wait the same way; a ground notice without files is due at creation.
+Schedule::command('finance:prepare-ground-notices --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 Schedule::command('finance:deliver-notifications --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 
 // D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
@@ -42,3 +45,17 @@ Artisan::command('finance:prepare-ticket-notices {--limit=10}', function (Ticket
 
     return 0;
 })->purpose('Set the due time of air ticket finance notices whose frozen files are all available');
+
+// Bounded, idempotent: never scans, marks files clean, opens an attempt or sends mail.
+Artisan::command('finance:prepare-ground-notices {--limit=10}', function (GroundFinancePreparation $preparation): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    $counts = $preparation->prepare($limit);
+    $this->info('prepared: '.$counts['prepared'].', still waiting for files: '.$counts['waiting']);
+
+    return 0;
+})->purpose('Set the due time of ground transport finance notices whose frozen files are all available');

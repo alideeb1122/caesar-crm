@@ -149,8 +149,8 @@ class FinanceNotificationSchemaTest extends TestCase
         $optionalTime = ['datetime(6)', 'YES', null];
         $expected = [
             'finance_notifications' => [
-                // 000053: exactly one typed owner, visa request or air ticket (chk_finance_notifications_owner).
-                'id' => $id, 'visa_request_id' => $ref, 'air_ticket_id' => $ref, 'preparation_checked_at' => $optionalTime, 'record_version' => ['int(10) unsigned', 'NO', null], 'department_id' => $id, 'creator_user_id' => $id,
+                // 000053/000058: exactly one typed owner, visa request, air ticket or ground order (chk_finance_notifications_owner).
+                'id' => $id, 'visa_request_id' => $ref, 'air_ticket_id' => $ref, 'ground_transport_order_id' => $ref, 'preparation_checked_at' => $optionalTime, 'record_version' => ['int(10) unsigned', 'NO', null], 'department_id' => $id, 'creator_user_id' => $id,
                 'event_type' => ['varchar(32)', 'NO', 'ascii_bin'], 'event_key' => ['varchar(191)', 'NO', 'ascii_bin'], 'payload_snapshot' => ['longtext', 'NO', '*'],
                 'status' => ['varchar(24)', 'NO', 'ascii_bin'], 'created_at' => ['datetime(6)', 'NO', null], 'next_attempt_at' => $optionalTime,
                 'delivered_at' => $optionalTime, 'previous_notification_id' => $ref, 'superseded_by_id' => $ref,
@@ -196,6 +196,10 @@ class FinanceNotificationSchemaTest extends TestCase
                 'finance_notifications_ticket_previous_index:1' => ['air_ticket_id', 'previous_notification_id'],
                 'finance_notifications_ticket_superseded_index:1' => ['air_ticket_id', 'superseded_by_id'],
                 'finance_notifications_ticket_preparation_index:1' => ['status', 'next_attempt_at', 'preparation_checked_at', 'id'],
+                'finance_notifications_ground_event_unique:0' => ['ground_transport_order_id', 'record_version', 'event_type'],
+                'finance_notifications_ground_id_unique:0' => ['ground_transport_order_id', 'id'],
+                'finance_notifications_ground_previous_index:1' => ['ground_transport_order_id', 'previous_notification_id'],
+                'finance_notifications_ground_superseded_index:1' => ['ground_transport_order_id', 'superseded_by_id'],
             ], [['visa_request_id', 'previous_notification_id'], ['visa_request_id', 'superseded_by_id']]],
             'finance_recipients' => [[
                 'PRIMARY:0' => ['id'], 'finance_recipients_notification_email_unique:0' => ['finance_notification_id', 'email_snapshot'],
@@ -231,6 +235,9 @@ class FinanceNotificationSchemaTest extends TestCase
             $restrict('finance_notification_attachments', 'finance_notification_attachments_visa_foreign', 'visa_attachment_id', 'visa_attachments'),
             $restrict('finance_notifications', 'finance_notifications_creator_foreign', 'creator_user_id', 'users'),
             $restrict('finance_notifications', 'finance_notifications_department_foreign', 'department_id', 'departments'),
+            $restrict('finance_notifications', 'finance_notifications_ground_foreign', 'ground_transport_order_id', 'ground_transport_orders'),
+            $restrict('finance_notifications', 'finance_notifications_ground_previous_foreign', 'ground_transport_order_id,previous_notification_id', 'finance_notifications', 'ground_transport_order_id,id'),
+            $restrict('finance_notifications', 'finance_notifications_ground_superseded_by_foreign', 'ground_transport_order_id,superseded_by_id', 'finance_notifications', 'ground_transport_order_id,id'),
             $restrict('finance_notifications', 'finance_notifications_previous_foreign', 'visa_request_id,previous_notification_id', 'finance_notifications', 'visa_request_id,id'),
             $restrict('finance_notifications', 'finance_notifications_request_foreign', 'visa_request_id', 'visa_requests'),
             $restrict('finance_notifications', 'finance_notifications_superseded_by_foreign', 'visa_request_id,superseded_by_id', 'finance_notifications', 'visa_request_id,id'),
@@ -248,7 +255,7 @@ class FinanceNotificationSchemaTest extends TestCase
         $prefixed = fn (string $prefix, array $names) => array_map(fn ($name) => "chk_{$prefix}_$name", $names);
         $this->assertSame([
             'finance_notification_attachments' => $prefixed('finance_notification_attachments', ['filename', 'owner', 'sha256']),
-            'finance_notifications' => $prefixed('finance_notifications', ['delivery', 'event_key', 'event_type', 'owner', 'payload', 'preparation', 'references', 'schedule', 'status', 'supersession', 'ticket_links', 'times']),
+            'finance_notifications' => $prefixed('finance_notifications', ['delivery', 'event_key', 'event_type', 'ground_links', 'owner', 'payload', 'preparation', 'references', 'schedule', 'status', 'supersession', 'ticket_links', 'times']),
             'finance_recipients' => $prefixed('finance_recipients', ['delivery', 'email', 'status']),
         ], $named);
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\FinanceDeliveryController;
 use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
+use App\Http\Controllers\GroundController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
@@ -98,6 +99,14 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}/correct', [TicketController::class, 'edit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
             Route::post('{publicId}/correct', [TicketController::class, 'correct'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
         });
+        // S-07-U1: internal ground transport create, list and detail; no correction or reminder route exists yet.
+        Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
+            Route::get('/', [GroundController::class, 'index'])->name('index');
+            Route::get('create', [GroundController::class, 'create'])->name('create');
+            Route::get('options', [GroundController::class, 'options'])->middleware('throttle:visa-options')->name('options');
+            Route::post('/', [GroundController::class, 'store'])->name('store');
+            Route::get('{publicId}', [GroundController::class, 'show'])->where('publicId', GroundController::PUBLIC_ID)->name('show');
+        });
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
             Route::get('/', [TicketSupplierController::class, 'index'])->name('index');
             Route::post('/', [TicketSupplierController::class, 'store'])->name('store');
@@ -168,6 +177,11 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}', [TicketController::class, 'ownerShow'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
             Route::get('{publicId}/correct', [TicketController::class, 'ownerEdit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
             Route::post('{publicId}/correct', [TicketController::class, 'ownerCorrect'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
+        });
+        // S-07-U1: the Owner reads ground transport orders only; no create, supplier or correction route exists here.
+        Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
+            Route::get('/', [GroundController::class, 'ownerIndex'])->name('index');
+            Route::get('{publicId}', [GroundController::class, 'ownerShow'])->where('publicId', GroundController::PUBLIC_ID)->name('show');
         });
         Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');

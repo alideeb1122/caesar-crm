@@ -15,7 +15,10 @@
     // Presentation only: TicketRequests, TicketSuppliers and TicketCreation independently re-check the active RESERVATIONS role.
     $ticketLink = in_array($role ?? null, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && ($department->status ?? null) === 'active';
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
-    if ($visaRequestsLink) {
+    // A module screen may pass its own scoped destination (the ground screens search ground orders).
+    if (isset($shellSearch)) {
+        $workspaceRequestSearch = $shellSearch;
+    } elseif ($visaRequestsLink) {
         $workspaceRequestSearch = ['action' => route('staff.visa-requests.index')];
     } elseif ($visaCatalogLink) {
         $workspaceRequestSearch = ['action' => route('staff.visa-reviews.index'), 'view' => 'all'];
@@ -43,6 +46,8 @@
         @endif
         @if($ticketLink)
             <li class="menu-item {{ request()->routeIs('staff.reservation-tickets.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.menu') }}" @if(request()->routeIs('staff.reservation-tickets.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-plane" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.menu') }}</div></a></li>
+            {{-- Presentation only: GroundRequests and GroundCreation independently re-check the active RESERVATIONS role. --}}
+            <li class="menu-item {{ request()->routeIs('staff.reservation-ground.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-ground.index', ['lang' => $locale]) }}" title="{{ __('reservation_ground_ui.menu') }}" @if(request()->routeIs('staff.reservation-ground.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-bus" aria-hidden="true"></i><div>{{ __('reservation_ground_ui.menu') }}</div></a></li>
             @if($role === 'department_head')
                 <li class="menu-item {{ request()->routeIs('staff.finance-recipients.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-mail" aria-hidden="true"></i><div>{{ __('finance_recipients.menu') }}</div></a></li>
                 <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div></a></li>
