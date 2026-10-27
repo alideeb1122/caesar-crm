@@ -1521,3 +1521,7 @@ Exact runtime `ebca621ec447e423916d580b1c71ecef5b8cf497`: General40474067957/Mar
 # 2026-10-27 — S-06-U1 candidate verification
 
 PHPselected116passing/256assertions with DBskips (not acceptance),Node26/26, prior54-gate preservation, Pint/Blade/diff and40synthetic browser states+2noJS passed. New real HTTP/backend MariaDB gates added initial and after recreation. Exact-source CI still required. [Review and exclusions](../00-context/S06_TICKET_CORRECTION_UI.md).
+
+# 2026-10-27 — S-06-U1 accepted evidence
+
+Exact runtime `4ddbe65efc460968d6b07580f47794bfc6bc87b5`: General40479098851 and MariaDB40479098819/job122104604436 SUCCESS. Backend/revision28tests/911assertions and HTTP8/282 initially and after full recreation; isolated54 combined79/2612; every earlier gate/rollback preserved and passed. Final-source independent local selected116pass/256assertions/48DBskips (not acceptance), Node26/26, Pint/Blade/diff,40synthetic AR/EN browser states+2noJS and4mail renders passed. No hosted accounts, SMTP, deployment or unscanned-file exception. [Scope, review and next work](../00-context/S06_TICKET_CORRECTION_UI.md).

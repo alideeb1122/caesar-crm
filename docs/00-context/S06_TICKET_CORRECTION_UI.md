@@ -1,6 +1,6 @@
 # S-06-U1 — Head ticket correction form and files
 
-2026-10-27 candidate based on `6eaee7f` / accepted backend `ebca621`. Claude session `5792ef0e-4d08-434e-b1c3-1b0c7f2283b5` implemented the majority in two bounded runs and released all runtime ownership. Codex reviewed code/tests and fixed fixture mistakes, missing bundled icon, no-op error targeting and truthful scan-state badges. No active writer. Real MariaDB acceptance is pending.
+2026-10-27 accepted runtime `4ddbe65efc460968d6b07580f47794bfc6bc87b5`, based on `6eaee7f` / accepted backend `ebca621`. Claude session `5792ef0e-4d08-434e-b1c3-1b0c7f2283b5` implemented the majority in two bounded runs and released all runtime ownership. Codex reviewed code/tests and fixed fixture mistakes, missing bundled icon, no-op error targeting, truthful scan-state badges and mobile heading/amount wrapping. No active writer or path reservation. Exact-source [GeneralCI40479098851](https://github.com/alideeb1122/caesar-crm/actions/runs/40479098851) and [MariaDB40479098819](https://github.com/alideeb1122/caesar-crm/actions/runs/40479098819)/job122104604436 both SUCCESS; no deployment.
 
 ## Scope and contracts
 
@@ -15,12 +15,14 @@ References: [accepted backend](S06_TICKET_CORRECTION.md), [reservations workflow
 
 ## Verification and review
 
-- Independent selected PHP:116pass/256assertions,47DBskips before the extra scan-badge fixture; local database skips are NOT acceptance. Real MariaDB new HTTP/backend gates run initially and after full recreation, all previous54 gates/SQL/rollback offsets preserved by an external line verifier.
+- Actual MariaDB10.11: backend/revision28tests/911assertions and correction HTTP8/282 passed initially and after full rollback/recreation, with strict no-skip/no-warning gates. Isolated54 combined correction/creation79/2612 passed; all pre-existing gates passed, including creation51/1701, existing files/screens34/588, isolated finance53 169/2431 and baseline identity556/8700. GeneralCI PHP8.4 quality, secret scan and production bundle (no deployment) all passed. Acceptance commits after this runtime only record evidence locally; they do not imply another deployed or tested runtime.
+
+- Independent final-source selected PHP:116pass/256assertions,48DBskips; local database skips are NOT acceptance. Real MariaDB new HTTP/backend gates run initially and after full recreation, all previous54 gates/SQL/rollback offsets preserved by an external line verifier.
 - Node26/26: form/finance/menu, including retained+new count. Pint, Blade cache/clear and diff checks passed. Full local PHP is deliberately not acceptance due the unrelated Windows ZIP child warning documented in the backend report; Linux GeneralCI is required.
-- Synthetic actual Blade/browser:40states acrossAR/EN and1440/768/390/320,2noJS, saved/new combined bounds and protocol separation, no page errors/overflow/missing bundled icons. Arabic mobile visually inspected. These are fixture renders, not hosted-account/database proof; final rerun follows final source.
+- Synthetic actual Blade/browser:40states acrossAR/EN and1440/768/390/320,2noJS, saved/new combined bounds and protocol separation, no page errors/overflow/missing bundled icons. Final-source rerun passed and Arabic mobile was visually inspected, including heading and amount wrapping. Four AR/EN synthetic correction-mail renders at320/1000px passed without SMTP. These are fixture renders, not hosted-account/database proof.
 - Review corrections: `tabler-edit` is absent from the checked-in icon subset, replaced with existing settings icon; currency fixtureEUR changed to allowedAED; protocol override fixture uses `array_replace`, not union; proof idempotency key removes underscore; HTTP HR case uses real HR role. No assertions/constraints weakened.
 - Delegation boundary caveat: implementer reported a recursive repository path search that may have enumerated tools/ops, contrary to the brief. It reported no content read or change there. Codex did not repeat that search or stage that path; pre-existing dirty/untracked items remain preserved. Do not claim complete boundary compliance for that run.
 
 ## Still outside this card
 
-Owner exceptional correction, ground transport, full-cycle/hosted acceptance, deployment/live DDL/accounts/SMTP and malware scanning remain unimplemented or unactivated here. No fake clean state or reservations unscanned-file override. Next: accept this form/file workflow on strict MariaDB, then the remaining Owner exception and ground-transport workflow, followed by complete hosted testing.
+Owner exceptional correction, ground transport, full-cycle/hosted acceptance, deployment/live DDL/accounts/SMTP and malware scanning remain unimplemented or unactivated here. No fake clean state or reservations unscanned-file override. Next: the remaining Owner exception and ground-transport workflow, followed by complete hosted testing. This accepted card does not close the whole reservations department.

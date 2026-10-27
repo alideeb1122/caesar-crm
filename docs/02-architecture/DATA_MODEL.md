@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-27 S-06-U1 لا تضيف ترحيلاً أو جدولاً: يبقى العدد54. لقطات ملفات التصحيح تضيف `scan_status` إلى `id/name` بلا مسار أو hash؛ إثبات الإرسال التاريخي يشترط لقطة إزالة حقيقية شهدت الملف available قبل الإزالة وغيابه بعدها مع نفس التذكرة/الفاعل/الوقت. الإزالة منطقية وتحتفظ بالبايتات والبيانات؛ القديم بلا الإثبات يبقى محجوزاً. `4ddbe65` مقبول على MariaDB40479098819 قبل وبعد الإعادة؛ لاDDLحي. [العقد](../00-context/S06_TICKET_CORRECTION_UI.md).
+
 2026-10-27 migration54 `reservation_revisions` مقبولة على `ebca621`: مرجع ticket/command/actor حقيقيRESTRICT، الأمر فريد ونسخ الانتقال فريدة لكل تذكرة، لقطاتJSONقبل/بعد وحقول متغيرة وسبب ووقت، ورفض down عند وجود سجلات. لا عمود للنقل قبل إنشاء جدوله الفعلي. MariaDB40474068114 أثبتت القيود والرجوع المعزول والإعادة الكاملة؛ لاDDLحي. [العقد والدليل](../00-context/S06_TICKET_CORRECTION.md).
 
 2026-10-26 migration53 مقبولة على `f0fc0db`: typed `air_ticket_id` فيfinance_notifications و`reservation_attachment_id` فيfinance_notification_attachments، XOR مع مراجع الفيزا وFK حقيقيةRESTRICT وروابط نفس التذكرة. `preparation_checked_at` لترتيب فحص الجاهزية، وsource_module=reservations لإنذار المالية. nullableمراجعالفيزا لا يلغي وجوب مالك واحد. MariaDB40310001925 أثبتت القيود والرجوع إلى شكلVisa السابق ثم الإعادة؛ لاDDLحي. [العقد](../00-context/S05_TICKET_FINANCE.md).
