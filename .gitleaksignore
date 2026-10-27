@@ -10,3 +10,6 @@ ae4685670790812e98dddd8ad2f4f81abc90a82a:docs/03-delivery/VERIFICATION.md:generi
 # Historical deliberately invalid idempotency-key test input, not a credential; now generated explicitly.
 # Exact finding only; secret scanning remains enabled for this file and future changes.
 1fab8c4e053b95197e078b0feba7f1cd209ee707:tests/Feature/VisaRequestCreateSchemaTest.php:generic-api-key:248
+# Historical synthetic, invalid form-key fixture (never a credential); now explicitly generated as repeated test text.
+# Exact historical finding only; no path, rule, or future-history exemption.
+35148d0e5025e2d487b7feb52de18b3df81a7e54:tests/Unit/GroundPresentationTest.php:generic-api-key:83

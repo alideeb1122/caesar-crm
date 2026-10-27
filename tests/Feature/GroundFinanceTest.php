@@ -188,8 +188,8 @@ class GroundFinanceTest extends GroundTestCase
     {
         return [
             'quarantined' => [['scan_status' => 'quarantined']],
-            'removed after availability' => [['scan_status' => 'removed', 'removed_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 SECOND')]],
-            'available in the future' => [['available_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 1 DAY'), 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)')]],
+            'removed after availability' => [['scan_status' => 'removed', 'removed_at' => 'UTC_TIMESTAMP(6) + INTERVAL 1 SECOND']],
+            'available in the future' => [['available_at' => 'UTC_TIMESTAMP(6) + INTERVAL 1 DAY', 'scanned_at' => 'UTC_TIMESTAMP(6)']],
             'missing bytes' => [[]],
         ];
     }
@@ -202,6 +202,12 @@ class GroundFinanceTest extends GroundTestCase
         $notice = $this->create([], [$this->upload()]);
         $file = $this->database->table('reservation_attachments')->sole();
         $this->available();
+        // Providers run before Laravel boots: construct the fixed fixture expressions only inside the test.
+        foreach (['removed_at', 'available_at', 'scanned_at'] as $column) {
+            if (isset($change[$column])) {
+                $change[$column] = DB::raw($change[$column]);
+            }
+        }
         if ($change === []) {
             Storage::disk(TicketPendingUploads::DISK)->delete($file->storage_key);
         } else {

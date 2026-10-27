@@ -80,7 +80,7 @@ class GroundPresentationTest extends TestCase
     {
         $html = view('reservations.ground.create', $this->shell($locale) + [
             'chosen' => (object) ['id' => 7, 'name_ar' => 'مورد', 'name_en' => 'Supplier'], 'options' => null, 'searchError' => null, 'q' => '', 'notice' => null,
-            'key' => 'k123456789abcdef0', 'old' => ['passenger_name' => 'راكب', 'origin_location' => 'Erbil', 'loss_confirmed' => '1', 'customer_name' => ['x']],
+            'key' => str_repeat('a', 32), 'old' => ['passenger_name' => 'راكب', 'origin_location' => 'Erbil', 'loss_confirmed' => '1', 'customer_name' => ['x']],
             'outcome' => null, 'keyProblem' => false, 'failed' => true,
             'errors' => $this->bag(['loss_confirmed' => ['confirm'], 'form' => ['no recipients'], 'attachments' => ['File 1: bad']]),
         ])->render();
@@ -91,7 +91,7 @@ class GroundPresentationTest extends TestCase
         foreach (['name="pnr"', 'adult_count', 'fare_mode', 'refund_', 'arrival', 'correct'] as $absent) {
             $this->assertStringNotContainsString($absent, $html);
         }
-        $this->assertStringContainsString('name="idempotency_key" value="k123456789abcdef0"', $html);
+        $this->assertStringContainsString('name="idempotency_key" value="'.str_repeat('a', 32).'"', $html);
         $this->assertStringContainsString('name="_token"', $html);
         $this->assertStringContainsString('value="راكب"', $html);
         $this->assertStringContainsString('id="ground-error-summary"', $html);

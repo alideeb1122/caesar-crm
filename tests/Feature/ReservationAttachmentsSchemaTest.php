@@ -72,7 +72,7 @@ class ReservationAttachmentsSchemaTest extends StaffSetupTestCase
         $this->database->table('reservation_attachments')->insert($this->row());
         $this->refused($this->row(['sha256' => str_repeat('c', 64)]), 1062);
         foreach ([
-            ['storage_key' => str_repeat('A', 64)], ['storage_key' => str_repeat('g', 64)], ['original_name' => ' '], ['original_name' => "a\nb"], ['safe_name' => ''],
+            ['storage_key' => str_repeat('A', 64)], ['storage_key' => str_repeat('g', 64)], ['original_name' => ' '], ['original_name' => "a\nb"], ['safe_name' => ''], ['safe_name' => "a\nb"],
             ['mime_type' => 'image/gif'], ['mime_type' => 'IMAGE/PNG'], ['size_bytes' => 0], ['size_bytes' => 10485761], ['sha256' => str_repeat('z', 64)],
             ['scan_status' => 'clean'], ['scan_status' => 'removed'], ['removed_at' => '2026-10-27 10:00:00'],
             ['scan_status' => 'available'], ['scan_status' => 'available', 'scanned_at' => '2026-10-26 11:00:00'], ['scan_status' => 'available', 'available_at' => '2026-10-26 11:00:00'],
