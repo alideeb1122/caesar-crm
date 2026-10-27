@@ -1,5 +1,7 @@
 # المخطط التقني — الحجوزات والنقل البري
 
+2026-10-28 S-07-C1 مقبولe6246c4 على General40583230747/MariaDB40583230838: ground_transport_orders وground_sequences وتهيئتهما55–57، والتحقق/GRD/الحفظالذري الحقيقي.136/1289ثلاث مرات مع الرجوع والإعادة وكل القديم. لا واجهة أو مالية أو مرفقات أو تصحيح أو تذكيرنقلعامل بعد؛ لا نشر. [الدليل والخطوة التالية](../../00-context/S07_GROUND_CREATION.md). التخطيط والترشيحات التالية تاريخية ولا تعني اكتمالالدورة.
+
 2026-10-27 S-07-C1 مرشح قيد التنفيذ: مخطط النقل الداخلي55–57 والتحقق والترقيم والحفظ الذري، دون واجهة أو مرفقات أو مالية أو تذكير عامل. الفقرات التاريخية أدناه تشمل التخطيط وليست إثبات اكتمال. [عقد الحزمة وقبولها](../../00-context/S07_GROUND_CREATION.md).
 
 2026-10-26 S-05-F1 accepted `f0fc0db`: creation finance uses shared notifications/recipients/files with typed real references from53 and frozen ordinary/refund snapshots. The file-readiness inspection marker schedules only genuinely available files; no scanner or staging bypass is added. Real SMTP-boundary/HTTP/schema and full rollback/recreation passed in MariaDB40310001925. Corrections and ground transport remain separate, no live migration. [Evidence](../../00-context/S05_TICKET_FINANCE.md).
