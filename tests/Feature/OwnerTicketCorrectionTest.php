@@ -9,6 +9,7 @@ use App\Reservations\TicketCreation;
 use App\Reservations\TicketPendingUploads;
 use App\Reservations\TicketRequests;
 use App\Reservations\TicketSuppliers;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
@@ -261,10 +262,11 @@ class OwnerTicketCorrectionTest extends StaffSetupTestCase
     {
         $this->employee();
         $publicId = $this->created();
-        $this->database->table('user_sessions')->where('user_id', $this->ownerId())->update(['idle_expires_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND')]);
+        $expiredAt = CarbonImmutable::parse($this->database->table('user_sessions')->where('user_id', $this->ownerId())->max('idle_expires_at'), 'UTC')->getTimestamp() + 1;
+        $this->clock($expiredAt);
         $this->refused(fn () => $this->asOwner($publicId, $this->input(['pnr' => 'ZZ99YY'])), OwnerReauthenticationRequired::class, 'login');
 
-        $this->login($this->session, 1790800060);
+        $this->login($this->session, $expiredAt + 1);
         $this->database->table('users')->where('id', $this->ownerId())->update(['status' => 'suspended']);
         $this->refused(fn () => $this->asOwner($publicId, $this->input(['pnr' => 'ZZ99YY'])), OwnerReauthenticationRequired::class, 'login');
         $this->database->table('users')->where('id', $this->ownerId())->update(['status' => 'active']);

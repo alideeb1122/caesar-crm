@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Reservations\TicketPendingUploads;
+use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -224,8 +225,9 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
     {
         $publicId = $this->employeeTicket();
         $this->asOwner();
-        $this->database->table('user_sessions')->where('user_id', (int) $this->database->table('owner_bootstrap')->where('id', 1)->value('owner_user_id'))
-            ->update(['idle_expires_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 SECOND')]);
+        $ownerId = (int) $this->database->table('owner_bootstrap')->where('id', 1)->value('owner_user_id');
+        $expiredAt = CarbonImmutable::parse($this->database->table('user_sessions')->where('user_id', $ownerId)->max('idle_expires_at'), 'UTC')->getTimestamp() + 1;
+        $this->clock($expiredAt);
         $before = $this->written();
         $this->httpRequest('/owner/reservations/tickets/'.$publicId.'?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
         $this->httpRequest('/owner/reservations/tickets/'.$publicId.'/correct?lang=en', $this->correction(bin2hex(random_bytes(16)), ['pnr' => 'ZZ99YY']))
