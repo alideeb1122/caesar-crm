@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use App\Reservations\TicketCorrection;
 use App\Reservations\TicketCreation;
@@ -29,6 +30,10 @@ use Throwable;
  * TicketCreation authorize every read and the save; this controller only parses non-personal query values, separates
  * the protocol keys from the ticket input and renders. The supplier is chosen in place through options() with
  * JavaScript, or through the GET search on the same page without it. The form itself only POSTs.
+ *
+ * The owner* actions (S-06-O1) are the Owner's exceptional entry to the same list, detail, history and correction screens:
+ * only these Owner routes select the Owner session and the Owner shell; nothing from the request does. The Owner has no
+ * create or supplier action.
  */
 final class TicketController extends Controller
 {
@@ -38,6 +43,7 @@ final class TicketController extends Controller
 
     public function __construct(
         private readonly StaffSessions $sessions,
+        private readonly OwnerSessions $owners,
         private readonly TicketRequests $tickets,
         private readonly TicketSuppliers $suppliers,
         private readonly TicketCreation $creation,
@@ -46,6 +52,59 @@ final class TicketController extends Controller
 
     /** Own tickets (employee) or department tickets (head), newest first; the search term stays in this no-store page. */
     public function index(Request $request): Response|RedirectResponse
+    {
+        return $this->listing($request, false);
+    }
+
+    /** Every department's tickets for the Owner, newest first, with the same search. */
+    public function ownerIndex(Request $request): Response|RedirectResponse
+    {
+        return $this->listing($request, true);
+    }
+
+    public function options(Request $request): JsonResponse
+    {
+        return $this->lookup($request, false);
+    }
+
+    /** Active suppliers for the Owner's correction form only. */
+    public function ownerOptions(Request $request): JsonResponse
+    {
+        return $this->lookup($request, true);
+    }
+
+    public function show(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->detail($request, $publicId, false);
+    }
+
+    public function ownerShow(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->detail($request, $publicId, true);
+    }
+
+    public function edit(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->editing($request, $publicId, false);
+    }
+
+    public function ownerEdit(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->editing($request, $publicId, true);
+    }
+
+    public function correct(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->correcting($request, $publicId, false);
+    }
+
+    /** The Owner's exceptional correction: same command, reason, version and file rules; the actor is the Owner. */
+    public function ownerCorrect(Request $request, string $publicId): Response|RedirectResponse
+    {
+        return $this->correcting($request, $publicId, true);
+    }
+
+    private function listing(Request $request, bool $asOwner): Response|RedirectResponse
     {
         // The search error below is translated before the shell would set the locale.
         app()->setLocale($this->locale($request));
@@ -61,14 +120,14 @@ final class TicketController extends Controller
         $operation = is_string($operation) && in_array($operation, TicketInput::OPERATION_TYPES, true) ? $operation : null;
         $page = $this->page($request->query('page'));
 
-        return $this->screen($request, function (array $shell) use ($request, $q, $operation, $page, $errors): Response {
-            $items = $this->tickets->list($request->session(), ['q' => $q, 'operation' => $operation, 'page' => $page]);
+        return $this->screen($request, $asOwner, function (array $shell) use ($request, $q, $operation, $page, $errors, $asOwner): Response {
+            $items = $this->tickets->list($request->session(), ['q' => $q, 'operation' => $operation, 'page' => $page], $asOwner);
             $context = array_filter(['q' => $q, 'operation' => $operation], fn (?string $value): bool => $value !== null);
-            $items->withPath(route('staff.reservation-tickets.index'))->appends(['lang' => $shell['locale']] + $context);
+            $items->withPath(route($shell['ticketRoutes'].'index'))->appends(['lang' => $shell['locale']] + $context);
 
             return $this->view('reservations.tickets.index', $shell + [
                 'items' => $items, 'q' => $q, 'operation' => $operation, 'errors' => $this->bag($errors),
-                'catalogLanguageUrl' => route('staff.reservation-tickets.index', ['lang' => $this->otherLocale($request)] + $context + ($page > 1 ? ['page' => $page] : [])),
+                'catalogLanguageUrl' => route($shell['ticketRoutes'].'index', ['lang' => $this->otherLocale($request)] + $context + ($page > 1 ? ['page' => $page] : [])),
             ]);
         });
     }
@@ -78,7 +137,7 @@ final class TicketController extends Controller
     {
         $supplierId = $this->id($request->query('supplier_id'));
 
-        return $this->screen($request, function (array $shell) use ($request, $supplierId): Response {
+        return $this->screen($request, false, function (array $shell) use ($request, $supplierId): Response {
             $chosen = $this->suppliers->active($request->session(), $supplierId);
             [$options, $searchError, $q] = $this->picker($request, $shell, $chosen?->id, []);
 
@@ -96,12 +155,12 @@ final class TicketController extends Controller
      * JSON supplier lookup for the in-place picker: active suppliers, 25 per page. A blank search lists the first page;
      * a one-character search is answered as "keep typing", not as an empty result. Every outcome is an explicit status.
      */
-    public function options(Request $request): JsonResponse
+    private function lookup(Request $request, bool $asOwner): JsonResponse
     {
         $locale = $this->locale($request);
         $shell = [];
         try {
-            $shell = $this->shell($request, $locale);
+            $shell = $this->shell($request, $locale, $asOwner);
             $q = $request->query('q');
             $page = $request->query('page', '1');
             $errors = [];
@@ -112,14 +171,14 @@ final class TicketController extends Controller
                 $errors['page'] = [__('reservation_ticket.invalid')];
             }
             // The creator check runs before parameters are judged, so other roles always get the refusal.
-            $this->suppliers->active($request->session(), null);
+            $this->suppliers->active($request->session(), null, $asOwner);
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
             }
             if (is_string($q) && mb_strlen(trim($q), 'UTF-8') === 1) {
                 return $this->json(['items' => [], 'page' => 1, 'last_page' => 1, 'total' => 0, 'short' => true]);
             }
-            $result = $this->suppliers->options($request->session(), $q, (int) $page);
+            $result = $this->suppliers->options($request->session(), $q, (int) $page, $asOwner);
         } catch (AuthorizationException) {
             return $this->json(['message' => __($shell === [] ? 'reservation_ticket_ui.session_expired' : 'reservation_ticket.forbidden')], $shell === [] ? 401 : 403);
         } catch (ValidationException $error) {
@@ -184,10 +243,10 @@ final class TicketController extends Controller
         return redirect()->to(route('staff.reservation-tickets.show', ['publicId' => $result['public_id'], 'lang' => $shell['locale']]), 303);
     }
 
-    public function show(Request $request, string $publicId): Response|RedirectResponse
+    private function detail(Request $request, string $publicId, bool $asOwner): Response|RedirectResponse
     {
-        return $this->screen($request, function (array $shell) use ($request, $publicId): Response {
-            $ticket = $this->tickets->detail($request->session(), $publicId);
+        return $this->screen($request, $asOwner, function (array $shell) use ($request, $publicId, $asOwner): Response {
+            $ticket = $this->tickets->detail($request->session(), $publicId, $asOwner);
             abort_if($ticket === null, 404);
             $ticket->flight_local = (new DateTimeImmutable($ticket->flight_at_utc, new DateTimeZone('UTC')))
                 ->setTimezone(new DateTimeZone(TicketInput::TIMEZONE))->format('Y-m-d H:i');
@@ -200,17 +259,17 @@ final class TicketController extends Controller
             ]);
             $ticket->result_amount = $result['profit_amount'];
             $ticket->is_loss = $result['is_loss'];
-            // Only the department head sees the correction link and history; an employee sees the current version alone.
+            // Only the department head and the Owner see the correction link and history; an employee sees the current version alone.
             $history = null;
-            if ($shell['role'] === 'department_head') {
-                $history = $this->tickets->history($request->session(), $ticket->public_id, $this->page($request->query('history_page')));
-                $history?->withPath(route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id]))->appends(['lang' => $shell['locale']]);
+            if (in_array($shell['role'], ['department_head', 'owner'], true)) {
+                $history = $this->tickets->history($request->session(), $ticket->public_id, $this->page($request->query('history_page')), $asOwner);
+                $history?->withPath(route($shell['ticketRoutes'].'show', ['publicId' => $ticket->public_id]))->appends(['lang' => $shell['locale']]);
                 $history?->setCollection($history->getCollection()->map(fn (object $revision): object => $this->revision($revision)));
             }
 
             return $this->view('reservations.tickets.show', $shell + [
                 'ticket' => $ticket, 'history' => $history,
-                'catalogLanguageUrl' => route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
+                'catalogLanguageUrl' => route($shell['ticketRoutes'].'show', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
             ]);
         });
     }
@@ -219,14 +278,14 @@ final class TicketController extends Controller
      * The same one-page form, prefilled from the saved ticket for the department head's correction. A fresh key per visit;
      * the version shown is the one the correction expects. The supplier search works as on the create page.
      */
-    public function edit(Request $request, string $publicId): Response|RedirectResponse
+    private function editing(Request $request, string $publicId, bool $asOwner): Response|RedirectResponse
     {
         $supplierId = $this->id($request->query('supplier_id'));
 
-        return $this->screen($request, function (array $shell) use ($request, $publicId, $supplierId): Response {
-            $ticket = $this->tickets->correctable($request->session(), $publicId);
+        return $this->screen($request, $asOwner, function (array $shell) use ($request, $publicId, $supplierId, $asOwner): Response {
+            $ticket = $this->tickets->correctable($request->session(), $publicId, $asOwner);
             abort_if($ticket === null, 404);
-            $picked = $supplierId !== null && $supplierId !== (int) $ticket->supplier_id ? $this->suppliers->active($request->session(), $supplierId) : null;
+            $picked = $supplierId !== null && $supplierId !== (int) $ticket->supplier_id ? $this->suppliers->active($request->session(), $supplierId, $asOwner) : null;
             [$options, $searchError, $q] = $this->picker($request, $shell, $picked?->id ?? (int) $ticket->supplier_id, ['publicId' => $ticket->public_id]);
 
             return $this->form($request, $shell + [
@@ -242,15 +301,15 @@ final class TicketController extends Controller
      * ticket input; anything unknown is still refused by TicketInput. A failed save re-renders the attempted version,
      * reason, removal choices and key, never the latest version; files must be chosen again.
      */
-    public function correct(Request $request, string $publicId): Response|RedirectResponse
+    private function correcting(Request $request, string $publicId, bool $asOwner): Response|RedirectResponse
     {
         $submission = $this->submission($request, ['expected_version', 'reason', 'remove_attachments']);
         $protocol = $submission['protocol'];
         try {
-            $shell = $this->shell($request, $this->locale($request));
-            $ticket = $this->tickets->correctable($request->session(), $publicId);
+            $shell = $this->shell($request, $this->locale($request), $asOwner);
+            $ticket = $this->tickets->correctable($request->session(), $publicId, $asOwner);
             $posted = $this->id($submission['old']['supplier_id'] ?? null);
-            $chosen = $ticket === null || $posted === null || $posted === (int) $ticket->supplier_id ? null : $this->suppliers->active($request->session(), $posted);
+            $chosen = $ticket === null || $posted === null || $posted === (int) $ticket->supplier_id ? null : $this->suppliers->active($request->session(), $posted, $asOwner);
         } catch (AuthorizationException|ValidationException $error) {
             return $this->refused($request, $shell ?? [], $error);
         } catch (Throwable $error) {
@@ -274,7 +333,7 @@ final class TicketController extends Controller
                 throw ValidationException::withMessages(['expected_version' => [__('reservation_ticket.invalid')]]);
             }
             $result = $this->correction->correct($request->session(), $publicId, (int) $version, $submission['key'], $submission['input'], $protocol['reason'] ?? null,
-                ['remove' => $remove, 'attachments' => $submission['attachments'] ?? []]);
+                ['remove' => $remove, 'attachments' => $submission['attachments'] ?? []], $asOwner);
         } catch (AuthorizationException $error) {
             return $this->refused($request, $shell, $error);
         } catch (ValidationException $error) {
@@ -293,7 +352,7 @@ final class TicketController extends Controller
         $request->session()->flash('status', __($result['replayed'] ? 'reservation_ticket_ui.correction_replayed' : 'reservation_ticket_ui.corrected',
             ['id' => $result['public_id'], 'version' => $result['version']]));
 
-        return redirect()->to(route('staff.reservation-tickets.show', ['publicId' => $result['public_id'], 'lang' => $shell['locale']]), 303);
+        return redirect()->to(route($shell['ticketRoutes'].'show', ['publicId' => $result['public_id'], 'lang' => $shell['locale']]), 303);
     }
 
     /**
@@ -310,15 +369,15 @@ final class TicketController extends Controller
         try {
             $term = mb_strlen(trim($q), 'UTF-8') === 1 ? null : $q;
             $searchError = $term === null && trim($q) !== '' ? __('reservation_ticket_ui.search_short') : null;
-            $options = $this->suppliers->options($request->session(), $term, $this->page($request->query('page')));
+            $options = $this->suppliers->options($request->session(), $term, $this->page($request->query('page')), $shell['asOwner']);
         } catch (ValidationException $error) {
             if (isset($error->errors()['login'])) {
                 throw $error;
             }
             $searchError = $error->errors()['q'][0] ?? __('reservation_ticket.invalid');
-            $options = $this->suppliers->options($request->session(), null, 1);
+            $options = $this->suppliers->options($request->session(), null, 1, $shell['asOwner']);
         }
-        $options->withPath(route('staff.reservation-tickets.'.($route === [] ? 'create' : 'edit'), $route))
+        $options->withPath(route($shell['ticketRoutes'].($route === [] ? 'create' : 'edit'), $route))
             ->appends(array_filter(['lang' => $shell['locale'], 'q' => $q, 'supplier_id' => $chosenId], fn (mixed $value): bool => $value !== null));
 
         return [$options, $searchError, $q];
@@ -468,7 +527,7 @@ final class TicketController extends Controller
             'errors' => $errors, 'failed' => $status !== 200,
             'catalogLanguageUrl' => $ticket === null
                 ? route('staff.reservation-tickets.create', array_filter(['lang' => $this->otherLocale($request), 'supplier_id' => $page['chosen']?->id]))
-                : route('staff.reservation-tickets.edit', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
+                : route($page['ticketRoutes'].'edit', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
         ], $status);
     }
 
@@ -480,15 +539,15 @@ final class TicketController extends Controller
         }
 
         return $this->view('reservations.tickets.index', $shell + [
-            'denied' => true, 'catalogLanguageUrl' => route('staff.home', ['lang' => $this->otherLocale($request)]),
+            'denied' => true, 'catalogLanguageUrl' => route($shell['asOwner'] ? 'owner.home' : 'staff.home', ['lang' => $this->otherLocale($request)]),
         ], 403);
     }
 
-    private function screen(Request $request, callable $action): Response|RedirectResponse
+    private function screen(Request $request, bool $asOwner, callable $action): Response|RedirectResponse
     {
         $shell = [];
         try {
-            $shell = $this->shell($request, $this->locale($request));
+            $shell = $this->shell($request, $this->locale($request), $asOwner);
 
             return $action($shell);
         } catch (AuthorizationException|ValidationException $error) {
@@ -496,10 +555,20 @@ final class TicketController extends Controller
         }
     }
 
-    /** Same shell data as the other staff pages, read under the current-session check. */
-    private function shell(Request $request, string $locale): array
+    /**
+     * Same shell data as the other staff pages, read under the current-session check. The Owner's routes render the Owner
+     * shell instead, after the same touch-then-current Owner session check as the Owner's own pages.
+     */
+    private function shell(Request $request, string $locale, bool $asOwner = false): array
     {
         app()->setLocale($locale);
+        if ($asOwner) {
+            $this->owners->touch($request->session());
+
+            return OwnerController::presentation($locale, $this->owners->current($request->session()), 'reservations') + [
+                'role' => 'owner', 'asOwner' => true, 'ticketRoutes' => 'owner.reservation-tickets.', 'shellLayout' => 'owner.layout',
+            ];
+        }
         $shell = $this->sessions->transactionAsCurrent($request->session(), fn (object $user): array => [
             'user' => $user,
             'department' => DB::connection('mariadb')->table('departments')->where('id', $user->current_department_id)->first(),
@@ -507,7 +576,7 @@ final class TicketController extends Controller
         ]);
         $this->sessions->touch($request->session());
 
-        return $shell + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'];
+        return $shell + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'asOwner' => false, 'ticketRoutes' => 'staff.reservation-tickets.'];
     }
 
     private function view(string $view, array $data, int $status = 200): Response

@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-27 S-06-O1 candidate: exceptional Owner air-ticket list/detail/correction through real Owner sessions, existing Vuexy form/history and shared atomic correction pipeline. Original ticket identity/department and financial ownership retained; no Owner create/supplier management. Role-neutral correction mail intro, no Visa logic change.9new real-MariaDB service/HTTP cases and strict gates added; DB acceptance pending, no deployment. [Evidence](../00-context/S06_OWNER_TICKET_CORRECTION.md).
+
 2026-10-27 S-06-U1 accepted `4ddbe65`: reused Vuexy ticket form for head correction, private file additions/logical removals, scoped readable revision history, financial before/after currencies and historical-file scan proof. Mobile heading/amount wrapping corrected. General40479098851/MariaDB40479098819 SUCCESS, backend28/911 and HTTP8/282 initially and after recreation, isolated54 79/2612 and all previous gates passed. No deployment or whole-bookings completion. [Evidence](../00-context/S06_TICKET_CORRECTION_UI.md).
 
 2026-10-27 S-06-C1 backend accepted `ebca621`: head-only atomic ticket/fare correction, immutable revision54 and correction finance notice, latest financial state/retry/alerts and previously available file readiness fix. General40474067957/MariaDB40474068114 SUCCESS with all old gates. No correction HTTP/UI, file mutation, Owner exception or deployment. [Evidence](../00-context/S06_TICKET_CORRECTION.md).

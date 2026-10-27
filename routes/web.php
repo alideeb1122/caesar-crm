@@ -161,6 +161,14 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::get('finance-delivery', [OwnerController::class, 'financeDelivery'])->name('finance-delivery');
         Route::get('finance-delivery/{id}', [OwnerController::class, 'financeDeliveryShow'])->where('id', '[1-9][0-9]{0,17}')->name('finance-delivery.show');
         Route::post('finance-delivery/{id}/retry', [FinanceManualRetryController::class, 'owner'])->where('id', '[1-9][0-9]{0,17}')->name('finance-delivery.retry');
+        // S-06-O1: the Owner's exceptional air ticket list, detail and correction; no create or supplier route exists here.
+        Route::prefix('reservations/tickets')->name('reservation-tickets.')->group(function (): void {
+            Route::get('/', [TicketController::class, 'ownerIndex'])->name('index');
+            Route::get('options', [TicketController::class, 'ownerOptions'])->middleware('throttle:visa-options')->name('options');
+            Route::get('{publicId}', [TicketController::class, 'ownerShow'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
+            Route::get('{publicId}/correct', [TicketController::class, 'ownerEdit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
+            Route::post('{publicId}/correct', [TicketController::class, 'ownerCorrect'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
+        });
         Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');
         Route::post('sessions/{id}/revoke', [OwnerController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');

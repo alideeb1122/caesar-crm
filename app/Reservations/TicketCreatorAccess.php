@@ -2,6 +2,7 @@
 
 namespace App\Reservations;
 
+use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
@@ -15,7 +16,7 @@ final class TicketCreatorAccess
 {
     public const ROLES = ['employee', 'department_head'];
 
-    public function __construct(private readonly StaffSessions $sessions) {}
+    public function __construct(private readonly StaffSessions $sessions, private readonly OwnerSessions $owners) {}
 
     /** Runs $action(user) inside the locked staff session transaction after a fresh role/department check. */
     public function asCreator(Session $session, callable $action): mixed
@@ -35,6 +36,15 @@ final class TicketCreatorAccess
 
             return $action($user);
         });
+    }
+
+    /**
+     * The Owner's exceptional ticket reads and corrections (S-06-O1) through the Owner's own locked session, never a staff
+     * role. Callers scope nothing by the Owner's department; the Owner never creates tickets or manages suppliers.
+     */
+    public function asOwner(Session $session, callable $action): mixed
+    {
+        return $this->owners->transactionAsCurrent($session, fn (object $owner): mixed => $action($owner));
     }
 
     private function authorize(object $user, array $roles): void

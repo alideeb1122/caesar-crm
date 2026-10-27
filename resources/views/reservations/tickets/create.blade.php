@@ -1,9 +1,11 @@
-@extends('staff.layout')
+@extends($shellLayout ?? 'staff.layout')
 @php
-    // The same form corrects a saved ticket ($ticket set, department head only): prefilled values, reason and file changes.
+    // The same form corrects a saved ticket ($ticket set, department head, or the Owner's exceptional correction through
+    // the Owner routes): prefilled values, reason and file changes. The Owner never reaches the create form.
     $ticket ??= null;
+    $ticketRoutes ??= 'staff.reservation-tickets.';
     $catalogTitle = $ticket ? __('reservation_ticket_ui.correct_title', ['id' => $ticket->public_id]) : __('reservation_ticket_ui.create_title');
-    $formRoute = $ticket ? ['staff.reservation-tickets.edit', ['publicId' => $ticket->public_id]] : ['staff.reservation-tickets.create', []];
+    $formRoute = $ticket ? [$ticketRoutes.'edit', ['publicId' => $ticket->public_id]] : ['staff.reservation-tickets.create', []];
     $removed = $ticket ? array_map('strval', $removed ?? []) : [];
     $bag = $errors->getBag('default');
     // Old values are untrusted shapes: only strings are restored; files are never restored.
@@ -22,10 +24,13 @@
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
-<div class="page-heading">
-    <div><h1>{{ $catalogTitle }}</h1><p>{{ __($ticket ? 'reservation_ticket_ui.correct_help' : 'reservation_ticket_ui.create_help') }}</p></div>
-    <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
+<div class="page-heading ticket-heading">
+    <div><h1>@if($ticket){{ __('reservation_ticket_ui.correct_title', ['id' => '']) }}<span dir="ltr" class="ticket-reference">{{ $ticket->public_id }}</span>@else{{ $catalogTitle }}@endif</h1><p>{{ __($ticket ? 'reservation_ticket_ui.correct_help' : 'reservation_ticket_ui.create_help') }}</p></div>
+    <a class="btn btn-outline-secondary" href="{{ route($ticketRoutes.'index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
 </div>
+@if($role === 'owner')
+    <div class="alert alert-warning" role="note" data-owner-exception>{{ __('reservation_ticket_ui.owner_exception') }}</div>
+@endif
 
 @if($outcome === 'uncertain')
     <div class="alert alert-danger" role="alert" id="ticket-outcome" tabindex="-1">{{ __('reservation_ticket_ui.uncertain') }} {{ __('reservation_ticket_ui.files_reselect') }}</div>
@@ -39,7 +44,7 @@
             @endforeach
         </ul>
         @if($keyProblem)<p class="mb-2">{{ __('reservation_ticket_ui.key_problem') }} <a href="{{ route($formRoute[0], $formRoute[1] + ['lang' => $locale]) }}">{{ __($ticket ? 'reservation_ticket_ui.correct_reload' : 'reservation_ticket_ui.new_ticket') }}</a></p>@endif
-        @if($ticket && $bag->has('expected_version'))<p class="mb-2"><a href="{{ route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.correct_view_latest') }}</a></p>@endif
+        @if($ticket && $bag->has('expected_version'))<p class="mb-2"><a href="{{ route($ticketRoutes.'show', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.correct_view_latest') }}</a></p>@endif
         <p class="mb-0">{{ __('reservation_ticket_ui.files_reselect') }}</p>
     </div>
 @endif
@@ -55,7 +60,7 @@
 </form>
 
 <form class="ticket-form" id="ticket-form" method="post" enctype="multipart/form-data" data-ticket-form data-saving="{{ __('reservation_ticket_ui.saving') }}"
-    action="{{ $ticket ? route('staff.reservation-tickets.correct', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.store', ['lang' => $locale]) }}">
+    action="{{ $ticket ? route($ticketRoutes.'correct', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.store', ['lang' => $locale]) }}">
     @csrf
     <input type="hidden" name="idempotency_key" value="{{ $key }}">
     @if($ticket)
@@ -84,7 +89,7 @@
         <div class="card-body">
             <h2 class="h5 ticket-section-title" id="ticket-section-trip"><i class="ti tabler-plane" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.trip') }}</h2>
             <div class="ticket-grid">
-                <div class="ticket-supplier" data-ticket-supplier data-options-url="{{ route('staff.reservation-tickets.options', ['lang' => $locale]) }}" data-locale="{{ $locale }}"
+                <div class="ticket-supplier" data-ticket-supplier data-options-url="{{ route($ticketRoutes.'options', ['lang' => $locale]) }}" data-locale="{{ $locale }}"
                     data-message-loading="{{ __('reservation_ticket_ui.lookup_loading') }}" data-message-empty="{{ __('reservation_ticket_ui.lookup_empty') }}"
                     data-message-short="{{ __('reservation_ticket_ui.lookup_short') }}" data-message-failed="{{ __('reservation_ticket_ui.lookup_failed') }}"
                     data-message-results="{{ __('reservation_ticket_ui.lookup_results') }}" data-message-session="{{ __('reservation_ticket_ui.session_expired') }}">
@@ -111,7 +116,7 @@
                     </div>
                     @if($options && $options->hasPages())<div class="mt-2" data-ticket-supplier-nojs-pages>{{ $options->links() }}</div>@endif
                     @if($options && $options->total() === 0 && $q === '')
-                        <p class="form-text mb-0">{{ __($role === 'department_head' ? 'reservation_ticket_ui.no_suppliers_head' : 'reservation_ticket_ui.no_suppliers_employee') }}</p>
+                        <p class="form-text mb-0">{{ __(match ($role) { 'owner' => 'reservation_ticket_ui.no_suppliers_owner', 'department_head' => 'reservation_ticket_ui.no_suppliers_head', default => 'reservation_ticket_ui.no_suppliers_employee' }) }}</p>
                     @endif
                     @if($role === 'department_head')<p class="form-text mb-0"><a href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.manage_suppliers') }}</a></p>@endif
                 </div>
@@ -238,7 +243,7 @@
 
     <div class="ticket-actions">
         <button type="submit" class="btn btn-primary" data-ticket-submit><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __($ticket ? 'reservation_ticket_ui.correct_save' : 'reservation_ticket_ui.save') }}</button>
-        <a class="btn btn-outline-secondary" href="{{ $ticket ? route('staff.reservation-tickets.show', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.cancel') }}</a>
+        <a class="btn btn-outline-secondary" href="{{ $ticket ? route($ticketRoutes.'show', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.cancel') }}</a>
     </div>
 </form>
 <script src="{{ asset('js/reservation-ticket-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-form.js')), 0, 12) }}" defer></script>

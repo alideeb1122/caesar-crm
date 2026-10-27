@@ -73,7 +73,7 @@ return [
         'correction' => [
             'subject' => 'Corrected air ticket :id',
             'title' => 'Corrected air ticket :id',
-            'intro' => 'The reservations department head corrected this saved air ticket. The details below are the complete ticket after the correction, followed by every changed value before and after; earlier notices of this ticket are unchanged.',
+            'intro' => 'This saved air ticket was corrected. The details below are the complete ticket after the correction, followed by every changed value before and after; earlier notices of this ticket are unchanged.',
             'context_title' => 'Correction',
             'record_title' => 'Complete ticket after correction',
             'by' => 'Corrected by', 'at' => 'Corrected at', 'reason' => 'Correction reason',

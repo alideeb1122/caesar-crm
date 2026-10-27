@@ -274,7 +274,15 @@ final class OwnerController extends Controller
 
     private function ownerPageData(Request $request, string $current, object $owner): array
     {
-        $locale = $this->locale($request);
+        return self::presentation($this->locale($request), $owner, $current);
+    }
+
+    /**
+     * The Owner shell's presentation data for an already verified Owner. Shared with the Owner's ticket screens
+     * (TicketController), which render through the same Owner layout; it reads nothing and authorizes nothing.
+     */
+    public static function presentation(string $locale, object $owner, string $current): array
+    {
         $presentation = [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'owner' => $owner, 'current' => $current,
             'overviewUrl' => route('owner.home', ['lang' => $locale]), 'sessionsUrl' => route('owner.sessions', ['lang' => $locale]),

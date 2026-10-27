@@ -50,13 +50,16 @@ final class TicketCorrection
      * $input is the full corrected form (TicketInput fields); $reason is required. $files optionally changes the files:
      * ['remove' => list of active file IDs of this ticket, 'attachments' => new uploads]; null keeps them as they are. The
      * same actor, key and payload return the committed result even after later versions; a changed payload under the same
-     * key is refused.
+     * key is refused. $asOwner is set only by the Owner's own routes (S-06-O1): the same correction through the Owner
+     * session for a ticket of any department; the ticket keeps its department, creator and public ID, and the notice
+     * goes to that original department's recipients.
      *
      * @return array{public_id: string, version: int, replayed: bool}
      */
-    public function correct(Session $session, string $publicId, int $expectedVersion, string $idempotencyKey, array $input, mixed $reason, ?array $files = null): array
+    public function correct(Session $session, string $publicId, int $expectedVersion, string $idempotencyKey, array $input, mixed $reason, ?array $files = null, bool $asOwner = false): array
     {
-        $this->access->asHead($session, fn (): null => null);
+        $gate = fn (callable $action): mixed => $asOwner ? $this->access->asOwner($session, $action) : $this->access->asHead($session, $action);
+        $gate(fn (): null => null);
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ticket.idempotency_key')]]);
         }
@@ -69,8 +72,8 @@ final class TicketCorrection
         $command = ['key' => $idempotencyKey, 'hash' => $hash, 'values' => $values, 'reason' => $reason, 'remove' => $remove, 'files' => $inspected];
 
         // Replay is checked before the version and the file set, so a committed retry still answers after its removals.
-        $replay = $this->access->asHead($session, function (object $user) use ($publicId, $expectedVersion, $command): ?array {
-            $ticket = $this->lockTicket($user, $publicId);
+        $replay = $gate(function (object $user) use ($publicId, $expectedVersion, $command, $asOwner): ?array {
+            $ticket = $this->lockTicket($user, $publicId, $asOwner);
 
             return $this->priorResult($user, $ticket, $command['key'], $command['hash'])
                 ?? $this->checkCurrent($ticket, $expectedVersion, $command);
@@ -83,8 +86,8 @@ final class TicketCorrection
         // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
         $phase = 'running';
         try {
-            $result = $this->access->asHead($session, function (object $user) use ($publicId, $expectedVersion, $command, &$phase): array {
-                $ticket = $this->lockTicket($user, $publicId);
+            $result = $gate(function (object $user) use ($publicId, $expectedVersion, $command, $asOwner, &$phase): array {
+                $ticket = $this->lockTicket($user, $publicId, $asOwner);
                 $result = $this->priorResult($user, $ticket, $command['key'], $command['hash'])
                     ?? $this->checkCurrent($ticket, $expectedVersion, $command) ?? $this->save($user, $ticket, $command);
                 $phase = 'completed';
@@ -106,13 +109,20 @@ final class TicketCorrection
         return $result;
     }
 
-    /** The locked ticket of the head's own department; any other ticket is refused like a missing one. */
-    private function lockTicket(object $user, string $publicId): object
+    /**
+     * The locked ticket of the head's own department; any other ticket is refused like a missing one. For the Owner, the
+     * ticket's original department row is share-locked like the head's own, so its recipient set cannot change underneath.
+     */
+    private function lockTicket(object $user, string $publicId, bool $asOwner): object
     {
-        $ticket = DB::connection('mariadb')->table('air_tickets')->where('public_id', $publicId)->lockForUpdate()
+        $database = DB::connection('mariadb');
+        $ticket = $database->table('air_tickets')->where('public_id', $publicId)->lockForUpdate()
             ->first(['id', 'public_id', 'department_id', 'supplier_id', 'version']);
-        if ($ticket === null || (int) $ticket->department_id !== (int) $user->current_department_id) {
+        if ($ticket === null || (! $asOwner && (int) $ticket->department_id !== (int) $user->current_department_id)) {
             throw new AuthorizationException(__('reservation_ticket.correction_forbidden'));
+        }
+        if ($asOwner) {
+            $database->table('departments')->where('id', $ticket->department_id)->sharedLock()->value('id');
         }
 
         return $ticket;

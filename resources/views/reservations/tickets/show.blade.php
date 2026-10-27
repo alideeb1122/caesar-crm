@@ -1,5 +1,6 @@
-@extends('staff.layout')
+@extends($shellLayout ?? 'staff.layout')
 @php
+    $ticketRoutes ??= 'staff.reservation-tickets.';
     $catalogTitle = __('reservation_ticket_ui.detail_title', ['id' => $ticket->public_id]);
     $refund = in_array($ticket->operation_type, \App\Reservations\TicketInput::REFUND_OPERATIONS, true);
     $result = $ticket->result_amount;
@@ -13,8 +14,8 @@
 <div class="page-heading ticket-heading">
     <div><h1>{{ __('reservation_ticket_ui.detail_title', ['id' => '']) }}<span dir="ltr" class="ticket-reference">{{ $ticket->public_id }}</span></h1><p>{{ __('reservation_ticket.operations.'.$ticket->operation_type) }}</p></div>
     <div class="d-flex gap-2 flex-wrap">
-        @if(($history ?? null) !== null)<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.edit', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('reservation_ticket_ui.correct_link') }}</a>@endif
-        <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
+        @if(($history ?? null) !== null)<a class="btn btn-primary" href="{{ route($ticketRoutes.'edit', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __($role === 'owner' ? 'reservation_ticket_ui.owner_correct_link' : 'reservation_ticket_ui.correct_link') }}</a>@endif
+        <a class="btn btn-outline-secondary" href="{{ route($ticketRoutes.'index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('reservation_ticket_ui.back_to_list') }}</a>
     </div>
 </div>
 @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
@@ -24,8 +25,8 @@
 <div class="alert {{ $finance === null || in_array($finance->status, ['failed_attention', 'unknown'], true) ? 'alert-warning' : 'alert-info' }} mb-6" role="status" data-ticket-finance-status="{{ $finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status) }}">
     <strong>{{ __('finance_recipients.ticket_finance.title') }}:</strong>
     {{ __('finance_recipients.ticket_finance.'.($finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status))) }}
-    @if($finance !== null && $role === 'department_head')
-        <a class="alert-link ms-2" href="{{ route('staff.finance-delivery.show', ['id' => $finance->id, 'lang' => $locale]) }}">{{ __('finance_recipients.ticket_finance.details') }}</a>
+    @if($finance !== null && in_array($role, ['department_head', 'owner'], true))
+        <a class="alert-link ms-2" href="{{ route($role === 'owner' ? 'owner.finance-delivery.show' : 'staff.finance-delivery.show', ['id' => $finance->id, 'lang' => $locale]) }}">{{ __('finance_recipients.ticket_finance.details') }}</a>
     @endif
 </div>
 
@@ -37,7 +38,7 @@
             <div><dt>{{ __('reservation_ticket_ui.fields.pnr') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->pnr }}</span></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.columns.flight') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->flight_local }}</span></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.created_at') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($ticket->created_at) }}</span></dd></div>
-            @if($role === 'department_head')<div><dt>{{ __('reservation_ticket_ui.columns.created_by') }}</dt><dd dir="auto">{{ $creator }}</dd></div>@endif
+            @if(in_array($role, ['department_head', 'owner'], true))<div><dt>{{ __('reservation_ticket_ui.columns.created_by') }}</dt><dd dir="auto">{{ $creator }}</dd></div>@endif
         </dl>
     </div>
 </section>

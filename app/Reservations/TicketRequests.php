@@ -22,11 +22,15 @@ final class TicketRequests
 
     public function __construct(private readonly TicketCreatorAccess $access) {}
 
-    /** @param  array{q: ?string, operation: ?string, page: int}  $filters */
-    public function list(Session $session, array $filters): LengthAwarePaginator
+    /**
+     * $asOwner is set only by the Owner's own routes: the Owner reads every department's tickets through the Owner session.
+     *
+     * @param  array{q: ?string, operation: ?string, page: int}  $filters
+     */
+    public function list(Session $session, array $filters, bool $asOwner = false): LengthAwarePaginator
     {
-        return $this->access->asCreator($session, function (object $user) use ($filters): LengthAwarePaginator {
-            $query = $this->scoped($user);
+        return $this->reader($session, $asOwner, function (object $user) use ($filters, $asOwner): LengthAwarePaginator {
+            $query = $this->scoped($user, $asOwner);
             if ($filters['operation'] !== null) {
                 $query->where('t.operation_type', $filters['operation']);
             }
@@ -43,10 +47,10 @@ final class TicketRequests
     }
 
     /** The ticket with its fare lines and file labels, or null when it is not in the reader's scope. */
-    public function detail(Session $session, string $publicId): ?object
+    public function detail(Session $session, string $publicId, bool $asOwner = false): ?object
     {
-        return $this->access->asCreator($session, function (object $user) use ($publicId): ?object {
-            $ticket = $this->scoped($user)->where('t.public_id', $publicId)->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
+        return $this->reader($session, $asOwner, function (object $user) use ($publicId, $asOwner): ?object {
+            $ticket = $this->scoped($user, $asOwner)->where('t.public_id', $publicId)->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
                 ->first(['t.*', 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en']);
             if ($ticket === null) {
                 return null;
@@ -68,13 +72,14 @@ final class TicketRequests
 
     /**
      * The head's correction view of a ticket of the current department: the row, its fare lines and its active files (ID
-     * and names only), or null outside that department. Employees and other roles are refused by asHead.
+     * and names only), or null outside that department. Employees and other roles are refused by asHead. The Owner's
+     * exceptional correction reads the ticket in its original department, whatever the Owner's own department.
      */
-    public function correctable(Session $session, string $publicId): ?object
+    public function correctable(Session $session, string $publicId, bool $asOwner = false): ?object
     {
-        return $this->access->asHead($session, function (object $user) use ($publicId): ?object {
+        return $this->corrector($session, $asOwner, function (object $user) use ($publicId, $asOwner): ?object {
             $database = DB::connection('mariadb');
-            $ticket = $database->table('air_tickets')->where('department_id', $user->current_department_id)->where('public_id', $publicId)->first();
+            $ticket = $this->headScope($database->table('air_tickets'), $user, $asOwner)->where('public_id', $publicId)->first();
             if ($ticket === null) {
                 return null;
             }
@@ -92,11 +97,11 @@ final class TicketRequests
      * The head's correction history of a ticket of the current department, newest first, 25 per page: versions, actor,
      * UTC time, reason and the stored before/after snapshots. Never finance recipients. Null outside the department.
      */
-    public function history(Session $session, string $publicId, int $page): ?LengthAwarePaginator
+    public function history(Session $session, string $publicId, int $page, bool $asOwner = false): ?LengthAwarePaginator
     {
-        return $this->access->asHead($session, function (object $user) use ($publicId, $page): ?LengthAwarePaginator {
+        return $this->corrector($session, $asOwner, function (object $user) use ($publicId, $page, $asOwner): ?LengthAwarePaginator {
             $database = DB::connection('mariadb');
-            $ticketId = $database->table('air_tickets')->where('department_id', $user->current_department_id)->where('public_id', $publicId)->value('id');
+            $ticketId = $this->headScope($database->table('air_tickets'), $user, $asOwner)->where('public_id', $publicId)->value('id');
 
             return $ticketId === null ? null : $database->table('reservation_revisions as r')->leftJoin('users as u', 'u.id', '=', 'r.actor_user_id')
                 ->where('r.air_ticket_id', $ticketId)->orderByDesc('r.to_version')
@@ -111,8 +116,27 @@ final class TicketRequests
         return $this->access->asCreator($session, fn (object $user): string => DB::connection('mariadb')->table('roles')->where('id', $user->current_role_id)->value('key'));
     }
 
-    private function scoped(object $user)
+    private function reader(Session $session, bool $asOwner, callable $action): mixed
     {
+        return $asOwner ? $this->access->asOwner($session, $action) : $this->access->asCreator($session, $action);
+    }
+
+    private function corrector(Session $session, bool $asOwner, callable $action): mixed
+    {
+        return $asOwner ? $this->access->asOwner($session, $action) : $this->access->asHead($session, $action);
+    }
+
+    /** The head stays in the current department; the Owner is not limited to a department. */
+    private function headScope($query, object $user, bool $asOwner)
+    {
+        return $asOwner ? $query : $query->where('department_id', $user->current_department_id);
+    }
+
+    private function scoped(object $user, bool $asOwner)
+    {
+        if ($asOwner) {
+            return DB::connection('mariadb')->table('air_tickets as t');
+        }
         $query = DB::connection('mariadb')->table('air_tickets as t')->where('t.department_id', $user->current_department_id);
         $role = DB::connection('mariadb')->table('roles')->where('id', $user->current_role_id)->value('key');
 

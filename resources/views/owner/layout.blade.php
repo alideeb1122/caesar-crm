@@ -3,10 +3,11 @@
     $workspaceRole = 'owner';
     $workspaceUser = $owner;
     $workspaceName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar);
-    $workspaceTitle = $pageTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current))));
+    // The shared ticket screens (S-06-O1) pass their own catalog title and language URL, as they do in the staff shell.
+    $workspaceTitle = $pageTitle ?? $catalogTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current))));
     $workspaceArea = __('ui_reference.owner_workspace');
     $workspaceHomeUrl = $overviewUrl;
-    $workspaceLanguageUrl = $languageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    $workspaceLanguageUrl = $languageUrl ?? $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
     // Read-only request search of every department on every Owner page; the list re-checks the Owner session.
     $workspaceRequestSearch = ['action' => route('owner.page', ['page' => 'visa'])];
 @endphp

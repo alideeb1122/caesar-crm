@@ -31,11 +31,11 @@ final class TicketSuppliers
     public function __construct(private readonly TicketCreatorAccess $access) {}
 
     /** Active suppliers matching an optional Arabic/English search, 25 per page in stable name order. */
-    public function options(Session $session, ?string $q, int $page = 1): LengthAwarePaginator
+    public function options(Session $session, ?string $q, int $page = 1, bool $asOwner = false): LengthAwarePaginator
     {
         $q = $this->search($q);
 
-        return $this->access->asCreator($session, function () use ($q, $page): LengthAwarePaginator {
+        return $this->reader($session, $asOwner, function () use ($q, $page): LengthAwarePaginator {
             $query = DB::connection('mariadb')->table('reservation_suppliers')->where('status', 'active');
             if ($q !== null) {
                 $like = '%'.addcslashes($q, '\\%_').'%';
@@ -54,9 +54,9 @@ final class TicketSuppliers
     }
 
     /** One active supplier by ID for showing the current choice; null when missing or inactive. */
-    public function active(Session $session, ?int $id): ?object
+    public function active(Session $session, ?int $id, bool $asOwner = false): ?object
     {
-        return $this->access->asCreator($session, fn (): ?object => $id === null ? null
+        return $this->reader($session, $asOwner, fn (): ?object => $id === null ? null
             : DB::connection('mariadb')->table('reservation_suppliers')->where('id', $id)->where('status', 'active')->first(['id', 'name_ar', 'name_en']));
     }
 
@@ -163,6 +163,12 @@ final class TicketSuppliers
         }
 
         return $clean;
+    }
+
+    /** The Owner's correction form only searches active suppliers (S-06-O1); adding one stays the head's. */
+    private function reader(Session $session, bool $asOwner, callable $action): mixed
+    {
+        return $asOwner ? $this->access->asOwner($session, $action) : $this->access->asCreator($session, $action);
     }
 
     private function isHead(object $user): bool

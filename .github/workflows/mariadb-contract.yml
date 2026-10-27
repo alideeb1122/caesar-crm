@@ -79,6 +79,9 @@ jobs:
       - name: Verify ticket correction screens on migrated MariaDB
         run: php vendor/bin/phpunit --filter='TicketCorrectionHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify Owner exceptional ticket correction on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='OwnerTicketCorrection(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify isolated reservation revisions rollback and recreation
         run: |
           php artisan migrate:rollback --step=1 --force --no-interaction
@@ -441,3 +444,4 @@ jobs:
           php vendor/bin/phpunit --filter='ReservationAttachmentsSchemaTest|TicketPendingUploadsTest|TicketRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketRevisionSchemaTest|TicketCorrectionTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketCorrectionHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='OwnerTicketCorrection(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
