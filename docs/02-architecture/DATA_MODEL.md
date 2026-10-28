@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-28 migration61 لتخويل ملفات التذاكر مقبولة على08c65b6: MariaDB40761237756/job123073415688 كل85خطوة ناجحة، تشمل القيود والرجوع المعزول والرجوع الكامل وإعادة61 دون تخطي البوابات السابقة. لاDDLحي؛ C2تصحيحGroundغيرمضمن. [الدليل](../00-context/S07_TICKET_STAGING_FILES.md). وصف الترشيح التالي تاريخي.
+
 2026-10-28 مرشح migration61 الخاص بالتذاكر: `ticket_attachment_test_releases` يحفظ تخويل ملف تجريبي واحد بواسطة الرئيس، مع `reservation_attachment_id` فريد و`air_ticket_id` و`sha256_snapshot` و`released_by_user_id` و`released_at`. مرجع مركب حقيقي إلى `reservation_attachments(air_ticket_id,id)` يمنع ملف تذكرة أخرى أو Ground، ومرجع المنفذ إلىusers وقيدSHA256. لا تعديل scan_status أو نتيجة ماسح، والـdown يرفض الجدول المعبأ قبلDDL. قيد قبولMariaDB والرجوع/الإعادة؛ لاDDLحي. ليس migration تصحيحGroundالمؤجل. [العقد](../00-context/S07_TICKET_STAGING_FILES.md).
 
 2026-10-28 migrations59/60 مقبولةعلى26cf8fb: MariaDB40675265785/job122771933583 SUCCESS بكل83خطوة؛ الرجوع60→59 وإعادته63/1922، و60→58 وإعادته53/1488، ثم الرجوعالكاملوإعادة60 معكلالقديم. مخططالتذكيروالمتابعةومراجعFKالحقيقية ورفضالرجوعالمعبأ والحدالتاريخيUTC متحققة؛ لاDDLحي. [الدليل](../00-context/S07_GROUND_REMINDERS.md). وصفالترشيحالتالي تاريخي.
