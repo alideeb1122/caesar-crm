@@ -1,6 +1,6 @@
 @extends($shellLayout ?? 'staff.layout')
 @php
-    // Read-only for every role: no correction, reminder or arrival action exists for ground orders yet.
+    // Read-only for every role: reminders are scheduled independently; no correction or arrival action exists here.
     $groundRoutes ??= 'staff.reservation-ground.';
     $catalogTitle = __('reservation_ground_ui.detail_title', ['id' => $order->public_id]);
     $loss = str_starts_with((string) $order->result_amount, '-');
@@ -14,6 +14,19 @@
         $finance->status === 'queued' && $finance->next_attempt_at === null => 'waiting_files',
         array_key_exists($finance->status, __('reservation_ground_ui.finance')) => $finance->status,
         default => 'unknown',
+    };
+    // S-07-R1: state of the current version's reminder from GroundReminders::state(); absent in synthetic renders.
+    $reminder ??= null;
+    $reminderKey = match ($reminder['status'] ?? null) {
+        null => null,
+        'cancelled' => $reminder['cancel_reason'] === 'trip_passed' ? 'trip_passed' : 'superseded',
+        'pending', 'notified', 'unplanned' => $reminder['status'],
+        default => 'unavailable',
+    };
+    $reminderTime = match ($reminderKey) {
+        'pending' => $damascus($reminder['due_at_utc']),
+        'notified' => $damascus($reminder['notified_at']),
+        default => '',
     };
 @endphp
 @section('content')
@@ -46,6 +59,11 @@
             <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.origin_location') }}</dt><dd dir="auto" class="ticket-notes">{{ $order->origin_location }}</dd></div>
             <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.destination_location') }}</dt><dd dir="auto" class="ticket-notes">{{ $order->destination_location }}</dd></div>
             <div><dt>{{ __('reservation_ground_ui.fields.reminder_offset_hours') }}</dt><dd>{{ __('reservation_ground_ui.reminders.'.$order->reminder_offset_hours) }}</dd></div>
+            @if($reminderKey !== null)
+                {{-- The internal reminder state only; nothing here claims a browser push or any delivery beyond the center. --}}
+                <div><dt>{{ __('notifications.reminder_state') }}</dt><dd data-ground-reminder-state="{{ $reminderKey }}">{{ __('notifications.reminder.'.$reminderKey, ['time' => $reminderTime]) }}
+                    @if($role !== 'owner' && $reminderKey === 'notified')<a class="d-inline-block" href="{{ route('staff.notifications.index', ['lang' => $locale, 'type' => 'ground_trip']) }}">{{ __('notifications.reminder_link') }}</a>@endif</dd></div>
+            @endif
             <div><dt>{{ __('reservation_ground_ui.created_at') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($order->created_at) }}</span></dd></div>
             <div><dt>{{ __('reservation_ground_ui.columns.created_by') }}</dt><dd dir="auto">{{ $creator }}</dd></div>
         </dl>

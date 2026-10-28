@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Identity\StaffSessions;
+use App\Notifications\NotificationCenter;
 use App\Visa\VisaRequestSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,6 +92,7 @@ final class StaffController extends Controller
             });
             $data['sessions'] = $view === 'sessions' ? $this->sessions->listOwn($request->session()) : [];
             $data['visaSummary'] = $view === 'home' ? $this->visaSummary($request, $data) : null;
+            $data['reminderSummary'] = $view === 'home' ? $this->reminderSummary($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -121,6 +123,27 @@ final class StaffController extends Controller
 
             return 'unavailable';
         }
+    }
+
+    /**
+     * The user's pending trip reminders (S-07-R1): shown to active RESERVATIONS staff, and to anyone else only while they
+     * have one. A read failure yields 'unavailable' for the same readers, never a missing count shown as zero.
+     */
+    private function reminderSummary(Request $request, array $data): int|string|null
+    {
+        $reservations = ($data['department']->code ?? null) === 'RESERVATIONS' && ($data['department']->status ?? null) === 'active'
+            && in_array($data['role'], ['employee', 'department_head'], true);
+        try {
+            $count = app(NotificationCenter::class)->pendingReminders($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('reminder_summary_unavailable', ['exception' => $error::class]);
+
+            return $reservations ? 'unavailable' : null;
+        }
+
+        return $reservations || $count > 0 ? $count : null;
     }
 
     private function locale(Request $request): string

@@ -18,7 +18,7 @@ use Tests\Unit\TicketPendingUploadsTest;
 class GroundRequestHttpTest extends StaffSetupTestCase
 {
     private const TABLES = ['finance_notification_attachments', 'finance_recipients', 'finance_notifications', 'finance_routes', 'reservation_attachments',
-        'ground_transport_orders', 'command_attempts', 'reservation_suppliers'];
+        'ground_trip_reminders', 'ground_transport_orders', 'command_attempts', 'reservation_suppliers'];
 
     private const PASSENGER = 'مسافر بري سري';
 

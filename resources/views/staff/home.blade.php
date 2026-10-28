@@ -29,7 +29,18 @@
 </section>
 @php
     $visaSummary ??= null;
+    // Computed by NotificationCenter in the controller: an int, 'unavailable', or null when there is nothing to show.
+    $reminderSummary ??= null;
 @endphp
+@if($reminderSummary !== null)
+    <section class="card mb-6" aria-labelledby="reminder-summary-title" data-reminder-summary>
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <h2 id="reminder-summary-title" class="h6 mb-0"><i class="ti tabler-bell" aria-hidden="true"></i> {{ __('notifications.home_title') }}</h2>
+            <p class="mb-0 {{ $reminderSummary === 'unavailable' ? 'text-warning-emphasis' : 'text-body-secondary' }}" role="status">{{ $reminderSummary === 'unavailable' ? __('notifications.home_unavailable') : ($reminderSummary > 0 ? __('notifications.home_pending', ['count' => $reminderSummary]) : __('notifications.home_none')) }}</p>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.notifications.index', ['lang' => $locale] + (is_int($reminderSummary) && $reminderSummary > 0 ? ['type' => 'ground_trip', 'status' => 'open'] : [])) }}">{{ __('notifications.home_open') }}</a>
+        </div>
+    </section>
+@endif
 @if($visaSummary === 'unavailable')
     <div class="alert alert-warning" role="status">{{ __('visa_workspace.unavailable') }}</div>
 @elseif(is_array($visaSummary))

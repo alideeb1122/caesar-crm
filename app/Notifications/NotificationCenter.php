@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Identity\StaffSessions;
+use App\Reservations\GroundReminders;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The one shared staff notification center (D-041, D-258) over notification_events and user_notifications. It lists only the
+ * current staff user's own inbox rows of the two implemented kinds, the finance delivery failure and the ground trip reminder,
+ * through a fresh locked session read. Details beyond the stored safe summary, and every link, are derived from the viewer's
+ * current role and department, never from the stored path. Reading never marks anything read or followed.
+ *
+ * Following is the recipient's own mark on a reminder row only: it never resolves the shared event, never changes the order,
+ * finance or another recipient's row, and a finance failure can never be followed here (D-187/D-189 resolve it by delivery).
+ * Lock order is the staff session's: the user and session rows, then the user's own inbox row.
+ */
+final class NotificationCenter
+{
+    public const PER_PAGE = 25;
+
+    /** Filter value => stored event kind. */
+    public const TYPES = ['ground_trip' => GroundReminders::KIND, 'finance_failure' => 'finance_delivery_failed'];
+
+    public const STATUSES = ['open', 'done'];
+
+    public function __construct(private readonly StaffSessions $sessions) {}
+
+    /**
+     * Newest first with a stable id tie-break. "open" is an unfollowed reminder or an unresolved finance failure; "done" the rest.
+     *
+     * @param  array{type: ?string, status: ?string, page: int}  $filters
+     */
+    public function page(Session $session, array $filters): LengthAwarePaginator
+    {
+        return $this->sessions->transactionAsCurrent($session, function (object $user) use ($filters): LengthAwarePaginator {
+            $viewer = GroundReminders::viewer($user);
+            $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+            $query = $this->own($user);
+            if ($filters['type'] !== null) {
+                $query->where('e.kind', self::TYPES[$filters['type']]);
+            }
+            if ($filters['status'] !== null) {
+                $open = $filters['status'] === 'open';
+                $query->where(fn (Builder $where) => $where
+                    ->where(fn (Builder $ground) => $ground->where('e.kind', GroundReminders::KIND)
+                        ->whereRaw('(n.acknowledged_at IS NULL AND r.order_version = g.version AND r.trip_at_utc = g.trip_at_utc AND r.offset_hours = g.reminder_offset_hours AND r.trip_at_utc > ?) = ?', [$now, $open ? 1 : 0]))
+                    ->orWhere(fn (Builder $finance) => $finance->where('e.kind', self::TYPES['finance_failure'])->where('e.state', $open ? 'open' : 'resolved')));
+            }
+            $items = $query->orderByDesc('n.created_at')->orderByDesc('n.id')->paginate(self::PER_PAGE, [
+                'n.id', 'n.title_key', 'n.safe_summary', 'n.created_at', 'n.acknowledged_at',
+                'e.kind', 'e.state', 'e.finance_notification_id', 'e.ground_trip_reminder_id',
+            ], 'page', $filters['page']);
+            $items->setCollection($this->present($items->getCollection(), $viewer, $now));
+
+            return $items;
+        });
+    }
+
+    /** The user's unfollowed reminders of the order's current version whose trip has not started yet. */
+    public function pendingReminders(Session $session): int
+    {
+        return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->own($user)->where('e.kind', GroundReminders::KIND)->whereNull('n.acknowledged_at')
+            ->whereColumn('r.order_version', 'g.version')->whereColumn('r.trip_at_utc', 'g.trip_at_utc')->whereColumn('r.offset_hours', 'g.reminder_offset_hours')
+            ->where('r.trip_at_utc', '>', DB::raw('UTC_TIMESTAMP(6)'))->count());
+    }
+
+    /**
+     * Marks the user's own reminder row followed once. Another user's row, a missing row and a finance row are all 'not_found',
+     * so nothing about them leaks; a row already followed keeps its first time.
+     *
+     * @return string followed, already, not_current or not_found
+     */
+    public function follow(Session $session, int $id): string
+    {
+        return $this->sessions->transactionAsCurrent($session, function (object $user) use ($id): string {
+            $database = DB::connection('mariadb');
+            $row = $database->table('user_notifications')->where('id', $id)->where('recipient_user_id', $user->id)->lockForUpdate()->first(['id', 'notification_event_id', 'acknowledged_at']);
+            if ($row === null || $database->table('notification_events')->where('id', $row->notification_event_id)->value('kind') !== GroundReminders::KIND) {
+                return 'not_found';
+            }
+            if ($row->acknowledged_at !== null) {
+                return 'already';
+            }
+            $reminder = $database->table('notification_events as e')->join('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')
+                ->join('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')->where('e.id', $row->notification_event_id)->lockForUpdate()
+                ->first(['r.order_version', 'r.trip_at_utc', 'r.offset_hours', 'g.version', 'g.trip_at_utc as current_trip_at_utc', 'g.reminder_offset_hours as current_offset_hours']);
+            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+            if (! $this->current($reminder) || $reminder->trip_at_utc <= $now) {
+                return 'not_current';
+            }
+            $database->table('user_notifications')->where('id', $id)->whereNull('acknowledged_at')
+                ->update(['acknowledged_at' => DB::raw('GREATEST(created_at, UTC_TIMESTAMP(6))')]);
+
+            return 'followed';
+        });
+    }
+
+    private function own(object $user): Builder
+    {
+        return DB::connection('mariadb')->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
+            ->leftJoin('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
+            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', array_values(self::TYPES));
+    }
+
+    /**
+     * Display rows. A reminder shows passenger, route and the order link only while the viewer may read the order now; a
+     * finance failure links its tracking page for a current head of its department, the record page for its creator still in
+     * that department, and nothing otherwise.
+     */
+    private function present(Collection $rows, object $viewer, string $now): Collection
+    {
+        $database = DB::connection('mariadb');
+        $reminders = $database->table('ground_trip_reminders as r')->join('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
+            ->whereIn('r.id', $rows->pluck('ground_trip_reminder_id')->filter()->all())
+            ->get(['r.id', 'r.order_version', 'r.trip_at_utc', 'r.offset_hours', 'g.public_id', 'g.version', 'g.department_id', 'g.creator_user_id',
+                'g.passenger_name', 'g.origin_location', 'g.destination_location', 'g.trip_at_utc as current_trip_at_utc', 'g.reminder_offset_hours as current_offset_hours'])->keyBy('id');
+        $notices = $database->table('finance_notifications as f')->leftJoin('visa_requests as v', 'v.id', '=', 'f.visa_request_id')
+            ->leftJoin('air_tickets as t', 't.id', '=', 'f.air_ticket_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'f.ground_transport_order_id')
+            ->whereIn('f.id', $rows->pluck('finance_notification_id')->filter()->all())
+            ->get(['f.id', 'f.department_id', 'f.creator_user_id', 'v.public_id as visa_id', 't.public_id as ticket_id', 'g.public_id as ground_id'])->keyBy('id');
+
+        return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now): object {
+            $item = (object) ['id' => (int) $row->id, 'title_key' => $row->title_key, 'summary' => $row->safe_summary, 'created_at' => $row->created_at,
+                'followed_at' => $row->acknowledged_at, 'open' => null, 'details' => null];
+            if ($row->kind === GroundReminders::KIND) {
+                $reminder = $reminders->get($row->ground_trip_reminder_id);
+                $item->type = 'ground_trip';
+                $item->trip_local = GroundReminders::local($reminder->trip_at_utc);
+                $item->offset_hours = (int) $reminder->offset_hours;
+                $item->timing = match (true) {
+                    ! $this->current($reminder) => 'outdated',
+                    $reminder->trip_at_utc <= $now => 'trip_passed',
+                    default => 'upcoming',
+                };
+                $item->followable = $row->acknowledged_at === null && $item->timing === 'upcoming';
+                if ($item->timing !== 'outdated' && GroundReminders::readable($viewer, $reminder)) {
+                    $item->details = ['public_id' => $reminder->public_id, 'passenger' => $reminder->passenger_name,
+                        'origin' => $reminder->origin_location, 'destination' => $reminder->destination_location];
+                    $item->open = ['staff.reservation-ground.show', ['publicId' => $reminder->public_id]];
+                }
+
+                return $item;
+            }
+            $notice = $notices->get($row->finance_notification_id);
+            $item->type = 'finance_failure';
+            $item->state = $row->state === 'resolved' ? 'resolved' : 'open';
+            $item->followable = false;
+            $sameDepartment = $viewer->department_active && $viewer->current_department_id === (int) $notice->department_id;
+            if ($sameDepartment && $viewer->role_is_system && $viewer->role === 'department_head') {
+                $item->open = ['staff.finance-delivery.show', ['id' => (int) $notice->id]];
+            } elseif ($sameDepartment && $viewer->id === (int) $notice->creator_user_id) {
+                $item->open = match (true) {
+                    $notice->ticket_id !== null => ['staff.reservation-tickets.show', ['publicId' => $notice->ticket_id]],
+                    $notice->ground_id !== null => ['staff.reservation-ground.show', ['publicId' => $notice->ground_id]],
+                    default => ['staff.visa-requests.show', ['publicId' => $notice->visa_id]],
+                };
+            }
+
+            return $item;
+        });
+    }
+
+    /** An inbox snapshot must never combine its old trip time with a corrected order's current route. */
+    private function current(object $reminder): bool
+    {
+        return (int) $reminder->order_version === (int) $reminder->version && $reminder->trip_at_utc === $reminder->current_trip_at_utc
+            && (int) $reminder->offset_hours === (int) $reminder->current_offset_hours;
+    }
+}

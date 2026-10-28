@@ -6,6 +6,7 @@ use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use App\Reservations\GroundCreation;
 use App\Reservations\GroundInput;
+use App\Reservations\GroundReminders;
 use App\Reservations\GroundRequests;
 use App\Reservations\TicketInput;
 use App\Reservations\TicketSuppliers;
@@ -48,6 +49,7 @@ final class GroundController extends Controller
         private readonly GroundRequests $orders,
         private readonly TicketSuppliers $suppliers,
         private readonly GroundCreation $creation,
+        private readonly GroundReminders $reminders,
     ) {}
 
     /** Own orders (employee) or department orders (head), newest first. */
@@ -270,9 +272,18 @@ final class GroundController extends Controller
         return $this->screen($request, $asOwner, function (array $shell) use ($request, $publicId, $asOwner): Response {
             $order = $this->orders->detail($request->session(), $publicId, $asOwner);
             abort_if($order === null, 404);
+            try {
+                // Read-only state of the current version's reminder; a failed read is shown as unavailable, never as "sent".
+                $reminder = $this->reminders->state($request->session(), $order->public_id, $asOwner) ?? ['status' => 'unavailable'];
+            } catch (AuthorizationException|ValidationException $error) {
+                throw $error;
+            } catch (Throwable $error) {
+                Log::warning('reservation_ground_reminder_unavailable', ['exception' => $error::class]);
+                $reminder = ['status' => 'unavailable'];
+            }
 
             return $this->view('reservations.ground.show', $shell + [
-                'order' => $order,
+                'order' => $order, 'reminder' => $reminder,
                 'catalogLanguageUrl' => route($shell['groundRoutes'].'show', ['publicId' => $order->public_id, 'lang' => $this->otherLocale($request)]),
             ]);
         });

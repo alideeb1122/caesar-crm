@@ -7,6 +7,7 @@ use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\GroundController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
@@ -107,6 +108,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [GroundController::class, 'store'])->name('store');
             Route::get('{publicId}', [GroundController::class, 'show'])->where('publicId', GroundController::PUBLIC_ID)->name('show');
         });
+        // S-07-R1: the one shared staff notification center; following is a personal POST. The Owner has no inbox route.
+        Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/{id}/follow', [NotificationController::class, 'follow'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.follow');
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
             Route::get('/', [TicketSupplierController::class, 'index'])->name('index');
             Route::post('/', [TicketSupplierController::class, 'store'])->name('store');

@@ -21,7 +21,7 @@ use Tests\Unit\TicketPendingUploadsTest;
 
 /**
  * Real MariaDB internal ground transport creation (S-07-C1/S-07-F1): optional pending files and the single creation finance notice
- * are frozen in the same save; no reminder, HTTP route or email is involved.
+ * are frozen in the same save, alongside the reminder plan; no HTTP route or email delivery is involved.
  */
 class GroundCreationTest extends GroundTestCase
 {

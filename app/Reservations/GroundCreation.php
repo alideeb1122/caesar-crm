@@ -14,7 +14,7 @@ use Throwable;
  * Idempotent internal ground transport creation (S-07-C1/S-07-F1; D-054, D-075, D-076, D-130). Order:
  * authorize -> normalize and inspect 0-10 optional files -> locked replay/recipient/supplier precheck -> reserve GRD outside any
  * transaction -> stage files once -> locked save (re-authorize, re-check replay and supplier, insert order, pending_scan file rows,
- * command, audit, outbox and the finance notice together) -> keep or discard the staged files.
+ * command, audit, outbox, the finance notice and the pre-trip reminder together) -> keep or discard the staged files.
  * The same save freezes the single creation finance notice (no head approval); no email is sent here or in this request.
  */
 final class GroundCreation
@@ -36,6 +36,7 @@ final class GroundCreation
         private readonly UserSessionRows $digests,
         private readonly TicketPendingUploads $uploads,
         private readonly FinanceNotifications $finance,
+        private readonly GroundReminders $reminders,
     ) {}
 
     /**
@@ -186,6 +187,8 @@ final class GroundCreation
             'state' => 'queued', 'available_at' => $now, 'created_at' => $now,
         ]);
         $this->finance->groundTransport($orderId, $user, $now);
+        // S-07-R1: the version-1 pre-trip reminder is planned in this same save; it is emitted later by the worker only.
+        $this->reminders->plan($orderId);
 
         return ['public_id' => $command['public_id'], 'replayed' => false];
     }

@@ -191,13 +191,13 @@ class FinanceAlertSchemaTest extends TestCase
         $expected = [
             self::EVENTS => [
                 'id' => $id, 'event_key' => $ascii(191), 'kind' => $ascii(40), 'source_module' => $ascii(40), 'department_id' => $id,
-                'finance_notification_id' => ['bigint(20) unsigned', 'YES', null], 'state' => $ascii(16), 'occurred_at' => ['datetime(6)', 'NO', null],
+                'finance_notification_id' => ['bigint(20) unsigned', 'YES', null], 'ground_trip_reminder_id' => ['bigint(20) unsigned', 'YES', null], 'state' => $ascii(16), 'occurred_at' => ['datetime(6)', 'NO', null],
                 'resolved_at' => ['datetime(6)', 'YES', null], 'resolved_by_attempt_id' => ['bigint(20) unsigned', 'YES', null],
             ],
             self::INBOX => [
                 'id' => $id, 'notification_event_id' => $id, 'recipient_user_id' => $id, 'title_key' => $ascii(100),
                 'safe_summary' => ['varchar(255)', 'NO', 'utf8mb4_unicode_ci'], 'target_path' => $ascii(255), 'priority' => $ascii(16),
-                'read_at' => ['datetime(6)', 'YES', null], 'created_at' => ['datetime(6)', 'NO', null],
+                'read_at' => ['datetime(6)', 'YES', null], 'acknowledged_at' => ['datetime(6)', 'YES', null], 'created_at' => ['datetime(6)', 'NO', null],
             ],
         ];
         foreach ($expected as $table => $columns) {
@@ -226,28 +226,31 @@ class FinanceAlertSchemaTest extends TestCase
                     'notification_events_department_index:1' => ['department_id'],
                     'notification_events_event_key_unique:0' => ['event_key'],
                     'notification_events_finance_notification_unique:0' => ['finance_notification_id'],
+                    'notification_events_ground_trip_reminder_unique:0' => ['ground_trip_reminder_id'],
                     'notification_events_resolved_by_attempt_unique:0' => ['resolved_by_attempt_id'],
                     'notification_events_state_department_index:1' => ['state', 'department_id', 'occurred_at', 'id'],
                 ],
                 [
                     $restrict('notification_events_department_foreign', 'department_id', 'departments'),
                     $restrict('notification_events_finance_notification_foreign', 'finance_notification_id', 'finance_notifications'),
+                    $restrict('notification_events_ground_trip_reminder_foreign', 'ground_trip_reminder_id', 'ground_trip_reminders'),
                     $restrict('notification_events_resolved_by_attempt_foreign', 'resolved_by_attempt_id', 'finance_delivery_attempts'),
                 ],
-                ['chk_notification_events_event_key', 'chk_notification_events_finance_reference', 'chk_notification_events_kind_source', 'chk_notification_events_resolution_attempt', 'chk_notification_events_state'],
+                ['chk_notification_events_event_key', 'chk_notification_events_finance_reference', 'chk_notification_events_kind_source', 'chk_notification_events_reminder_reference', 'chk_notification_events_reminder_state', 'chk_notification_events_resolution_attempt', 'chk_notification_events_state'],
             ],
             // Both inbox foreign keys are backed by the explicit keys, so InnoDB generates no extra index.
             self::INBOX => [
                 [
                     'PRIMARY:0' => ['id'],
                     'user_notifications_event_recipient_unique:0' => ['notification_event_id', 'recipient_user_id'],
+                    'user_notifications_recipient_follow_index:1' => ['recipient_user_id', 'acknowledged_at', 'created_at', 'id'],
                     'user_notifications_recipient_read_index:1' => ['recipient_user_id', 'read_at', 'created_at', 'id'],
                 ],
                 [
                     $restrict('user_notifications_event_foreign', 'notification_event_id', 'notification_events'),
                     $restrict('user_notifications_recipient_foreign', 'recipient_user_id', 'users'),
                 ],
-                ['chk_user_notifications_priority', 'chk_user_notifications_read_time', 'chk_user_notifications_safe_summary', 'chk_user_notifications_target_path', 'chk_user_notifications_title_key'],
+                ['chk_user_notifications_acknowledged_time', 'chk_user_notifications_priority', 'chk_user_notifications_read_time', 'chk_user_notifications_safe_summary', 'chk_user_notifications_target_path', 'chk_user_notifications_title_key'],
             ],
         ];
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {

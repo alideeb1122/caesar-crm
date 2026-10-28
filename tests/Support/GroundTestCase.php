@@ -15,13 +15,13 @@ use Tests\Unit\TicketPendingUploadsTest;
 
 /**
  * Real MariaDB ground transport fixtures without an outer test transaction: the GRD reservation commits independently.
- * Test-owned rows are removed child first (alerts, attempts, finance snapshots, files, orders) and the disposable counter
+ * Test-owned rows are removed child first (alerts, reminders, attempts, finance snapshots, files, orders) and the disposable counter
  * restored before the shared staff/Owner cleanup, so the isolated and full rollbacks that run after these tests still see empty
  * ground tables, no ground file or finance row and an unused counter. Files are staged on a disposable private disk root.
  */
 abstract class GroundTestCase extends StaffSetupTestCase
 {
-    protected const TABLES = ['user_notifications', 'notification_events', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_notification_attachments',
+    protected const TABLES = ['user_notifications', 'notification_events', 'ground_trip_reminders', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_notification_attachments',
         'finance_recipients', 'finance_notifications', 'finance_routes', 'reservation_attachments', 'ground_transport_orders', 'command_attempts', 'reservation_suppliers'];
 
     protected int $supplier;

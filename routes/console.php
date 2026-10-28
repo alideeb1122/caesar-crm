@@ -1,6 +1,7 @@
 <?php
 
 use App\Reservations\GroundFinancePreparation;
+use App\Reservations\GroundReminders;
 use App\Reservations\TicketFinancePreparation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ Schedule::command('finance:prepare-ticket-notices --limit=10')->everyMinute()->e
 // Ground notices with files wait the same way; a ground notice without files is due at creation.
 Schedule::command('finance:prepare-ground-notices --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 Schedule::command('finance:deliver-notifications --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// Ground pre-trip reminders go to the internal notification center only; no SMTP, push or page visit is involved.
+Schedule::command('reservations:ground-reminders --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 
 // D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
 // decided; they need a human decision, never a silent bypass. Lists public IDs only and fails when any exist.
@@ -59,3 +62,28 @@ Artisan::command('finance:prepare-ground-notices {--limit=10}', function (Ground
 
     return 0;
 })->purpose('Set the due time of ground transport finance notices whose frozen files are all available');
+
+// Bounded, idempotent: plans missing current-version reminders, then emits due ones to the internal inbox. Never sends mail
+// or push. Planning and emission each take at most --limit rows; a failure is reported after the rest of the batch ran.
+Artisan::command('reservations:ground-reminders {--limit=10}', function (GroundReminders $reminders): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    // A planning failure never holds back due reminders; it is still reported once emission ran.
+    try {
+        $planned = $reminders->reconcile($limit);
+    } catch (Throwable $error) {
+        $failure = $error;
+    }
+    $due = $reminders->deliverDue($limit);
+    if (isset($failure)) {
+        throw $failure;
+    }
+    $this->info('planned: '.$planned['planned'].', past trips: '.$planned['passed'].', notified: '.$due['notified']
+        .', trip passed: '.$due['trip_passed'].', superseded: '.$due['superseded'].', skipped: '.$due['skipped']);
+
+    return 0;
+})->purpose('Plan and emit ground transport pre-trip reminders to the internal notification center');

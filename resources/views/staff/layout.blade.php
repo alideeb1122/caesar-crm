@@ -26,6 +26,10 @@
         $workspaceRequestSearch = ['action' => route('staff.reservation-tickets.index'), 'label' => 'reservation_ticket_ui.search_label', 'submit' => 'reservation_ticket_ui.apply', 'max' => 100];
     }
 @endphp
+@section('workspace_tools')
+    {{-- One plain link to the shared center; the count lives on the center and the home summary, never queried by the shell. --}}
+    <a class="btn btn-icon btn-text-secondary workspace-notifications" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}"><i class="ti tabler-bell" aria-hidden="true"></i></a>
+@endsection
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
