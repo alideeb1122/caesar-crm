@@ -2,6 +2,8 @@
 
 ## S-07-U1/F1 — واجهة النقل وربط الملفات والمالية (2026-10-28)
 
+**مغلقة ومقبولة تنفيذياً** على26a38a6؛ General40651154660/MariaDB40651154688(job122691268251) SUCCESS معالقديموالرجوعالكاملوالإعادة. Ground146/2313ثلاثمرات؛ مالية17/523 وHTTP16/603قبلوبعدالإعادة؛58معزول55/1873. Claudeغالبيةالتنفيذ، Codexمراجعةوإصلاحوقبول. لا حجزمساراتنشط أو نشر أو إغلاققسمالحجوزات. التاليالمتبقي: تصحيحGround وتذكيره12/24 ثم اختبارالدورة. التفاصيلالتاليةتاريخيةللترشيحوالملكية، وحالةالانتظارحُلّت. [العقدوالدليل](S07_GROUND_FLOW.md).
+
 تحديث: سلّم كاتبا Claude جميع المسارات وحرراها؛ Codex الآن المالك الوحيد للمراجعة والإصلاح والاختبارات والتوثيق. المرشح المحلي مكتمل، قبولCI/MariaDB قيدالفحص، ولا حجز نشط أو نشر. وصف تقسيم التنفيذ التالي سجل تاريخي للملكية أثناء العمل.
 
 قيد التنفيذ بإذن المالك؛ الأساس0638127/runtimee6246c4. Claude يعمل بمسارين غير متداخلين، Codex يملك docs والمراجعة والقبول. U1 يملك GroundController/GroundRequests وصفحاتreservations/ground وJS/CSSground وترجماتها reservation_ground_ui ومساراتweb وروابطStaff/OwnerController/layout/workspace واختباراتGroundHTTP/UIفقط؛ F1 يملك GroundCreation وGroundFinancePreparation وTicketPendingUploads(inspectOptionalفقط) وخدماتFinanceالمشتركة وترجمات/قالبماليةالنقل ومتابعةfinance وmigration58 وroutes/console واختباراتGroundbackend/finance/attachments/القيود وGroundTestCase وworkflowMariaDB. لا يغير أي عامل ملفات الآخر، وكل واجهة تعتمد العقد المحدد في brief الخارجي. ممنوع أدوات/تعداد tools/ops والقديم والبيانات/الأسرار/الحسابات/SMTPحي/النشر؛ لاcommit/pushللكاتبين. تحفظ التغييرات السابقة.
