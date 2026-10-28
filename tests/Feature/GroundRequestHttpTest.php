@@ -386,7 +386,8 @@ class GroundRequestHttpTest extends StaffSetupTestCase
         foreach (['q='.urlencode('مطار') => true, 'q='.urlencode('دهوك') => true, 'q='.urlencode('زبون النقل') => true, 'q='.urlencode(self::PASSENGER) => true, 'q='.$real => true,
             'q=nothing' => false, 'payment=cash_payment' => true, 'payment=installment' => false, 'customer=agent_representative' => false,
             'trip_from=2026-11-01&trip_to=2026-11-01' => true, 'trip_from=2026-11-02' => false, 'trip_to=2026-10-31' => false,
-            'trip_from=1000-01-01' => true, 'trip_to=9999-12-31' => true, 'currency=USD' => true] as $query => $found) {
+            // Boundary dates include every seeded IQD order too; narrow to USD so the real order is not merely on page 2.
+            'trip_from=1000-01-01&currency=USD' => true, 'trip_to=9999-12-31&currency=USD' => true, 'currency=USD' => true] as $query => $found) {
             $html = $this->httpRequest('/staff/reservations/ground?lang=ar&'.$query)->assertOk()->getContent();
             $this->assertSame($found, str_contains($html, $real), $query);
         }
