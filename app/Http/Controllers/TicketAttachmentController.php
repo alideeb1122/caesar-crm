@@ -34,6 +34,7 @@ final class TicketAttachmentController extends Controller
     /** Head: release the ticked file IDs of one ticket for testing, then back to the ticket. */
     public function release(Request $request, string $publicId): RedirectResponse
     {
+        app()->setLocale($this->locale($request));
         $target = route('staff.reservation-tickets.show', ['publicId' => $publicId, 'lang' => $this->locale($request)]).'#ticket-detail-files';
         try {
             $result = $this->releases->release($request->session(), $publicId, $request->input('attachment_ids'));
@@ -59,6 +60,7 @@ final class TicketAttachmentController extends Controller
     /** Private bytes as an attachment, never cached or sniffed; refusals are a plain 404 that reveals nothing. */
     private function serve(Request $request, string $publicId, string $id, bool $asOwner): Response|RedirectResponse
     {
+        app()->setLocale($this->locale($request));
         try {
             $file = $this->downloads->read($request->session(), $publicId, (int) $id, $asOwner);
         } catch (ValidationException $error) {

@@ -384,7 +384,7 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
         $creation = $this->database->table('finance_notifications')->sole();
         $frozen = [$creation->payload_snapshot, $this->database->table('finance_recipients')->orderBy('id')->pluck('email_snapshot', 'id')->all(),
-            $this->database->table('finance_notification_attachments')->orderBy('id')->get()->all()];
+            $this->database->table('finance_notification_attachments')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()];
         $this->release($publicId, [(string) $file->id]);
         $this->assertSame(['prepared' => 1, 'waiting' => 0], $preparation->prepare());
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
@@ -406,7 +406,7 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $this->assertStringContainsString($this->label($correction), $message);
         $this->assertSame($frozen, [$this->database->table('finance_notifications')->where('id', $creation->id)->value('payload_snapshot'),
             $this->database->table('finance_recipients')->where('finance_notification_id', $creation->id)->orderBy('id')->pluck('email_snapshot', 'id')->all(),
-            $this->database->table('finance_notification_attachments')->where('finance_notification_id', $creation->id)->orderBy('id')->get()->all()]);
+            $this->database->table('finance_notification_attachments')->where('finance_notification_id', $creation->id)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()]);
         $this->assertStringNotContainsString('unscanned', $correction->payload_snapshot);
         $stored = $this->database->table('reservation_attachments')->where('id', $file->id)->sole();
         $this->assertSame(['pending_scan', null, null, $file->sha256], [$stored->scan_status, $stored->scanned_at, $stored->available_at, $stored->sha256]);
