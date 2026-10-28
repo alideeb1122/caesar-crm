@@ -2,6 +2,8 @@
 
 ## S-07-R1 — تذكير النقل المجدول وعرضه الواضح (2026-10-28)
 
+**مغلقة ومقبولة تنفيذياً** على26cf8fb؛ General40675265744 وMariaDB40675265785/job122771933583 SUCCESS، كل83خطوة والرجوعالكامل/إعادة60، والتذكير79/2076قبلوبعدها. Claudeغالبيةالتنفيذ/Codexالمراجعةوالإصلاحوالقبول؛ لا عامل أو حجزنشط. التالي تصحيحGroundواختبارالدورة، لا نشر أوWebPushأوإغلاقالحجوزاتكاملة. أوصافالانتظاروالملكيةأدناهتاريخيةوحُلّت. [الدليل](S07_GROUND_REMINDERS.md).
+
 تحديث الملكية: سلّم Claude كل المسارات وحررها؛ Codex وحده يملك مراجعة المرشح وإصلاحه واختباره وتوثيقه الآن. لا عامل نشط أو حجز مسارات. محلي30/661 و144عرضاً+2noJS ناجحة، قبول CI/MariaDB والرجوع/الإعادة معلّق، لا نشر. وصف الملكية التنفيذية التالي تاريخي. [الدليل](S07_GROUND_REMINDERS.md).
 
 الحالة قيدالتنفيذ بإذن المالك/D-258، الأساس9e1e71a/runtime26a38a6مقبول. Claudeغالبيةالتنفيذ، Codexالعقد/docsوالمراجعةوالقبول؛ لا عامل آخر. ملكيةClaude: app/Reservations/GroundReminders.php وapp/Notifications/* وNotificationController، migrations59/60فقط، views/notifications وCSS/jsالمحددانلها، ترجماتnotifications، GroundCreation(جدولةفقط)، GroundController(عرضحالةفقط)، StaffControllerوstafflayout/homeوgroundshowلروابطوملخصمحدد، routesweb/console، اختباراتReminder/Notificationوschemaالمتأثرة وworkflowMariaDB. Codexيملكالتوثيقوالرندرالخارجي؛ لامتداخل. لا مساسtools/ops(حتىالقراءة/التعداد)، أنظمةقديمة، ملفاتdirtyالسابقة، credentials، حسابات/DB/SMTPحي، نشر، commit/pushمنClaude.
