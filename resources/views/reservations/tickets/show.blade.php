@@ -107,14 +107,41 @@
             @foreach($ticket->attachments as $file)
                 <li><span dir="auto" class="ticket-file-name">{{ $file->original_name }}</span>
                     <span class="text-body-secondary small" dir="ltr">{{ __('reservation_ticket_ui.size_kib', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
-                    @php([$scanTone, $scanLabel] = match ($file->scan_status) {
-                        'available' => ['success', 'file_available'],
-                        'quarantined' => ['danger', 'file_quarantined'],
+                    @php([$scanTone, $scanLabel] = match (true) {
+                        $file->scan_status === 'available' => ['success', 'file_available'],
+                        $file->scan_status === 'quarantined' => ['danger', 'file_quarantined'],
+                        $file->released && $file->downloadable => ['danger', 'file_unscanned'],
                         default => ['warning', 'file_pending'],
                     })
-                    <span class="badge bg-label-{{ $scanTone }}">{{ __('reservation_ticket_ui.'.$scanLabel) }}</span></li>
+                    <span class="badge bg-label-{{ $scanTone }}">{{ __('reservation_ticket_ui.'.$scanLabel) }}</span>
+                    {{-- S-07-S1-T: a link only for a file this reader may download now: scanned, or released on Staging (still unscanned). --}}
+                    @if($file->downloadable)<a class="ms-2" href="{{ route($ticketRoutes.'file', ['publicId' => $ticket->public_id, 'id' => $file->id, 'lang' => $locale]) }}" rel="noopener"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_ui.download') }}</a>@endif</li>
             @endforeach
         </ul>
+        @php($releasable = ($releaseEnabled ?? false) ? array_values(array_filter($ticket->attachments, fn (object $file): bool => $file->scan_status === 'pending_scan' && ! $file->released)) : [])
+        @if($releasable !== [] || ($role === 'department_head' && ! ($asOwner ?? false) && $errors->has('release')))
+            {{--
+                Staging-only head release of ticked unscanned test files. The server re-checks role, department, environment, flag
+                and bytes, and records who released what and when. Nothing is marked scanned; releasing again is harmless.
+            --}}
+            <div class="alert alert-warning mt-4 mb-0" role="status" id="ticket-files-release">
+                <h3 class="h6 mb-1"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('reservation_ticket_ui.release_title') }}</h3>
+                <p class="mb-3" id="ticket-files-release-help">{{ __('reservation_ticket_ui.release_help') }}</p>
+                @error('release')<p class="text-danger mb-3" role="alert">{{ $message }}</p>@enderror
+                @if($releasable !== [])
+                    <form method="post" action="{{ route('staff.reservation-tickets.files-release', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}">
+                        @csrf
+                        @foreach($releasable as $file)
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="attachment_ids[]" value="{{ $file->id }}" id="ticket-release-{{ $file->id }}">
+                                <label class="form-check-label" for="ticket-release-{{ $file->id }}" dir="auto">{{ $file->original_name }}</label>
+                            </div>
+                        @endforeach
+                        <x-vuexy-submit :label="__('reservation_ticket_ui.release_action')" :busy-label="__('reservation_ticket_ui.saving')" icon="circle-check" aria-describedby="ticket-files-release-help" />
+                    </form>
+                @endif
+            </div>
+        @endif
         @if($ticket->notes !== null)
             <h3 class="h6 mt-4">{{ __('reservation_ticket_ui.fields.notes') }}</h3>
             <p class="mb-0 ticket-notes" dir="auto">{{ $ticket->notes }}</p>

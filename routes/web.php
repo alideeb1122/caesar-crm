@@ -16,6 +16,7 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
+use App\Http\Controllers\TicketAttachmentController;
 use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketSupplierController;
 use App\Http\Controllers\VisaAttachmentController;
@@ -99,6 +100,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}', [TicketController::class, 'show'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
             Route::get('{publicId}/correct', [TicketController::class, 'edit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
             Route::post('{publicId}/correct', [TicketController::class, 'correct'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
+            // S-07-S1-T: scoped private file download, and the head's Staging-only test release (POST, CSRF) of pending files.
+            Route::get('{publicId}/files/{id}', [TicketAttachmentController::class, 'download'])->where(['publicId' => TicketController::PUBLIC_ID, 'id' => '[1-9][0-9]{0,17}'])->name('file');
+            Route::post('{publicId}/files/release', [TicketAttachmentController::class, 'release'])->where('publicId', TicketController::PUBLIC_ID)->name('files-release');
         });
         // S-07-U1: internal ground transport create, list and detail; no correction or reminder route exists yet.
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
@@ -181,6 +185,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{publicId}', [TicketController::class, 'ownerShow'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
             Route::get('{publicId}/correct', [TicketController::class, 'ownerEdit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');
             Route::post('{publicId}/correct', [TicketController::class, 'ownerCorrect'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
+            // S-07-S1-T: the Owner downloads a usable file company-wide; there is no Owner release route.
+            Route::get('{publicId}/files/{id}', [TicketAttachmentController::class, 'ownerDownload'])->where(['publicId' => TicketController::PUBLIC_ID, 'id' => '[1-9][0-9]{0,17}'])->name('file');
         });
         // S-07-U1: the Owner reads ground transport orders only; no create, supplier or correction route exists here.
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {

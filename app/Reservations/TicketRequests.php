@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Air ticket reads for the current creator (D-091): an employee sees only their own tickets of the current department,
  * the reservations head every ticket of that department. Each read re-checks the session, role and department.
- * Rows are addressed by public ID only; storage keys, hashes and internal JSON are never selected.
+ * Rows are addressed by public ID only; storage keys, hashes and internal JSON are never returned to a screen (attachment()
+ * hands one file's storage fields to the download service alone).
  */
 final class TicketRequests
 {
@@ -20,7 +21,7 @@ final class TicketRequests
     private const LIST_COLUMNS = ['t.id', 't.public_id', 't.operation_type', 't.customer_type', 't.customer_name', 't.agent_rep_name', 't.passenger_name',
         't.pnr', 't.currency', 't.flight_at_utc', 't.supplier_name_snapshot', 't.created_at', 't.creator_user_id'];
 
-    public function __construct(private readonly TicketCreatorAccess $access) {}
+    public function __construct(private readonly TicketCreatorAccess $access, private readonly TicketFileReadiness $readiness) {}
 
     /**
      * $asOwner is set only by the Owner's own routes: the Owner reads every department's tickets through the Owner session.
@@ -58,8 +59,18 @@ final class TicketRequests
             $database = DB::connection('mariadb');
             $ticket->lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticket->id)->orderBy('id')
                 ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])->all();
-            $ticket->attachments = $database->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')->orderBy('id')
-                ->get(['original_name', 'mime_type', 'size_bytes', 'scan_status'])->all();
+            // Each active file's own ID (for this ticket's links and release form only) and its S-07-S1-T state; the hashes used
+            // to decide it are dropped before the row leaves.
+            $ticket->attachments = TicketFileReadiness::joinRelease($database->table('reservation_attachments as a'))->where('a.air_ticket_id', $ticket->id)
+                ->whereNull('a.removed_at')->orderBy('a.id')
+                ->get(['a.id', 'a.original_name', 'a.mime_type', 'a.size_bytes', 'a.scan_status', 'a.removed_at', 'a.sha256', TicketFileReadiness::RELEASED])
+                ->map(function (object $file): object {
+                    $file->downloadable = $this->readiness->usable($file);
+                    $file->released = $file->scan_status === 'pending_scan' && $this->readiness->released($file);
+                    unset($file->sha256, $file->released_sha256, $file->removed_at);
+
+                    return $file;
+                })->all();
             // Delivery state only, never recipient addresses: the head/Owner follows the shared finance tracking page.
             // The latest notice: a correction's notice follows the creation notice, which stays unchanged.
             $ticket->finance = $database->table('finance_notifications')->where('air_ticket_id', $ticket->id)
@@ -67,6 +78,20 @@ final class TicketRequests
             unset($ticket->creation_command_id);
 
             return $ticket;
+        });
+    }
+
+    /**
+     * One usable file of a ticket in the reader's detail scope (own ticket, the head's department, or the Owner's routes), with
+     * its private storage fields for TicketAttachmentDownloads only; null when the ticket or file is out of scope or unusable.
+     */
+    public function attachment(Session $session, string $publicId, int $id, bool $asOwner = false): ?object
+    {
+        return $this->reader($session, $asOwner, function (object $user) use ($publicId, $id, $asOwner): ?object {
+            $ticketId = $this->scoped($user, $asOwner)->where('t.public_id', $publicId)->value('t.id');
+            $file = $ticketId === null ? null : ($this->readiness->files((int) $ticketId, [$id])[$id] ?? null);
+
+            return $file !== null && $this->readiness->usable($file) ? $file : null;
         });
     }
 

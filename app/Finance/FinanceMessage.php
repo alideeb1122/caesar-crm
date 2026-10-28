@@ -3,6 +3,7 @@
 namespace App\Finance;
 
 use App\Identity\IdentityEmailTransport;
+use App\Reservations\TicketFileReadiness;
 use App\Visa\VisaFileReadiness;
 use Closure;
 use finfo;
@@ -58,7 +59,11 @@ final class FinanceMessage
     /** Frozen air ticket amounts; a correction row shows each side with that side's frozen currency. */
     private const TICKET_AMOUNTS = ['sale_amount', 'cost_amount', 'result_amount', 'refund_from_supplier', 'refund_to_customer'];
 
-    public function __construct(private readonly IdentityEmailTransport $guard, private readonly VisaFileReadiness $readiness) {}
+    public function __construct(
+        private readonly IdentityEmailTransport $guard,
+        private readonly VisaFileReadiness $readiness,
+        private readonly TicketFileReadiness $tickets,
+    ) {}
 
     /**
      * The guarded real SMTP transport, refused before any claim when misconfigured. Restarting after an accepted message
@@ -96,7 +101,12 @@ final class FinanceMessage
                 return ['failed', $files];
             }
             try {
-                $content = $this->render(json_decode($notification->payload_snapshot, true, 512, JSON_THROW_ON_ERROR), $attempt);
+                $payload = json_decode($notification->payload_snapshot, true, 512, JSON_THROW_ON_ERROR);
+                if (($notification->air_ticket_id ?? null) !== null) {
+                    // S-07-S1-T: the unscanned label follows the files checked just now, never the frozen payload.
+                    $payload['unscanned_files'] = array_values(array_map(fn (array $file): string => $file[1], array_filter($files, fn (array $file): bool => $file[3] === true)));
+                }
+                $content = $this->render($payload, $attempt);
                 $message = (new Email)->from(new Address(config('mail.from.address'), (string) config('mail.from.name')))->to($email)
                     ->subject($content['subject'])->html($content['html'])->text($content['text'])
                     ->embedFromPath(public_path('ui/vuexy/brand/logo.webp'), self::LOGO_CID, 'image/webp');
@@ -195,20 +205,24 @@ final class FinanceMessage
 
     /**
      * Air ticket files: the ticket's own frozen rows, each ready through ticketFileReady (genuinely available now, or removed
-     * later after genuine availability for a notice written before the removal, D-194) with the frozen hash. No test release
-     * or pending_scan exception exists for bookings, whatever the payload says; the same bounded private spool copy then
-     * re-checks size, hash and MIME. No scan state is written.
+     * later after genuine availability for a notice written before the removal, D-194) with the frozen hash, or (S-07-S1-T)
+     * an active pending_scan file released for testing with these very bytes while the reservations Staging exception is
+     * active (TicketFileReadiness), never in Production and never once removed, whatever the payload says. The same bounded
+     * private spool copy then re-checks size, hash and MIME. The fourth element marks a released unscanned file. No scan
+     * state is written.
      *
      * @param  list<resource>  $spools
-     * @return list<array{0: resource, 1: string, 2: string}>|string
+     * @return list<array{0: resource, 1: string, 2: string, 3: bool}>|string
      */
     private function ticketFiles(object $notification, array &$spools): array|string
     {
-        $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+        $rows = TicketFileReadiness::joinRelease(DB::connection('mariadb')->table('finance_notification_attachments as s')
+            ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id'))
             ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
             ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(), DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', TicketFileReadiness::RELEASED, 'n.created_at as notice_created_at', self::ticketRemovalProof(),
+                DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
         $frozen = DB::connection('mariadb')->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
             return 'attachment_unavailable';
@@ -216,7 +230,8 @@ final class FinanceMessage
         $root = $this->root('reservation_attachments');
         $files = [];
         foreach ($rows as $row) {
-            if ((int) $row->air_ticket_id !== (int) $notification->air_ticket_id || ! self::ticketFileReady($row)
+            $unscanned = $this->tickets->releasedPending($row);
+            if ((int) $row->air_ticket_id !== (int) $notification->air_ticket_id || ! (self::ticketFileReady($row) || $unscanned)
                 || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
                 || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
                 return 'attachment_unavailable';
@@ -225,7 +240,7 @@ final class FinanceMessage
             if (is_string($file)) {
                 return $file;
             }
-            $files[] = $file;
+            $files[] = [...$file, $unscanned];
         }
 
         return $files;
@@ -612,10 +627,13 @@ final class FinanceMessage
         }
         $event = $correction ? 'ticket.correction.' : 'ticket.';
         $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        // S-07-S1-T: released test files without a scan are named as such in both parts; send() sets the list from its checks.
+        $unscanned = is_array($payload['unscanned_files'] ?? null) && $payload['unscanned_files'] !== []
+            ? $copy('unscanned', ['files' => implode(', ', array_map('strval', $payload['unscanned_files']))]) : null;
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
-            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $correction ? $changes : null, 'approval' => $context, 'unscanned' => null,
+            'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $correction ? $changes : null, 'approval' => $context, 'unscanned' => $unscanned,
             'contextTitle' => $event.'context_title', 'recordTitle' => $event.'record_title', 'attachmentsNote' => 'ticket.attachments'];
-        $text = [$subject, ''];
+        $text = [$subject, '', ...($unscanned === null ? [] : [$unscanned, ''])];
         foreach ([$context, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;

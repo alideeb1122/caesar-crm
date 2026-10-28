@@ -7,15 +7,16 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Releases air ticket finance notices to the delivery worker once their frozen files are genuinely available. A ticket notice
- * is stored queued with no due time while its files wait for a real scanner; nothing here scans, marks a file clean or sends.
+ * Releases air ticket finance notices to the delivery worker once their frozen files are genuinely available, or on Staging
+ * released for testing by the head with the same bytes (S-07-S1-T, TicketFileReadiness). A ticket notice is stored queued
+ * with no due time while its files wait for a real scanner; nothing here scans, marks a file clean or sends.
  * The bytes are checked first through the sender's own spool checks, outside any transaction; the due time is then set under
  * the notification lock only while it is still waiting and every frozen row is still available. No attempt is opened, so no
  * automatic attempt budget is consumed while files wait.
  */
 final class TicketFinancePreparation
 {
-    public function __construct(private readonly FinanceMessage $message) {}
+    public function __construct(private readonly FinanceMessage $message, private readonly TicketFileReadiness $readiness) {}
 
     /** @return array{prepared: int, waiting: int} */
     public function prepare(int $limit = 10): array
@@ -31,18 +32,20 @@ final class TicketFinancePreparation
         foreach ($waiting as $notification) {
             $ready = $this->message->ticketFilesReady($notification) && $database->transaction(function () use ($database, $notification): bool {
                 $locked = $database->table('finance_notifications')->where('id', $notification->id)->lockForUpdate()->first(['id', 'air_ticket_id', 'status', 'created_at', 'next_attempt_at']);
-                $frozen = $database->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+                $frozen = TicketFileReadiness::joinRelease($database->table('finance_notification_attachments as s')
+                    ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id'))
                     ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
                     ->where('s.finance_notification_id', $notification->id)->sharedLock()
                     ->get(['a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at', 'a.sha256', 's.sha256_snapshot',
-                        'n.created_at as notice_created_at', FinanceMessage::ticketRemovalProof(), DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+                        TicketFileReadiness::RELEASED, 'n.created_at as notice_created_at', FinanceMessage::ticketRemovalProof(), DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
                 $total = $database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
                 $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
                 if ($locked === null || $locked->status !== 'queued' || $locked->next_attempt_at !== null || $frozen->isEmpty() || $frozen->count() !== $total
                     || ! $frozen->every(fn (object $file): bool => (int) $file->air_ticket_id === (int) $locked->air_ticket_id
                         // The sender's own rule: availability follows the file's upload, not the notice, and a file removed
-                        // after genuine availability still serves a notice written before the removal.
-                        && FinanceMessage::ticketFileReady($file) && $file->sha256 === $file->sha256_snapshot)
+                        // after genuine availability still serves a notice written before the removal. An active released
+                        // test file with these bytes counts only while the Staging exception is active (S-07-S1-T).
+                        && (FinanceMessage::ticketFileReady($file) || $this->readiness->releasedPending($file)) && $file->sha256 === $file->sha256_snapshot)
                     || $now < $locked->created_at) {
                     return false;
                 }

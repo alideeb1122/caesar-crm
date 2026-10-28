@@ -7,6 +7,7 @@ use App\Identity\StaffSessions;
 use App\Reservations\TicketCorrection;
 use App\Reservations\TicketCreation;
 use App\Reservations\TicketFares;
+use App\Reservations\TicketFileReadiness;
 use App\Reservations\TicketInput;
 use App\Reservations\TicketRequests;
 use App\Reservations\TicketSuppliers;
@@ -48,6 +49,7 @@ final class TicketController extends Controller
         private readonly TicketSuppliers $suppliers,
         private readonly TicketCreation $creation,
         private readonly TicketCorrection $correction,
+        private readonly TicketFileReadiness $readiness,
     ) {}
 
     /** Own tickets (employee) or department tickets (head), newest first; the search term stays in this no-store page. */
@@ -269,6 +271,8 @@ final class TicketController extends Controller
 
             return $this->view('reservations.tickets.show', $shell + [
                 'ticket' => $ticket, 'history' => $history,
+                // S-07-S1-T: the head's own staff screen alone offers the Staging release; never the Owner or an employee.
+                'releaseEnabled' => ! $asOwner && $shell['role'] === 'department_head' && $this->readiness->exceptionActive(),
                 'catalogLanguageUrl' => route($shell['ticketRoutes'].'show', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
             ]);
         });

@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-28 مرشح migration61 الخاص بالتذاكر: `ticket_attachment_test_releases` يحفظ تخويل ملف تجريبي واحد بواسطة الرئيس، مع `reservation_attachment_id` فريد و`air_ticket_id` و`sha256_snapshot` و`released_by_user_id` و`released_at`. مرجع مركب حقيقي إلى `reservation_attachments(air_ticket_id,id)` يمنع ملف تذكرة أخرى أو Ground، ومرجع المنفذ إلىusers وقيدSHA256. لا تعديل scan_status أو نتيجة ماسح، والـdown يرفض الجدول المعبأ قبلDDL. قيد قبولMariaDB والرجوع/الإعادة؛ لاDDLحي. ليس migration تصحيحGroundالمؤجل. [العقد](../00-context/S07_TICKET_STAGING_FILES.md).
+
 2026-10-28 migrations59/60 مقبولةعلى26cf8fb: MariaDB40675265785/job122771933583 SUCCESS بكل83خطوة؛ الرجوع60→59 وإعادته63/1922، و60→58 وإعادته53/1488، ثم الرجوعالكاملوإعادة60 معكلالقديم. مخططالتذكيروالمتابعةومراجعFKالحقيقية ورفضالرجوعالمعبأ والحدالتاريخيUTC متحققة؛ لاDDLحي. [الدليل](../00-context/S07_GROUND_REMINDERS.md). وصفالترشيحالتالي تاريخي.
 
 2026-10-28 S-07-R1 candidate: migrations59/60 تضيف ground_trip_reminders بمرجع الطلب الحقيقي ونسخة/موعد/استحقاق12أو24مجمدة وقيد تفرد، ومرجعاً حقيقياً وحيداً من notification_events، ومتابعة شخصية acknowledged_at في user_notifications. due_at_utc يقبل NULL فقط لإلغاء موعد تاريخي لا يمكن تمثيل استحقاقه، وlast_checked_at يدعم انتظار المستلمين بعدالة. down يرفض بيانات التذكير/المتابعة قبلDDL؛ قيود المالية السابقة باقية. MariaDB والرجوع/الإعادة معلّقة، لاDDLحي. [العقد](../00-context/S07_GROUND_REMINDERS.md).
