@@ -76,8 +76,8 @@ final class GroundReminders
 
     /**
      * Plans the current version of at most $limit orders that have none, oldest order first. Every planned order leaves the
-     * candidate set, so orders saved before reminders existed are caught up in bounded batches without starving later ones; a
-     * failing order does not hold back the rest of the batch, and the first failure is rethrown once the batch ends.
+     * candidate set, so orders saved before reminders existed are caught up in bounded batches. A failing order does not hold
+     * back the rest of that batch; a persistently failing full batch still needs intervention before later orders can be planned.
      *
      * @return array{planned: int, passed: int, exists: int}
      */
@@ -104,8 +104,8 @@ final class GroundReminders
     }
 
     /**
-     * Emits at most $limit due pending reminders, earliest due first; each leaves the pending set whatever its outcome. A failure
-     * of one reminder does not hold back the rest of the batch, and the first failure is rethrown once the batch ends.
+     * Rechecks at most $limit due pending reminders, never/least recently checked first and then earliest due. Reminders without
+     * recipients stay pending for a fair revisit. A failure does not hold back the rest of that batch and is rethrown afterwards.
      *
      * @return array{notified: int, trip_passed: int, superseded: int, skipped: int}
      */

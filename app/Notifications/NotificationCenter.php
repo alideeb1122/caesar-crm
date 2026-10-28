@@ -32,7 +32,8 @@ final class NotificationCenter
     public function __construct(private readonly StaffSessions $sessions) {}
 
     /**
-     * Newest first with a stable id tie-break. "open" is an unfollowed reminder or an unresolved finance failure; "done" the rest.
+     * Newest first with a stable id tie-break. "open" is an unfollowed current/future reminder or an unresolved finance failure;
+     * "done" includes followed, superseded and past-trip reminders, and resolved finance failures.
      *
      * @param  array{type: ?string, status: ?string, page: int}  $filters
      */
