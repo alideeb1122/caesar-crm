@@ -132,6 +132,7 @@
         // A typed text without a chosen ID never submits: the browser shows why instead.
         var validity = function () { input.setCustomValidity(hidden.value === '' && input.value.trim() !== '' ? data.messageChoose : ''); };
         var close = function () {
+            if (list.children[active]) { list.children[active].className = 'list-group-item list-group-item-action'; }
             list.hidden = true;
             input.setAttribute('aria-expanded', 'false');
             input.removeAttribute('aria-activedescendant');
@@ -222,7 +223,7 @@
             input.setAttribute('aria-expanded', 'true');
             var options = list.children;
             if (options[active]) { options[active].className = 'list-group-item list-group-item-action'; }
-            active = (active + step + items.length) % items.length;
+            active = active < 0 ? (step > 0 ? 0 : items.length - 1) : (active + step + items.length) % items.length;
             options[active].className = 'list-group-item list-group-item-action active';
             input.setAttribute('aria-activedescendant', options[active].id);
             if (options[active].scrollIntoView) { options[active].scrollIntoView({ block: 'nearest' }); }

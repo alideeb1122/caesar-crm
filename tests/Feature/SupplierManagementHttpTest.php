@@ -220,14 +220,14 @@ class SupplierManagementHttpTest extends StaffSetupTestCase
 
         $this->httpRequest($edit)->assertOk()->assertSee('action="'.route('staff.visa-catalog.delete', ['kind' => 'supplier', 'id' => $id, 'lang' => 'ar']).'"', false)
             ->assertSee(__('supplier_feedback.delete_help'));
-        // Only a supplier has a delete route; other kinds keep disable through their edit form.
-        $this->httpRequest('/staff/visa/catalog/country/'.$id.'/delete?lang=ar', ['confirm' => '1'])->assertNotFound();
-
         $this->httpRequest($delete, [])->assertRedirect($edit);
         $this->httpRequest($edit)->assertOk()->assertSee(__('supplier_feedback.delete_confirm_required'));
         $this->assertTrue($this->database->table('visa_suppliers')->where('id', $id)->exists());
         $this->httpRequest($delete, ['confirm' => '1'])->assertRedirect(route('staff.visa-catalog.index', ['kind' => 'supplier', 'lang' => 'ar']));
         $this->assertFalse($this->database->table('visa_suppliers')->where('id', $id)->exists());
         $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'visa_supplier.deleted')->where('subject_id', $id)->count());
+        // Keep the no-route probe last: the HTTP fixture resets its session driver before requests, and a 404 never starts
+        // the web session. A following POST would then carry a new fixture token, unlike a browser's existing form token.
+        $this->httpRequest('/staff/visa/catalog/country/'.$id.'/delete?lang=ar', ['confirm' => '1'])->assertNotFound();
     }
 }

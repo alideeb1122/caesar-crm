@@ -117,6 +117,10 @@ test('arrow keys highlight and Enter chooses; typing again clears the chosen ID 
     t.type('Sky');
     t.tick();
     await t.answer(t.calls[0], 200, page([{ id: 3, name_ar: 'سكاي', name_en: 'Sky' }, { id: 4, name_ar: 'سكاي ٢', name_en: 'Sky 2' }]));
+    t.input.fire('keydown', { key: 'ArrowUp' });
+    assert.equal(t.input.getAttribute('aria-activedescendant'), 'ticket-supplier-option-1');
+    t.input.fire('keydown', { key: 'Escape' });
+    assert(t.list.children.every((option) => !option.className.endsWith(' active')));
     t.input.fire('keydown', { key: 'ArrowDown' });
     t.input.fire('keydown', { key: 'ArrowDown' });
     t.input.fire('keydown', { key: 'ArrowUp' });
