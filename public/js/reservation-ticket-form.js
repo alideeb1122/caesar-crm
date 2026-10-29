@@ -1,7 +1,8 @@
 /*
  * S-04-U2 air ticket form enhancements. The native form works without this file; the server stays authoritative.
  * - shows the agency and cash location fields only where they apply (hidden values are still discarded by the server);
- * - searches active suppliers in place (debounced, AbortController and a request token so a stale answer never wins);
+ * - S-08-B: one searchable supplier chooser (WAI-ARIA combobox) from 2 characters, debounced, with AbortController and a
+ *   request token so a stale answer never wins; only a chosen ID is posted and changing the text clears it;
  * - adds repeated native file batches with a shared count, and prevents a double submit until a back/forward restore.
  * Text is set with textContent only.
  */
@@ -13,29 +14,9 @@
         return { agent: customerType === 'agent_representative', cash: paymentStatus === 'cash_payment' };
     }
 
+    /** The same label the server renders for the chosen supplier. */
     function label(item, locale) {
         return locale === 'ar' ? item.name_ar : (item.name_en || item.name_ar);
-    }
-
-    /** Replaces the result options, keeping the placeholder and the current choice so a search never drops it. */
-    function renderOptions(select, items, locale) {
-        var doc = select.ownerDocument;
-        var keep = select.value;
-        var options = Array.prototype.slice.call(select.options);
-        options.forEach(function (option) {
-            if (option.value !== '' && option.value !== keep) {
-                select.removeChild(option);
-            }
-        });
-        items.forEach(function (item) {
-            if (String(item.id) === keep) {
-                return;
-            }
-            var option = doc.createElement('option');
-            option.value = String(item.id);
-            option.textContent = label(item, locale);
-            select.appendChild(option);
-        });
     }
 
     function format(template, values) {
@@ -46,13 +27,13 @@
 
     /**
      * The in-place lookup. Each call aborts the previous request and only the latest token may update the list.
-     * Returns a function taking the raw search text.
+     * Returns a function taking the raw search text; its cancel() makes every pending answer stale.
      */
     function createLookup(options) {
         var token = 0;
         var controller = null;
         var messages = options.messages;
-        return function (raw, page) {
+        var lookup = function (raw, page) {
             var q = String(raw).trim();
             page = Number.isInteger(page) && page > 0 ? page : 1;
             token += 1;
@@ -85,9 +66,10 @@
                         options.status(messages.failed);
                         return 'failed';
                     }
-                    options.render(result.body.items);
+                    options.render(result.body.items, page);
                     if (options.pages) { options.pages(result.body); }
-                    options.status(result.body.items.length === 0 ? messages.empty : format(messages.results, { count: result.body.items.length }));
+                    options.status(result.body.items.length === 0 ? messages.empty
+                        : (options.describe ? options.describe(result.body) : format(messages.results, { count: result.body.items.length })));
                     return 'ok';
                 })
                 .catch(function (error) {
@@ -98,6 +80,184 @@
                     return 'failed';
                 });
         };
+        lookup.cancel = function () {
+            token += 1;
+            if (controller) {
+                controller.abort();
+                controller = null;
+            }
+        };
+        return lookup;
+    }
+
+    /**
+     * S-08-B: the one supplier chooser. The script hides the no-JS search and select (neither is posted nor required any
+     * more), shows the combobox and enables its hidden supplier_id. Typing clears the chosen ID at once; a list opens from
+     * 2 characters after a 250 ms pause, and only an explicit click or Enter on a highlighted entry chooses: never the
+     * first match by itself. Names are written with textContent only.
+     */
+    function initSupplier(doc, win, picker) {
+        var combo = picker.querySelector('[data-ticket-supplier-combo]');
+        var fallback = picker.querySelector('[data-ticket-supplier-fallback]');
+        if (!combo || !fallback || typeof win.fetch !== 'function') {
+            return null;
+        }
+        var input = combo.querySelector('[data-ticket-supplier-input]');
+        var hidden = combo.querySelector('[data-ticket-supplier-id]');
+        var list = combo.querySelector('[data-ticket-supplier-list]');
+        var live = combo.querySelector('[data-ticket-supplier-live]');
+        var more = combo.querySelector('[data-ticket-supplier-more]');
+        var select = fallback.querySelector('[data-ticket-supplier-select]');
+        var data = picker.dataset;
+        var chosenLabel = hidden.value === '' ? '' : input.value;
+        var items = [];
+        var active = -1;
+        var query = '';
+        var page = 0;
+        var timer = null;
+
+        // The error summary links to the field ID, so the chooser takes it over from the fallback select.
+        var fieldId = select.id;
+        select.id = fieldId + '-fallback';
+        input.id = fieldId;
+        combo.querySelector('[data-ticket-supplier-label]').setAttribute('for', fieldId);
+        select.disabled = true;
+        select.required = false;
+        fallback.hidden = true;
+        hidden.disabled = false;
+        input.required = true;
+        combo.hidden = false;
+
+        var say = function (text) { live.textContent = text || ''; };
+        // A typed text without a chosen ID never submits: the browser shows why instead.
+        var validity = function () { input.setCustomValidity(hidden.value === '' && input.value.trim() !== '' ? data.messageChoose : ''); };
+        var close = function () {
+            list.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            active = -1;
+        };
+        var choose;
+        var render = function () {
+            list.replaceChildren();
+            items.forEach(function (item, index) {
+                var option = doc.createElement('li');
+                option.id = 'ticket-supplier-option-' + index;
+                option.className = 'list-group-item list-group-item-action';
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', String(String(item.id) === hidden.value));
+                var ar = doc.createElement('span');
+                ar.className = 'd-block fw-medium';
+                ar.setAttribute('lang', 'ar');
+                ar.setAttribute('dir', 'rtl');
+                ar.textContent = item.name_ar;
+                option.appendChild(ar);
+                if (item.name_en) {
+                    var en = doc.createElement('span');
+                    en.className = 'd-block small text-body-secondary';
+                    en.setAttribute('lang', 'en');
+                    en.setAttribute('dir', 'ltr');
+                    en.textContent = item.name_en;
+                    option.appendChild(en);
+                }
+                // Keep input focus on mouse down; choose on click so touch and assistive activation work too.
+                option.addEventListener('mousedown', function (event) { event.preventDefault(); });
+                option.addEventListener('click', function () { choose(item); });
+                list.appendChild(option);
+            });
+            list.hidden = items.length === 0;
+            input.setAttribute('aria-expanded', String(items.length > 0));
+        };
+        var lookup = createLookup({
+            url: data.optionsUrl,
+            fetch: win.fetch.bind(win),
+            messages: { loading: data.messageLoading, empty: data.messageEmpty, short: data.messageShort, failed: data.messageFailed, session: data.messageSession },
+            status: say,
+            render: function (found, wanted) {
+                items = wanted > 1 ? items.concat(found) : found.slice();
+                render();
+            },
+            pages: function (body) {
+                more.hidden = !body || body.page >= body.last_page;
+                if (body) { page = body.page; }
+            },
+            describe: function (body) { return format(data.messageCount, { shown: items.length, total: body.total }); }
+        });
+        var reset = function () {
+            win.clearTimeout(timer);
+            timer = null;
+            lookup.cancel();
+            items = [];
+            render();
+            close();
+            more.hidden = true;
+        };
+        choose = function (item) {
+            reset();
+            hidden.value = String(item.id);
+            chosenLabel = label(item, data.locale);
+            input.value = chosenLabel;
+            validity();
+            say('');
+        };
+        var schedule = function () {
+            reset();
+            var text = input.value.trim();
+            if (text.length < 2) {
+                say(text === '' ? '' : data.messageShort);
+                return;
+            }
+            say('');
+            timer = win.setTimeout(function () {
+                timer = null;
+                query = text;
+                lookup(text, 1);
+            }, 250);
+        };
+        var move = function (step) {
+            if (items.length === 0) {
+                return;
+            }
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+            var options = list.children;
+            if (options[active]) { options[active].className = 'list-group-item list-group-item-action'; }
+            active = (active + step + items.length) % items.length;
+            options[active].className = 'list-group-item list-group-item-action active';
+            input.setAttribute('aria-activedescendant', options[active].id);
+            if (options[active].scrollIntoView) { options[active].scrollIntoView({ block: 'nearest' }); }
+        };
+
+        input.addEventListener('input', function () {
+            if (input.value !== chosenLabel && hidden.value !== '') {
+                hidden.value = '';
+                chosenLabel = '';
+            }
+            validity();
+            schedule();
+        });
+        input.addEventListener('focus', function () {
+            if (hidden.value === '' && items.length === 0 && timer === null) { schedule(); }
+        });
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                move(event.key === 'ArrowDown' ? 1 : -1);
+            } else if (event.key === 'Enter' && !list.hidden) {
+                // Enter picks the highlighted entry and never submits the ticket while the list is open.
+                event.preventDefault();
+                if (active >= 0) { choose(items[active]); }
+            } else if (event.key === 'Escape' && !list.hidden) {
+                event.preventDefault();
+                close();
+            }
+        });
+        input.addEventListener('blur', close);
+        more.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        more.addEventListener('click', function () { lookup(query, page + 1); });
+        validity();
+
+        return { choose: function (item) { choose(item); }, value: function () { return hidden.value; } };
     }
 
     /**
@@ -236,54 +396,7 @@
         sync();
 
         var picker = form.querySelector('[data-ticket-supplier]');
-        var input = picker.querySelector('[data-ticket-supplier-q]');
-        var select = picker.querySelector('[data-ticket-supplier-select]');
-        var status = picker.querySelector('[data-ticket-supplier-status]');
-        var search = doc.getElementById('ticket-supplier-search');
-        var data = picker.dataset;
-        picker.querySelector('[data-ticket-nojs-warning]').hidden = true;
-        var pages = picker.querySelector('[data-ticket-supplier-pages]');
-        var previous = picker.querySelector('[data-ticket-supplier-prev]');
-        var next = picker.querySelector('[data-ticket-supplier-next]');
-        var fallbackPages = picker.querySelector('[data-ticket-supplier-nojs-pages]');
-        var currentPage = 1;
-        var currentQuery = input.value;
-        if (fallbackPages) { fallbackPages.hidden = true; }
-        var lookup = createLookup({
-            url: data.optionsUrl,
-            fetch: win.fetch.bind(win),
-            messages: { loading: data.messageLoading, empty: data.messageEmpty, short: data.messageShort, failed: data.messageFailed, results: data.messageResults, session: data.messageSession },
-            status: function (text) { status.textContent = text; },
-            render: function (items) { renderOptions(select, items, data.locale); },
-            pages: function (body) {
-                if (!pages) { return; }
-                previous.disabled = !body || body.page <= 1;
-                next.disabled = !body || body.page >= body.last_page;
-                if (body) {
-                    currentPage = body.page;
-                    pages.hidden = body.last_page <= 1;
-                }
-            }
-        });
-        var searchPage = function (page) {
-            win.clearTimeout(timer);
-            currentQuery = input.value;
-            return lookup(currentQuery, page);
-        };
-        if (pages) {
-            previous.addEventListener('click', function () { searchPage(input.value === currentQuery ? currentPage - 1 : 1); });
-            next.addEventListener('click', function () { searchPage(input.value === currentQuery ? currentPage + 1 : 1); });
-        }
-        var timer = null;
-        input.addEventListener('input', function () {
-            win.clearTimeout(timer);
-            timer = win.setTimeout(function () { searchPage(1); }, 300);
-        });
-        search.addEventListener('submit', function (event) {
-            event.preventDefault();
-            win.clearTimeout(timer);
-            searchPage(1);
-        });
+        var supplier = picker ? initSupplier(doc, win, picker) : null;
 
         var refreshFiles = initBatches(doc, form);
 
@@ -313,10 +426,10 @@
         var errorSummary = doc.getElementById('ticket-error-summary') || doc.getElementById('ticket-outcome');
         if (errorSummary) { errorSummary.focus(); }
 
-        return { sync: sync, refreshFiles: refreshFiles, reset: reset };
+        return { sync: sync, refreshFiles: refreshFiles, reset: reset, supplier: supplier };
     }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { visibility: visibility, rules: rules, renderOptions: renderOptions, createLookup: createLookup, format: format, init: init };
+        module.exports = { visibility: visibility, rules: rules, createLookup: createLookup, initSupplier: initSupplier, format: format, init: init };
     } else if (root.document) {
         if (root.document.readyState === 'loading') {
             root.document.addEventListener('DOMContentLoaded', function () { init(root.document, root); });

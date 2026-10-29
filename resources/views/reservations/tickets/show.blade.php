@@ -22,9 +22,12 @@
 
 {{-- Delivery state of the frozen finance notice; addresses are never shown here. The head follows details on the shared tracking page. --}}
 @php($finance = $ticket->finance ?? null)
-<div class="alert {{ $finance === null || in_array($finance->status, ['failed_attention', 'unknown'], true) ? 'alert-warning' : 'alert-info' }} mb-6" role="status" data-ticket-finance-status="{{ $finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status) }}">
+@php($testMode = $ticket->unscanned_test_mode ?? false)
+@php($financeState = $finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status))
+<div class="alert {{ $finance === null || in_array($finance->status, ['failed_attention', 'unknown'], true) ? 'alert-warning' : 'alert-info' }} mb-6" role="status" data-ticket-finance-status="{{ $financeState }}">
     <strong>{{ __('finance_recipients.ticket_finance.title') }}:</strong>
-    {{ __('finance_recipients.ticket_finance.'.($finance === null ? 'missing' : ($finance->status === 'queued' && $finance->next_attempt_at === null ? 'waiting_files' : $finance->status))) }}
+    {{-- D-262: on Staging test mode a waiting notice is prepared automatically, not waiting for a scan; it is not sent yet. --}}
+    {{ __($testMode && $financeState === 'waiting_files' ? 'ticket_file_policy.waiting_files' : 'finance_recipients.ticket_finance.'.$financeState) }}
     @if($finance !== null && in_array($role, ['department_head', 'owner'], true))
         <a class="alert-link ms-2" href="{{ route($role === 'owner' ? 'owner.finance-delivery.show' : 'staff.finance-delivery.show', ['id' => $finance->id, 'lang' => $locale]) }}">{{ __('finance_recipients.ticket_finance.details') }}</a>
     @endif
@@ -102,7 +105,7 @@
 <section class="card mb-6" aria-labelledby="ticket-detail-files">
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ticket-detail-files"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_ui.files_title') }}</h2>
-        <p class="form-text mt-0">{{ __('reservation_ticket_ui.files_note') }}</p>
+        <p class="form-text mt-0">{{ __($testMode ? 'ticket_file_policy.files_note' : 'reservation_ticket_ui.files_note') }}</p>
         <ul class="list-unstyled ticket-files mb-0">
             @foreach($ticket->attachments as $file)
                 <li><span dir="auto" class="ticket-file-name">{{ $file->original_name }}</span>
@@ -110,37 +113,17 @@
                     @php([$scanTone, $scanLabel] = match (true) {
                         $file->scan_status === 'available' => ['success', 'file_available'],
                         $file->scan_status === 'quarantined' => ['danger', 'file_quarantined'],
-                        $file->released && $file->downloadable => ['danger', 'file_unscanned'],
+                        $file->unscanned_test && $file->downloadable => ['danger', 'file_unscanned'],
                         default => ['warning', 'file_pending'],
                     })
-                    <span class="badge bg-label-{{ $scanTone }}">{{ __('reservation_ticket_ui.'.$scanLabel) }}</span>
-                    {{-- S-07-S1-T: a link only for a file this reader may download now: scanned, or released on Staging (still unscanned). --}}
+                    <span class="badge bg-label-{{ $scanTone }}">{{ __($scanLabel === 'file_unscanned' ? 'ticket_file_policy.file_unscanned' : 'reservation_ticket_ui.'.$scanLabel) }}</span>
+                    {{-- A link only for a file this reader may download now: scanned, or on Staging test mode an unscanned test file (D-262). --}}
                     @if($file->downloadable)<a class="ms-2" href="{{ route($ticketRoutes.'file', ['publicId' => $ticket->public_id, 'id' => $file->id, 'lang' => $locale]) }}" rel="noopener"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_ui.download') }}</a>@endif</li>
             @endforeach
         </ul>
-        @php($releasable = ($releaseEnabled ?? false) ? array_values(array_filter($ticket->attachments, fn (object $file): bool => $file->scan_status === 'pending_scan' && ! $file->released)) : [])
-        @if($releasable !== [] || ($role === 'department_head' && ! ($asOwner ?? false) && $errors->has('release')))
-            {{--
-                Staging-only head release of ticked unscanned test files. The server re-checks role, department, environment, flag
-                and bytes, and records who released what and when. Nothing is marked scanned; releasing again is harmless.
-            --}}
-            <div class="alert alert-warning mt-4 mb-0" role="status" id="ticket-files-release">
-                <h3 class="h6 mb-1"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('reservation_ticket_ui.release_title') }}</h3>
-                <p class="mb-3" id="ticket-files-release-help">{{ __('reservation_ticket_ui.release_help') }}</p>
-                @error('release')<p class="text-danger mb-3" role="alert">{{ $message }}</p>@enderror
-                @if($releasable !== [])
-                    <form method="post" action="{{ route('staff.reservation-tickets.files-release', ['publicId' => $ticket->public_id, 'lang' => $locale]) }}">
-                        @csrf
-                        @foreach($releasable as $file)
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" name="attachment_ids[]" value="{{ $file->id }}" id="ticket-release-{{ $file->id }}">
-                                <label class="form-check-label" for="ticket-release-{{ $file->id }}" dir="auto">{{ $file->original_name }}</label>
-                            </div>
-                        @endforeach
-                        <x-vuexy-submit :label="__('reservation_ticket_ui.release_action')" :busy-label="__('reservation_ticket_ui.saving')" icon="circle-check" aria-describedby="ticket-files-release-help" />
-                    </form>
-                @endif
-            </div>
+        {{-- D-262: no manual release form any more; a refusal of the retained compatibility endpoint is still explained to the head. --}}
+        @if($role === 'department_head' && ! ($asOwner ?? false))
+            @error('release')<p class="text-danger mt-4 mb-0" role="alert" id="ticket-files-release">{{ $message }}</p>@enderror
         @endif
         @if($ticket->notes !== null)
             <h3 class="h6 mt-4">{{ __('reservation_ticket_ui.fields.notes') }}</h3>

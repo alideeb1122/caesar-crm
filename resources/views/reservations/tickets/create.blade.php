@@ -92,29 +92,45 @@
                 <div class="ticket-supplier" data-ticket-supplier data-options-url="{{ route($ticketRoutes.'options', ['lang' => $locale]) }}" data-locale="{{ $locale }}"
                     data-message-loading="{{ __('reservation_ticket_ui.lookup_loading') }}" data-message-empty="{{ __('reservation_ticket_ui.lookup_empty') }}"
                     data-message-short="{{ __('reservation_ticket_ui.lookup_short') }}" data-message-failed="{{ __('reservation_ticket_ui.lookup_failed') }}"
-                    data-message-results="{{ __('reservation_ticket_ui.lookup_results') }}" data-message-session="{{ __('reservation_ticket_ui.session_expired') }}">
-                    <label class="form-label" for="ticket-supplier-q">{{ __('reservation_ticket_ui.fields.supplier_search') }}</label>
-                    <div class="ticket-search-row">
-                        <input type="search" class="form-control" id="ticket-supplier-q" name="q" form="ticket-supplier-search" value="{{ $q }}" maxlength="100" autocomplete="off"
-                            aria-describedby="ticket-supplier-warning ticket-supplier-status" data-ticket-supplier-q>
-                        <button type="submit" class="btn btn-outline-primary" form="ticket-supplier-search"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_ui.picker_search') }}</button>
+                    data-message-count="{{ __('supplier_feedback.combo_count') }}" data-message-session="{{ __('reservation_ticket_ui.session_expired') }}"
+                    data-message-choose="{{ __('supplier_feedback.combo_choose') }}">
+                    {{-- S-08-B: with the script, one searchable chooser (WAI-ARIA combobox + listbox) replaces the fallback below. Its
+                         text has no name; only the hidden supplier_id is posted, and changing the text clears it at once. --}}
+                    <div data-ticket-supplier-combo hidden>
+                        <label class="form-label" for="ticket-supplier-combo" data-ticket-supplier-label>{{ __('reservation_ticket_ui.fields.supplier_id') }}</label>
+                        <div class="input-group input-group-merge">
+                            <span class="input-group-text"><i class="ti tabler-search" aria-hidden="true"></i></span>
+                            <input type="text" class="form-control{{ $error('supplier_id') ? ' is-invalid' : '' }}" id="ticket-supplier-combo" value="{{ $chosen ? $supplierName($chosen) : '' }}" maxlength="100"
+                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ticket-supplier-list" autocomplete="off" dir="auto"
+                                aria-describedby="{{ trim('ticket-supplier-help ticket-supplier-live '.$error('supplier_id')) }}" @if($error('supplier_id')) aria-invalid="true" @endif data-ticket-supplier-input>
+                        </div>
+                        <input type="hidden" name="supplier_id" value="{{ $chosen?->id }}" disabled data-ticket-supplier-id>
+                        <p class="form-text mb-0" id="ticket-supplier-help">{{ __('supplier_feedback.combo_help') }}</p>
+                        <p class="form-text mb-0" id="ticket-supplier-live" aria-live="polite" data-ticket-supplier-live></p>
+                        <ul class="list-group ticket-supplier-listbox" id="ticket-supplier-list" role="listbox" aria-label="{{ __('reservation_ticket_ui.fields.supplier_id') }}" hidden data-ticket-supplier-list></ul>
+                        <button type="button" class="btn btn-sm btn-outline-primary mt-2" hidden data-ticket-supplier-more>{{ __('supplier_feedback.combo_more') }}</button>
                     </div>
-                    <p class="form-text" id="ticket-supplier-warning" data-ticket-nojs-warning>{{ __('reservation_ticket_ui.picker_warning') }}</p>
-                    <p class="form-text mb-2" id="ticket-supplier-status" role="status" aria-live="polite" data-ticket-supplier-status>{{ $searchError ?? '' }}@if($options && $options->total() === 0 && ! $searchError){{ __('reservation_ticket_ui.lookup_empty') }}@endif</p>
+                    {{-- Without the script: the GET search above and a native select of the found page; the select is the posted field. --}}
+                    <div data-ticket-supplier-fallback>
+                        <label class="form-label" for="ticket-supplier-q">{{ __('reservation_ticket_ui.fields.supplier_search') }}</label>
+                        <div class="ticket-search-row">
+                            <input type="search" class="form-control" id="ticket-supplier-q" name="q" form="ticket-supplier-search" value="{{ $q }}" maxlength="100" autocomplete="off"
+                                aria-describedby="ticket-supplier-warning ticket-supplier-status">
+                            <button type="submit" class="btn btn-outline-primary" form="ticket-supplier-search"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_ui.picker_search') }}</button>
+                        </div>
+                        <p class="form-text" id="ticket-supplier-warning">{{ __('supplier_feedback.nojs_help') }}</p>
+                        <p class="form-text mb-2" id="ticket-supplier-status" role="status" aria-live="polite">{{ $searchError ?? '' }}@if($options && $options->total() === 0 && ! $searchError){{ __('reservation_ticket_ui.lookup_empty') }}@endif</p>
 
-                    <label class="form-label" for="{{ $id('supplier_id') }}">{{ __('reservation_ticket_ui.fields.supplier_id') }}</label>
-                    <select class="form-select{{ $error('supplier_id') ? ' is-invalid' : '' }}" id="{{ $id('supplier_id') }}" name="supplier_id" required data-ticket-supplier-select
-                        @if($error('supplier_id')) aria-invalid="true" aria-describedby="{{ $error('supplier_id') }}" @endif>
-                        <option value="">{{ __('reservation_ticket_ui.choose_supplier') }}</option>
-                        @if($chosen)<option value="{{ $chosen->id }}" selected>{{ $supplierName($chosen) }}</option>@endif
-                        @foreach($listed as $row)<option value="{{ $row->id }}">{{ $supplierName($row) }}</option>@endforeach
-                    </select>
-                    @if($error('supplier_id'))<div class="invalid-feedback" id="{{ $error('supplier_id') }}">{{ $bag->first('supplier_id') }}</div>@endif
-                    <div class="d-flex gap-2 mt-2" data-ticket-supplier-pages hidden>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-ticket-supplier-prev disabled>{{ __('reservation_ticket_ui.previous_page') }}</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-ticket-supplier-next disabled>{{ __('reservation_ticket_ui.next_page') }}</button>
+                        <label class="form-label" for="{{ $id('supplier_id') }}">{{ __('reservation_ticket_ui.fields.supplier_id') }}</label>
+                        <select class="form-select{{ $error('supplier_id') ? ' is-invalid' : '' }}" id="{{ $id('supplier_id') }}" name="supplier_id" required data-ticket-supplier-select
+                            @if($error('supplier_id')) aria-invalid="true" aria-describedby="{{ $error('supplier_id') }}" @endif>
+                            <option value="">{{ __('reservation_ticket_ui.choose_supplier') }}</option>
+                            @if($chosen)<option value="{{ $chosen->id }}" selected>{{ $supplierName($chosen) }}</option>@endif
+                            @foreach($listed as $row)<option value="{{ $row->id }}">{{ $supplierName($row) }}</option>@endforeach
+                        </select>
+                        @if($options && $options->hasPages())<div class="mt-2">{{ $options->links() }}</div>@endif
                     </div>
-                    @if($options && $options->hasPages())<div class="mt-2" data-ticket-supplier-nojs-pages>{{ $options->links() }}</div>@endif
+                    @if($error('supplier_id'))<div class="invalid-feedback d-block" id="{{ $error('supplier_id') }}">{{ $bag->first('supplier_id') }}</div>@endif
                     @if($options && $options->total() === 0 && $q === '')
                         <p class="form-text mb-0">{{ __(match ($role) { 'owner' => 'reservation_ticket_ui.no_suppliers_owner', 'department_head' => 'reservation_ticket_ui.no_suppliers_head', default => 'reservation_ticket_ui.no_suppliers_employee' }) }}</p>
                     @endif

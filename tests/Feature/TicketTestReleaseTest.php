@@ -25,8 +25,9 @@ use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\TicketPendingUploadsTest;
 
 /**
- * Real MariaDB S-07-S1-T: the reservations head's Staging-only release of unscanned air ticket test files, its scoped download
- * and the frozen creation and correction finance notices sent through the shared worker and the fake SMTP stream only.
+ * Real MariaDB S-07-S1-T/D-262: the retained head-only compatibility release endpoint, the scoped download of saved unscanned
+ * air ticket test files without any release, and the frozen creation and correction finance notices sent through the shared
+ * worker and the fake SMTP stream only.
  * Test-owned rows are removed and the disposable counter restored before the shared fixture cleanup.
  */
 class TicketTestReleaseTest extends StaffSetupTestCase
@@ -324,6 +325,7 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $publicId = $this->created([], ['png' => 'ticket.png', 'pdf' => 'ticket.pdf']);
         [$pending, $released] = $this->filesOf($publicId);
         $this->refused(fn () => $this->release($publicId, [(string) $pending->id]), AuthorizationException::class);
+        $this->refused(fn () => $this->release($publicId, [(string) $released->id]), AuthorizationException::class);
         $downloads = app(TicketAttachmentDownloads::class);
         $read = fn (object $file, bool $asOwner = false): array => $downloads->read($asOwner ? $this->session : $this->staffSession, $publicId, (int) $file->id, $asOwner);
         $denied = function (callable $action): void {
@@ -334,17 +336,25 @@ class TicketTestReleaseTest extends StaffSetupTestCase
             }
         };
 
-        // Fixture for a head's earlier release (the release itself is proven above): only the released file is served, unscanned.
-        $this->database->table('ticket_attachment_test_releases')->insert(['reservation_attachment_id' => $released->id, 'air_ticket_id' => $released->air_ticket_id,
-            'sha256_snapshot' => $released->sha256, 'released_by_user_id' => $this->staff['id'], 'released_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-        $denied(fn () => $read($pending));
+        // D-262: with no release at all, both of the employee's own saved files are served, unscanned.
+        $this->assertSame(0, $this->database->table('ticket_attachment_test_releases')->count());
+        $this->assertSame([TicketPendingUploadsTest::bytes('png'), 'image/png', true], [$read($pending)['bytes'], $read($pending)['mime'], $read($pending)['unscanned']]);
         $file = $read($released);
         $this->assertSame([TicketPendingUploadsTest::bytes('pdf'), 'application/pdf', true], [$file['bytes'], $file['mime'], $file['unscanned']]);
         $this->assertSame($released->safe_name, $file['name']);
         // The Owner reads company-wide through the Owner session only.
         $this->assertSame(TicketPendingUploadsTest::bytes('pdf'), $read($released, true)['bytes']);
+        // A missing private file is refused, whatever the row says.
+        $bytes = file_get_contents($this->path($released));
+        unlink($this->path($released));
+        $denied(fn () => $read($released));
+        file_put_contents($this->path($released), $bytes);
 
-        // Outside Staging, without the flag, or with changed bytes, the release no longer serves anything.
+        // Outside Staging, without the flag, or with changed bytes, nothing unscanned is served.
+        foreach (['local', 'testing'] as $environment) {
+            $this->exception(true, $environment);
+            $denied(fn () => $read($pending));
+        }
         $this->exception(true, 'production');
         $denied(fn () => $read($released));
         $denied(fn () => $read($released, true));
@@ -370,22 +380,23 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $denied(fn () => $downloads->read($this->session, $publicId, (int) $released->id, false));
     }
 
-    public function test_released_files_send_frozen_creation_and_correction_notices_labelled_unscanned(): void
+    public function test_saved_test_files_send_frozen_creation_and_correction_notices_labelled_unscanned_without_a_release(): void
     {
         $this->staffOf('department_head');
         $smtp = $this->smtp();
-        $this->exception();
+        $this->exception(false);
         $publicId = $this->created(['operation_type' => 'partial_refund', 'fare_mode' => null, 'refund_to_customer' => '75.25', 'refund_from_supplier' => '80']);
         $file = $this->filesOf($publicId)[0];
         $preparation = app(TicketFinancePreparation::class);
         $worker = app(FinanceDelivery::class);
 
-        // Pending and not released: the frozen notice waits without an attempt.
+        // Without the flag the pending file is not ready: the frozen notice waits without an attempt.
         $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
         $creation = $this->database->table('finance_notifications')->sole();
         $frozen = [$creation->payload_snapshot, $this->database->table('finance_recipients')->orderBy('id')->pluck('email_snapshot', 'id')->all(),
             $this->database->table('finance_notification_attachments')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()];
-        $this->release($publicId, [(string) $file->id]);
+        // D-262: with the exception active the saved file is sent with no head release at all.
+        $this->exception();
         $this->assertSame(['prepared' => 1, 'waiting' => 0], $preparation->prepare());
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
         $this->assertCount(1, $smtp->accepted);
@@ -411,9 +422,14 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $stored = $this->database->table('reservation_attachments')->where('id', $file->id)->sole();
         $this->assertSame(['pending_scan', null, null, $file->sha256], [$stored->scan_status, $stored->scanned_at, $stored->available_at, $stored->sha256]);
         $this->assertSame(['delivered', 'delivered'], $this->database->table('finance_notifications')->orderBy('id')->pluck('status')->all());
+        $this->assertSame([0, 0], [$this->database->table('ticket_attachment_test_releases')->count(), $this->database->table('audit_events')->where('event_type', TicketTestRelease::EVENT)->count()]);
+        // Accepted deliveries are never resent.
+        $this->assertSame(['prepared' => 0, 'waiting' => 0], $preparation->prepare());
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $worker->deliverDue());
+        $this->assertCount(2, $smtp->accepted);
     }
 
-    public function test_production_changed_and_removed_released_files_hold_or_fail_notices_without_a_scan(): void
+    public function test_production_changed_and_removed_test_files_hold_or_fail_notices_without_a_scan(): void
     {
         $this->staffOf('department_head');
         $smtp = $this->smtp();
@@ -422,10 +438,11 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $file = $this->filesOf($publicId)[0];
         $preparation = app(TicketFinancePreparation::class);
         $worker = app(FinanceDelivery::class);
+        // A historical release row changes nothing either way.
         $this->release($publicId, [(string) $file->id]);
 
-        // Production, or Staging without the flag, never accepts the release.
-        foreach ([[true, 'production'], [false, 'staging']] as [$flag, $environment]) {
+        // Production, local, testing, or Staging without the flag, never accepts an unscanned file, released or not.
+        foreach ([[true, 'production'], [true, 'local'], [true, 'testing'], [false, 'staging']] as [$flag, $environment]) {
             $this->exception($flag, $environment);
             $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
         }
@@ -441,29 +458,29 @@ class TicketTestReleaseTest extends StaffSetupTestCase
         $this->assertSame([], $smtp->accepted);
         file_put_contents($this->path($file), $bytes);
 
-        // A correction removing the released unscanned file: no removal proof exists, so neither the old nor the new notice
-        // may use the release; the removed file is neither downloadable nor releasable, and nothing was marked scanned.
+        // A correction removing the unscanned file: no removal proof exists, so no notice may use it any more; the removed
+        // file is neither downloadable nor releasable, and nothing was marked scanned. Its new file is eligible at once.
+        $creation = $this->database->table('finance_notifications')->where('event_type', 'request')->sole();
         $this->database->statement('SET timestamp = UNIX_TIMESTAMP() + 5');
         app(TicketCorrection::class)->correct($this->staffSession, $publicId, 1, 'ticket-correct-0002', $this->input(['pnr' => 'ZZ99YY']), 'إزالة الملف',
             ['remove' => [(string) $file->id], 'attachments' => [$this->upload('pdf', 'new.pdf')]]);
         $removed = $this->database->table('reservation_attachments')->where('id', $file->id)->sole();
         $this->assertSame(['removed', null, null], [$removed->scan_status, $removed->scanned_at, $removed->available_at]);
         $correction = $this->database->table('finance_notifications')->where('event_type', 'approved_change')->sole();
-        $this->assertSame(['prepared' => 0, 'waiting' => 1], $preparation->prepare());
-        $this->assertNull($this->database->table('finance_notifications')->where('id', $correction->id)->value('next_attempt_at'));
         $this->refused(fn () => $this->release($publicId, [(string) $file->id]), ValidationException::class, 'reservation_ticket_ui.release_ineligible');
         try {
             app(TicketAttachmentDownloads::class)->read($this->staffSession, $publicId, (int) $file->id);
             $this->fail('A removed file must not be served.');
         } catch (AuthorizationException) {
         }
-        // Releasing the new file sends the correction notice; the failed creation notice still never sends its removed file.
-        $new = $this->filesOf($publicId)[1];
-        $this->release($publicId, [(string) $new->id]);
+        // Without any release the correction notice is sent; the failed creation notice still never sends its removed file.
         $this->assertSame(['prepared' => 1, 'waiting' => 0], $preparation->prepare());
         $this->assertSame(1, $worker->deliverDue()['delivered']);
         $this->assertCount(1, $smtp->accepted);
         $this->assertStringContainsString($this->label($correction), quoted_printable_decode($smtp->accepted[0][1]));
+        $this->assertSame('delivered', $this->database->table('finance_notifications')->where('id', $correction->id)->value('status'));
+        $this->assertNotSame('delivered', $this->database->table('finance_notifications')->where('id', $creation->id)->value('status'));
+        $this->assertSame(1, $this->database->table('ticket_attachment_test_releases')->count());
         $this->assertSame(0, $this->database->table('reservation_attachments')->whereNotNull('scanned_at')->count());
     }
 }

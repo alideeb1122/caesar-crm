@@ -1,0 +1,30 @@
+<?php
+
+// S-08-B: supplier management (disable, reactivate, delete an unused supplier) and the one-field supplier chooser.
+return [
+    'manage_help' => 'Disable a supplier used by saved records so it is no longer offered while its history stays, or permanently delete an unused supplier.',
+    'status_filter' => 'Status',
+    'status_all' => 'All',
+    'statuses' => ['active' => 'Active', 'inactive' => 'Disabled'],
+    'name' => 'Supplier',
+    'actions' => 'Actions',
+    'disable' => 'Disable',
+    'reactivate' => 'Reactivate',
+    'disabled' => 'The supplier was disabled. Saved records still show it; it is no longer offered for selection.',
+    'reactivated' => 'The supplier was reactivated and can be chosen again.',
+    'unchanged' => 'Nothing changed; the supplier already has this status.',
+    'status_invalid' => 'The supplier status is not valid.',
+    'not_found' => 'The supplier does not exist or was deleted.',
+    'delete' => 'Delete permanently',
+    'delete_title' => 'Delete an unused supplier',
+    'delete_help' => 'A supplier is deleted only if no saved record, version or proposal uses it. Deletion cannot be undone.',
+    'delete_confirm' => 'I confirm permanently deleting this supplier',
+    'delete_confirm_required' => 'Tick the confirmation box before deleting.',
+    'delete_used' => 'This supplier is used by saved records and cannot be deleted. Disable it instead so it is no longer offered while its history stays.',
+    'deleted' => 'The unused supplier was permanently deleted. Its audit trail is kept.',
+    'combo_help' => 'Type at least 2 characters of the supplier name, then choose it from the list.',
+    'combo_choose' => 'Choose the supplier from the list; typed text alone is never saved.',
+    'combo_more' => 'Show more',
+    'combo_count' => 'Showing :shown of :total. Use the arrow keys, then Enter to choose.',
+    'nojs_help' => 'Without JavaScript: search with the button, then choose the supplier from the list. Searching reloads this page and clears anything typed below, so choose the supplier first.',
+];

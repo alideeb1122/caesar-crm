@@ -35,6 +35,24 @@
             <a class="btn btn-outline-primary" href="{{ route('staff.visa-catalog.activity', ['kind' => $kind, 'id' => $item->id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_catalog.history') }}</a>
             <a class="btn btn-text-secondary" href="{{ $listUrl }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_catalog.back') }}</a>
         </div>
+        @if($kind === 'supplier')
+            {{-- S-08-B: a used supplier is refused here and should be disabled through the status above instead. --}}
+            <div class="card-body border-top" data-supplier-delete>
+                <h3 class="h6"><i class="ti tabler-trash" aria-hidden="true"></i> {{ __('supplier_feedback.delete_title') }}</h3>
+                @foreach(['supplier', 'confirm'] as $field)
+                    @error($field)<div class="alert alert-danger" role="alert" id="supplier-delete-error">{{ $message }}</div>@enderror
+                @endforeach
+                <p class="form-text">{{ __('supplier_feedback.delete_help') }}</p>
+                <form method="post" data-busy-form action="{{ route('staff.visa-catalog.delete', ['kind' => $kind, 'id' => $item->id, 'lang' => $locale]) }}">
+                    @csrf
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="confirm" value="1" id="supplier-delete-confirm" required>
+                        <label class="form-check-label" for="supplier-delete-confirm">{{ __('supplier_feedback.delete_confirm') }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger"><i class="ti tabler-trash" aria-hidden="true"></i>{{ __('supplier_feedback.delete') }}</button>
+                </form>
+            </div>
+        @endif
     </aside>
 </div>
 @endsection

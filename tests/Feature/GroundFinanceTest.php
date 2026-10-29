@@ -138,7 +138,7 @@ class GroundFinanceTest extends GroundTestCase
         $content = app(FinanceMessage::class)->render(json_decode($notice->payload_snapshot, true), 1);
         $publicId = $this->database->table('ground_transport_orders')->value('public_id');
 
-        $this->assertSame([$locale, $title.' '.$publicId], [$content['locale'], $content['subject']]);
+        $this->assertSame([$locale, trans('finance_mail.modules.reservations.tag', [], $locale).' '.$title.' '.$publicId], [$content['locale'], $content['subject']]);
         $this->assertStringContainsString(trans('finance_mail.ground.intro', [], $locale), $content['html']);
         $this->assertStringContainsString(trans('finance_mail.ground.no_files', [], $locale), $content['html']);
         $this->assertStringContainsString('&lt;b&gt;bold&lt;/b&gt; &amp; co', $content['html']);

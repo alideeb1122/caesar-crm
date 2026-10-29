@@ -1,6 +1,8 @@
 @extends('staff.layout')
 @php
     $visaActive = ($department->code ?? null) === 'VISA' && $department->status === 'active';
+    // Active RESERVATIONS staff reach their lists from the sidebar; home keeps one New ticket action and the summary below.
+    $reservationsActive = in_array($role, \App\Reservations\TicketCreatorAccess::ROLES, true) && ($department->code ?? null) === 'RESERVATIONS' && $department->status === 'active';
     $help = match (true) {
         $role === 'employee' && $visaActive => 'visa_request_ui.staff_ready_help',
         $role === 'department_head' && $visaActive => 'visa_workspace.head_ready_help',
@@ -17,14 +19,18 @@
 <section class="card mb-6">
     <div class="card-header"><h2 class="mb-0">{{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</h2></div>
     <div class="card-body">
+        @if($reservationsActive)
+        <div class="visa-request-actions">
+            <a class="btn btn-primary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a>
+        </div>
+        @else
         <div class="alert {{ $department->status === 'active' ? 'alert-info' : 'alert-warning' }}" role="status"><h3>{{ __($department->status === 'active' ? 'staff.ready_title' : 'staff.waiting_title') }}</h3><p class="mb-0">{{ __($help) }}</p></div>
         <div class="visa-request-actions">
             <a class="btn btn-primary" href="{{ route('staff.sessions', ['lang' => $locale]) }}"><i class="ti tabler-devices" aria-hidden="true"></i>{{ __('owner.sessions') }}</a>
             @if($role === 'department_head' && $visaActive)<a class="btn btn-outline-primary" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}"><i class="ti tabler-e-passport" aria-hidden="true"></i>{{ __('visa_catalog.catalog_title') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.visa-reviews.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('visa_review_ui.menu') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}"><i class="ti tabler-mail" aria-hidden="true"></i>{{ __('finance_recipients.menu') }}</a>@endif
-            @if(in_array($role, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && $department->status === 'active')<a class="btn btn-outline-primary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}"><i class="ti tabler-plane" aria-hidden="true"></i>{{ __('reservation_ticket_ui.menu') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.reservation-ground.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ground_ui.new_order') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.reservation-ground.index', ['lang' => $locale]) }}"><i class="ti tabler-bus" aria-hidden="true"></i>{{ __('reservation_ground_ui.menu') }}</a>@endif
-            @if($role === 'department_head' && ($department->code ?? null) === 'RESERVATIONS' && $department->status === 'active')<a class="btn btn-outline-primary" href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}"><i class="ti tabler-sitemap" aria-hidden="true"></i>{{ __('reservation_ticket_ui.suppliers_menu') }}</a>@endif
             @if($role === 'employee' && $visaActive)<a class="btn btn-outline-primary" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}"><i class="ti tabler-e-passport" aria-hidden="true"></i>{{ __('visa_request_ui.menu') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('visa_request_ui.new_request') }}</a>@endif
         </div>
+        @endif
     </div>
 </section>
 @php
@@ -38,6 +44,47 @@
             <h2 id="reminder-summary-title" class="h6 mb-0"><i class="ti tabler-bell" aria-hidden="true"></i> {{ __('notifications.home_title') }}</h2>
             <p class="mb-0 {{ $reminderSummary === 'unavailable' ? 'text-warning-emphasis' : 'text-body-secondary' }}" role="status">{{ $reminderSummary === 'unavailable' ? __('notifications.home_unavailable') : ($reminderSummary > 0 ? __('notifications.home_pending', ['count' => $reminderSummary]) : __('notifications.home_none')) }}</p>
             <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.notifications.index', ['lang' => $locale] + (is_int($reminderSummary) && $reminderSummary > 0 ? ['type' => 'ground_trip', 'status' => 'open'] : [])) }}">{{ __('notifications.home_open') }}</a>
+        </div>
+    </section>
+@endif
+@php
+    // Computed by ReservationWorkspace in the controller: counts, 'unavailable', or null outside active RESERVATIONS staff.
+    $reservationSummary ??= null;
+@endphp
+@if($reservationSummary === 'unavailable')
+    <div class="alert alert-warning" role="status" data-reservation-summary="unavailable">{{ __('reservation_workspace.unavailable') }}</div>
+@elseif(is_array($reservationSummary))
+    <link rel="stylesheet" href="{{ asset('css/visa-request.css').'?v='.substr(hash_file('sha256', public_path('css/visa-request.css')), 0, 12) }}">
+    @php
+        // Plain counts only: the lists have no filter for these groups, so each card links to its whole (same-scope) list.
+        // Upcoming counts are a subset, so a group is empty when its record counts are zero.
+        $reservationCards = [
+            ['tickets', 'tickets_title', ['ordinary' => 'ordinary', 'refunds' => 'refunds', 'upcoming' => 'upcoming'], route('staff.reservation-tickets.index', ['lang' => $locale]), 'show_tickets', 'tickets_empty',
+                $reservationSummary['tickets']['ordinary'] + $reservationSummary['tickets']['refunds'] === 0],
+            ['ground', 'ground_title', ['orders' => 'orders', 'upcoming' => 'ground_upcoming'], route('staff.reservation-ground.index', ['lang' => $locale]), 'show_ground', 'ground_empty',
+                $reservationSummary['ground']['orders'] === 0],
+            ['finance', 'finance_title', ['waiting' => 'finance.waiting', 'sent' => 'finance.sent', 'failed' => 'finance.failed'], $role === 'department_head' ? route('staff.finance-delivery.index', ['lang' => $locale]) : null, 'show_finance', 'finance_empty',
+                array_sum($reservationSummary['finance']) === 0],
+        ];
+    @endphp
+    <section class="card mb-6" aria-labelledby="reservation-counts-title" data-reservation-summary>
+        <div class="card-header"><h2 id="reservation-counts-title" class="h5 mb-1">{{ __($role === 'employee' ? 'reservation_workspace.counts_title' : 'reservation_workspace.head_counts_title') }}</h2><p class="text-body-secondary small mb-0">{{ __('reservation_workspace.counts_help') }}</p></div>
+        <div class="card-body">
+            @foreach($reservationCards as [$group, $title, $counts, $url, $open, $empty, $isEmpty])
+                <div class="{{ $loop->last ? '' : 'mb-4' }}">
+                    <h3 id="reservation-{{ $group }}-title" class="h6 mb-2">{{ __('reservation_workspace.'.$title) }}</h3>
+                    @if($group === 'finance')<p class="text-body-secondary small mb-2">{{ __('reservation_workspace.finance_help') }}</p>@endif
+                    <ul class="visa-workspace-counts list-unstyled mb-2" aria-labelledby="reservation-{{ $group }}-title">
+                        @foreach($counts as $key => $label)
+                            <li><span class="visa-workspace-count"><span class="visa-workspace-number" data-reservation-count="{{ $group }}.{{ $key }}">{{ $reservationSummary[$group][$key] }}</span><span>{{ __('reservation_workspace.'.$label) }}</span></span></li>
+                        @endforeach
+                    </ul>
+                    @if($isEmpty)
+                        <p class="small text-body-secondary mb-2" role="status">{{ __('reservation_workspace.'.$empty) }}</p>
+                    @endif
+                    @if($url !== null)<a class="btn btn-sm btn-outline-primary" href="{{ $url }}">{{ __('reservation_workspace.'.$open) }}</a>@endif
+                </div>
+            @endforeach
         </div>
     </section>
 @endif

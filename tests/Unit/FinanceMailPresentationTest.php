@@ -33,12 +33,28 @@ class FinanceMailPresentationTest extends TestCase
         ], $overrides);
     }
 
+    /** S-08-A: request and approved-change visa notices name the Visa department in the subject, HTML and plain text. */
+    public function test_every_visa_event_names_the_visa_department_and_never_reservations(): void
+    {
+        $request = $this->payload(['event_type' => 'request', 'record_version' => 1]);
+        unset($request['changes'], $request['previous_version'], $request['source_proposal_id'], $request['employee_note']);
+        foreach (['ar' => ['[الفيزا] ', 'إشعار مالي — قسم الفيزا', 'الحجوزات'], 'en' => ['[Visa] ', 'Finance notice — Visa department', 'Reservations']] as $locale => [$tag, $workspace, $other]) {
+            foreach ([$request, $this->payload()] as $payload) {
+                $mail = app(FinanceMessage::class)->render(['locale' => $locale] + $payload, 1);
+                $this->assertStringStartsWith($tag, $mail['subject']);
+                $this->assertStringContainsString($workspace.'</p>', $mail['html']);
+                $this->assertStringStartsWith($mail['subject']."\n".$workspace."\n", $mail['text']);
+                $this->assertStringNotContainsString($other, $mail['subject'].$mail['html'].$mail['text']);
+            }
+        }
+    }
+
     public function test_arabic_body_shows_the_whole_frozen_record_escaped_with_approval_context(): void
     {
         $mail = app(FinanceMessage::class)->render($this->payload(), 1);
         $html = $mail['html'];
 
-        $this->assertSame(['ar', trans('finance_mail.subject', ['id' => 'VIS-2026-000042'], 'ar')], [$mail['locale'], $mail['subject']]);
+        $this->assertSame(['ar', '[الفيزا] '.trans('finance_mail.subject', ['id' => 'VIS-2026-000042'], 'ar')], [$mail['locale'], $mail['subject']]);
         $this->assertStringContainsString('dir="rtl"', $html);
         $this->assertStringContainsString('src="cid:caesar-logo"', $html);
         foreach (['الأردن', 'سياحية', 'مورد', 'دمشق', 'عمان', trans('finance_mail.fields.transport_from', [], 'ar'), trans('finance_mail.fields.transport_to', [], 'ar'),
@@ -61,7 +77,7 @@ class FinanceMailPresentationTest extends TestCase
     {
         $mail = app(FinanceMessage::class)->render($this->payload(['locale' => 'en']), 2);
 
-        $this->assertSame('[Resent] Approved change to request VIS-2026-000042', $mail['subject']);
+        $this->assertSame('[Resent] [Visa] Approved change to request VIS-2026-000042', $mail['subject']);
         $this->assertStringContainsString('dir="ltr"', $mail['html']);
         $this->assertStringContainsString(e(trans('finance_mail.resend_notice', [], 'en')), $mail['html']);
         foreach (['Jordan', 'Tourist', 'First Clerk', 'Approver Samer', 'Visa', 'Issued'] as $shown) {

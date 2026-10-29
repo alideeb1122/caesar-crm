@@ -1,5 +1,31 @@
 # لوحة مهام التعاون
 
+## S-08 — تسليم المراجعة والقبول
+
+انتهىClaudeA69b0e7ab(109turns/$3.64) وBbadae053(116/$5.66) وCdf11ae6b(60/$2.27)، لا عاملأوملكيةنشطة. Codexراجعكاملتغييراتالأعمالوالاختباراتالمتأثرة، صححfixtureعملةGroundونظفدمجالملفات. نتائجالمحلي991passed/2145DBskipsوفشلWindowsZIPالقديمالوحيد،108Nodeو54عرض+2noJS/12keyboardوPint/Bladeناجحة. بواباتMariaDBالصريحةللمُلخصوالموردينوالتلقائيةمضافةقبلوبعدالإعادةمعحفظكلالقديمو61ترحيلاً. الحالةمرشحبانتظارCI، وليسقبولاًنهائياًأونشراً. نطاقA/B/CأدناهتاريخيالملكيةولايسمحبإعادةتشغيلعاملجديددونتسليمCodex.
+
+## S-08-A — ملخص وعرض ملاحظات التجربة
+
+المرحلة تنفيذ، المالكClaude ثمCodexللمراجعة، الحالةقيدالتنفيذ. العقدS08_LIVE_FEEDBACK.md/البندA. المسارات: StaffController، ReservationWorkspaceجديد، staff/home، componentreservation-ticket-finance، lang/*/reservation_workspace.phpوfinance_mail.php، أصنافوقوالببريدالماليةفقط، اختباراتAالجديدة/المتأثرة. لاReservationTicketControllerأوTicketSupplierControllerأوroutes/web.phpأوTicketCreation/CorrectionأوTicketFileReadinessأوcatalogmanagementأوdocs. قبول:ملخصفعليومفصولالصلاحيات، إزالةزحمةالأزراروالنصالقديم، default1/0/0دونطمسold، تمييزmoduleفيالبريدAR/EN؛ اختباراتمحليةمععدمادعاءMariaDBأوالنشر. Codexيملكالتوثيقوالتحققفقطأثناءالتنفيذ.
+
+## S-08-B — موردو القسمين وخانة اختيار واحدة
+
+تحديثالملكية: أُسندتإلىClaudeللتنفيذالآن بالتوازي معA، بنفسحدودالملكيةأدناه؛ Codexالتوثيقوالمراجعة. TicketControllerهوالمتحكمالفعلي، لاReservationTicketController. الحالةقيدالتنفيذوتلغيعبارةجاهزةالتاريخيةأدناه.
+
+جاهزةللتنفيذبعدتسجيلمالكClaude. العقدS08_LIVE_FEEDBACK.md/البندB. المسارات: TicketSuppliers، CatalogManagement، controllersمورديالتذاكروVisaCatalogوcreate/correctلخياراتالموردفقط، routes/web.phpللموردفقط، قوالبsupplier/catalogوالحقولفيcreate/correctوJSموردينمشترك/خاص، lang/*/supplier_feedback.phpأومفاتيحالواجهةذاتالصلة، اختباراتB. لاStaffController/homeأوقوالبmailأوcomponentfinanceأوالإنشاء/التصحيحالدومينيأوالملفات/المالية. قبول:حذفغيرالمستخدمبأقفالوتدقيقومنعحذفالمرتبط، تعطيلبلاخسارةتاريخ، بحثآنياختيارIDحقيقيومنعالتسريبوالطلباتالمتأخرة، AR/EN/noJS. لاDDLإلابمبررضروريوإعادةعرضهعلىCodex.
+
+## S-08-C — تبسيط مرفقات Staging
+
+تسليمC: انتهتجلسةClaude df11ae6b-c129-4270-b5d4-54a7b0e10f19،60turns/$2.27، المساراتمحررةإلىCodexللمراجعة. محلياً17passed/9DBskipsفيالمحدد، والموسع205passed/184DBskips؛ ليستقبولMariaDB. لاDDL. أضيفgateصريحTicketAutomaticTestFilesTestأولاًوبعدfullrecreationدونتغييربواباتالقديم. بعدانتهاءA/BيلزمCodexتنظيفaliasreleasedPendingواستدعاءFinanceMessageومتغيرreleaseEnabledالمهجور، ثمفحصالديفوالدمجوالحمايةوCI. كللامخالفةملكيةفيملفمشتركمنC.
+
+تحديثالملكية: Claudeتنفيذالآن بالتوازيبمساراتمفصولة، Codexالمراجعة. لايمسroutes/web.phpأوTicketControllerأوFinanceMessageأوملفاتmailالمحجوزةلـA/B. يسمحTicketRequestsوTicketAttachmentDownloadsوقوالبتفاصيلالتذكرةفقطإضافةللـReadinessوالاختبارات/لغاتملفاتمحددة. تبقىmigration61وسجلاتالإفراجالقديمةمحفوظةولاFakeactor، أيحاجةلمسالمساراتالمشتركةتعادإلىCodexلدمجهالاحقاً.
+
+جاهزةبعدA/B، المالكلميسندبعد. العقدS08_LIVE_FEEDBACK.md/البندC. وحدهامنسمحلهابتعديلTicketFileReadiness/TestReleaseوTicketCreation/Correctionوواجهاتتفاصيلالمرفقاتوالاختباراتذاتالصلة. حفظhashوالملفpendingوالنطاقوالتجميدومنعالتكرار، ProductionوflagfalseوGroundتبقىمحجوبة. لااسقاطلعقدملفحقيقيأووعدبتسليمفوري.
+
+## S-07-DEPLOY-M46 — أمر ترحيلات Staging اليدوي (2026-10-29)
+
+المالك Codex: إعداد الأمر خارج المستودع `outputs/ticket-release-08c65b6-verified/02-only-ticket-migrations.sh` وتوثيق النتيجة؛ انتهت المراجعة المستقلة قراءة فقط عبر migration_operator_review دون عوائق، وتطابقت بصمات16migration مع الملفات المتحققة. لا عامل أو حجز كتابة نشط. الحالة جاهز لتشغيل المستخدم، وليس ترحيلاً منفذاً. الاعتماديات: الحزمة08c65b6 المتحققة وBACKUP_OK للمسارkozqw7P7. القبول المحلي: bash-n وPHP-lint، حصر46–61 وبصماتها، تحقق45/39 قبلDDL و61/49 بعده، كلمة المرور مخفية، عدم تفعيل الكود أو تعديل الإعدادات. التنفيذ على الاستضافة للمستخدم حصراً، لا Production. SHA256 للأمر `d7655a56bbd82958560d662ed10ef92ef2e63f09aaaa29133a1ca6fd48055e95`.
+
 ## S-07-S1-T — ملفات تجربة التذاكر فقط (2026-10-28)
 
 مغلقة ومقبولة على08c65b6: General40761237716 وMariaDB40761237756/job123073415688 SUCCESS بكل85خطوة،61migration والرجوع والإعادة وكل القديم. لا عامل أو حجز كتابة نشط؛ Codex يملك تجهيز الرفع والتجربة فقط. الحزمة متحققة محلياً ولم تُرفع أو تُفعل؛ أوصاف انتظار القبول أدناه تاريخية. [النتيجة](S07_TICKET_STAGING_FILES.md).

@@ -10,6 +10,23 @@
     grid-column: 1 / -1;
 }
 
+/* S-08-B: the one-field supplier chooser's result list, the same look as the visa request chooser. */
+.ticket-supplier-listbox {
+    max-height: 16rem;
+    overflow-y: auto;
+    margin-top: 0.25rem;
+}
+
+.ticket-supplier-listbox .list-group-item {
+    cursor: pointer;
+    min-height: 2.75rem;
+    overflow-wrap: break-word;
+}
+
+.ticket-supplier-listbox .list-group-item.active [lang="en"] {
+    color: inherit !important;
+}
+
 .ticket-section-title {
     display: flex;
     align-items: center;

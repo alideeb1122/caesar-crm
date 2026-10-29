@@ -205,10 +205,10 @@ final class FinanceMessage
 
     /**
      * Air ticket files: the ticket's own frozen rows, each ready through ticketFileReady (genuinely available now, or removed
-     * later after genuine availability for a notice written before the removal, D-194) with the frozen hash, or (S-07-S1-T)
-     * an active pending_scan file released for testing with these very bytes while the reservations Staging exception is
-     * active (TicketFileReadiness), never in Production and never once removed, whatever the payload says. The same bounded
-     * private spool copy then re-checks size, hash and MIME. The fourth element marks a released unscanned file. No scan
+     * later after genuine availability for a notice written before the removal, D-194) with the frozen hash, or (D-262)
+     * an active pending_scan air ticket test file while the reservations Staging exception is active (TicketFileReadiness),
+     * never in Production and never once removed, whatever the payload says. The same bounded
+     * private spool copy then re-checks size, hash and MIME. The fourth element marks an unscanned test file. No scan
      * state is written.
      *
      * @param  list<resource>  $spools
@@ -216,12 +216,12 @@ final class FinanceMessage
      */
     private function ticketFiles(object $notification, array &$spools): array|string
     {
-        $rows = TicketFileReadiness::joinRelease(DB::connection('mariadb')->table('finance_notification_attachments as s')
-            ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id'))
+        $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')
+            ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
             ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
             ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', TicketFileReadiness::RELEASED, 'n.created_at as notice_created_at', self::ticketRemovalProof(),
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
                 DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
         $frozen = DB::connection('mariadb')->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
@@ -230,7 +230,7 @@ final class FinanceMessage
         $root = $this->root('reservation_attachments');
         $files = [];
         foreach ($rows as $row) {
-            $unscanned = $this->tickets->releasedPending($row);
+            $unscanned = $this->tickets->unscannedTest($row);
             if ((int) $row->air_ticket_id !== (int) $notification->air_ticket_id || ! (self::ticketFileReady($row) || $unscanned)
                 || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
                 || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
@@ -517,14 +517,14 @@ final class FinanceMessage
             ]),
         ];
         $event = $request ? 'request.' : '';
-        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('modules.visa.tag').' '.$copy($event.'subject', ['id' => (string) $payload['public_id']]);
         // D-254: files released for testing without a scan are named as such in both parts of the message.
         $unscanned = is_array($payload['unscanned_files'] ?? null) && $payload['unscanned_files'] !== []
             ? $copy('unscanned', ['files' => implode(', ', array_map('strval', $payload['unscanned_files']))]) : null;
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
             'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $request ? null : $changes, 'approval' => $approval,
-            'unscanned' => $unscanned];
-        $text = [$subject, '', ...($unscanned === null ? [] : [$unscanned, ''])];
+            'unscanned' => $unscanned, 'workspace' => $copy('modules.visa.workspace')];
+        $text = [$subject, $copy('modules.visa.workspace'), '', ...($unscanned === null ? [] : [$unscanned, ''])];
         foreach ([$approval, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;
@@ -626,14 +626,15 @@ final class FinanceMessage
                 $show((string) $field, $change['before'] ?? null, $currencies[0]), $show((string) $field, $change['after'] ?? null, $currencies[1])];
         }
         $event = $correction ? 'ticket.correction.' : 'ticket.';
-        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy($event.'subject', ['id' => (string) $payload['public_id']]);
-        // S-07-S1-T: released test files without a scan are named as such in both parts; send() sets the list from its checks.
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('modules.reservations.tag').' '.$copy($event.'subject', ['id' => (string) $payload['public_id']]);
+        // D-262: unscanned test files are named in both parts; send() sets the list only after proving the bytes.
         $unscanned = is_array($payload['unscanned_files'] ?? null) && $payload['unscanned_files'] !== []
             ? $copy('unscanned', ['files' => implode(', ', array_map('strval', $payload['unscanned_files']))]) : null;
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
             'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $correction ? $changes : null, 'approval' => $context, 'unscanned' => $unscanned,
-            'contextTitle' => $event.'context_title', 'recordTitle' => $event.'record_title', 'attachmentsNote' => 'ticket.attachments'];
-        $text = [$subject, '', ...($unscanned === null ? [] : [$unscanned, ''])];
+            'contextTitle' => $event.'context_title', 'recordTitle' => $event.'record_title', 'attachmentsNote' => 'ticket.attachments',
+            'workspace' => $copy('modules.reservations.workspace')];
+        $text = [$subject, $copy('modules.reservations.workspace'), '', ...($unscanned === null ? [] : [$unscanned, ''])];
         foreach ([$context, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;
@@ -698,11 +699,12 @@ final class FinanceMessage
             [$copy('ticket.created_at'), (string) ($payload['created_at'] ?? '').' UTC'],
             [$copy('ticket.files'), $files === [] ? '—' : implode(', ', $files)],
         ];
-        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('ground.subject', ['id' => (string) $payload['public_id']]);
+        $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('modules.reservations.tag').' '.$copy('ground.subject', ['id' => (string) $payload['public_id']]);
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy('ground.title', ['id' => (string) $payload['public_id']]),
             'intro' => $copy('ground.intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => null, 'approval' => $context, 'unscanned' => null,
-            'contextTitle' => 'ground.context_title', 'recordTitle' => 'ground.record_title', 'attachmentsNote' => $files === [] ? 'ground.no_files' : 'ground.attachments'];
-        $text = [$subject, ''];
+            'contextTitle' => 'ground.context_title', 'recordTitle' => 'ground.record_title', 'attachmentsNote' => $files === [] ? 'ground.no_files' : 'ground.attachments',
+            'workspace' => $copy('modules.reservations.workspace')];
+        $text = [$subject, $copy('modules.reservations.workspace'), ''];
         foreach ([$context, $rows] as $section) {
             foreach ($section as [$label, $value]) {
                 $text[] = $label.': '.$value;

@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
  * still have the recorded size and SHA-256; the release binds that hash, so silently changed bytes stop counting. Nothing is
  * marked scanned or available. Every post re-checks the bytes; an already released intact file changes nothing, so a repeated
  * post is safe without a command key. Only the staff head session releases: the Owner's exceptional context never does.
+ * D-262: readiness no longer needs a release (TicketFileReadiness) and no screen offers this any more; the endpoint stays only
+ * for compatibility, with the same head-only checks, and its rows remain historical records.
  */
 final class TicketTestRelease
 {

@@ -15,7 +15,7 @@ use InvalidArgumentException;
 
 /**
  * D-149 global visa catalog for the active VISA department head. Kinds are fixed: country, supplier, type, service.
- * Unknown input keys are rejected. Country reassignment and deletion are intentionally not offered.
+ * Unknown input keys are rejected. Country reassignment is not offered; only an unused supplier may be deleted (S-08-B).
  */
 final class CatalogManagement
 {
@@ -89,6 +89,39 @@ final class CatalogManagement
 
             return true;
         }));
+    }
+
+    /**
+     * S-08-B: the VISA head's explicitly confirmed delete of an unused supplier; other kinds keep no delete. A supplier named
+     * by any request, approved version, change proposal or review field is refused with the disable alternative, and
+     * history is never cascaded or rewritten. The row lock waits for a request that share-locked the supplier while
+     * choosing it, the locking reads see uses committed since, and the RESTRICT key refuses the rest.
+     */
+    public function deleteSupplier(Session $session, int $id, mixed $confirmed): void
+    {
+        $this->sessions->transactionAsCurrent($session, function (object $user) use ($id, $confirmed): void {
+            $this->authorize($user);
+            if ($confirmed !== '1') {
+                throw ValidationException::withMessages(['confirm' => __('supplier_feedback.delete_confirm_required')]);
+            }
+            $database = DB::connection('mariadb');
+            $row = $database->table('visa_suppliers')->where('id', $id)->lockForUpdate()->first($this->columns('supplier')) ?? $this->notFound();
+            if ($this->supplierUsed($id)) {
+                throw ValidationException::withMessages(['supplier' => __('supplier_feedback.delete_used')]);
+            }
+            try {
+                $database->table('visa_suppliers')->where('id', $id)->delete();
+            } catch (QueryException $error) {
+                if ((int) ($error->errorInfo[1] ?? 0) === 1451) {
+                    throw ValidationException::withMessages(['supplier' => __('supplier_feedback.delete_used')]);
+                }
+                throw $error;
+            }
+            // Earlier created/updated events stay; this one keeps the last business values beside the deletion.
+            $before = array_intersect_key((array) $row, array_flip(self::HISTORY_FIELDS));
+            $before['display_order'] = (int) $before['display_order'];
+            $this->audit($user, 'supplier', 'deleted', $id, $before, ['deleted' => true]);
+        });
     }
 
     /** Filters: search (AR/EN/normalized), status, country_id for types/services. Ordered display_order, id. */
@@ -356,6 +389,25 @@ final class CatalogManagement
         }
 
         return false;
+    }
+
+    /** Locking (current) reads over the request row and every frozen snapshot that can name a visa supplier. */
+    private function supplierUsed(int $id): bool
+    {
+        $database = DB::connection('mariadb');
+        if ($database->table('visa_requests')->where('supplier_id', $id)->sharedLock()->exists()) {
+            return true;
+        }
+        // Any depth, so a nested snapshot shape is matched too; the IDs are stored as JSON integers.
+        foreach (['visa_request_versions' => 'approved_snapshot', 'visa_change_proposals' => 'proposed_snapshot'] as $table => $column) {
+            if ($database->table($table)->whereRaw("JSON_CONTAINS(JSON_EXTRACT({$column}, '$**.supplier_id'), ?)", [(string) $id])->sharedLock()->exists()) {
+                return true;
+            }
+        }
+
+        return $database->table('visa_review_fields')->where('field_key', 'supplier_id')
+            ->where(fn (Builder $group) => $group->whereRaw('JSON_CONTAINS(before_value, ?)', [(string) $id])->orWhereRaw('JSON_CONTAINS(proposed_value, ?)', [(string) $id]))
+            ->sharedLock()->exists();
     }
 
     private function audit(object $user, string $kind, string $action, int $id, ?array $before, array $after): void

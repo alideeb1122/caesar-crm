@@ -3,6 +3,11 @@
 return [
     'brand' => 'Caesar Road',
     'workspace' => 'Finance notice',
+    // S-08-A: every subject and message body names its department, so Visa and Reservations notices are told apart.
+    'modules' => [
+        'visa' => ['tag' => '[Visa]', 'workspace' => 'Finance notice — Visa department'],
+        'reservations' => ['tag' => '[Reservations]', 'workspace' => 'Finance notice — Reservations department'],
+    ],
     'subject' => 'Approved change to request :id',
     'title' => 'Approved change to request :id',
     'resend_prefix' => '[Resent]',

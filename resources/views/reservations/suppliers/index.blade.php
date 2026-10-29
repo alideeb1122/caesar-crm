@@ -26,7 +26,7 @@
                         @if($bag->has($field))<div class="invalid-feedback" id="supplier-{{ $field }}-error">{{ $bag->first($field) }}</div>@endif
                     </div>
                 @endforeach
-                @foreach(array_diff(array_keys($bag->toArray()), ['name_ar', 'name_en']) as $field)<div class="alert alert-danger ticket-wide mb-0" role="alert">{{ $bag->first($field) }}</div>@endforeach
+                @foreach(array_diff(array_keys($bag->toArray()), ['name_ar', 'name_en', 'supplier', 'confirm', 'status']) as $field)<div class="alert alert-danger ticket-wide mb-0" role="alert">{{ $bag->first($field) }}</div>@endforeach
                 <div class="ticket-actions ticket-wide"><button type="submit" class="btn btn-primary">{{ __('reservation_ticket_ui.add') }}</button></div>
             </form>
         </div>
@@ -38,6 +38,10 @@
 <section class="card mb-6" aria-labelledby="supplier-list-title">
     <div class="card-body">
         <h2 class="h5" id="supplier-list-title">{{ __('reservation_ticket_ui.suppliers_title') }}</h2>
+        @if($canManage)<p class="text-body-secondary">{{ __('supplier_feedback.manage_help') }}</p>@endif
+        @foreach(['supplier', 'confirm', 'status'] as $field)
+            @if($bag->has($field))<div class="alert alert-danger" role="alert" id="supplier-manage-error" tabindex="-1">{{ $bag->first($field) }}</div>@endif
+        @endforeach
         <form class="ticket-filters" method="get" action="{{ route('staff.reservation-suppliers.index') }}" role="search">
             <input type="hidden" name="lang" value="{{ $locale }}">
             <div class="ticket-filter-q">
@@ -46,10 +50,53 @@
                     @if($searchError) aria-invalid="true" aria-describedby="supplier-list-q-error" @endif>
                 @if($searchError)<div class="invalid-feedback" id="supplier-list-q-error">{{ $searchError }}</div>@endif
             </div>
+            @if($canManage)
+                <div>
+                    <label class="form-label" for="supplier-list-status">{{ __('supplier_feedback.status_filter') }}</label>
+                    <select class="form-select" id="supplier-list-status" name="status">
+                        <option value="">{{ __('supplier_feedback.status_all') }}</option>
+                        @foreach(\App\Reservations\TicketSuppliers::STATUSES as $option)<option value="{{ $option }}" @selected($filter === $option)>{{ __('supplier_feedback.statuses.'.$option) }}</option>@endforeach
+                    </select>
+                </div>
+            @endif
             <div class="ticket-filter-actions"><button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_ui.apply') }}</button></div>
         </form>
         @if($items->isEmpty())
             <p class="mb-0 text-body-secondary" role="status">{{ __('reservation_ticket_ui.suppliers_empty') }}</p>
+        @elseif($canManage)
+            <ul class="list-group mb-0" data-supplier-manage>
+                @foreach($items as $row)
+                    <li class="list-group-item d-flex flex-wrap align-items-start justify-content-between gap-3">
+                        <div>
+                            <span class="d-block fw-medium" dir="rtl" lang="ar">{{ $row->name_ar }}</span>
+                            @if($row->name_en)<span class="d-block small text-body-secondary" dir="ltr" lang="en">{{ $row->name_en }}</span>@endif
+                            <span class="badge {{ $row->status === 'active' ? 'bg-label-success' : 'bg-label-secondary' }} mt-1">{{ __('supplier_feedback.statuses.'.$row->status) }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-start gap-2">
+                            <form method="post" action="{{ route('staff.reservation-suppliers.status', ['id' => $row->id] + $listQuery) }}">
+                                @csrf
+                                <input type="hidden" name="status" value="{{ $row->status === 'active' ? 'inactive' : 'active' }}">
+                                <button type="submit" class="btn btn-sm {{ $row->status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' }}">
+                                    <i class="ti {{ $row->status === 'active' ? 'tabler-ban' : 'tabler-refresh' }}" aria-hidden="true"></i>{{ __($row->status === 'active' ? 'supplier_feedback.disable' : 'supplier_feedback.reactivate') }}<span class="visually-hidden">: {{ $row->name_ar }}</span>
+                                </button>
+                            </form>
+                            <details class="supplier-delete">
+                                <summary class="btn btn-sm btn-outline-danger"><i class="ti tabler-trash" aria-hidden="true"></i>{{ __('supplier_feedback.delete') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></summary>
+                                <form method="post" class="mt-2" action="{{ route('staff.reservation-suppliers.delete', ['id' => $row->id] + $listQuery) }}">
+                                    @csrf
+                                    <p class="form-text mb-2">{{ __('supplier_feedback.delete_help') }}</p>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" name="confirm" value="1" id="supplier-delete-{{ $row->id }}" required>
+                                        <label class="form-check-label" for="supplier-delete-{{ $row->id }}">{{ __('supplier_feedback.delete_confirm') }}</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-danger">{{ __('supplier_feedback.delete') }}</button>
+                                </form>
+                            </details>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+            @if($items->hasPages())<div class="mt-4">{{ $items->links() }}</div>@endif
         @else
             <ul class="list-unstyled ticket-files mb-0">
                 @foreach($items as $row)<li><span dir="rtl">{{ $row->name_ar }}</span>@if($row->name_en)<span class="text-body-secondary" dir="ltr">{{ $row->name_en }}</span>@endif</li>@endforeach

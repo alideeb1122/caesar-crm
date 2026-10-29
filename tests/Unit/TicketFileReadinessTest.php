@@ -7,7 +7,7 @@ use App\Reservations\TicketFileReadiness;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** The S-07-S1-T ticket file rule: Staging plus its own flag only, bound to the released hash, and an honest unscanned label. */
+/** The D-262 ticket file rule: Staging plus its own flag only, no head release, air tickets only, and an honest unscanned label. */
 class TicketFileReadinessTest extends TestCase
 {
     private const SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -45,30 +45,34 @@ class TicketFileReadinessTest extends TestCase
     public function test_exception_is_active_only_on_exact_staging_with_its_own_boolean_flag(string $environment, mixed $flag, mixed $visa, bool $active): void
     {
         $readiness = $this->exception($environment, $flag, $visa);
-        $file = (object) ['scan_status' => 'pending_scan', 'removed_at' => null, 'sha256' => self::SHA, 'released_sha256' => self::SHA];
+        // D-262: no release row is needed; a never released saved file is the test file.
+        $file = (object) ['air_ticket_id' => 7, 'scan_status' => 'pending_scan', 'removed_at' => null, 'sha256' => self::SHA, 'released_sha256' => null];
 
         $this->assertSame($active, $readiness->exceptionActive());
-        $this->assertSame($active, $readiness->releasedPending($file));
+        $this->assertSame($active, $readiness->unscannedTest($file));
         $this->assertSame($active, $readiness->usable($file));
     }
 
-    public function test_released_pending_needs_the_same_hash_an_active_file_and_pending_scan(): void
+    public function test_unscanned_test_needs_an_active_pending_scan_air_ticket_file_and_is_never_a_scan_result(): void
     {
         $readiness = $this->exception('staging', true);
-        $file = fn (array $values): object => (object) array_replace(['scan_status' => 'pending_scan', 'removed_at' => null, 'sha256' => self::SHA, 'released_sha256' => self::SHA], $values);
+        $file = fn (array $values): object => (object) array_replace(['air_ticket_id' => 7, 'scan_status' => 'pending_scan', 'removed_at' => null, 'sha256' => self::SHA], $values);
 
-        $this->assertTrue($readiness->releasedPending($file([])));
-        $this->assertFalse($readiness->releasedPending($file(['released_sha256' => null])), 'never released');
-        $this->assertFalse($readiness->releasedPending($file(['released_sha256' => str_repeat('b', 64)])), 'released for other bytes');
-        $this->assertFalse($readiness->releasedPending($file(['removed_at' => '2026-10-28 08:00:00.000000'])), 'removed');
-        $this->assertFalse($readiness->releasedPending($file(['scan_status' => 'removed', 'removed_at' => '2026-10-28 08:00:00.000000'])), 'removed by correction');
-        $this->assertFalse($readiness->releasedPending($file(['scan_status' => 'quarantined'])), 'quarantined');
+        $this->assertTrue($readiness->unscannedTest($file([])));
+        $this->assertTrue($readiness->unscannedTest($file(['released_sha256' => str_repeat('b', 64)])), 'a historical release never decides it');
+        $this->assertFalse($readiness->unscannedTest($file(['air_ticket_id' => null])), 'a Ground file');
+        $this->assertFalse($readiness->usable($file(['air_ticket_id' => null])), 'a Ground file');
+        $this->assertFalse($readiness->unscannedTest((object) ['scan_status' => 'pending_scan', 'removed_at' => null]), 'no owning ticket proven');
+        $this->assertFalse($readiness->unscannedTest($file(['removed_at' => '2026-10-28 08:00:00.000000'])), 'removed');
+        $this->assertFalse($readiness->unscannedTest($file(['scan_status' => 'removed', 'removed_at' => '2026-10-28 08:00:00.000000'])), 'removed by correction');
+        $this->assertFalse($readiness->unscannedTest($file(['scan_status' => 'quarantined'])), 'quarantined');
         $this->assertFalse($readiness->usable($file(['scan_status' => 'quarantined'])));
-        $this->assertTrue($readiness->usable($file(['scan_status' => 'available', 'released_sha256' => null])), 'a genuinely scanned file');
+        $this->assertFalse($readiness->unscannedTest($file(['scan_status' => 'available'])), 'a scanned file is not labelled unscanned');
+        $this->assertTrue($readiness->usable($file(['scan_status' => 'available'])), 'a genuinely scanned file');
         $this->assertFalse($readiness->usable($file(['scan_status' => 'available', 'removed_at' => '2026-10-28 08:00:00.000000'])));
-        // A released file is never a scan result, so the availability rule of the sender still refuses it on its own.
+        // A test file is never a scan result, so the availability rule of the sender still refuses it on its own.
         $this->assertFalse(FinanceMessage::ticketFileReady((object) ['scan_status' => 'pending_scan', 'scanned_at' => null, 'available_at' => null, 'created_at' => '2026-10-28 07:00:00',
-            'removed_at' => null, 'checked_at' => '2026-10-28 09:00:00', 'notice_created_at' => '2026-10-28 07:00:00', 'released_sha256' => self::SHA]));
+            'removed_at' => null, 'checked_at' => '2026-10-28 09:00:00', 'notice_created_at' => '2026-10-28 07:00:00', 'released_sha256' => null]));
     }
 
     public static function notices(): array

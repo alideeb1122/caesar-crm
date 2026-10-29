@@ -76,6 +76,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}/edit', [VisaCatalogController::class, 'edit'])->where('id', '[1-9][0-9]{0,9}')->name('edit');
             Route::post('{id}', [VisaCatalogController::class, 'update'])->where('id', '[1-9][0-9]{0,9}')->name('update');
             Route::get('{id}/activity', [VisaCatalogController::class, 'activity'])->where('id', '[1-9][0-9]{0,9}')->name('activity');
+            // S-08-B: only a supplier may be deleted, and only while unused; other kinds keep disable through edit.
+            Route::post('{id}/delete', [VisaCatalogController::class, 'destroy'])->where(['id' => '[1-9][0-9]{0,9}', 'kind' => 'supplier'])->name('delete');
         });
         Route::prefix('visa/requests')->name('visa-requests.')->group(function (): void {
             Route::get('/', [VisaRequestController::class, 'index'])->name('index');
@@ -118,6 +120,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
             Route::get('/', [TicketSupplierController::class, 'index'])->name('index');
             Route::post('/', [TicketSupplierController::class, 'store'])->name('store');
+            // S-08-B: the head's status change and confirmed delete of an unused supplier (POST, CSRF); no Owner route exists.
+            Route::post('{id}/status', [TicketSupplierController::class, 'status'])->where('id', '[1-9][0-9]{0,18}')->name('status');
+            Route::post('{id}/delete', [TicketSupplierController::class, 'destroy'])->where('id', '[1-9][0-9]{0,18}')->name('delete');
         });
         Route::prefix('finance/recipients')->name('finance-recipients.')->group(function (): void {
             Route::get('/', [FinanceRecipientsController::class, 'index'])->name('index');

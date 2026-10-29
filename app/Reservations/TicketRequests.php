@@ -59,15 +59,16 @@ final class TicketRequests
             $database = DB::connection('mariadb');
             $ticket->lines = $database->table('ticket_fare_lines')->where('air_ticket_id', $ticket->id)->orderBy('id')
                 ->get(['passenger_category', 'passenger_count_snapshot', 'unit_sale_amount', 'unit_cost_amount', 'line_sale_amount', 'line_cost_amount'])->all();
-            // Each active file's own ID (for this ticket's links and release form only) and its S-07-S1-T state; the hashes used
-            // to decide it are dropped before the row leaves.
-            $ticket->attachments = TicketFileReadiness::joinRelease($database->table('reservation_attachments as a'))->where('a.air_ticket_id', $ticket->id)
+            // Each active file's own ID (for this ticket's links only) and its D-262 Staging state; the download itself still
+            // proves the bytes. unscanned_test_mode lets the screen say that unscanned test files go to finance automatically.
+            $ticket->unscanned_test_mode = $this->readiness->exceptionActive();
+            $ticket->attachments = $database->table('reservation_attachments as a')->where('a.air_ticket_id', $ticket->id)
                 ->whereNull('a.removed_at')->orderBy('a.id')
-                ->get(['a.id', 'a.original_name', 'a.mime_type', 'a.size_bytes', 'a.scan_status', 'a.removed_at', 'a.sha256', TicketFileReadiness::RELEASED])
+                ->get(['a.id', 'a.air_ticket_id', 'a.original_name', 'a.mime_type', 'a.size_bytes', 'a.scan_status', 'a.removed_at'])
                 ->map(function (object $file): object {
                     $file->downloadable = $this->readiness->usable($file);
-                    $file->released = $file->scan_status === 'pending_scan' && $this->readiness->released($file);
-                    unset($file->sha256, $file->released_sha256, $file->removed_at);
+                    $file->unscanned_test = $this->readiness->unscannedTest($file);
+                    unset($file->air_ticket_id, $file->removed_at);
 
                     return $file;
                 })->all();

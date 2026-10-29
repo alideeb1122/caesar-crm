@@ -36,12 +36,37 @@ class TicketFinanceMailTest extends TestCase
         ], $overrides);
     }
 
+    /** S-08-A: tickets, refunds, corrections and ground orders name the Reservations department in subject, HTML and text. */
+    public function test_every_reservations_event_names_the_reservations_department_and_never_visa(): void
+    {
+        $refund = $this->payload(['operation_type' => 'full_refund', 'fare_mode' => 'total_only', 'fare_lines' => [], 'refund_from_supplier' => '80.000',
+            'refund_to_customer' => '75.000', 'result_amount' => '5.000']);
+        $correction = $this->payload([], ['event_type' => 'approved_change', 'record_version' => 2, 'previous_version' => 1, 'corrected_by_user_id' => 11,
+            'corrected_at' => '2026-10-27 08:00:00.000000', 'reason' => 'تصحيح', 'changes' => ['pnr' => ['before' => 'AB12CD', 'after' => 'ZZ99YY']]]);
+        $ground = ['module' => 'ground_transport', 'public_id' => 'GRD-2026-000003', 'event_type' => 'request', 'record_version' => 1, 'department_id' => 4,
+            'creator_user_id' => 9, 'created_at' => '2026-10-26 07:00:00.000000', 'files' => [],
+            'record' => ['passenger_name' => 'مسافر', 'customer_type' => 'cash_customer', 'customer_name' => 'عميل', 'payment_status' => 'installment',
+                'origin_location' => 'دمشق', 'destination_location' => 'بيروت', 'trip_at_local' => '2026-11-02 09:00', 'reminder_offset_hours' => 12,
+                'currency_code' => 'USD', 'sale_amount' => '20.000', 'cost_amount' => '15.000', 'profit_amount' => '5.000'],
+            'display' => ['creator' => ['ar' => 'موظف الحجز', 'en' => 'Booking Clerk'], 'department' => ['ar' => 'قسم', 'en' => 'Department']]];
+        foreach (['ar' => ['[الحجوزات] ', 'إشعار مالي — قسم الحجوزات', 'الفيزا'], 'en' => ['[Reservations] ', 'Finance notice — Reservations department', 'Visa']] as $locale => [$tag, $workspace, $other]) {
+            foreach (['ticket' => $this->payload(), 'refund' => $refund, 'correction' => $correction, 'ground' => $ground] as $case => $payload) {
+                $mail = app(FinanceMessage::class)->render(['locale' => $locale] + $payload, 1);
+                $this->assertStringStartsWith($tag, $mail['subject'], $case);
+                $this->assertStringContainsString($workspace.'</p>', $mail['html'], $case);
+                $this->assertStringStartsWith($mail['subject']."\n".$workspace."\n", $mail['text'], $case);
+                $this->assertStringNotContainsString($other, $mail['subject'].$mail['html'].$mail['text'], $case);
+                $this->assertStringStartsWith(trans('finance_mail.resend_prefix', [], $locale).' '.$tag, app(FinanceMessage::class)->render(['locale' => $locale] + $payload, 2)['subject'], $case);
+            }
+        }
+    }
+
     public function test_ordinary_ticket_shows_saved_values_lines_and_creation_context_without_approval(): void
     {
         $mail = app(FinanceMessage::class)->render($this->payload(), 1);
 
         $this->assertSame('ar', $mail['locale']);
-        $this->assertSame('تذكرة طيران جديدة TKT-2026-000007', $mail['subject']);
+        $this->assertSame('[الحجوزات] تذكرة طيران جديدة TKT-2026-000007', $mail['subject']);
         $this->assertStringContainsString('مسافر &lt;b&gt;أول&lt;/b&gt;', $mail['html']);
         $this->assertStringNotContainsString('<b>أول</b>', $mail['html']);
         $this->assertStringContainsString('الربح (البيع − التكلفة): -10.500 USD', $mail['text']);
@@ -62,7 +87,7 @@ class TicketFinanceMailTest extends TestCase
             'refund_from_supplier' => '80.000', 'refund_to_customer' => '75.250', 'result_amount' => '4.750',
         ], ['locale' => 'en']), 1);
 
-        $this->assertSame('New air ticket TKT-2026-000007', $mail['subject']);
+        $this->assertSame('[Reservations] New air ticket TKT-2026-000007', $mail['subject']);
         $this->assertStringContainsString('Refund from supplier: 80.000 USD', $mail['text']);
         $this->assertStringContainsString('Refund to customer: 75.250 USD', $mail['text']);
         $this->assertStringContainsString('Refund result (supplier refund − customer refund): 4.750 USD', $mail['text']);
@@ -75,7 +100,7 @@ class TicketFinanceMailTest extends TestCase
     {
         $mail = app(FinanceMessage::class)->render($this->payload([], ['locale' => 'en']), 2);
 
-        $this->assertSame('[Resent] New air ticket TKT-2026-000007', $mail['subject']);
+        $this->assertSame('[Resent] [Reservations] New air ticket TKT-2026-000007', $mail['subject']);
         $this->assertStringContainsString(trans('finance_mail.resend_notice', [], 'en'), $mail['html']);
     }
 
@@ -136,7 +161,7 @@ class TicketFinanceMailTest extends TestCase
                 'department' => ['ar' => 'الحجوزات', 'en' => 'Reservations']]]);
         $mail = app(FinanceMessage::class)->render($payload, 1);
 
-        $this->assertSame('تصحيح تذكرة طيران TKT-2026-000007', $mail['subject']);
+        $this->assertSame('[الحجوزات] تصحيح تذكرة طيران TKT-2026-000007', $mail['subject']);
         $this->assertStringContainsString('صحّحها: رئيس الحجوزات', $mail['text']);
         $this->assertStringContainsString('وقت التصحيح: 2026-10-27 08:00:00.000000 UTC', $mail['text']);
         $this->assertStringContainsString('من النسخة 2 إلى النسخة 3', $mail['text']);
@@ -150,7 +175,7 @@ class TicketFinanceMailTest extends TestCase
         $this->assertStringNotContainsString(trans('finance_mail.ticket.created_at', [], 'ar'), $mail['text']);
 
         $english = app(FinanceMessage::class)->render(['locale' => 'en'] + $payload, 2);
-        $this->assertStringStartsWith(trans('finance_mail.resend_prefix', [], 'en').' Corrected air ticket TKT-2026-000007', $english['subject']);
+        $this->assertStringStartsWith(trans('finance_mail.resend_prefix', [], 'en').' [Reservations] Corrected air ticket TKT-2026-000007', $english['subject']);
         $this->assertStringContainsString('Correction reason: تصحيح <i>PNR</i>', $english['text']);
         $this->assertStringContainsString('Corrected by: Head', $english['text']);
     }

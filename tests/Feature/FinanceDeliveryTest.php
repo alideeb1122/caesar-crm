@@ -661,7 +661,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         config()->set('finance.mail_locale', 'ar');
         $this->assertSame('en', json_decode($notification->payload_snapshot, true)['locale']);
         $this->deliver();
-        $this->assertStringContainsString('Subject: Approved change to request', $this->smtp->accepted[0][1]);
+        $this->assertStringContainsString('Subject: [Visa] Approved change to request', $this->smtp->accepted[0][1]);
         config()->set('finance.mail_locale', 'fr');
         $this->routes([]);
         $this->expectException(RuntimeException::class);

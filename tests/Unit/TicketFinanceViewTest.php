@@ -123,6 +123,21 @@ class TicketFinanceViewTest extends TestCase
         $this->assertStringContainsString('name="operation_type"', $this->finance('not an array'));
     }
 
+    /** S-08-A: the create form's 1/0/0 start comes from TicketController; the component renders given counts exactly, never a default. */
+    public function test_passenger_counts_render_exactly_what_was_given_including_zero_and_empty(): void
+    {
+        $count = fn (string $html, string $field): string => preg_match('/name="'.$field.'"\s+value="([^"]*)"/', $html, $match) === 1 ? $match[1] : 'missing';
+        foreach ([
+            'new form' => [['adult_count' => '1', 'child_count' => '0', 'infant_count' => '0'], ['1', '0', '0']],
+            'returned zero and empty' => [['adult_count' => '0', 'child_count' => '', 'infant_count' => '3'], ['0', '', '3']],
+            'stored correction' => [['adult_count' => '4', 'child_count' => '2', 'infant_count' => '1'], ['4', '2', '1']],
+            'nothing given' => [[], ['', '', '']],
+        ] as $case => [$values, $expected]) {
+            $html = $this->finance($values);
+            $this->assertSame($expected, [$count($html, 'adult_count'), $count($html, 'child_count'), $count($html, 'infant_count')], $case);
+        }
+    }
+
     #[DataProvider('locales')]
     public function test_without_javascript_every_branch_and_the_confirmation_stay_reachable(string $locale): void
     {

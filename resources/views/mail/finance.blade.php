@@ -22,7 +22,7 @@
             <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:20px 16px;background-color:#1b3042;border-radius:16px 16px 0 0;{{ $wrap }}">
                 <img src="cid:{{ $logoCid }}" alt="" width="48" height="64" style="display:block;width:48px;height:64px;object-fit:contain;margin-bottom:12px;">
                 <p style="margin:0;color:#d5b977;font-size:22px;font-weight:bold;">{{ $copy('brand') }}</p>
-                <p style="margin:6px 0 0;color:#ece8df;font-size:13px;">{{ $copy('workspace') }}</p>
+                <p style="margin:6px 0 0;color:#ece8df;font-size:13px;">{{ $workspace ?? $copy('workspace') }}</p>
             </td></tr>
             <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:20px 12px;background-color:#fffefa;border-radius:0 0 16px 16px;{{ $wrap }}">
                 <h1 style="margin:0 0 12px;font-size:20px;line-height:1.6;color:#1b3042;{{ $wrap }}">{{ $title }}</h1>

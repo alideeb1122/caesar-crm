@@ -272,7 +272,6 @@ final class TicketController extends Controller
             return $this->view('reservations.tickets.show', $shell + [
                 'ticket' => $ticket, 'history' => $history,
                 // S-07-S1-T: the head's own staff screen alone offers the Staging release; never the Owner or an employee.
-                'releaseEnabled' => ! $asOwner && $shell['role'] === 'department_head' && $this->readiness->exceptionActive(),
                 'catalogLanguageUrl' => route($shell['ticketRoutes'].'show', ['publicId' => $ticket->public_id, 'lang' => $this->otherLocale($request)]),
             ]);
         });

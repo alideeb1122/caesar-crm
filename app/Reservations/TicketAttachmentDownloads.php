@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Scoped private download of one air ticket file (S-07-S1-T), after VisaAttachmentDownloads: the employee who created the
  * ticket, a current RESERVATIONS head of its department, or the Owner through the Owner's own routes (TicketRequests scopes
- * all three). Only a usable file under TicketFileReadiness is served (scanned available, or released for testing on Staging
- * with the exception active); its bytes are read from the private disk and must still match size and SHA-256.
+ * all three). Only a usable file under TicketFileReadiness is served (scanned available, or on Staging with the exception
+ * active an unscanned test file, D-262); its bytes are read from the private disk and must still match size and SHA-256.
  */
 final class TicketAttachmentDownloads
 {

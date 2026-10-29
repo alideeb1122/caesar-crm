@@ -3,6 +3,11 @@
 return [
     'brand' => 'طريق القيصر',
     'workspace' => 'إشعار مالي',
+    // S-08-A: every subject and message body names its department, so Visa and Reservations notices are told apart.
+    'modules' => [
+        'visa' => ['tag' => '[الفيزا]', 'workspace' => 'إشعار مالي — قسم الفيزا'],
+        'reservations' => ['tag' => '[الحجوزات]', 'workspace' => 'إشعار مالي — قسم الحجوزات'],
+    ],
     'subject' => 'تعديل معتمد على الطلب :id',
     'title' => 'تعديل معتمد على الطلب :id',
     'resend_prefix' => '[إعادة إرسال]',

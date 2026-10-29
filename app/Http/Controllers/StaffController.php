@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Identity\StaffSessions;
 use App\Notifications\NotificationCenter;
+use App\Reservations\ReservationWorkspace;
+use App\Reservations\TicketCreatorAccess;
 use App\Visa\VisaRequestSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,6 +95,7 @@ final class StaffController extends Controller
             $data['sessions'] = $view === 'sessions' ? $this->sessions->listOwn($request->session()) : [];
             $data['visaSummary'] = $view === 'home' ? $this->visaSummary($request, $data) : null;
             $data['reminderSummary'] = $view === 'home' ? $this->reminderSummary($request, $data) : null;
+            $data['reservationSummary'] = $view === 'home' ? $this->reservationSummary($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -120,6 +123,27 @@ final class StaffController extends Controller
             throw $error;
         } catch (Throwable $error) {
             Log::warning('visa_workspace_summary_unavailable', ['exception' => $error::class]);
+
+            return 'unavailable';
+        }
+    }
+
+    /**
+     * The RESERVATIONS employee or head summary (S-08-A), read through ReservationWorkspace's own fresh role check; null for
+     * every other role or department. A read failure yields 'unavailable', never a missing count shown as zero.
+     */
+    private function reservationSummary(Request $request, array $data): array|string|null
+    {
+        if (($data['department']->code ?? null) !== 'RESERVATIONS' || ($data['department']->status ?? null) !== 'active'
+            || ! in_array($data['role'], TicketCreatorAccess::ROLES, true)) {
+            return null;
+        }
+        try {
+            return app(ReservationWorkspace::class)->summary($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('reservation_workspace_summary_unavailable', ['exception' => $error::class]);
 
             return 'unavailable';
         }

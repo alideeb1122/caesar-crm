@@ -67,6 +67,15 @@ jobs:
       - name: Verify reservation schema on migrated MariaDB
         run: php vendor/bin/phpunit --filter='ReservationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify live feedback workspace on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='ReservationWorkspaceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify automatic staging ticket files on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='TicketAutomaticTestFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify supplier management on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify ticket create backend on migrated MariaDB
         run: php vendor/bin/phpunit --filter='TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
@@ -513,3 +522,6 @@ jobs:
           php vendor/bin/phpunit --filter='GroundFinanceSchemaTest|GroundFinanceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='GroundRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='GroundReminderSchemaTest|GroundRemindersTest|NotificationCenterHttpTest|NotificationPresentationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='ReservationWorkspaceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='TicketAutomaticTestFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

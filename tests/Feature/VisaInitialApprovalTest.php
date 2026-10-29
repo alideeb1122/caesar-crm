@@ -285,12 +285,12 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         // The frozen payload renders as a new request in both languages, a later attempt as a resend of the same event.
         $message = app(FinanceMessage::class);
         $first = $message->render($payload, 1);
-        $this->assertSame(trans('finance_mail.request.subject', ['id' => $publicId], 'ar'), $first['subject']);
+        $this->assertSame(trans('finance_mail.modules.visa.tag', [], 'ar').' '.trans('finance_mail.request.subject', ['id' => $publicId], 'ar'), $first['subject']);
         $this->assertStringContainsString(e(trans('finance_mail.request.intro', [], 'ar')), $first['html']);
         $this->assertStringNotContainsString(e(trans('finance_mail.changes_title', [], 'ar')), $first['html']);
         $this->assertStringContainsString('عميل &lt;b&gt;جديد&lt;/b&gt;', $first['html']);
         $english = $message->render(['locale' => 'en'] + $payload, 2);
-        $this->assertSame(trans('finance_mail.resend_prefix', [], 'en').' '.trans('finance_mail.request.subject', ['id' => $publicId], 'en'), $english['subject']);
+        $this->assertSame(trans('finance_mail.resend_prefix', [], 'en').' '.trans('finance_mail.modules.visa.tag', [], 'en').' '.trans('finance_mail.request.subject', ['id' => $publicId], 'en'), $english['subject']);
         $this->assertStringContainsString(trans('finance_mail.request.version', ['version' => 1], 'en'), $english['text']);
         foreach ([['changes' => []] + $payload, ['event_type' => 'void'] + $payload, ['record' => null] + $payload] as $malformed) {
             try {

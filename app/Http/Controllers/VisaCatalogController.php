@@ -99,6 +99,20 @@ final class VisaCatalogController extends Controller
             : redirect()->route('staff.visa-catalog.edit', $edit)->withErrors($error->errors())->withInput($input));
     }
 
+    /** S-08-B: the confirmed delete of an unused supplier (the route allows the supplier kind only); refusals return to edit. */
+    public function destroy(Request $request, string $kind, string $id): Response|RedirectResponse
+    {
+        $confirmed = $request->request->get('confirm');
+
+        return $this->screen($request, $kind, function () use ($request, $kind, $id, $confirmed): RedirectResponse {
+            $this->catalog->deleteSupplier($request->session(), (int) $id, $confirmed);
+
+            return redirect()->route('staff.visa-catalog.index', ['kind' => $kind, 'lang' => $this->locale($request)])->with('status', __('supplier_feedback.deleted'));
+        }, fn (ValidationException $error) => isset($error->errors()['catalog'])
+            ? $this->toIndex($request, $kind, $error)
+            : redirect()->route('staff.visa-catalog.edit', ['kind' => $kind, 'id' => (int) $id, 'lang' => $this->locale($request)])->withErrors($error->errors()));
+    }
+
     public function activity(Request $request, string $kind, string $id): Response|RedirectResponse
     {
         return $this->screen($request, $kind, function (array $shell) use ($request, $kind, $id): Response {

@@ -80,20 +80,23 @@ test('paging requests page two with the same search and announces only the lates
     assert.equal(pages[1].page, 2);
 });
 
-test('rendering keeps the placeholder and current choice and uses text, not markup', () => {
-    const created = [];
-    const doc = { createElement: () => { const o = { value: '', textContent: '' }; created.push(o); return o; } };
-    const select = {
-        ownerDocument: doc, value: '7',
-        options: [{ value: '' }, { value: '7' }, { value: '9' }],
-        removeChild(option) { this.options = this.options.filter((o) => o !== option); },
-        appendChild(option) { this.options.push(option); },
-    };
-    form.renderOptions(select, [{ id: 7, name_ar: 'محدد' }, { id: 8, name_ar: '<b>x</b>', name_en: 'X' }], 'en');
-    assert.deepEqual(select.options.map((o) => o.value), ['', '7', '8']);
-    assert.equal(created.length, 1);
-    assert.equal(created[0].textContent, 'X');
+// S-08-B replaced the result <select> (and renderOptions) with the one-field chooser; its text-only rendering, choice
+// and staleness are covered in reservation-ticket-supplier.test.cjs.
+test('message templates replace named values only', () => {
     assert.equal(form.format(':count file(s)', { count: 3 }), '3 file(s)');
+    assert.equal(form.format(':shown of :total', { shown: 2 }), '2 of :total');
+});
+
+test('cancel makes a pending answer stale and aborts it', async () => {
+    let resolve;
+    const signals = [];
+    const { lookup, state } = harness((url, init) => { signals.push(init.signal); return new Promise((r) => { resolve = r; }); });
+    const pending = lookup('pending');
+    lookup.cancel();
+    assert.equal(signals[0].aborted, true);
+    resolve({ status: 200, json: () => Promise.resolve({ items: [{ id: 1, name_ar: 'أول' }] }) });
+    assert.equal(await pending, 'stale');
+    assert.deepEqual(state.rendered, []);
 });
 
 // Behaviour of init() on a small attribute-selector DOM: native required/disabled flags, repeated file batches and the
@@ -151,8 +154,11 @@ function fixture(retained = 0) {
     };
     const groups = { customer: group('customer_name'), agent: group('agent'), cash: group('cash') };
     const picker = add(f, 'div', { 'data-ticket-supplier': '' }, { optionsUrl: '/o', locale: 'ar' });
-    ['data-ticket-supplier-q', 'data-ticket-supplier-select', 'data-ticket-supplier-status', 'data-ticket-nojs-warning'].forEach((a) => add(picker, 'p', { [a]: '' }));
-    const search = add(root, 'form', { id: 'ticket-supplier-search' });
+    const combo = add(picker, 'div', { 'data-ticket-supplier-combo': '', hidden: '' });
+    ['data-ticket-supplier-label', 'data-ticket-supplier-input', 'data-ticket-supplier-id', 'data-ticket-supplier-list', 'data-ticket-supplier-live', 'data-ticket-supplier-more']
+        .forEach((a) => add(combo, 'p', { [a]: '' }));
+    const fallback = add(picker, 'div', { 'data-ticket-supplier-fallback': '' });
+    add(fallback, 'select', { 'data-ticket-supplier-select': '', required: '' });
     const box = add(f, 'div', { 'data-ticket-batches': '' }, { max: '10', messageSelected: ':count selected', messageTooMany: 'too many', labelBatch: 'Batch :number', labelRemove: 'Remove :number' });
     const batch = add(box, 'div', { 'data-ticket-batch': '' });
     const first = add(batch, 'input', { 'data-ticket-files': '', required: '' });
@@ -163,7 +169,7 @@ function fixture(retained = 0) {
     submit.childNodes = [node('icon'), node('Save ticket')];
     const doc = {
         querySelector: (s) => root.querySelector(s),
-        getElementById: (id) => (id === 'ticket-supplier-search' ? search : null),
+        getElementById: () => null,
         createElement: (tag) => new El(tag),
     };
     const win = new El('window');

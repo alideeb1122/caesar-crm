@@ -148,7 +148,9 @@ class GroundRequestHttpTest extends StaffSetupTestCase
     public function test_employee_creates_cash_order_without_files_and_sees_honest_detail_and_list(): void
     {
         $this->signIn();
-        $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee(route('staff.reservation-ground.create', ['lang' => 'ar']), false);
+        // S-08-A: home keeps one New ticket action; ground is reached from the sidebar list, whose page offers New order.
+        $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee(route('staff.reservation-ground.index', ['lang' => 'ar']), false)
+            ->assertDontSee(route('staff.reservation-ground.create', ['lang' => 'ar']), false);
         $create = $this->httpRequest('/staff/reservations/ground/create?lang=ar')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', $create->headers->get('Cache-Control'));
         $html = $create->getContent();
