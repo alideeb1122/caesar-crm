@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Reservations\ReservationWorkspace;
@@ -46,6 +47,7 @@ class ReservationWorkspaceTest extends StaffSetupTestCase
             app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الحجوزات']);
         }
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => 'RESERVATIONS']);
+        $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
         $this->supplier = (int) $this->database->table('reservation_suppliers')->insertGetId(['name_ar' => 'مورد', 'name_en' => 'Supplier', 'normalized_name' => 'مورد-workspace',
             'status' => 'active', 'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)')]);
     }
