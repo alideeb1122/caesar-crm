@@ -33,6 +33,27 @@ final class CalendarAccess
         }
     }
 
+    /**
+     * D-265/D-266: the Owner may intervene in any event (the command requires its reason) and may retarget it to any scope.
+     * Anyone else only manages an event they created while their current role is still that publishing role. A head must
+     * still be in the creation department and the event must still be bounded to it: a demotion, a transfer or an Owner
+     * expansion never leaves the head in control. A replacement audience is then checked with publish() as for creation.
+     */
+    public function manage(object $viewer, object $event): void
+    {
+        if (! $this->canManage($viewer, $event)) {
+            throw new AuthorizationException(__('calendar.manage_forbidden'));
+        }
+    }
+
+    public function canManage(object $viewer, object $event): bool
+    {
+        return $viewer->role === 'owner' || ((int) $event->creator_user_id === $viewer->id && $event->creator_role === $viewer->role
+            && in_array($viewer->role, ['hr', 'department_head'], true)
+            && ($viewer->role !== 'department_head' || ((int) $event->owner_department_id === $viewer->department_id
+                && (int) $event->audience_department_id === $viewer->department_id)));
+    }
+
     /** Restricts the root query before any detail or content is returned. Creator visibility never grants edit permission. */
     public function visible(Builder $events, object $viewer): Builder
     {
@@ -40,9 +61,11 @@ final class CalendarAccess
             return $events;
         }
 
-        return $events->where(fn (Builder $origin) => $origin->where('creator_role', '<>', 'department_head')
-            ->orWhere('owner_department_id', $viewer->department_id))
-            ->where(fn (Builder $scope) => $scope->where('creator_user_id', $viewer->id)
+        // A head-bounded event stays inside its department, even for its transferred creator; an Owner expansion clears it.
+        return $events->where(fn (Builder $boundary) => $boundary->whereNull('audience_department_id')
+            ->orWhere('audience_department_id', $viewer->department_id))
+            ->where(fn (Builder $scope) => $scope->where(fn (Builder $creator) => $creator->where('creator_user_id', $viewer->id)
+                ->where(fn (Builder $authority) => $authority->where('creator_role', '<>', 'department_head')->orWhereNotNull('audience_department_id')))
                 ->orWhere('audience', 'company')
                 ->orWhere(fn (Builder $departments) => $departments->where('audience', 'departments')
                     ->whereExists(fn (Builder $target) => $target->selectRaw('1')->from('calendar_event_departments as d')

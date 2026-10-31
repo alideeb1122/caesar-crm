@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-10-31 CAL1b candidate: update/cancel calendar commands with current-authority checks, expected-version locking, immutable origin, keyed replay, atomic revisions/audit. D266 Owner retarget across any scope requires human reason; additive migration63 separates current boundary from origin. Feed hides audience identifiers unless currently manageable. Claude implementation/review and Codex privacy corrections; actual MariaDB acceptance pending. No routes/UI/notifications/attendance/deployment. [Checkpoint](../00-context/S12_CALENDAR.md).
+
 2026-10-31 CAL1a accepted c96d2df: General41188333271 and realMariaDB41188333290 SUCCESS(all93steps) including isolated andfullrollback/recreation. Calendar creation/read foundation only; no operational UI, updates/cancellation, notifications or attendance yet. D265 now fixes creator-only management with reasonedOwner intervention and participants equal recipients. No hosting deployment. [Checkpoint](../00-context/S12_CALENDAR.md).
 
 2026-10-31 S12-CAL1a candidate: scoped Calendar creation/read foundation, genuine session checks, safe keyed replay, atomic first revision/audit, bounded Damascus feed, private audience identifiers, additive migration62 with guarded rollback. No operational calendar route/UI/notification, edit/cancel command, attendance or deployment yet. Claude input implementation and independent static review; Codex integration/verification. [Current evidence and checkpoint](../00-context/S12_CALENDAR.md).

@@ -18,4 +18,10 @@ return [
     'datetime' => 'Enter a real Damascus date and time in YYYY-MM-DDTHH:MM format.',
     'date_order' => 'The end date cannot be before the start date.',
     'time_order' => 'The end time must be after the start time.',
+    'manage_forbidden' => 'You cannot change this appointment with your current role and department.',
+    'not_found' => 'The appointment is not available.',
+    'cancelled' => 'This appointment is cancelled and can no longer be changed.',
+    'version_conflict' => 'The appointment was changed after you opened it. Reload it and review the changes before trying again.',
+    'version_invalid' => 'The appointment version is invalid. Reload the appointment.',
+    'reason_required' => 'Enter the reason for this intervention.',
 ];

@@ -16,6 +16,7 @@ final class CalendarEvents
     public function __construct(
         private readonly CalendarAccess $access,
         private readonly CalendarInput $input,
+        private readonly CalendarAudience $audience,
         private readonly UserSessionRows $digests,
     ) {}
 
@@ -41,7 +42,7 @@ final class CalendarEvents
         if ($prior !== null) {
             return $prior;
         }
-        $this->requireAudience($viewer, $draft);
+        $this->audience->requireAudience($viewer, $draft);
 
         return $this->save($viewer, $draft, ['key' => $key, 'hash' => $hash]);
     }
@@ -66,26 +67,6 @@ final class CalendarEvents
         return ['id' => (int) $event->id, 'version' => 1, 'replayed' => true];
     }
 
-    private function requireAudience(object $viewer, array $draft): void
-    {
-        $database = DB::connection('mariadb');
-        $departments = $database->table('departments')->whereIn('id', $draft['department_ids'])->where('status', 'active')
-            ->orderBy('id')->sharedLock()->get(['id']);
-        if ($departments->count() !== count($draft['department_ids'])) {
-            throw ValidationException::withMessages(['department_ids' => [__('calendar.audience_unavailable')]]);
-        }
-        $users = $database->table('users as u')->join('roles as r', 'r.id', '=', 'u.current_role_id')
-            ->leftJoin('departments as d', 'd.id', '=', 'u.current_department_id')
-            ->whereIn('u.id', $draft['user_ids'])->where('u.status', 'active')->where('r.is_system', 1)
-            ->where(fn ($eligible) => $eligible->where('r.key', 'owner')->orWhere(fn ($staff) => $staff->where('d.status', 'active')
-                ->whereIn('r.key', ['employee', 'department_head', 'hr'])))
-            ->when($viewer->role === 'department_head', fn ($query) => $query->where('u.current_department_id', $viewer->department_id))
-            ->orderBy('u.id')->sharedLock()->get(['u.id']);
-        if ($users->count() !== count($draft['user_ids'])) {
-            throw ValidationException::withMessages(['user_ids' => [__('calendar.audience_unavailable')]]);
-        }
-    }
-
     private function save(object $viewer, array $draft, array $identity): array
     {
         $database = DB::connection('mariadb');
@@ -97,18 +78,23 @@ final class CalendarEvents
         $eventId = (int) $database->table('calendar_events')->insertGetId(array_diff_key($draft, ['department_ids' => true, 'user_ids' => true]) + [
             'creator_user_id' => $viewer->id, 'creator_role' => $viewer->role,
             'owner_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
+            'audience_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
             'status' => 'active', 'version' => 1, 'creation_command_id' => $commandId, 'created_at' => $now, 'updated_at' => $now,
         ]);
-        $this->saveAudience($eventId, $draft);
+        $this->audience->saveAudience($eventId, $draft);
         $database->table('calendar_event_revisions')->insert([
             'event_id' => $eventId, 'version' => 1, 'action' => 'created', 'actor_user_id' => $viewer->id,
-            'command_attempt_id' => $commandId, 'snapshot_json' => json_encode($draft, JSON_THROW_ON_ERROR), 'occurred_at' => $now,
+            'command_attempt_id' => $commandId, 'snapshot_json' => json_encode($draft + [
+                'audience_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
+            ], JSON_THROW_ON_ERROR), 'occurred_at' => $now,
         ]);
         $database->table('audit_events')->insert([
             'event_type' => 'calendar_event.created', 'actor_user_id' => $viewer->id, 'actor_role_id' => $viewer->role_id,
             'actor_department_id' => $viewer->department_id, 'department_id' => $viewer->department_id,
             'subject_type' => 'calendar_event', 'subject_id' => $eventId,
-            'after_json' => json_encode(['version' => 1, 'audience' => $draft['audience'], 'label' => $draft['label']], JSON_THROW_ON_ERROR),
+            'after_json' => json_encode(['version' => 1, 'audience' => $draft['audience'], 'label' => $draft['label'],
+                'audience_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
+            ], JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => $now,
         ]);
         $database->table('command_attempts')->where('id', $commandId)->update([
@@ -116,14 +102,5 @@ final class CalendarEvents
         ]);
 
         return ['id' => $eventId, 'version' => 1, 'replayed' => false];
-    }
-
-    private function saveAudience(int $eventId, array $draft): void
-    {
-        foreach (['department_ids' => ['calendar_event_departments', 'department_id'], 'user_ids' => ['calendar_event_users', 'user_id']] as $field => [$table, $column]) {
-            if ($draft[$field] !== []) {
-                DB::connection('mariadb')->table($table)->insert(array_map(fn (int $targetId): array => ['event_id' => $eventId, $column => $targetId], $draft[$field]));
-            }
-        }
     }
 }

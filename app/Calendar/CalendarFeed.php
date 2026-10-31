@@ -58,7 +58,7 @@ final class CalendarFeed
         if ($event !== null) {
             unset($event->creation_command_id);
             // Audience identifiers are management input, not an automatically public guest list.
-            if ($viewer->role === 'owner' || (int) $event->creator_user_id === $viewer->id) {
+            if ($this->access->canManage($viewer, $event)) {
                 $event->department_ids = DB::connection('mariadb')->table('calendar_event_departments')->where('event_id', $id)->orderBy('department_id')->pluck('department_id')->map(fn ($id): int => (int) $id)->all();
                 $event->user_ids = DB::connection('mariadb')->table('calendar_event_users')->where('event_id', $id)->orderBy('user_id')->pluck('user_id')->map(fn ($id): int => (int) $id)->all();
             }

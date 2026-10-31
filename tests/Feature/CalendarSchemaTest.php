@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Calendar\CalendarEvents;
 use Illuminate\Database\QueryException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -45,7 +46,8 @@ class CalendarSchemaTest extends CalendarTestCase
         $row = $this->database->table('calendar_events')->where('id', $event['id'])->first();
         $this->assertSame(['2026-11-01', '2026-11-01', null, null], [$row->start_date, $row->end_date, $row->starts_at_utc, $row->ends_at_utc]);
         $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'calendar\\_%'");
-        $this->assertCount(11, $references);
+        // Migration 63 adds the twelfth: the D-266 audience boundary to departments.
+        $this->assertCount(12, $references);
         foreach ($references as $reference) {
             $this->assertContains($reference->REFERENCED_TABLE_NAME, ['users', 'departments', 'command_attempts', 'calendar_events']);
             $this->assertSame(['RESTRICT', 'RESTRICT'], [$reference->DELETE_RULE, $reference->UPDATE_RULE]);
@@ -92,5 +94,64 @@ class CalendarSchemaTest extends CalendarTestCase
         }
         $this->assertSame(4, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'calendar\\_%'")->count);
         $this->assertSame(1, $this->database->table('calendar_events')->count());
+    }
+
+    public function test_only_a_later_version_may_clear_the_head_boundary_for_a_broader_audience(): void
+    {
+        $this->publisher();
+        $event = $this->createEvent();
+        $this->assertSame($this->staff['department'], (int) $this->database->table('calendar_events')->value('audience_department_id'));
+        $this->database->table('calendar_events')->where('id', $event['id'])->update(['version' => 2, 'audience' => 'company', 'audience_department_id' => null]);
+        $row = $this->database->table('calendar_events')->where('id', $event['id'])->first();
+        $this->assertSame(['department_head', $this->staff['department'], 'company', null],
+            [$row->creator_role, (int) $row->owner_department_id, $row->audience, $row->audience_department_id]);
+    }
+
+    public static function invalidBoundaries(): array
+    {
+        return [
+            'initial head without boundary' => ['head', ['audience_department_id' => null]],
+            'initial head other boundary' => ['head', ['audience_department_id' => 'other']],
+            'later head other boundary' => ['head', ['version' => 2, 'audience_department_id' => 'other']],
+            'bounded company' => ['head', ['version' => 2, 'audience' => 'company']],
+            'owner origin with boundary' => ['owner', ['version' => 2, 'audience_department_id' => 'own']],
+        ];
+    }
+
+    #[DataProvider('invalidBoundaries')]
+    public function test_database_refuses_a_boundary_outside_the_creation_department_or_with_company(string $origin, array $changes): void
+    {
+        $this->publisher();
+        $event = $origin === 'head' ? $this->createEvent() : app(CalendarEvents::class)->createForOwner($this->session, str_repeat('o', 32), $this->draft());
+        $other = (int) $this->database->table('departments')->insertGetId([
+            'code' => 'OTHER', 'name_ar' => 'آخر', 'name_en' => 'Other', 'display_order' => 0, 'status' => 'active',
+            'created_at' => '2026-10-31 00:00:00', 'updated_at' => '2026-10-31 00:00:00',
+        ]);
+        $changes = array_map(fn ($value) => match ($value) {
+            'other' => $other, 'own' => $this->staff['department'], default => $value,
+        }, $changes);
+        try {
+            $this->database->table('calendar_events')->where('id', $event['id'])->update($changes);
+            $this->fail('The boundary invariant must also hold below the service boundary.');
+        } catch (QueryException $error) {
+            $this->assertSame(4025, (int) $error->errorInfo[1]);
+        }
+    }
+
+    public function test_audience_boundary_reference_is_restrict_and_populated_rollback_of_63_refuses(): void
+    {
+        $this->publisher();
+        $this->createEvent();
+        $reference = $this->database->selectOne("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND CONSTRAINT_NAME = 'calendar_events_audience_department_fk'");
+        $this->assertSame(['departments', 'RESTRICT', 'RESTRICT'], [$reference->REFERENCED_TABLE_NAME, $reference->DELETE_RULE, $reference->UPDATE_RULE]);
+        $migration = require database_path('migrations/2026_10_31_000063_add_calendar_audience_boundary.php');
+        try {
+            $migration->down();
+            $this->fail('Rollback must not drop the boundary of existing appointments.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Refusing rollback of populated calendar audience boundary.', $error->getMessage());
+        }
+        $this->assertSame(1, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'calendar_events' AND COLUMN_NAME = 'audience_department_id'")->count);
+        $this->assertSame(3, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND CONSTRAINT_NAME IN ('chk_calendar_events_creator', 'chk_calendar_events_publication', 'chk_calendar_events_boundary')")->count);
     }
 }
