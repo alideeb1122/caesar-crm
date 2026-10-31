@@ -64,6 +64,9 @@ jobs:
       - name: Create identity tables on isolated MariaDB
         run: php artisan migrate --force --no-interaction
 
+      - name: Verify S11 changes early on the complete schema
+        run: php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest|FinanceAlertsTest|UnifiedLoginHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify reservation schema on migrated MariaDB
         run: php vendor/bin/phpunit --filter='ReservationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 

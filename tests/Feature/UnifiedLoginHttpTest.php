@@ -37,7 +37,7 @@ class UnifiedLoginHttpTest extends StaffSetupTestCase
     {
         return [
             'pending employee' => ['employee', false, 'staff-first-login.step', null],
-            'active employee in active department' => ['employee', true, 'staff.home', 'staff.ready_title'],
+            'active employee in active department' => ['employee', true, 'staff.home', 'visa_request_ui.new_request'],
             'pending department head' => ['department_head', false, 'staff-first-login.step', null],
             'active head of inactive department' => ['department_head', true, 'staff.home', 'staff.waiting_title'],
             'pending HR' => ['hr', false, 'staff-first-login.step', null],
@@ -57,7 +57,12 @@ class UnifiedLoginHttpTest extends StaffSetupTestCase
         $this->httpRequest('/owner')->assertRedirect(route('login', ['lang' => 'ar']));
         $sessions = $this->database->table('user_sessions')->where('user_id', $this->staff['id']);
         if ($active) {
-            $this->httpRequest('/staff')->assertOk()->assertSee(trans($state, [], 'ar'));
+            $home = $this->httpRequest('/staff')->assertOk()->assertSee(trans($state, [], 'ar'));
+            if ($role === 'employee') {
+                // S11 replaces the permanent ready banner with the employee's actual primary action.
+                $home->assertSee('href="'.route('staff.visa-requests.create', ['lang' => 'ar']).'"', false)
+                    ->assertDontSee(trans('staff.ready_title', [], 'ar'));
+            }
             $this->assertSame(1, $sessions->count());
 
             return;
