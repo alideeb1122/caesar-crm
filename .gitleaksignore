@@ -13,3 +13,6 @@ ae4685670790812e98dddd8ad2f4f81abc90a82a:docs/03-delivery/VERIFICATION.md:generi
 # Historical synthetic, invalid form-key fixture (never a credential); now explicitly generated as repeated test text.
 # Exact historical finding only; no path, rule, or future-history exemption.
 35148d0e5025e2d487b7feb52de18b3df81a7e54:tests/Unit/GroundPresentationTest.php:generic-api-key:83
+# Historical synthetic idempotency value in a direct-Blade fixture, never a credential; now generated as repeated test text.
+# Exact finding only; no file, rule or future-history exemption.
+fda7c9d4e23a1ed0ebff1230c6b3f396cff87fe4:tests/Unit/VisaAdministrativeCorrectionViewsTest.php:generic-api-key:59

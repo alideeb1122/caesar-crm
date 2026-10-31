@@ -381,6 +381,8 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $this->atClock(86400);
         $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver());
         $this->assertEquals($before, $this->delivery($notification->id));
+        // The day-long jump expires the original session. Exercise retry policy as a freshly authenticated head.
+        $this->assertSame('authenticated', app(StaffLogin::class)->start($this->staffSession, $this->staff['account_code'], self::PASSWORD, $this->device()));
         $this->retryAsHead($notification->id);
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $this->sendAt(86400));
         $this->assertNull($this->attempt($notification->id, 'finance-b@example.test', 2), 'an unknown recipient is never sent again');

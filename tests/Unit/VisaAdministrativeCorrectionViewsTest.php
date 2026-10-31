@@ -56,7 +56,7 @@ class VisaAdministrativeCorrectionViewsTest extends TestCase
             'user' => (object) ['display_name_ar' => 'رئيس', 'display_name_en' => 'Head', 'account_code' => 'S-000123'],
             'department' => (object) ['code' => 'VISA', 'status' => 'active', 'name_ar' => 'قسم الفيزا', 'name_en' => 'Visa department'],
             'role' => 'department_head', 'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'catalogLanguageUrl' => '/x', 'asOwner' => false,
-            'item' => $item, 'key' => 'key-0123456789abcdef', 'expected_version' => '2', 'expected_notification_id' => '41',
+            'item' => $item, 'key' => str_repeat('a', 32), 'expected_version' => '2', 'expected_notification_id' => '41',
             'change' => [], 'values' => [], 'reason' => null, 'currency_only_confirmed' => false, 'outcome' => null,
             'action' => '/save', 'reload' => '/reload', 'back' => '/back',
             'errors' => (new ViewErrorBag)->put('default', new MessageBag($errors)),
