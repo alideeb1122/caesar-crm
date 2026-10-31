@@ -244,7 +244,8 @@ class FinanceAlertsTest extends StaffSetupTestCase
             ->keyBy('recipient_user_id')->all();
     }
 
-    private function attempt(int $notification, string $email, int $number): object
+    /** Null means no attempt was stored; that absence proves an unknown recipient was not sent again. */
+    private function attempt(int $notification, string $email, int $number): ?object
     {
         return $this->database->table('finance_delivery_attempts as a')->join('finance_recipients as r', 'r.id', '=', 'a.finance_recipient_id')
             ->where('r.finance_notification_id', $notification)->where('r.email_snapshot', $email)->where('a.attempt_number', $number)
