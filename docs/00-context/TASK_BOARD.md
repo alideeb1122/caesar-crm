@@ -1,5 +1,11 @@
 # لوحة مهام التعاون
 
+CAL1b CLOSED/ACCEPTED: cfd17dad01311b39cafa2f04807dad239e10138b؛ General41230427348/MariaDB41230427180(job124623314531) SUCCESS94خطوة، بلا failed/skipped step. إصلاح fixture employee فقط بعد31c7187، دون تخفيف assertions أو قيود أو strict flags. مراجعات Claude انتهت وكل المسارات محررة. CAL2-P تخطيط فقط مكتمل؛ لا تنفيذCAL2 أو عامل نشط. التالي CAL2a مسجلة قبل التفويض، لا إعادةCAL1a/CAL1b ولا نشر. [الحدود والأدلة](S12_CALENDAR.md).
+
+CAL2-P تسليم: Claude2dc33731 انتهى قراءة فقط/readOnlyViolation=false، دون كتابة أو CI. Codex رفض تعميم منع صندوقOwner عن D185/D258، ومساواةvisibleبالمستلمين، وزيادةكلrollbackبلااستثناء؛ التصحيحات في S12_CALENDAR.md. D268 يجيز إشعارات Calendar فقط للأونر المشمول. لا تنفيذ CAL2 أو عامل نشط؛ التالي إغلاق قبولCAL1b ثم دفعة CAL2a محددة.
+
+CAL2-P: أثناء انتظار CI لـCAL1b، Claude يراجع قراءة فقط عقد ربط التقويم بمركز الإشعارات القائم وفق D264–D267 ويقترح أصغر دفعة schema/runtime/اختبارات لاحقة. لا ملكية كتابة أو تنفيذ أو ترحيل؛ app/Notifications وapp/Calendar وترحيلات الإشعارات وNotificationCenterHttpTest ضمن المراجعة المحدودة. لا ops/أسرار/قديم/استضافة. Codex يملك التوثيق فقط؛ التطبيق ينتظر قبول CAL1b وخطة مراجعة واضحة.
+
 ## S-12-CAL1b — تعديل وإلغاء المواعيد حسب D-265
 
 CAL1b-MF1: مراجعة d58b6776 انتهت؛ Codex أصلح ملاحظة إظهار قوائم المستلمين للمنشئ بعد فقدان صلاحية الإدارة. اتسع نطاق الإصلاح إلى CalendarFeed.php، وCalendarAccess::canManage لمنع تكرار قاعدة الإدارة، وCalendarChangesTest للتحقق من عدم كشف القوائم. كل الكتابة محررة أثناء delta قراءة فقط في `caesar-s12-calendar-mf1-review-20261031`. القبول معلق على المراجعة وCI/MariaDB؛ لا فحص محلي متخطى يعد قبولاً.

@@ -1,5 +1,7 @@
 # المعمارية
 
+CAL1b متحقق كوداً علىcfd17da؛ General41230427348 وMariaDB41230427180 SUCCESS94خطوة. أوامرCalendarChanges وحد الجمهور المنفصل مقبولان، ولا ربط إشعارات/HTTP/UI أو دوام بعد. [القبول والخطوة التالية](../00-context/S12_CALENDAR.md).
+
 2026-10-31 CAL1b مرشح: CalendarChanges يملك أوامر التحديث/الإلغاء الذرية ونسخها وتدقيقها؛ CalendarAudience يوحّد تحقق المستلمين وحفظهم. CalendarAccess::canManage قاعدة الإدارة المشتركة مع قراءة قوائم المستلمين؛ فصل أصل الناشر عن الحد الحالي يمنع صلاحيات متبقية بعد توسعة Owner وفق D-266. لا تبعية إلى الدوام أو منتج إشعار بعد. [القبول والحدود](../00-context/S12_CALENDAR.md).
 
 2026-10-31 مرشحتقويممشترك `app/Calendar` مستقل عن `Attendance` و`Reservations`: CalendarInputللتحققالنقي، CalendarAccessلحدودالجلسةوالنطاق، CalendarEventsللإنشاءالذري، CalendarFeed/CalendarRangeللقراءةالمقيدة. يعيداستعمالجلساتالهويةودفترcommand_attemptsوaudit_events، ولا يربطمواعيدالعملبإعفاءالدوامأويوهمبإشعارغيرمنفذ. ربطمركزالإشعاراتوالواجهةحزمتانلاحقتان. [النطاقوالقبول](../00-context/S12_CALENDAR.md).
