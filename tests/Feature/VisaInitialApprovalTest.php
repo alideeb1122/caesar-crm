@@ -512,7 +512,13 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         unset($this->smtp->replies['.']);
         $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver(86400));
         $this->assertSame(['unknown', $dataBeforeUnknown + 1], [$this->database->table('finance_notifications')->where('id', $unknown)->value('status'), $this->smtp->dataCount]);
-        $this->assertNull($this->database->table('notification_events')->where('finance_notification_id', $unknown)->first(), 'unknown never alerts as failed');
+        // D263 adds an honest unknown-outcome alert, not a confirmed failure or permission to resend.
+        $unknownEvent = $this->database->table('notification_events')->where('finance_notification_id', $unknown)->sole();
+        $this->assertSame('open', $unknownEvent->state);
+        $this->assertNull($unknownEvent->resolved_by_attempt_id);
+        $this->assertSame(['finance_alerts.delivery_unknown'], $this->database->table('user_notifications')
+            ->where('notification_event_id', $unknownEvent->id)->pluck('title_key')->unique()->values()->all());
+        $this->assertSame('resolved', $event()->state);
     }
 
     public function test_http_approval_keeps_key_and_expected_version_on_failure_and_shows_server_state_only(): void
