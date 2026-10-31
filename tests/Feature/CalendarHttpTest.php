@@ -111,7 +111,8 @@ class CalendarHttpTest extends CalendarTestCase
         $hidden = $this->ownerEvent(['audience' => 'users', 'department_ids' => [], 'user_ids' => [$owner]]);
         $missing = $this->httpRequest('/staff/calendar/'.($hidden + 1000).'?lang=ar')->assertNotFound();
         $response = $this->httpRequest('/staff/calendar/'.$hidden.'?lang=ar')->assertNotFound()->assertDontSee(self::TITLE);
-        $this->assertSame($missing->getContent(), $response->getContent());
+        // The language switch repeats the requested URL, not event data; normalize that known input only.
+        $this->assertSame(str_replace('/calendar/'.($hidden + 1000), '/calendar/'.$hidden, $missing->getContent()), $response->getContent());
         $this->httpRequest('/staff/calendar/'.$hidden.'/cancel?lang=ar', ['idempotency_key' => str_repeat('h', 32), 'expected_version' => '1'])->assertNotFound();
         $this->jsonRequest('/staff/calendar/feed?lang=ar&from=2026-10-25&until=2026-12-06')->assertOk()->assertJsonPath('total', 0);
     }

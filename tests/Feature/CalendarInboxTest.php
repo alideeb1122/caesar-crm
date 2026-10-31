@@ -57,7 +57,7 @@ class CalendarInboxTest extends CalendarTestCase
 
     public function test_owner_has_only_own_actual_calendar_recipients_and_cannot_read_someone_elses_mark(): void
     {
-        $this->publisher();
+        $this->publisher('hr');
         $this->createEvent(['audience' => 'users', 'department_ids' => [], 'user_ids' => [$this->ownerId()]]);
         $ownerInbox = app(CalendarInbox::class);
         $page = $ownerInbox->pageForOwner($this->session, $this->filters());
@@ -98,7 +98,7 @@ class CalendarInboxTest extends CalendarTestCase
 
     public function test_owner_http_center_is_calendar_only_and_staff_route_is_not_an_owner_shortcut(): void
     {
-        $this->publisher();
+        $this->publisher('hr');
         $this->createEvent(['audience' => 'users', 'department_ids' => [], 'user_ids' => [$this->ownerId()]]);
         $this->signInHttp();
         $this->httpRequest('/owner/notifications?lang=en')->assertOk()->assertSee(trans('calendar_inbox.type', [], 'en'));
