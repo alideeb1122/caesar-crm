@@ -308,7 +308,7 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
         $this->settle($first['finance_notification_id'], 'delivered');
         $this->correct($publicId, ['customer_name' => 'عميل ثالث']);
 
-        $this->assertSame(['replayed' => true] + $first, $this->corrections->head($this->headB['session'], $publicId, $key, $payload));
+        $this->assertSame(array_replace($first, ['replayed' => true]), $this->corrections->head($this->headB['session'], $publicId, $key, $payload));
         $this->refused(fn () => $this->corrections->head($this->headB['session'], $publicId, $key, ['reason' => 'سبب آخر'] + $payload),
             ValidationException::class, 'idempotency_key');
         $this->assertSame(3, (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('current_version'));
@@ -398,7 +398,8 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
     {
         $publicId = $this->approved();
         $this->settle((int) $this->latest($publicId)->id, 'delivered');
-        $this->database->table('finance_routes')->where('event_type', 'administrative_correction')->update(['effective_until' => DB::raw('effective_from')]);
+        $routeId = (int) $this->database->table('finance_routes')->where('event_type', 'administrative_correction')->sole()->id;
+        app(FinanceRoutes::class)->end($this->headB['session'], $this->key(), $routeId);
 
         $this->refused(fn () => $this->correct($publicId, ['customer_name' => 'عميل مصحح']), ValidationException::class, 'finance_recipients');
     }
@@ -409,7 +410,7 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
         $this->settle((int) $this->latest($publicId)->id, 'delivered');
         $values = ['customer_name' => 'عميل مصحح'];
         $this->refused(fn () => $this->correct($publicId, $values, [], $this->employee['session']), AuthorizationException::class);
-        $this->refused(fn () => $this->correct('VIS-999999', $values, ['expected_version' => 1, 'expected_notification_id' => 1]), AuthorizationException::class);
+        $this->refused(fn () => $this->corrections->head($this->headB['session'], 'VIS-999999', $this->key(), $this->payload($publicId, $values)), AuthorizationException::class);
         $this->refused(fn () => $this->corrections->owner($this->session, $publicId, $this->key(), $this->payload($publicId, $values, ['reason' => ''])),
             ValidationException::class, 'reason');
 
