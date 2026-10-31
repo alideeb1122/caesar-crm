@@ -15,7 +15,7 @@ class VuexyWorkspacePresentationTest extends TestCase
     {
         $html = view('owner.sessions', $this->owner($locale, 'sessions') + ['sessions' => $this->sessions()])->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 15);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 16);
         $this->assertSessionControls($xpath, $html, $locale, 'owner');
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.sessions', ['lang' => $locale]).'"]')->length);
     }
@@ -35,10 +35,10 @@ class VuexyWorkspacePresentationTest extends TestCase
             'role' => 'department_head', 'sessions' => $this->sessions(), 'errors' => new ViewErrorBag,
         ])->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'staff', 2);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'staff', 3);
         $this->assertSessionControls($xpath, $html, $locale, 'staff');
         $hrefs = array_map(fn ($link) => $link->getAttribute('href'), iterator_to_array($xpath->query($this->desktopLinks())));
-        $this->assertSame([route('staff.home', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
+        $this->assertSame([route('staff.calendar.index', ['lang' => $locale]), route('staff.home', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
         $this->assertDoesNotMatchRegularExpression('~href="https?://[^/]+/owner(?:[/?"]|$)~', $html);
         $this->assertStringNotContainsString(e(route('owner.accounts')), $html);
     }
@@ -49,7 +49,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         $presentation = $this->owner($locale, 'visa');
         $html = view('owner.workspace', $presentation)->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 15);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 16);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.$presentation['workspaceUrls']['visa'].'"]')->length);
         $this->assertStringContainsString(__('owner_preview.visa'), $xpath->query('//main[@id="content"]//h1')->item(0)?->textContent ?? '');
         $this->assertStringContainsString(e(__('owner_workspace.unconnected')), $html);
@@ -96,7 +96,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $this->assertSame(['form-feedback.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'], $scripts);
+        $this->assertSame(['calendar-notification-badge.js', 'form-feedback.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'], $scripts);
         $this->assertLessThan(strpos($html, 'js/vuexy-workspace-menu.js?v='), strpos($html, 'ui/vuexy/perfect-scrollbar.js?v='));
         $this->assertSame(1, $xpath->query('//script[@type="module"][contains(@src,"vuexy-workspace-menu.js?v=")]')->length);
         $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@aria-label][@aria-expanded]')->length);

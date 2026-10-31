@@ -1,4 +1,4 @@
-@extends('staff.layout')
+@extends($shellLayout ?? 'staff.layout')
 @php
     // Rows come only from NotificationCenter, already authorized for this viewer; nothing here queries or trusts a stored path.
     $catalogTitle = __('notifications.title');
@@ -7,6 +7,9 @@
     $invalid = fn (string $field): string => $errors->has($field) ? ' is-invalid' : '';
     $choices = ['type' => __('notifications.types'), 'status' => __('notifications.statuses')];
     $returnPage = $items?->currentPage() ?? 1;
+    $notificationScope ??= 'staff';
+    $notificationRoutes = $notificationScope.'.notifications.';
+    if ($notificationScope === 'owner') $choices['type'] = ['calendar' => __('calendar_inbox.type')];
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/notifications.css').'?v='.substr(hash_file('sha256', public_path('css/notifications.css')), 0, 12) }}">
@@ -18,7 +21,7 @@
     <div class="card-body">
         <details class="notification-filter-panel" @if($filters !== [] || $errors->any()) open @endif>
         <summary class="notification-filter-toggle">{{ __('notifications.filters') }}</summary>
-        <form class="notification-filters" method="get" action="{{ route('staff.notifications.index') }}" aria-label="{{ __('notifications.filters') }}">
+        <form class="notification-filters" method="get" action="{{ route($notificationRoutes.'index') }}" aria-label="{{ __('notifications.filters') }}">
             <input type="hidden" name="lang" value="{{ $locale }}">
             @foreach($choices as $field => $options)
                 <div>
@@ -32,7 +35,7 @@
             @endforeach
             <div class="notification-filter-actions">
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('notifications.apply') }}</button>
-                @if($filters !== [])<a class="btn btn-outline-secondary" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}">{{ __('notifications.clear') }}</a>@endif
+                @if($filters !== [])<a class="btn btn-outline-secondary" href="{{ route($notificationRoutes.'index', ['lang' => $locale]) }}">{{ __('notifications.clear') }}</a>@endif
             </div>
         </form>
         </details>
@@ -50,17 +53,30 @@
                 @foreach($items as $item)
                     <li class="notification-item" id="notification-{{ $item->id }}" data-notification-type="{{ $item->type }}">
                         <div class="notification-meta">
-                            @if($item->type !== 'ground_trip')<span class="badge bg-label-warning"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('notifications.types.'.$item->type) }}</span>@endif
+                            @if($item->type !== 'ground_trip')<span class="badge bg-label-{{ $item->type === 'calendar' ? 'primary' : 'warning' }}"><i class="ti tabler-{{ $item->type === 'calendar' ? 'clock' : 'mail' }}" aria-hidden="true"></i> {{ __('notifications.types.'.$item->type) }}</span>@endif
                             @if($item->type === 'ground_trip')
                                 @if($item->followed_at !== null)<span class="badge bg-label-success" data-notification-followed><i class="ti tabler-circle-check" aria-hidden="true"></i> {{ __('notifications.followed_badge') }}</span>@endif
                                 <span class="badge bg-label-{{ $item->timing === 'upcoming' ? 'info' : 'secondary' }}" data-notification-timing="{{ $item->timing }}">{{ __('notifications.ground_trip.timing.'.$item->timing) }}</span>
+                            @elseif($item->type === 'calendar')
+                                <span class="badge bg-label-{{ $item->read_at === null ? 'info' : 'secondary' }}">{{ __('calendar_inbox.states.'.$item->state) }}</span>
                             @else
                                 <span class="badge bg-label-{{ match ($item->state) { 'open' => 'danger', 'superseded' => 'secondary', default => 'success' } }}" data-notification-state="{{ $item->state }}">{{ __('notifications.finance.states.'.$item->state) }}</span>
                             @endif
                             <span class="notification-received small text-body-secondary">{{ __('notifications.received_at', ['time' => '']) }}<span dir="ltr">{{ $damascus($item->created_at) }}</span></span>
                         </div>
                         <h3 class="h6 notification-title">@if($item->type === 'ground_trip')<i class="ti tabler-bus" aria-hidden="true"></i> @endif{{ __($item->title_key) }}</h3>
-                        @if($item->type === 'ground_trip')
+                        @if($item->type === 'calendar')
+                            <p class="notification-summary mb-1" dir="auto">{{ $item->summary }}</p>
+                            @if($item->details !== null)<p class="mb-1" dir="auto">{{ __('calendar_inbox.current_event') }}: {{ $item->details['title'] }}</p>@endif
+                            @if($item->read_at === null)
+                                <form method="post" action="{{ route($notificationRoutes.'read', ['id' => $item->id, 'lang' => $locale]) }}" data-busy-form class="mt-3">
+                                    @csrf
+                                    @foreach($filters as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
+                                    @if($returnPage > 1)<input type="hidden" name="page" value="{{ $returnPage }}">@endif
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('calendar_inbox.mark_read') }}</button>
+                                </form>
+                            @endif
+                        @elseif($item->type === 'ground_trip')
                             @if($item->details !== null)
                                 <dl class="notification-facts">
                                     <div class="notification-trip"><dt>{{ __('notifications.ground_trip.trip') }}</dt><dd><span dir="ltr">{{ $item->trip_local }}</span> <span class="small text-body-secondary">{{ __('notifications.timezone') }}</span></dd></div>
@@ -82,7 +98,7 @@
                         @if($item->open !== null || $item->followable || $item->followed_at !== null)
                             <div class="notification-actions">
                                 @if($item->open !== null)
-                                    <a class="btn btn-sm btn-primary" href="{{ route($item->open[0], $item->open[1] + ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'left' : 'right' }}" aria-hidden="true"></i>{{ __($item->type === 'ground_trip' ? 'notifications.open_order' : ($item->open[0] === 'staff.finance-delivery.show' ? 'notifications.finance.open_head' : 'notifications.finance.open_record')) }}</a>
+                                    <a class="btn btn-sm btn-primary" href="{{ route($item->open[0], $item->open[1] + ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'left' : 'right' }}" aria-hidden="true"></i>{{ __($item->type === 'calendar' ? 'calendar_inbox.open' : ($item->type === 'ground_trip' ? 'notifications.open_order' : ($item->open[0] === 'staff.finance-delivery.show' ? 'notifications.finance.open_head' : 'notifications.finance.open_record'))) }}</a>
                                 @endif
                                 @if($item->followable)
                                     {{-- A personal mark on this recipient's row only; the server ignores a repeated submission. --}}

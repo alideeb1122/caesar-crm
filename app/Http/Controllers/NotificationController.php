@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
+use App\Notifications\CalendarInbox;
 use App\Notifications\NotificationCenter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,22 +21,37 @@ use Throwable;
  * The staff notification center screen (S-07-R1). NotificationCenter authorizes every read and the follow command through
  * the current staff session; this controller only parses the bounded type/status/page values and renders. The page is a
  * plain GET that never changes any row; following is a native CSRF POST that returns to the same filtered page.
- * There is no Owner route: the Owner has no personal inbox (D-185, D-258).
+ * D-268 adds an Owner calendar-only inbox; finance and ground recipients are unchanged.
  */
 final class NotificationController extends Controller
 {
     private const HEADERS = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
 
-    public function __construct(private readonly StaffSessions $sessions, private readonly NotificationCenter $center) {}
+    public function __construct(
+        private readonly StaffSessions $sessions,
+        private readonly NotificationCenter $center,
+        private readonly OwnerSessions $owners,
+        private readonly CalendarInbox $calendar,
+    ) {}
 
     public function index(Request $request): Response|RedirectResponse
     {
+        return $this->listing($request, 'staff');
+    }
+
+    public function ownerIndex(Request $request): Response|RedirectResponse
+    {
+        return $this->listing($request, 'owner');
+    }
+
+    private function listing(Request $request, string $scope): Response|RedirectResponse
+    {
         $locale = $this->locale($request);
         app()->setLocale($locale);
-        [$filters, $context, $errors] = $this->filters($request->query());
+        [$filters, $context, $errors] = $this->filters($request->query(), $scope);
         $page = $this->page($request->query('page'));
         try {
-            $shell = $this->shell($request, $locale);
+            $shell = $scope === 'owner' ? $this->ownerShell($request, $locale) : $this->shell($request, $locale);
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
         } catch (Throwable $error) {
@@ -43,8 +61,9 @@ final class NotificationController extends Controller
         }
         $status = 200;
         try {
-            $items = $this->center->page($request->session(), $filters + ['page' => $page]);
-            $items->withPath(route('staff.notifications.index'))->appends(['lang' => $locale] + $context);
+            $items = $scope === 'owner' ? $this->calendar->pageForOwner($request->session(), $filters + ['page' => $page])
+                : $this->center->page($request->session(), $filters + ['page' => $page]);
+            $items->withPath(route($scope.'.notifications.index'))->appends(['lang' => $locale] + $context);
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
         } catch (Throwable $error) {
@@ -56,8 +75,65 @@ final class NotificationController extends Controller
 
         return response()->view('notifications.index', $shell + [
             'items' => $items, 'filters' => $context, 'errors' => (new ViewErrorBag)->put('default', new MessageBag($errors)),
-            'catalogLanguageUrl' => route('staff.notifications.index', ['lang' => $locale === 'ar' ? 'en' : 'ar'] + $context + ($page > 1 ? ['page' => $page] : [])),
+            'notificationScope' => $scope,
+            'catalogLanguageUrl' => route($scope.'.notifications.index', ['lang' => $locale === 'ar' ? 'en' : 'ar'] + $context + ($page > 1 ? ['page' => $page] : [])),
         ], $status, self::HEADERS);
+    }
+
+    public function staffSummary(Request $request): JsonResponse
+    {
+        return $this->summary($request, 'staff');
+    }
+
+    public function ownerSummary(Request $request): JsonResponse
+    {
+        return $this->summary($request, 'owner');
+    }
+
+    private function summary(Request $request, string $scope): JsonResponse
+    {
+        try {
+            $count = $scope === 'owner' ? $this->calendar->unreadForOwner($request->session()) : $this->calendar->unreadForStaff($request->session());
+
+            return response()->json(['unread_calendar' => $count], 200, self::HEADERS);
+        } catch (ValidationException) {
+            return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
+        } catch (Throwable $error) {
+            Log::warning('calendar_unread_unavailable', ['exception' => $error::class]);
+
+            return response()->json(['message' => __('notifications.unavailable_plain')], 503, self::HEADERS);
+        }
+    }
+
+    public function staffRead(Request $request, string $id): RedirectResponse
+    {
+        return $this->read($request, $id, 'staff');
+    }
+
+    public function ownerRead(Request $request, string $id): RedirectResponse
+    {
+        return $this->read($request, $id, 'owner');
+    }
+
+    private function read(Request $request, string $id, string $scope): RedirectResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        [, $context] = $this->filters($request->request->all(), $scope);
+        $page = $this->page($request->request->get('page'));
+        $back = route($scope.'.notifications.index', ['lang' => $locale] + $context + ($page > 1 ? ['page' => $page] : []));
+        try {
+            $status = $scope === 'owner' ? $this->calendar->readForOwner($request->session(), (int) $id) : $this->calendar->readForStaff($request->session(), (int) $id);
+        } catch (ValidationException) {
+            return redirect()->route('login', ['lang' => $locale]);
+        } catch (Throwable $error) {
+            Log::warning('calendar_read_unavailable', ['exception' => $error::class]);
+
+            return redirect()->to($back, 303)->with('notification_error', __('calendar_inbox.read_failed'));
+        }
+        abort_if($status === 'not_found', 404, '', self::HEADERS);
+
+        return redirect()->to($back.'#notification-'.(int) $id, 303)->with('status', __('calendar_inbox.read_saved'));
     }
 
     /** Marks the user's own reminder followed; replays and double submissions return the same page without a second change. */
@@ -89,12 +165,12 @@ final class NotificationController extends Controller
     /**
      * @return array{0: array{type: ?string, status: ?string}, 1: array<string, string>, 2: array<string, list<string>>}
      */
-    private function filters(array $input): array
+    private function filters(array $input, string $scope = 'staff'): array
     {
         $filters = [];
         $context = [];
         $errors = [];
-        foreach (['type' => array_keys(NotificationCenter::TYPES), 'status' => NotificationCenter::STATUSES] as $name => $allowed) {
+        foreach (['type' => $scope === 'owner' ? ['calendar'] : array_keys(NotificationCenter::TYPES), 'status' => NotificationCenter::STATUSES] as $name => $allowed) {
             $value = $input[$name] ?? null;
             $filters[$name] = is_string($value) && in_array($value, $allowed, true) ? $value : null;
             if ($filters[$name] !== null) {
@@ -117,6 +193,14 @@ final class NotificationController extends Controller
         $this->sessions->touch($request->session());
 
         return $shell + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'];
+    }
+
+    private function ownerShell(Request $request, string $locale): array
+    {
+        $owner = $this->owners->current($request->session());
+        $this->owners->touch($request->session());
+
+        return OwnerController::presentation($locale, $owner, 'notifications') + ['shellLayout' => 'owner.layout'];
     }
 
     private function page(mixed $value): int

@@ -1,0 +1,10 @@
+{
+  "vendor_release": "Vuexy admin v10.12.1 HTML Bootstrap5 full-version",
+  "imported_on": "2026-10-31",
+  "policy": "Purchased local assets copied unchanged; no demo events or CDN dependencies.",
+  "assets": [
+    {"source": "assets/vendor/libs/fullcalendar/fullcalendar.js", "target": "public/ui/vuexy/calendar/fullcalendar.js", "sha256": "61de4bd02608092bf90f6a78b32292ef8f29e9aa69231b33261105272373da16"},
+    {"source": "assets/vendor/libs/fullcalendar/fullcalendar.css", "target": "public/ui/vuexy/calendar/fullcalendar.css", "sha256": "c12d051bb6d3127dd70ddde49f7adc4e849d370fca91de168bbbaf70c63eee6a"},
+    {"source": "assets/vendor/css/pages/app-calendar.css", "target": "public/ui/vuexy/calendar/app-calendar.css", "sha256": "d848efe114b1efdc5be6742daa6552368aa0335050fce1949fbafbb984bb9baa"}
+  ]
+}

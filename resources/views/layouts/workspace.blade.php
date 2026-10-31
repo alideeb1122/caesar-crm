@@ -12,7 +12,7 @@
     @endforeach
     <script src="{{ asset('ui/vuexy/perfect-scrollbar.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/perfect-scrollbar.js')), 0, 12) }}"></script>
     <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
-    @foreach(['owner-session.js', 'form-feedback.js'] as $script)
+    @foreach(['owner-session.js', 'form-feedback.js', 'calendar-notification-badge.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
 </head>

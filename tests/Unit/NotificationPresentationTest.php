@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Http\Middleware\EnsureOwnerSession;
+use App\Http\Middleware\EnsureStaffSession;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -63,16 +65,21 @@ class NotificationPresentationTest extends TestCase
         $this->assertSame($this->keys(require lang_path('en/notifications.php')), $this->keys(require lang_path('ar/notifications.php')));
     }
 
-    public function test_routes_are_staff_only_and_follow_is_a_post(): void
+    public function test_shared_center_preserves_staff_follow_and_adds_owner_calendar_only_routes(): void
     {
         $index = Route::getRoutes()->getByName('staff.notifications.index');
         $follow = Route::getRoutes()->getByName('staff.notifications.follow');
         $this->assertSame(['staff/notifications', ['GET', 'HEAD']], [$index->uri(), $index->methods()]);
         $this->assertSame(['staff/notifications/{id}/follow', ['POST']], [$follow->uri(), $follow->methods()]);
-        // No Owner inbox route exists (D-185, D-258); finance tracking routes are unrelated to the center.
+        // D-268 adds a calendar-only Owner inbox, not finance/ground follow authority.
         $found = array_values(array_filter(array_keys(Route::getRoutes()->getRoutesByName()), fn (string $name): bool => str_contains($name, 'notification') && ! str_contains($name, 'finance')));
         sort($found);
-        $this->assertSame(['staff.notifications.follow', 'staff.notifications.index'], $found);
+        $this->assertSame(['owner.notifications.index', 'owner.notifications.read', 'owner.notifications.summary', 'staff.notifications.follow', 'staff.notifications.index', 'staff.notifications.read', 'staff.notifications.summary'], $found);
+        foreach (['owner', 'staff'] as $scope) {
+            $read = Route::getRoutes()->getByName($scope.'.notifications.read');
+            $this->assertSame([$scope.'/notifications/{id}/read', ['POST']], [$read->uri(), $read->methods()]);
+            $this->assertContains($scope === 'owner' ? EnsureOwnerSession::class : EnsureStaffSession::class, $read->gatherMiddleware());
+        }
     }
 
     #[DataProvider('locales')]

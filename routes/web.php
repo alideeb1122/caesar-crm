@@ -47,6 +47,7 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 if (app()->environment(['local', 'testing', 'staging'])) {
+    require __DIR__.'/calendar.php';
     Route::prefix('staff/first-login')->name('staff-first-login.')->group(function (): void {
         Route::get('/', [TeamLoginController::class, 'legacy'])->name('login');
         Route::post('/', [TeamLoginController::class, 'start']);
@@ -117,6 +118,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         });
         // S-07-R1: the one shared staff notification center; following is a personal POST. The Owner has no inbox route.
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('notifications/summary', [NotificationController::class, 'staffSummary'])->middleware('throttle:visa-options')->name('notifications.summary');
+        Route::post('notifications/{id}/read', [NotificationController::class, 'staffRead'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.read');
         Route::post('notifications/{id}/follow', [NotificationController::class, 'follow'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.follow');
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
             Route::get('/', [TicketSupplierController::class, 'index'])->name('index');
@@ -179,6 +182,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     Route::post('login/sessions/{id}/revoke', [OwnerLoginController::class, 'revokeChoice'])->whereNumber('id')->name('login.sessions.revoke');
     Route::post('owner/logout', [OwnerController::class, 'logout'])->name('owner.logout');
     Route::prefix('owner')->name('owner.')->middleware(EnsureOwnerSession::class)->group(function (): void {
+        Route::get('notifications', [NotificationController::class, 'ownerIndex'])->name('notifications.index');
+        Route::get('notifications/summary', [NotificationController::class, 'ownerSummary'])->middleware('throttle:visa-options')->name('notifications.summary');
+        Route::post('notifications/{id}/read', [NotificationController::class, 'ownerRead'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.read');
         Route::get('/', [OwnerController::class, 'home'])->name('home');
         Route::get('sessions', [OwnerController::class, 'sessions'])->name('sessions');
         Route::get('departments', [OwnerController::class, 'departments'])->name('departments');

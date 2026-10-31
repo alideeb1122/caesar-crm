@@ -56,6 +56,34 @@ final class CalendarAudience
         return $bounded ? $department : null;
     }
 
+    /**
+     * The actual current audience of an event, as recipient ID => preferred locale in ID order (D-265, D-268). Only active
+     * users the calendar viewer accepts: the Owner, or staff of an active current department (HR only inside HR). Read
+     * rights are not a subscription: the Owner is included only by company or by explicit selection, never by departments,
+     * and no creator or observer is added for being one. A current boundary also limits explicit users. Plain reads: user
+     * rows are not locked, so a company-wide notice never queues behind every user's session lock.
+     *
+     * @return array<int, string>
+     */
+    public function recipients(int $eventId): array
+    {
+        $database = DB::connection('mariadb');
+        $event = $database->table('calendar_events')->where('id', $eventId)->first(['id', 'audience', 'audience_department_id']);
+
+        return $database->table('users as u')->join('roles as r', 'r.id', '=', 'u.current_role_id')
+            ->leftJoin('departments as d', 'd.id', '=', 'u.current_department_id')
+            ->where('u.status', 'active')->where('r.is_system', 1)
+            ->where(fn ($eligible) => $eligible->where('r.key', 'owner')->orWhere(fn ($staff) => $staff->where('d.status', 'active')
+                ->where(fn ($role) => $role->whereIn('r.key', ['employee', 'department_head'])
+                    ->orWhere(fn ($hr) => $hr->where('r.key', 'hr')->whereRaw("BINARY d.code = 'HR'")))))
+            ->when($event->audience_department_id !== null, fn ($query) => $query->where('u.current_department_id', $event->audience_department_id))
+            ->when($event->audience === 'departments', fn ($query) => $query->where('r.key', '<>', 'owner')
+                ->whereIn('u.current_department_id', fn ($target) => $target->select('department_id')->from('calendar_event_departments')->where('event_id', $eventId)))
+            ->when($event->audience === 'users', fn ($query) => $query
+                ->whereIn('u.id', fn ($target) => $target->select('user_id')->from('calendar_event_users')->where('event_id', $eventId)))
+            ->orderBy('u.id')->pluck('u.preferred_locale', 'u.id')->mapWithKeys(fn ($locale, $id): array => [(int) $id => $locale])->all();
+    }
+
     /** Replaces the current recipients; earlier recipients stay in the immutable revision snapshots. */
     public function saveAudience(int $eventId, array $draft): void
     {

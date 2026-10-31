@@ -11,8 +11,8 @@ use RuntimeException;
 /**
  * CAL1b (D-265/D-266) edits and cancellations under the current management rights of CalendarAccess::manage. Each accepted
  * change appends one immutable full-content revision, an audit record and its replay ledger row atomically. A cancelled
- * event keeps its content, recipients and boundary as history; it is never deleted or edited again. No notification,
- * outbox or attendance effect.
+ * event keeps its content, recipients and boundary as history; it is never deleted or edited again. CAL2a notices for the
+ * revision are written in the same transaction (CalendarNotifications); no mail, outbox or attendance effect.
  *
  * A prepared change is array{viewer: object, event: object (locked row), action: 'updated'|'cancelled', key: string,
  * hash: string, expected: int, reason: ?string (human, trimmed), draft: ?array (normalized CalendarInput, update only),
@@ -35,6 +35,7 @@ final class CalendarChanges
         private readonly CalendarInput $input,
         private readonly CalendarAudience $audience,
         private readonly UserSessionRows $digests,
+        private readonly CalendarNotifications $notifications,
     ) {}
 
     /** $command: idempotency_key, expected_version, event (the full CalendarInput payload) and an optional reason. */
@@ -200,9 +201,12 @@ final class CalendarChanges
             'actor_user_id' => $change['viewer']->id, 'command_type' => self::COMMANDS[$change['action']], 'scope_key' => 'event:'.$change['event']->id,
             'idempotency_key' => $change['key'], 'payload_hash' => $change['hash'], 'state' => 'processing', 'created_at' => $now,
         ]);
+        // The previous audience is read before writeCurrentEvent replaces it, so recipients who fall out can be told generically.
+        $previous = $this->audience->recipients((int) $change['event']->id);
         $snapshot = $this->writeCurrentEvent($change, $now);
         $revisionId = $this->appendRevision($change, $commandId, $snapshot, $now);
         $this->recordAudit($change, $now);
+        $this->notifications->record($revisionId, $change['action'], $change['viewer']->id, $this->audience->recipients((int) $change['event']->id), $previous, $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event_revision', 'result_id' => $revisionId, 'completed_at' => $now,
         ]);

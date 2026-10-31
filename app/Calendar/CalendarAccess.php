@@ -77,6 +77,12 @@ final class CalendarAccess
 
     private function viewer(object $user): object
     {
+        return $this->eligibleViewer($user) ?? throw new AuthorizationException(__('calendar.forbidden'));
+    }
+
+    /** The notification center may retain a generic inbox row after calendar eligibility is lost, never its details. */
+    public function eligibleViewer(object $user): ?object
+    {
         $database = DB::connection('mariadb');
         $role = $database->table('roles')->where('id', $user->current_role_id)->sharedLock()->first(['key', 'is_system']);
         $department = $user->current_department_id === null ? null : $database->table('departments')
@@ -84,7 +90,7 @@ final class CalendarAccess
         if ($role === null || (int) $role->is_system !== 1 || ! in_array($role->key, ['owner', 'hr', 'department_head', 'employee'], true)
             || ($role->key !== 'owner' && ($department === null || $department->status !== 'active'))
             || ($role->key === 'hr' && $department->code !== 'HR')) {
-            throw new AuthorizationException(__('calendar.forbidden'));
+            return null;
         }
 
         return (object) ['id' => (int) $user->id, 'role' => $role->key, 'role_id' => (int) $user->current_role_id,

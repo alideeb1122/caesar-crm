@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+CAL2 مرشح غير متحقق بقاعدة بيانات بعد: migration64 يوسع notification_events بمرجع calendar_event_revision_id اختياري وunique(reference, kind) وFK RESTRICT. نوعا calendar_event وcalendar_scope_removed من source_module=calendar فقط، state=open وdepartment_id=NULL؛ جميع الأنواع السابقة تبقى ملزمة بقسمها. القراءة في user_notifications.read_at شخصية ولا تحل الحدث المشترك. down يرفض وجود إشعارات تقويم قبل DDL. يبقى عدد جداول التطبيق53؛ العدد المخطط64 ترحيلاً، دون ترحيل حي. التفاصيل والأدلة في S12_CALENDAR.md.
+
 CAL1b migration63 متحقق فعلياً علىcfd17da/MariaDB41230427180 بجميع94خطوة، تشمل rollback63 المنفرد و62+63 وإعادة المخطط كاملاً.4جداول تقويم/12FK،53جدول تطبيق/63ترحيلاً؛ لاDDLحي. وصف المرشح أدناه تاريخي لناحية انتظار القبول. [الدليل](../00-context/S12_CALENDAR.md).
 
 2026-10-31 CAL1b مرشح migration63: يضيف calendar_events.audience_department_id مع FK RESTRICT وbackfill للأحداث المنشورة من رئيس القسم، وقيود NULL-safe تفصل أصل النشر الثابت عن حد الجمهور الحالي. توسعة Owner لا تغير owner_department_id أو creator؛ down يرفض البيانات قبل التغيير. migration62 لم يتغير؛4جداول تقويم/12FK،53جدول تطبيق/63ترحيلاً. قبول MariaDB معلق، ولا DDL حي. [العقد](../00-context/S12_CALENDAR.md).

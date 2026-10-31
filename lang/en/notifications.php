@@ -3,11 +3,11 @@
 return [
     'bell' => 'Open the notification center',
     'title' => 'Notification center',
-    'help' => 'Ground trip times and finance delivery, in one place.',
+    'help' => 'Calendar updates, ground trip times and finance delivery, in one place.',
     'push_note' => 'Browser push notifications are not enabled yet. This is your internal notification list.',
     'filters' => 'Filter notifications',
     'filter_labels' => ['type' => 'Type', 'status' => 'Status'],
-    'types' => ['ground_trip' => 'Trip reminder', 'finance_failure' => 'Finance delivery'],
+    'types' => ['ground_trip' => 'Trip reminder', 'finance_failure' => 'Finance delivery', 'calendar' => 'Calendar'],
     'statuses' => ['open' => 'Needs follow-up', 'done' => 'Followed and archived'],
     'all' => 'All',
     'apply' => 'Apply',

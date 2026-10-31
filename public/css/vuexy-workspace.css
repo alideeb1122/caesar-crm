@@ -4,6 +4,7 @@
 @font-face{font-family:CaesarArabic;src:url('../ui/vuexy/brand/IBMPlexSansArabic-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
 :root,[data-bs-theme=light]{--bs-primary:#a98243;--bs-primary-rgb:169,130,67;--bs-primary-bg-subtle:#eee5d5;--bs-primary-text-emphasis:#705525;--bs-primary-border-subtle:#d7c19b;--bs-body-bg:#f5f3ee;--bs-paper-bg:#fffefa;--bs-body-color:#5e6a78;--bs-heading-color:#1b2d40;--bs-body-color-rgb:94,106,120;--bs-heading-color-rgb:27,45,64;--bs-body-font-family:CaesarArabic,'Segoe UI',sans-serif;--bs-font-sans-serif:CaesarArabic,'Segoe UI',sans-serif;--bs-font-family-base:CaesarArabic,'Segoe UI',sans-serif;--bs-link-color:#8c692f;--bs-link-hover-color:#1b2d40;--bs-border-color:#e2dfd7}
 [hidden]{display:none!important}
+.calendar-notification-bell [data-calendar-unread]{position:absolute;inset-block-start:0;inset-inline-end:-.25rem;min-width:1.2rem;max-width:2.5rem;padding:.15rem .25rem;font-size:.7rem;line-height:1.2;border-radius:1rem}
 body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;background:var(--bs-body-bg)}
 .vuexy-workspace .layout-menu,.vuexy-workspace .card,.vuexy-workspace .bg-navbar-theme{background:var(--bs-paper-bg)}
 .caesar-logo{height:53px;width:45px;object-fit:contain}

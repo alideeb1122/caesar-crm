@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/** CAL1 creates an appointment and its first immutable revision atomically; no attendance or mail side effect. */
+/** CAL1 creates an appointment, its first immutable revision and its CAL2a notices atomically; no attendance or mail side effect. */
 final class CalendarEvents
 {
     private const COMMAND = 'calendar_event.create';
@@ -18,6 +18,7 @@ final class CalendarEvents
         private readonly CalendarInput $input,
         private readonly CalendarAudience $audience,
         private readonly UserSessionRows $digests,
+        private readonly CalendarNotifications $notifications,
     ) {}
 
     public function createForStaff(Session $session, string $key, array $input): array
@@ -82,7 +83,7 @@ final class CalendarEvents
             'status' => 'active', 'version' => 1, 'creation_command_id' => $commandId, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $this->audience->saveAudience($eventId, $draft);
-        $database->table('calendar_event_revisions')->insert([
+        $revisionId = (int) $database->table('calendar_event_revisions')->insertGetId([
             'event_id' => $eventId, 'version' => 1, 'action' => 'created', 'actor_user_id' => $viewer->id,
             'command_attempt_id' => $commandId, 'snapshot_json' => json_encode($draft + [
                 'audience_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
@@ -97,6 +98,7 @@ final class CalendarEvents
             ], JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => $now,
         ]);
+        $this->notifications->record($revisionId, 'created', $viewer->id, $this->audience->recipients($eventId), [], $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event', 'result_id' => $eventId, 'completed_at' => $now,
         ]);

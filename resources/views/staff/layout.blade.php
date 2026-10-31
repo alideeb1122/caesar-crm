@@ -16,7 +16,9 @@
     $ticketLink = in_array($role ?? null, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && ($department->status ?? null) === 'active';
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
-    if (isset($shellSearch)) {
+    if (request()->routeIs('staff.calendar.*')) {
+        $workspaceRequestSearch = null;
+    } elseif (isset($shellSearch)) {
         $workspaceRequestSearch = $shellSearch;
     } elseif ($visaRequestsLink) {
         $workspaceRequestSearch = ['action' => route('staff.visa-requests.index')];
@@ -27,11 +29,12 @@
     }
 @endphp
 @section('workspace_tools')
-    {{-- One plain link to the shared center; the count lives on the center and the home summary, never queried by the shell. --}}
-    <a class="btn btn-icon btn-text-secondary workspace-notifications" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}"><i class="ti tabler-bell" aria-hidden="true"></i></a>
+    {{-- Calendar unread count is fetched separately; the shell never marks an inbox row read. --}}
+    <a class="btn btn-icon btn-text-secondary workspace-notifications calendar-notification-bell position-relative" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}" data-calendar-unread-url="{{ route('staff.notifications.summary', ['lang' => $locale]) }}" data-calendar-unread-label="{{ __('calendar_inbox.unread_help', ['count' => ':count']) }}" data-calendar-unread-error="{{ __('calendar_inbox.unread_unavailable') }}"><i class="ti tabler-bell" aria-hidden="true"></i><span class="badge bg-danger" data-calendar-unread hidden></span></a>
 @endsection
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
+        <li class="menu-item {{ request()->routeIs('staff.calendar.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.calendar.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.calendar.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-clock" aria-hidden="true"></i><div>{{ __('calendar_inbox.menu') }}</div></a></li>
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach

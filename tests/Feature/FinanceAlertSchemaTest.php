@@ -200,6 +200,10 @@ class FinanceAlertSchemaTest extends TestCase
                 'read_at' => ['datetime(6)', 'YES', null], 'acknowledged_at' => ['datetime(6)', 'YES', null], 'created_at' => ['datetime(6)', 'NO', null],
             ],
         ];
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'calendar_event_revision_id')) {
+            $expected[self::EVENTS]['department_id'] = ['bigint(20) unsigned', 'YES', null];
+            $expected[self::EVENTS]['calendar_event_revision_id'] = ['bigint(20) unsigned', 'YES', null];
+        }
         foreach ($expected as $table => $columns) {
             $meta = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ?", [$table]);
             $this->assertSame(['InnoDB', 'utf8mb4_unicode_ci'], [$meta->ENGINE, $meta->TABLE_COLLATION]);
@@ -253,6 +257,13 @@ class FinanceAlertSchemaTest extends TestCase
                 ['chk_user_notifications_acknowledged_time', 'chk_user_notifications_priority', 'chk_user_notifications_read_time', 'chk_user_notifications_safe_summary', 'chk_user_notifications_target_path', 'chk_user_notifications_title_key'],
             ],
         ];
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'calendar_event_revision_id')) {
+            $expected[self::EVENTS][0]['notification_events_calendar_revision_kind_unique:0'] = ['calendar_event_revision_id', 'kind'];
+            ksort($expected[self::EVENTS][0], SORT_STRING);
+            array_unshift($expected[self::EVENTS][1], $restrict('notification_events_calendar_revision_foreign', 'calendar_event_revision_id', 'calendar_event_revisions'));
+            array_push($expected[self::EVENTS][2], 'chk_notification_events_calendar_reference', 'chk_notification_events_calendar_state', 'chk_notification_events_department');
+            sort($expected[self::EVENTS][2], SORT_STRING);
+        }
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {
             $indexes = [];
             foreach ($this->database->select("SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX", [$table]) as $index) {

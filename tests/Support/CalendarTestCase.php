@@ -14,6 +14,10 @@ abstract class CalendarTestCase extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
+            // Only calendar notices reference revisions; other notification history is never touched.
+            $calendarNotices = $this->database->table('notification_events')->where('source_module', 'calendar')->select('id');
+            $this->database->table('user_notifications')->whereIn('notification_event_id', $calendarNotices)->delete();
+            $this->database->table('notification_events')->where('source_module', 'calendar')->delete();
             foreach (['calendar_event_revisions', 'calendar_event_users', 'calendar_event_departments', 'calendar_events'] as $table) {
                 $this->database->table($table)->delete();
             }
