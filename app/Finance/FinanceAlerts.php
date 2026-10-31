@@ -9,37 +9,48 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Internal alerts for finance delivery failures (D-185/D-187/D-188/D-189), derived only from attempts the worker already
- * closed. One shared event per approved_change notification opens when a recipient's last automatic attempt closed as a
- * confirmed failure; its inbox rows are written once, to the active heads of the notification's original department and
- * its active creator wherever they work now, deduplicated and never to the Owner. The event resolves once, by the delivered
- * attempt that completed the last recipient. Reads, manual queueing, unknown results and superseded notifications never
- * open or resolve an event; nothing is ever deleted or rewritten.
+ * Internal alerts for finance delivery that needs attention (D-185/D-187/D-188/D-189, D-263), derived only from durable state.
+ * One shared event per notification opens, under the one stored finance kind, for the first of: a recipient's last automatic
+ * attempt closed as a confirmed failure; any attempt, automatic or manual (lease recovery included), closed as unknown; or an
+ * air ticket notice still waiting for its files whose frozen metadata is held, or whose eligible private copies failed verification.
+ * Its inbox rows say which, honestly: an unknown result is never called a failure. They are written once, to the active
+ * heads of the notification's original department and its active creator wherever they work now, deduplicated and never to
+ * the Owner. The event resolves once, by the delivered attempt that completed the last recipient. Reads, manual queueing and
+ * superseded notifications never open or resolve an event; no attempt, recipient, notice or file is written here, so an
+ * alert never enables a resend or releases a file, and nothing is ever deleted or rewritten.
  * Every call is its own transaction, outside any other transaction and never during SMTP. Recording locks the candidate
- * users, then the department, then the notification, recipients, attempts and the event: identity rows come before the
- * notification as in the staff commands, so the inbox foreign key checks never wait on identity while the notification is
- * held. Resolution locks notification, recipients, attempts, then the event, as the worker does, and no identity row.
+ * users, then the department, then the notification, recipients, attempts, frozen files and the event: identity rows come
+ * before the notification as in the staff commands, so the inbox foreign key checks never wait on identity while the
+ * notification is held. Resolution locks notification, recipients, attempts, then the event, as the worker does, and no
+ * identity row.
  */
 final class FinanceAlerts
 {
     private const KIND = 'finance_delivery_failed';
 
-    private const TITLE = 'finance_alerts.delivery_failed';
+    /** Inbox title per reason; each has a matching _summary line. */
+    private const TITLES = ['failed' => 'finance_alerts.delivery_failed', 'unknown' => 'finance_alerts.delivery_unknown',
+        'held' => 'finance_alerts.attachment_held', 'unavailable' => 'finance_alerts.attachment_unavailable'];
+
+    public function __construct(private readonly FinanceMessage $message) {}
 
     /**
-     * Records missing events and resolves delivered ones, at most $limit of each, from durable delivery state only: an
-     * outcome committed by a worker that stopped before this ran is picked up by the next run.
+     * Records missing failure and unknown events and resolves delivered ones, at most $limit of each, from durable delivery
+     * state only: an outcome committed by a worker that stopped before this ran is picked up by the next run. Held files are
+     * recorded by TicketFinancePreparation, which already visits waiting ticket notices in a fair order.
      */
     public function reconcile(int $limit): void
     {
         $database = $this->database();
         $budget = $this->budget();
-        $failed = $database->table('finance_notifications as n')->whereIn('n.event_type', FinanceNotifications::SENDABLE)->where('n.status', '<>', 'superseded_by_correction')
+        $attention = $database->table('finance_notifications as n')->whereIn('n.event_type', FinanceNotifications::SENDABLE)->where('n.status', '<>', 'superseded_by_correction')
             ->whereNotExists(fn (Builder $query) => $query->from('notification_events as e')->whereColumn('e.finance_notification_id', 'n.id'))
             ->whereExists(fn (Builder $query) => $query->from('finance_recipients as r')->join('finance_delivery_attempts as a', 'a.finance_recipient_id', '=', 'r.id')
-                ->whereColumn('r.finance_notification_id', 'n.id')->where('a.trigger_kind', 'automatic')->where('a.attempt_number', $budget)->where('a.result', 'failed'))
+                ->whereColumn('r.finance_notification_id', 'n.id')->where(fn (Builder $closed) => $closed
+                ->where(fn (Builder $failed) => $failed->where('a.trigger_kind', 'automatic')->where('a.attempt_number', $budget)->where('a.result', 'failed'))
+                ->orWhere(fn (Builder $unknown) => $unknown->where('a.result', 'unknown')->whereNotNull('a.finished_at'))))
             ->orderBy('n.id')->limit($limit)->pluck('n.id');
-        foreach ($failed as $id) {
+        foreach ($attention as $id) {
             $this->record((int) $id);
         }
         $delivered = $database->table('notification_events as e')->join('finance_notifications as n', 'n.id', '=', 'e.finance_notification_id')
@@ -57,24 +68,35 @@ final class FinanceAlerts
      * Opens the notification's event and its inbox rows once. The candidate users are locked first; if the eligible set
      * changed before the locks were held, the round starts again with the new set.
      *
-     * @return string recorded, exists, or why nothing was recorded: not_found, superseded, unsupported, not_failed
+     * @return string recorded, exists, or why nothing was recorded: not_found, superseded, unsupported, not_failed (no
+     *                confirmed failure, unknown result or held file)
      */
     public function record(int $notificationId): string
     {
         $database = $this->database();
         $budget = $this->budget();
-        $notification = $database->table('finance_notifications')->where('id', $notificationId)->first(['id', 'department_id', 'creator_user_id']);
+        $notification = $database->table('finance_notifications')->where('id', $notificationId)
+            ->first(['id', 'department_id', 'creator_user_id', 'air_ticket_id', 'status', 'next_attempt_at']);
         if ($notification === null) {
             return 'not_found';
         }
+        // Probe private copies outside locks. This records an observed verification problem, not permanent damage or a scan result.
+        $unavailable = $notification->air_ticket_id !== null && $notification->status === 'queued' && $notification->next_attempt_at === null
+            && ! $database->table('notification_events')->where('finance_notification_id', $notificationId)->exists()
+            && $this->message->ticketFileState($notification) === 'usable' && ! $this->message->ticketFilesReady($notification);
         for ($round = 0; $round < 3; $round++) {
             $candidates = $this->candidates($notification);
-            $result = $database->transaction(function () use ($database, $notification, $candidates, $budget): ?string {
+            $result = $database->transaction(function () use ($database, $notification, $candidates, $budget, $unavailable): ?string {
                 $database->table('users')->whereIn('id', $candidates)->orderBy('id')->sharedLock()->get(['id']);
                 $database->table('departments')->where('id', $notification->department_id)->sharedLock()->first(['id']);
                 $locked = $database->table('finance_notifications')->where('id', $notification->id)->lockForUpdate()
-                    ->first(['id', 'visa_request_id', 'air_ticket_id', 'ground_transport_order_id', 'record_version', 'department_id', 'creator_user_id', 'event_type', 'status']);
+                    ->first(['id', 'visa_request_id', 'air_ticket_id', 'ground_transport_order_id', 'record_version', 'department_id', 'creator_user_id', 'event_type', 'status', 'next_attempt_at']);
                 $attempts = $this->attempts($notification->id);
+                // Only a ticket notice still waiting for its files, with no attempt yet, can be held by them.
+                $waiting = $locked->air_ticket_id !== null && $locked->status === 'queued' && $locked->next_attempt_at === null && $attempts->isEmpty();
+                $fileState = $waiting ? $this->message->ticketFileState($locked, true) : null;
+                $held = $fileState === 'held';
+                $copyUnavailable = $fileState === 'usable' && $unavailable;
                 $event = $database->table('notification_events')->where('finance_notification_id', $notification->id)->lockForUpdate()->first();
                 if ($event !== null) {
                     $this->matches($event, $locked);
@@ -88,19 +110,31 @@ final class FinanceAlerts
                     return 'unsupported';
                 }
                 // The earliest closing time of a recipient's last automatic attempt, when that budget was spent on a confirmed failure.
-                $occurred = $attempts->map(function (Collection $history) use ($budget): ?string {
+                $failed = $attempts->map(function (Collection $history) use ($budget): ?string {
                     $automatic = $history->where('trigger_kind', 'automatic');
                     $last = $automatic->last();
 
                     return $automatic->count() === $budget && $last->finished_at !== null && $last->result === 'failed' ? $last->finished_at : null;
                 })->filter()->min();
-                if ($occurred === null) {
+                // D-263: the earliest closed unknown attempt of any kind. It stays unknown: nothing here makes it retryable.
+                $unknown = $attempts->flatten(1)->filter(fn (object $attempt): bool => $attempt->result === 'unknown' && $attempt->finished_at !== null)->min('finished_at');
+                if ($failed === null && $unknown === null && ! $held && ! $copyUnavailable) {
                     return 'not_failed';
                 }
                 if ($this->candidates($locked) !== $candidates) {
                     return null;
                 }
-                $this->insert($locked, $candidates, $occurred);
+                // Called a failure only while some recipient's latest attempt, after its spent budget, is still a confirmed failure;
+                // an exhausted recipient whose later manual attempt is unknown is not.
+                $confirmed = $attempts->contains(fn (Collection $history): bool => $history->where('trigger_kind', 'automatic')->count() === $budget
+                    && $history->last()->result === 'failed');
+                [$reason, $occurred] = match (true) {
+                    $failed !== null && ($confirmed || $unknown === null) => ['failed', min(array_filter([$failed, $unknown]))],
+                    $failed !== null || $unknown !== null => ['unknown', min(array_filter([$failed, $unknown]))],
+                    $copyUnavailable => ['unavailable', $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now],
+                    default => ['held', $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now],
+                };
+                $this->insert($locked, $candidates, $occurred, $reason);
 
                 return 'recorded';
             }, 3);
@@ -188,10 +222,10 @@ final class FinanceAlerts
 
     /**
      * The event and one inbox row per recipient. A head of the original department is pointed at the finance detail, the
-     * creator otherwise at their request; the path is a hint that grants nothing. The summary carries only the public
-     * request reference, in the recipient's own language.
+     * creator otherwise at their request; the path is a hint that grants nothing. The title says the reason; the summary
+     * carries only the public request reference, in the recipient's own language, never an address, path or error.
      */
-    private function insert(object $notification, array $recipients, string $occurred): void
+    private function insert(object $notification, array $recipients, string $occurred, string $reason): void
     {
         $database = DB::connection('mariadb');
         [$table, $id, $creatorRoute] = match (true) {
@@ -210,8 +244,8 @@ final class FinanceAlerts
         foreach ($users as $user) {
             $head = (int) $user->current_department_id === (int) $notification->department_id && $user->key === 'department_head' && (int) $user->is_system === 1;
             $database->table('user_notifications')->insert([
-                'notification_event_id' => $event, 'recipient_user_id' => $user->id, 'title_key' => self::TITLE,
-                'safe_summary' => mb_substr(__('finance_alerts.delivery_failed_summary', ['request' => $publicId], $user->preferred_locale), 0, 255),
+                'notification_event_id' => $event, 'recipient_user_id' => $user->id, 'title_key' => self::TITLES[$reason],
+                'safe_summary' => mb_substr(__(self::TITLES[$reason].'_summary', ['request' => $publicId], $user->preferred_locale), 0, 255),
                 'target_path' => $head ? route('staff.finance-delivery.show', ['id' => $notification->id], false) : route($creatorRoute, ['publicId' => $publicId], false),
                 'priority' => 'critical', 'read_at' => null, 'created_at' => $now,
             ]);

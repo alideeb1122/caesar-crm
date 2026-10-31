@@ -40,7 +40,7 @@
                     @foreach($items as $row)
                         @php([$nameAr, $nameEn] = $item($row))
                         <tr>
-                            <td data-label="{{ __('visa_change_ui.columns.public_id') }}"><span class="fw-medium" dir="ltr">{{ $row->public_id }}</span></td>
+                            <td data-label="{{ __('visa_change_ui.columns.public_id') }}"><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi></td>
                             <td data-label="{{ __('visa_change_ui.columns.item') }}">@if($nameAr !== null)@include('visa.requests._names', ['ar' => $nameAr, 'en' => $nameEn])@else{{ __('visa_request_ui.no_value') }}@endif</td>
                             <td data-label="{{ __('visa_change_ui.columns.customer') }}"><span dir="auto">{{ $row->customer_name }}</span></td>
                             <td data-label="{{ __('visa_change_ui.columns.creator') }}"><span dir="auto">{{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span></td>

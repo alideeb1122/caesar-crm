@@ -209,8 +209,8 @@ class VisaCatalogPresentationTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('#/owner[/?\x22]#', $html);
 
         $home = fn (array $department, string $role = 'department_head'): string => view('staff.home', array_replace($this->shell($locale, $department), ['role' => $role, 'catalogLanguageUrl' => '/x']))->render();
-        // Sidebar and mobile menu render the same link, plus the home action.
-        $this->assertSame(3, substr_count($home([]), '/staff/visa/catalog/country?lang='.$locale));
+        // Catalogue access remains in desktop/mobile navigation, not duplicated as a home shortcut.
+        $this->assertSame(2, substr_count($home([]), '/staff/visa/catalog/country?lang='.$locale));
         $this->assertStringNotContainsString('/staff/visa/catalog', $home(['status' => 'inactive']));
         $this->assertStringNotContainsString('/staff/visa/catalog', $home(['code' => 'HR']));
         $this->assertStringNotContainsString('/staff/visa/catalog', $home([], 'employee'));

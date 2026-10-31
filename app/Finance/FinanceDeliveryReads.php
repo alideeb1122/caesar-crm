@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Read-only finance delivery tracking (D-087, D-145, D-156). The active VISA head reads the notifications recorded for the
  * department snapshot on each notification; the Owner reads every department. Employees and HR never reach these reads.
- * Nothing here writes: payload snapshots, attachment keys and raw transport details are never selected.
+ * Nothing here writes: payload snapshots, attachment keys and raw transport details are never returned; the file hint reads
+ * attachment metadata through the sender's own rule and returns only its one-word state.
  */
 final class FinanceDeliveryReads
 {
@@ -28,7 +29,7 @@ final class FinanceDeliveryReads
     /** Recipient states that only mean "will be tried again later". */
     private const WAITING = ['queued', 'retry_wait'];
 
-    public function __construct(private readonly FinanceRouteAccess $access) {}
+    public function __construct(private readonly FinanceRouteAccess $access, private readonly FinanceMessage $message) {}
 
     /**
      * Validated list filters from a query string. An unknown value falls back to its default and sets 'invalid', so every
@@ -172,6 +173,23 @@ final class FinanceDeliveryReads
             'recipients' => $recipients,
             'attempts' => $attempts,
             'retry' => $this->retry($notification),
+            'attention' => $this->attention($notification),
+        ];
+    }
+
+    /**
+     * Read-only attention hints (D-263). files, only for an air ticket notice still waiting for its files: held (a frozen file
+     * can never be sent), usable (the file records allow sending; the stored copies are verified before release, so a longer
+     * wait means they could not be read) or waiting (normal scan wait), from FinanceMessage's metadata rule without reading
+     * bytes. alert: the state of the shared internal alert, if one was recorded.
+     */
+    private function attention(object $notification): array
+    {
+        $waiting = $notification->air_ticket_id !== null && $notification->status === 'queued' && $notification->next_attempt_at === null;
+
+        return [
+            'files' => $waiting ? $this->message->ticketFileState($notification) : null,
+            'alert' => DB::connection('mariadb')->table('notification_events')->where('finance_notification_id', $notification->id)->value('state'),
         ];
     }
 

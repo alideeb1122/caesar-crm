@@ -37,10 +37,10 @@ return [
         'hidden' => 'Order details are hidden because you can no longer open this order.',
     ],
     'finance' => [
-        'states' => ['open' => 'Needs attention', 'resolved' => 'Handled'],
+        'states' => ['open' => 'Needs attention', 'resolved' => 'Handled', 'superseded' => 'Replaced by a later correction'],
         'open_head' => 'Open delivery tracking',
         'open_record' => 'Open the record',
-        'note' => 'This closes on its own once finance delivery succeeds; it cannot be marked followed here.',
+        'note' => 'Successful delivery is shown as handled; a documented replacement is shown as superseded. It cannot be marked followed here, and reading never resends it.',
     ],
     'open_order' => 'Open order',
     'follow' => 'Mark followed',

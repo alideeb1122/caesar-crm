@@ -55,7 +55,7 @@
                                 @if($item->followed_at !== null)<span class="badge bg-label-success" data-notification-followed><i class="ti tabler-circle-check" aria-hidden="true"></i> {{ __('notifications.followed_badge') }}</span>@endif
                                 <span class="badge bg-label-{{ $item->timing === 'upcoming' ? 'info' : 'secondary' }}" data-notification-timing="{{ $item->timing }}">{{ __('notifications.ground_trip.timing.'.$item->timing) }}</span>
                             @else
-                                <span class="badge bg-label-{{ $item->state === 'open' ? 'danger' : 'success' }}" data-notification-state="{{ $item->state }}">{{ __('notifications.finance.states.'.$item->state) }}</span>
+                                <span class="badge bg-label-{{ match ($item->state) { 'open' => 'danger', 'superseded' => 'secondary', default => 'success' } }}" data-notification-state="{{ $item->state }}">{{ __('notifications.finance.states.'.$item->state) }}</span>
                             @endif
                             <span class="notification-received small text-body-secondary">{{ __('notifications.received_at', ['time' => '']) }}<span dir="ltr">{{ $damascus($item->created_at) }}</span></span>
                         </div>

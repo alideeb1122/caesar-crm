@@ -33,7 +33,9 @@ return [
         'administrative_correction' => 'Administrative correction', 'void' => 'Void',
     ],
     'statuses' => [
+        'verifying_files' => 'Waiting to verify stored copies',
         'waiting_files' => 'Waiting for files',
+        'files_held' => 'Held — a file cannot be sent',
         'queued' => 'Queued for sending',
         'processing' => 'Sending in progress',
         'retry_wait' => 'Waiting for automatic retry',
@@ -45,7 +47,9 @@ return [
         'superseded' => 'Not sent — replaced by a correction',
     ],
     'status_help' => [
+        'verifying_files' => 'The attachment records are eligible, but preparing their stored copies is not complete. This may be temporary; email will not be sent before actual verification.',
         'waiting_files' => 'The notice is saved. Email attempts have not started; its files await scanning and safe availability.',
+        'files_held' => 'Email attempts have not started and will not start: one of the notice’s saved files is quarantined, was removed before it was made available, or does not match its recorded copy. This is not a normal scan wait, and nothing was sent; follow up with the department through a documented action.',
         'queued' => 'Waiting for its first sending attempt.',
         'processing' => 'An attempt has started and its result is not recorded yet.',
         'retry_wait' => 'The last attempt failed; another automatic attempt is scheduled.',
@@ -58,6 +62,10 @@ return [
     ],
     'recipient_help' => [
         'delivered' => 'The mail server accepted the email for this address; this is not proof of inbox receipt.',
+    ],
+    'attention' => [
+        'unknown' => '{1} One recipient’s result is unknown: this is not a confirmed failure, and the email may have been sent. It is not resent automatically or manually and stays pending until a separate documented decision.|[2,*] :count recipients’ results are unknown: this is not a confirmed failure, and the emails may have been sent. They are not resent automatically or manually and stay pending until a separate documented decision.',
+        'alert_open' => 'An internal alert is open for this notice, for the active heads of its original department and its active creator.',
     ],
     'detail_title' => ':reference — version :version',
     'summary' => 'Event summary',

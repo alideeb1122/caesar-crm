@@ -8,6 +8,7 @@ use App\Visa\VisaFileReadiness;
 use Closure;
 use finfo;
 use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use RuntimeException;
@@ -216,34 +217,79 @@ final class FinanceMessage
      */
     private function ticketFiles(object $notification, array &$spools): array|string
     {
-        $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')
-            ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
-            ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
-            ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
-            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
-                DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
-        $frozen = DB::connection('mariadb')->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
+        [$rows, $frozen] = $this->ticketRows((int) $notification->id, false);
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
             return 'attachment_unavailable';
         }
         $root = $this->root('reservation_attachments');
         $files = [];
         foreach ($rows as $row) {
-            $unscanned = $this->tickets->unscannedTest($row);
-            if ((int) $row->air_ticket_id !== (int) $notification->air_ticket_id || ! (self::ticketFileReady($row) || $unscanned)
-                || $row->sha256 !== $row->sha256_snapshot || ! in_array($row->mime_type, self::MIME_TYPES, true)
-                || (int) $row->size_bytes < 1 || (int) $row->size_bytes > self::MAX_BYTES || preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) !== 1) {
+            if (! $this->ticketRowUsable($row, $notification)) {
                 return 'attachment_unavailable';
             }
             $file = $this->spool($root, $row, $spools);
             if (is_string($file)) {
                 return $file;
             }
-            $files[] = [...$file, $unscanned];
+            $files[] = [...$file, $this->tickets->unscannedTest($row)];
         }
 
         return $files;
+    }
+
+    /**
+     * What an air ticket notice's frozen file rows allow now, from metadata only; no byte is read and nothing is written (D-263).
+     * held: a frozen row can never pass the sender, whatever the scanner or storage does later: another ticket's file, a changed
+     * hash, invalid stored metadata, quarantined, or removed without the proven earlier availability of ticketFileReady (a
+     * pending file removed before any scan included), or a snapshot row is missing. usable: every row passes the sender's
+     * metadata rule now; the bytes are still unproven, so a missing or changed copy keeps the notice waiting, never sent.
+     * waiting: anything else, such as a normal pending scan. With $lock the attachment rows are share-locked.
+     *
+     * @return 'held'|'usable'|'waiting'
+     */
+    public function ticketFileState(object $notification, bool $lock = false): string
+    {
+        [$rows, $frozen] = $this->ticketRows((int) $notification->id, $lock);
+        if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
+            return 'held';
+        }
+        $held = $rows->contains(fn (object $row): bool => (int) $row->air_ticket_id !== (int) $notification->air_ticket_id || $row->sha256 !== $row->sha256_snapshot
+            || ! $this->validStored($row) || $row->scan_status === 'quarantined'
+            || (($row->removed_at !== null || $row->scan_status === 'removed') && ! self::ticketFileReady($row)));
+
+        return match (true) {
+            $held => 'held',
+            $rows->every(fn (object $row): bool => $this->ticketRowUsable($row, $notification)) => 'usable',
+            default => 'waiting',
+        };
+    }
+
+    /** @return array{0: Collection, 1: int} the notice's frozen ticket rows (at most one over the limit) and their stored count */
+    private function ticketRows(int $notificationId, bool $lock): array
+    {
+        $database = DB::connection('mariadb');
+        $rows = $database->table('finance_notification_attachments as s')
+            ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+            ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
+            ->where('s.finance_notification_id', $notificationId)->orderBy('s.id')->limit(self::MAX_FILES + 1)->when($lock, fn ($query) => $query->sharedLock())
+            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
+                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
+                DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+
+        return [$rows, $database->table('finance_notification_attachments')->where('finance_notification_id', $notificationId)->count()];
+    }
+
+    /** The sender's metadata rule for one frozen ticket row: the ticket's own, ready or a Staging test file, the frozen hash, valid storage data. */
+    private function ticketRowUsable(object $row, object $notification): bool
+    {
+        return (int) $row->air_ticket_id === (int) $notification->air_ticket_id && (self::ticketFileReady($row) || $this->tickets->unscannedTest($row))
+            && $row->sha256 === $row->sha256_snapshot && $this->validStored($row);
+    }
+
+    private function validStored(object $row): bool
+    {
+        return in_array($row->mime_type, self::MIME_TYPES, true) && (int) $row->size_bytes >= 1 && (int) $row->size_bytes <= self::MAX_BYTES
+            && preg_match('/\A[0-9a-f]{64}\z/', $row->storage_key) === 1;
     }
 
     /**
@@ -479,10 +525,12 @@ final class FinanceMessage
         if (($payload['module'] ?? null) === 'ground_transport') {
             return $this->renderGround($payload, $attempt);
         }
-        // A request notice is the new record alone; an approved change also carries its before/after values.
+        // A request notice is the new record alone; an approved change and an administrative correction also carry before/after.
         $request = ($payload['event_type'] ?? null) === 'request';
-        if (! ($request || ($payload['event_type'] ?? null) === 'approved_change') || ! is_array($payload['record'] ?? null)
-            || ! ($request ? ! array_key_exists('changes', $payload) : is_array($payload['changes'] ?? null))) {
+        $correction = ($payload['event_type'] ?? null) === 'administrative_correction';
+        if (! ($request || $correction || ($payload['event_type'] ?? null) === 'approved_change') || ! is_array($payload['record'] ?? null)
+            || ! ($request ? ! array_key_exists('changes', $payload) : is_array($payload['changes'] ?? null))
+            || ($correction && ! $this->correctionFrozen($payload))) {
             throw new RuntimeException('finance_payload_unsupported');
         }
         $locale = in_array($payload['locale'] ?? null, ['ar', 'en'], true) ? $payload['locale'] : 'ar';
@@ -509,21 +557,30 @@ final class FinanceMessage
         };
         $approval = [
             [$copy('approval.department'), $name('department', 'department_id')], [$copy('approval.creator'), $name('creator', 'creator_user_id')],
-            [$copy('approval.approver'), $name('approver', 'approved_by_user_id')], [$copy('approval.approved_at'), (string) $payload['approved_at'].' UTC'],
+            [$copy($correction ? 'correction.by' : 'approval.approver'), $name('approver', 'approved_by_user_id')],
+            [$copy($correction ? 'correction.at' : 'approval.approved_at'), (string) $payload['approved_at'].' UTC'],
             ...($request ? [[$copy('approval.versions'), $copy('request.version', ['version' => (string) $payload['record_version']])]] : [
                 [$copy('approval.versions'), $copy('versions', ['before' => (string) $payload['previous_version'], 'after' => (string) $payload['record_version']])],
+            ]),
+            // A correction has no proposal or employee note; it shows its own frozen role, reason and previous notice instead.
+            ...($correction ? [
+                [$copy('correction.role'), $copy('correction.roles.'.$payload['correction']['actor_role'])],
+                [$copy('correction.reason'), $payload['correction']['reason']],
+                [$copy('correction.previous'), $copy('correction.previous_value', ['id' => (string) $payload['correction']['previous_notification_id']])
+                    .($payload['correction']['superseded_notification_id'] === null ? '' : "\n".$copy('correction.superseded'))],
+            ] : ($request ? [] : [
                 [$copy('approval.proposal'), (string) $payload['source_proposal_id']],
                 [$copy('approval.note'), is_string($payload['employee_note'] ?? null) && $payload['employee_note'] !== '' ? $payload['employee_note'] : '—'],
-            ]),
+            ])),
         ];
-        $event = $request ? 'request.' : '';
+        $event = $request ? 'request.' : ($correction ? 'correction.' : '');
         $subject = ($attempt > 1 ? $copy('resend_prefix').' ' : '').$copy('modules.visa.tag').' '.$copy($event.'subject', ['id' => (string) $payload['public_id']]);
         // D-254: files released for testing without a scan are named as such in both parts of the message.
         $unscanned = is_array($payload['unscanned_files'] ?? null) && $payload['unscanned_files'] !== []
             ? $copy('unscanned', ['files' => implode(', ', array_map('strval', $payload['unscanned_files']))]) : null;
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'title' => $copy($event.'title', ['id' => (string) $payload['public_id']]),
             'intro' => $copy($event.'intro'), 'resent' => $attempt > 1, 'rows' => $rows, 'changes' => $request ? null : $changes, 'approval' => $approval,
-            'unscanned' => $unscanned, 'workspace' => $copy('modules.visa.workspace')];
+            'unscanned' => $unscanned, 'workspace' => $copy('modules.visa.workspace'), ...($correction ? ['contextTitle' => 'correction.context_title'] : [])];
         $text = [$subject, $copy('modules.visa.workspace'), '', ...($unscanned === null ? [] : [$unscanned, ''])];
         foreach ([$approval, $rows] as $section) {
             foreach ($section as [$label, $value]) {
@@ -537,6 +594,26 @@ final class FinanceMessage
 
         return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
             'text' => implode("\n", [...$text, '', $copy('automatic')])];
+    }
+
+    /**
+     * Whether an administrative_correction payload carries exactly the frozen correction context FinanceNotifications writes:
+     * a non-empty reason, a known role, the producing command, the previous notice it links (and supersedes, when it does), a
+     * version right after the previous one, and no proposal or employee note, which a correction never has.
+     */
+    private function correctionFrozen(array $payload): bool
+    {
+        $correction = $payload['correction'] ?? null;
+        $positive = fn (mixed $value): bool => is_int($value) && $value > 0;
+
+        return is_array($correction) && $payload['changes'] !== []
+            && ! array_key_exists('source_proposal_id', $payload) && ! array_key_exists('employee_note', $payload)
+            && $positive($payload['record_version'] ?? null) && ($payload['previous_version'] ?? null) === $payload['record_version'] - 1
+            && is_string($correction['reason'] ?? null) && trim($correction['reason']) !== ''
+            && in_array($correction['actor_role'] ?? null, ['department_head', 'owner'], true)
+            && $positive($correction['command_id'] ?? null) && $positive($correction['previous_notification_id'] ?? null)
+            && array_key_exists('superseded_notification_id', $correction)
+            && in_array($correction['superseded_notification_id'], [null, $correction['previous_notification_id']], true);
     }
 
     /**

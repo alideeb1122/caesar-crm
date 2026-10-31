@@ -33,6 +33,69 @@ class FinanceMailPresentationTest extends TestCase
         ], $overrides);
     }
 
+    /** The administrative_correction payload FinanceNotifications freezes: no proposal or employee note, its own correction context. */
+    private function correction(array $overrides = [], array $context = []): array
+    {
+        $payload = $this->payload(['event_type' => 'administrative_correction', 'correction' => array_replace([
+            'reason' => "خطأ في الاسم <script>x</script>\nسطر ثان", 'actor_role' => 'department_head', 'command_id' => 9,
+            'previous_notification_id' => 41, 'superseded_notification_id' => null,
+        ], $context)] + $overrides);
+        unset($payload['source_proposal_id'], $payload['employee_note']);
+
+        return $payload;
+    }
+
+    /** S-11-V: a correction says it is a correction, never a new transaction, with frozen role, reason and previous notice. */
+    public function test_administrative_correction_is_rendered_as_a_correction_in_both_languages_without_a_proposal(): void
+    {
+        foreach (['ar', 'en'] as $locale) {
+            $mail = app(FinanceMessage::class)->render($this->correction(['locale' => $locale]), 1);
+            $copy = fn (string $key, array $replace = []): string => trans('finance_mail.'.$key, $replace, $locale);
+
+            $this->assertSame($copy('modules.visa.tag').' '.$copy('correction.subject', ['id' => 'VIS-2026-000042']), $mail['subject']);
+            foreach ([$copy('correction.title', ['id' => 'VIS-2026-000042']), $copy('correction.intro'), $copy('correction.context_title'), $copy('correction.by'),
+                $copy('correction.at'), $copy('correction.roles.department_head'), $copy('correction.previous_value', ['id' => '41']),
+                $copy('versions', ['before' => 2, 'after' => 3])] as $shown) {
+                $this->assertStringContainsString(e($shown), $mail['html'], $shown);
+            }
+            foreach ([$copy('approval.proposal'), $copy('approval.note'), $copy('approval_title'), $copy('subject', ['id' => 'VIS-2026-000042']), $copy('correction.superseded')] as $absent) {
+                $this->assertStringNotContainsString(e($absent), $mail['html'], $absent);
+            }
+            $this->assertStringContainsString('خطأ في الاسم &lt;script&gt;x&lt;/script&gt;<br>', $mail['html']);
+            $this->assertStringNotContainsString('<script>', $mail['html']);
+            $this->assertStringContainsString($copy('correction.reason').': '."خطأ في الاسم <script>x</script>\nسطر ثان", $mail['text']);
+        }
+    }
+
+    public function test_a_correction_that_superseded_a_failed_notice_says_so_and_a_resend_is_labelled(): void
+    {
+        $mail = app(FinanceMessage::class)->render($this->correction(['locale' => 'en'], ['actor_role' => 'owner', 'superseded_notification_id' => 41]), 2);
+
+        $this->assertSame('[Resent] [Visa] Administrative correction to request VIS-2026-000042', $mail['subject']);
+        $this->assertStringContainsString(e(trans('finance_mail.resend_notice', [], 'en')), $mail['html']);
+        $this->assertStringContainsString(e(trans('finance_mail.correction.superseded', [], 'en')), $mail['html']);
+        $this->assertStringContainsString(trans('finance_mail.correction.roles.owner', [], 'en'), $mail['text']);
+    }
+
+    public function test_a_malformed_correction_payload_is_never_rendered(): void
+    {
+        $base = $this->correction();
+        $cases = [
+            ['correction' => null], ['changes' => []], ['previous_version' => 1], ['source_proposal_id' => 5], ['employee_note' => 'x'],
+            ['correction' => ['actor_role' => 'employee'] + $base['correction']], ['correction' => ['reason' => '  '] + $base['correction']],
+            ['correction' => ['previous_notification_id' => '41'] + $base['correction']], ['correction' => ['superseded_notification_id' => 7] + $base['correction']],
+            ['correction' => array_diff_key($base['correction'], ['superseded_notification_id' => true])], ['correction' => ['command_id' => 0] + $base['correction']],
+        ];
+        foreach ($cases as $index => $override) {
+            try {
+                app(FinanceMessage::class)->render(array_replace($base, $override), 1);
+                $this->fail('Malformed correction payload '.$index.' must be refused.');
+            } catch (RuntimeException $error) {
+                $this->assertSame('finance_payload_unsupported', $error->getMessage());
+            }
+        }
+    }
+
     /** S-08-A: request and approved-change visa notices name the Visa department in the subject, HTML and plain text. */
     public function test_every_visa_event_names_the_visa_department_and_never_reservations(): void
     {

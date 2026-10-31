@@ -2,6 +2,7 @@
 
 namespace App\Reservations;
 
+use App\Finance\FinanceAlerts;
 use App\Finance\FinanceMessage;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -13,10 +14,14 @@ use RuntimeException;
  * The bytes are checked first through the sender's own spool checks, outside any transaction; the due time is then set under
  * the notification lock only while it is still waiting and every frozen row is still available. No attempt is opened, so no
  * automatic attempt budget is consumed while files wait.
+ * D-263: a waiting notice whose frozen file metadata can never be sent (FinanceMessage::ticketFileState) gets the one shared
+ * finance attention alert, recorded after the whole batch in its own transaction, so an alert error is reported but never
+ * delays another notice. The notice keeps waiting as before: nothing is released, cancelled or replaced. A normal pending scan
+ * opens no alert. Copies that fail verification get a distinct, possibly temporary, attention message, never a permanent-damage claim.
  */
 final class TicketFinancePreparation
 {
-    public function __construct(private readonly FinanceMessage $message, private readonly TicketFileReadiness $readiness) {}
+    public function __construct(private readonly FinanceMessage $message, private readonly TicketFileReadiness $readiness, private readonly FinanceAlerts $alerts) {}
 
     /** @return array{prepared: int, waiting: int} */
     public function prepare(int $limit = 10): array
@@ -26,6 +31,7 @@ final class TicketFinancePreparation
             throw new RuntimeException('finance_preparation_invalid_context');
         }
         $counts = ['prepared' => 0, 'waiting' => 0];
+        $held = [];
         $waiting = $database->table('finance_notifications')->whereNotNull('air_ticket_id')->where('status', 'queued')->whereNull('next_attempt_at')
             // Never inspected first, then the least recently inspected: a waiting head of the queue cannot starve a later ready notice.
             ->orderByRaw('preparation_checked_at IS NOT NULL')->orderBy('preparation_checked_at')->orderBy('id')->limit($limit)->get(['id', 'air_ticket_id']);
@@ -58,8 +64,16 @@ final class TicketFinancePreparation
                 // Only the inspection time moves; status, due time and attempts are untouched.
                 $database->table('finance_notifications')->where('id', $notification->id)->where('status', 'queued')->whereNull('next_attempt_at')
                     ->update(['preparation_checked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+                if (! $database->table('notification_events')->where('finance_notification_id', $notification->id)->exists()
+                    && $this->message->ticketFileState($notification) !== 'waiting') {
+                    $held[] = (int) $notification->id;
+                }
             }
             $counts[$ready ? 'prepared' : 'waiting']++;
+        }
+        // Rechecked under the alert's own locks; a notice that changed meanwhile records nothing.
+        foreach ($held as $id) {
+            $this->alerts->record($id);
         }
 
         return $counts;

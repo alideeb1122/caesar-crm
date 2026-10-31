@@ -107,7 +107,7 @@ final class FinanceManualRetry
 
             return ['id' => (int) $notification->id, 'replayed' => true];
         }
-        // Only the request and approved_change producers and sender exist; each event is tied to a locked approved version.
+        // Visa events in SENDABLE are tied to a locked approved version, including administrative corrections.
         // An air ticket notice (D-091) is tied to the saved ticket version itself (creation or a persisted revision), never to a visa version.
         // A ground notice (creation only so far) is tied to the saved order version 1.
         $locked = match (true) {

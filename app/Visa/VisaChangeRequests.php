@@ -53,6 +53,7 @@ final class VisaChangeRequests
         private readonly VisaChangeEligibility $eligibility,
         private readonly VisaFileReadiness $readiness,
         private readonly VisaFileCandidate $files,
+        private readonly VisaVersionChange $next,
     ) {}
 
     /**
@@ -233,7 +234,7 @@ final class VisaChangeRequests
             $database->table('visa_requests')->where('id', $request->id)
                 ->update($candidate['fields'] + ['status' => $status, 'current_version' => $base + 1, 'updated_at' => $now]);
             if ($passports !== $version['travelers']) {
-                $this->replaceTravelers($request, $passports);
+                $this->next->replaceTravelers($request, $passports);
             }
             $database->table('visa_request_versions')->insert([
                 'visa_request_id' => $request->id, 'version_number' => $base + 1,
@@ -405,43 +406,13 @@ final class VisaChangeRequests
      */
     private function proposal(array $anchor, array $passports, array $version, array $payload, array $attachments): array
     {
-        $values = array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]);
-        $status = array_key_exists('status', $values) ? $values['status'] : $anchor['status'];
-        if (! is_string($status) || ! in_array($status, self::STATUSES, true)) {
-            throw ValidationException::withMessages(['status' => [__('visa_change.invalid')]]);
-        }
-        // A refundable rejection needs new sale and cost entered explicitly; profit is derived from them (D-160/D-162).
-        if (array_key_exists('status', $values) && $status === 'rejected' && $anchor['status'] !== 'rejected') {
-            $missing = array_diff(['sale_amount', 'cost_amount'], array_keys($values));
-            if ($missing !== []) {
-                throw ValidationException::withMessages(array_fill_keys($missing, [__('visa_change.amounts_required')]));
-            }
-        }
-        $candidate = $this->candidate->complete($anchor, $this->candidate->base($anchor, $passports), array_diff_key($values, ['status' => true]));
-        $snapshot = $candidate['fields'] + ['status' => $status];
-        $normalized = array_column($candidate['passports'], 'normalized_passport_number');
-
-        $approved = $this->comparable($version['snapshot'], $version['travelers']);
-        $proposed = $this->comparable($snapshot, $normalized);
-        $changed = [];
-        foreach ($proposed as $field => $value) {
-            if ($value !== $approved[$field]) {
-                $changed[$field] = [$approved[$field], $value];
-            }
-        }
+        $proposal = $this->next->apply($anchor, $passports, $version, array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]));
         if ($attachments !== $version['attachments']) {
-            $changed[VisaFileCandidate::FIELD] = [$version['attachments'], $attachments];
+            $proposal['changed'][VisaFileCandidate::FIELD] = [$version['attachments'], $attachments];
         }
-        if ($changed === []) {
-            throw ValidationException::withMessages(['values' => [__('visa_change.no_difference')]]);
-        }
-        // Changing only the currency keeps the amounts as they are, which must be acknowledged (D-160).
-        $currencyOnly = isset($changed['currency_code']) && ! isset($changed['sale_amount']) && ! isset($changed['cost_amount']);
-        if ($currencyOnly !== $payload['currency_only_confirmed']) {
-            throw ValidationException::withMessages(['currency_only_confirmed' => [__($currencyOnly ? 'visa_change.currency_confirmation' : 'visa_change.currency_confirmation_unused')]]);
-        }
+        $this->next->assertChange($proposal['changed'], $payload['currency_only_confirmed']);
 
-        return ['snapshot' => $snapshot, 'passports' => $normalized, 'changed' => $changed, 'attachments' => $attachments];
+        return $proposal + ['attachments' => $attachments];
     }
 
     /**
@@ -468,7 +439,7 @@ final class VisaChangeRequests
     /** @return array<string, mixed> the changeable values of a stored snapshot in self::FIELDS order; passports as given */
     private function comparable(array $snapshot, array $passports): array
     {
-        return $this->candidate->base($snapshot, $passports) + ['status' => $snapshot['status']];
+        return $this->next->comparable($snapshot, $passports);
     }
 
     /** The pending proposal with the retained file snapshot, its note and one review row per changed field. */
@@ -489,20 +460,6 @@ final class VisaChangeRequests
         }
 
         return $id;
-    }
-
-    /** Travelers in the approved order; a passport kept from before keeps its entered spelling, a new one is stored normalized. */
-    private function replaceTravelers(object $request, array $passports): void
-    {
-        $database = DB::connection('mariadb');
-        $entered = $database->table('visa_travelers')->where('visa_request_id', $request->id)->pluck('passport_number', 'normalized_passport_number')->all();
-        $database->table('visa_travelers')->where('visa_request_id', $request->id)->delete();
-        foreach ($passports as $index => $passport) {
-            $database->table('visa_travelers')->insert([
-                'visa_request_id' => $request->id, 'passport_number' => $entered[$passport] ?? $passport,
-                'normalized_passport_number' => $passport, 'display_order' => $index + 1,
-            ]);
-        }
     }
 
     /** D-163/D-254 through the shared VisaFileReadiness rule: the version's approved files are usable. */

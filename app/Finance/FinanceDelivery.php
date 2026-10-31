@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Delivery of request and approved_change finance notifications, one independent attempt per recipient (D-146/D-156/D-164).
+ * Delivery of supported finance notifications, one independent attempt per recipient (D-146/D-156/D-164).
  * A recipient is claimed by opening an attempt; the attempt is its 300 s lease, counted from started_at. Claim, expiry and
  * completion each lock notification, then recipient, then attempts, and read the database clock after the locks. SMTP runs
  * outside every transaction. Only a confirmed non-delivery is retried, after the configured delay; delivered and unknown
@@ -133,7 +133,7 @@ final class FinanceDelivery
     }
 
     /**
-     * Pending recipients whose own due time has come, earliest first. Only the request and approved_change events are produced
+     * Pending recipients whose own due time has come, earliest first. Only events in FinanceNotifications::SENDABLE are produced
      * and rendered today, so other event types are excluded here and never consume the batch.
      *
      * @return list<int>

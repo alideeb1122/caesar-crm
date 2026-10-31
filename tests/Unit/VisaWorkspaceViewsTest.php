@@ -29,14 +29,14 @@ class VisaWorkspaceViewsTest extends TestCase
             'item' => (object) ['requires_transport_route_snapshot' => $route]])->render();
     }
 
-    private function home(string $locale, string $role, mixed $summary): string
+    private function home(string $locale, string $role, mixed $summary, mixed $financeAttention = null): string
     {
         app()->setLocale($locale);
 
         return view('staff.home', [
             'user' => (object) ['display_name_ar' => 'مستخدم', 'display_name_en' => 'User', 'account_code' => 'S-000123'],
             'department' => (object) ['code' => 'VISA', 'status' => 'active', 'name_ar' => 'قسم الفيزا', 'name_en' => 'Visa department'],
-            'role' => $role, 'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'visaSummary' => $summary, 'errors' => new ViewErrorBag, 'catalogLanguageUrl' => '/x',
+            'role' => $role, 'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'visaSummary' => $summary, 'financeAttention' => $financeAttention, 'errors' => new ViewErrorBag, 'catalogLanguageUrl' => '/x',
         ])->render();
     }
 
@@ -83,6 +83,68 @@ class VisaWorkspaceViewsTest extends TestCase
         $this->assertSame(0, $xpath->query('//details[contains(@class,"workspace-mobile-menu")]//input')->length, 'No-JS menu stays plain links.');
         $this->assertStringContainsString(e(__('visa_workspace.head_ready_help')), $html);
         $this->assertStringNotContainsString(e(__('staff.ready_help')), $html);
+    }
+
+    public static function visaRoles(): array
+    {
+        return ['ar employee' => ['ar', 'employee'], 'en employee' => ['en', 'employee'], 'ar head' => ['ar', 'department_head'], 'en head' => ['en', 'department_head']];
+    }
+
+    #[DataProvider('visaRoles')]
+    public function test_visa_home_keeps_one_role_action_and_folds_the_help_without_duplicating_the_sidebar(string $locale, string $role): void
+    {
+        $row = (object) ['public_id' => 'VIS-000123', 'customer_name' => '<b>عميل</b>', 'creator_name_ar' => 'موظف', 'creator_name_en' => 'Clerk', 'stage' => 'awaiting_head',
+            'claimed_at' => null, 'claimed_by_me' => 0, 'round_number' => 1, 'files_ready' => null, 'resubmitted_at' => '2026-10-30 10:00:00'];
+        $html = $this->home($locale, $role, ['counts' => ['awaiting_head' => 1] + array_fill_keys(VisaRequestSearch::STAGES, 0), 'new_ready' => 0, 'returned' => [], 'awaiting_head' => [$row],
+            'notices' => ['delivered' => 0, 'pending' => 0, 'attention' => 0, 'superseded' => 0]]);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8">'.$html);
+        $xpath = new \DOMXPath($dom);
+        $url = fn (string $name, array $query = []): string => route($name, $query + ['lang' => $locale]);
+
+        // No permanent readiness alert and no buttons repeating sidebar links; the queues and real counts stay.
+        $this->assertStringNotContainsString(e(__('staff.ready_title')), $html);
+        $this->assertSame(0, $xpath->query('//div[contains(@class,"alert-info")]')->length);
+        foreach ([$url('staff.sessions'), $url('staff.visa-catalog.index', ['kind' => 'country']), $url('staff.finance-recipients.index'), $url('staff.visa-requests.index')] as $href) {
+            $this->assertSame(0, $xpath->query('//a[contains(@class,"btn")][@href="'.$href.'"]')->length, $href);
+        }
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@href="'.$url('staff.sessions').'"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-stage-count="awaiting_head"][.="1"]')->length);
+
+        // One primary action the role already has: New request for the employee, the review queue for the head.
+        $primary = $role === 'employee' ? $url('staff.visa-requests.create') : $url('staff.visa-reviews.index');
+        $this->assertSame(1, $xpath->query('//div[contains(@class,"page-heading")]//a[contains(@class,"btn-primary")]')->length);
+        $this->assertSame(1, $xpath->query('//div[contains(@class,"page-heading")]//a[@href="'.$primary.'"]')->length);
+        $this->assertSame($role === 'employee' ? 1 : 0, substr_count($html, 'href="'.$url('staff.visa-requests.create').'"'));
+        foreach ($role === 'employee' ? ['staff.visa-requests.index'] : ['staff.visa-reviews.index', 'staff.finance-recipients.index'] as $sidebar) {
+            $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@href="'.$url($sidebar).'"]')->length, $sidebar);
+        }
+
+        // The full help, including the file safety disclosure, stays one native toggle away without JavaScript.
+        $help = __($role === 'employee' ? 'visa_request_ui.staff_ready_help' : 'visa_workspace.head_ready_help');
+        $this->assertSame(1, $xpath->query('//details[contains(@class,"visa-home-help")][not(@open)]/summary[.="'.__('visa_workspace.home_help_toggle').'"]')->length);
+        $this->assertSame($help, trim($xpath->query('//details[contains(@class,"visa-home-help")]/p')->item(0)->textContent));
+
+        // The queue row keeps an isolated, unbroken request ID, whole badges including the pending-files warning, and escaped names.
+        $this->assertSame(1, $xpath->query('//bdi[@dir="ltr"][contains(@class,"visa-request-pid")][.="VIS-000123"]')->length);
+        $this->assertSame(1, $xpath->query('//div[contains(@class,"visa-request-badges")]/span[.="'.__('visa_workspace.files_pending').'"]')->length);
+        $this->assertStringContainsString(e('<b>عميل</b>'), $html);
+        $this->assertStringNotContainsString('<b>عميل</b>', $html);
+    }
+
+    #[DataProvider('visaRoles')]
+    public function test_finance_attention_is_visible_without_opening_a_request_but_never_fakes_an_empty_count(string $locale, string $role): void
+    {
+        $this->assertStringNotContainsString('data-finance-attention-summary', $this->home($locale, $role, null));
+        $pending = $this->home($locale, $role, null, 2);
+        $this->assertStringContainsString(e(__('finance_alerts.home_pending', ['count' => 2])), $pending);
+        $this->assertStringContainsString('data-finance-attention-summary', $pending);
+        $this->assertStringContainsString(e(route('staff.notifications.index', ['lang' => $locale, 'type' => 'finance_failure', 'status' => 'open'])), $pending);
+        $this->assertStringNotContainsString('finance:deliver', $pending);
+
+        $unavailable = $this->home($locale, $role, null, 'unavailable');
+        $this->assertStringContainsString(e(__('finance_alerts.home_unavailable')), $unavailable);
+        $this->assertStringNotContainsString(e(__('finance_alerts.home_pending', ['count' => 0])), $unavailable);
     }
 
     #[DataProvider('locales')]

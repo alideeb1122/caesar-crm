@@ -17,9 +17,18 @@
 <section class="card mb-6" aria-labelledby="finance-delivery-summary-title">
     <div class="card-header"><h2 id="finance-delivery-summary-title" class="h5 mb-0"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('finance_delivery.summary') }}</h2></div>
     <div class="card-body">
-        <div class="mb-4">@include('finance.delivery._status', ['state' => (($n->air_ticket_id ?? null) !== null || ($n->ground_transport_order_id ?? null) !== null) && $n->status === 'queued' && $n->next_attempt_at === null ? 'waiting_files' : $n->status, 'help' => true])</div>
+        <div class="mb-4" @if(($attention['files'] ?? null) === 'usable') data-finance-attention="files_verifying" @endif>@include('finance.delivery._status', ['state' => match (true) {
+            ($attention['files'] ?? null) === 'held' => 'files_held',
+            ($attention['files'] ?? null) === 'usable' => 'verifying_files',
+            (($n->air_ticket_id ?? null) !== null || ($n->ground_transport_order_id ?? null) !== null) && $n->status === 'queued' && $n->next_attempt_at === null => 'waiting_files',
+            default => $n->status,
+        }, 'help' => true])</div>
+        {{-- D-263: derived hints only; the stored status above is unchanged and nothing here enables a resend or releases a file. --}}
+        @php($unknown = (int) ($retry['counts']['unknown'] ?? 0))
+        @if($unknown > 0)<div class="alert alert-warning mb-4" role="note" data-finance-attention="unknown"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ trans_choice('finance_delivery.attention.unknown', $unknown, ['count' => $unknown]) }}</div>@endif
+        @if(($attention['alert'] ?? null) === 'open')<p class="small text-body-secondary mb-4" data-finance-attention="alert_open">{{ __('finance_delivery.attention.alert_open') }}</p>@endif
         <dl class="finance-delivery-summary mb-0">
-            <div><dt>{{ __('finance_delivery.reference') }}</dt><dd dir="ltr">@if(($n->ground_transport_order_id ?? null) !== null)<a href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $n->public_id, 'lang' => $locale]) }}">{{ $n->public_id }}</a>@else{{ $n->public_id }}@endif</dd></div>
+            <div><dt>{{ __('finance_delivery.reference') }}</dt><dd><bdi dir="ltr" class="visa-request-pid">@if(($n->ground_transport_order_id ?? null) !== null)<a href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $n->public_id, 'lang' => $locale]) }}">{{ $n->public_id }}</a>@else{{ $n->public_id }}@endif</bdi></dd></div>
             <div><dt>{{ __('finance_delivery.version') }}</dt><dd>{{ $n->record_version }}</dd></div>
             <div><dt>{{ __('finance_delivery.event') }}</dt><dd>{{ __('finance_delivery.events.'.$n->event_type) }}</dd></div>
             @if($withDepartment)<div><dt>{{ __('finance_delivery.department') }}</dt><dd>{{ ($locale === 'ar' ? $n->department_name_ar : $n->department_name_en) ?: $n->department_name_ar }}</dd></div>@endif
@@ -29,6 +38,13 @@
             <div><dt>{{ __('finance_delivery.previous') }}</dt><dd>{{ $reference($previous) ?? __('finance_delivery.none') }}</dd></div>
             @if($supersededBy !== null)<div><dt>{{ __('finance_delivery.superseded_by') }}</dt><dd>{{ $reference($supersededBy) }}</dd></div>@endif
         </dl>
+        {{-- S-11-V: a settled Visa notice leads its head (or the Owner, exceptionally) to the request's administrative correction.
+             Navigation only: the correction page and command re-check scope, lock, review and the whole finance history. --}}
+        @php($owner = str_starts_with($listRoute, 'owner.'))
+        @if(($n->visa_request_id ?? null) !== null && ($owner || ($role ?? null) === 'department_head')
+            && in_array($n->status, ['delivered', 'failed_attention'], true) && ($n->superseded_by_id ?? null) === null)
+            <div class="mt-4" data-finance-correction-link><a class="btn btn-sm btn-outline-primary" href="{{ route(($owner ? 'owner.' : 'staff.').'visa-admin-corrections.edit', ['publicId' => $n->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i> {{ __('visa_admin.open_link') }}</a></div>
+        @endif
     </div>
 </section>
 

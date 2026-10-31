@@ -37,11 +37,11 @@
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ticket-detail-trip"><i class="ti tabler-plane" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.trip') }}</h2>
         <dl class="ticket-facts">
-            <div><dt>{{ __('reservation_ticket_ui.supplier_snapshot') }}</dt><dd dir="auto">{{ $ticket->supplier_name_snapshot }}</dd></div>
+            <div><dt>{{ __('reservation_ticket_ui.supplier_snapshot') }}</dt><dd><bdi dir="auto">{{ $ticket->supplier_name_snapshot }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.fields.pnr') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->pnr }}</span></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.columns.flight') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->flight_local }}</span></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.created_at') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($ticket->created_at) }}</span></dd></div>
-            @if(in_array($role, ['department_head', 'owner'], true))<div><dt>{{ __('reservation_ticket_ui.columns.created_by') }}</dt><dd dir="auto">{{ $creator }}</dd></div>@endif
+            @if(in_array($role, ['department_head', 'owner'], true))<div><dt>{{ __('reservation_ticket_ui.columns.created_by') }}</dt><dd><bdi dir="auto">{{ $creator }}</bdi></dd></div>@endif
         </dl>
     </div>
 </section>
@@ -50,10 +50,10 @@
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ticket-detail-parties"><i class="ti tabler-users" aria-hidden="true"></i>{{ __('reservation_ticket_ui.sections.parties') }}</h2>
         <dl class="ticket-facts">
-            <div><dt>{{ __('reservation_ticket_ui.fields.passenger_name') }}</dt><dd dir="auto">{{ $ticket->passenger_name }}</dd></div>
+            <div><dt>{{ __('reservation_ticket_ui.fields.passenger_name') }}</dt><dd><bdi dir="auto">{{ $ticket->passenger_name }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.fields.customer_type') }}</dt><dd>{{ __('reservation_ticket_ui.customer_types.'.$ticket->customer_type) }}</dd></div>
-            <div><dt>{{ __('reservation_ticket_ui.fields.customer_name') }}</dt><dd dir="auto">{{ $ticket->customer_name ?? __('reservation_ticket_ui.none') }}</dd></div>
-            @if($ticket->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ticket_ui.fields.agent_rep_name') }}</dt><dd dir="auto">{{ $ticket->agent_rep_name }}</dd></div>@endif
+            <div><dt>{{ __('reservation_ticket_ui.fields.customer_name') }}</dt><dd><bdi dir="auto">{{ $ticket->customer_name ?? __('reservation_ticket_ui.none') }}</bdi></dd></div>
+            @if($ticket->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ticket_ui.fields.agent_rep_name') }}</dt><dd><bdi dir="auto">{{ $ticket->agent_rep_name }}</bdi></dd></div>@endif
             <div><dt>{{ __('reservation_ticket_ui.fields.payment_status') }}</dt><dd>{{ __('reservation_ticket_ui.payment_statuses.'.$ticket->payment_status) }}</dd></div>
             @if($ticket->cash_location !== null)<div><dt>{{ __('reservation_ticket_ui.fields.cash_location') }}</dt><dd>{{ __('reservation_ticket_ui.cash_locations.'.$ticket->cash_location) }}</dd></div>@endif
         </dl>
@@ -146,7 +146,7 @@
                             <thead><tr><th scope="col">{{ __('reservation_ticket_ui.history_field') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_before') }}</th><th scope="col">{{ __('reservation_ticket_ui.history_after') }}</th></tr></thead>
                             <tbody>
                                 @foreach($revision->rows as [$label, $before, $after])
-                                    <tr><th scope="row">{{ $label }}</th><td dir="auto" class="ticket-pre ticket-history-value">{{ $before }}</td><td dir="auto" class="ticket-pre ticket-history-value">{{ $after }}</td></tr>
+                                    <tr><th scope="row">{{ $label }}</th><td class="ticket-pre ticket-history-value"><bdi dir="auto">{{ $before }}</bdi></td><td class="ticket-pre ticket-history-value"><bdi dir="auto">{{ $after }}</bdi></td></tr>
                                 @endforeach
                             </tbody>
                         </table>

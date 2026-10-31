@@ -13,7 +13,7 @@
     <div class="alert alert-warning" role="alert">{{ __('reservation_ticket_ui.denied_help') }}</div>
 @else
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
-<div class="page-heading">
+<div class="page-heading ticket-heading">
     <div><h1>{{ __('reservation_ticket_ui.list_title') }}</h1><p>{{ __(match ($role) { 'owner' => 'reservation_ticket_ui.list_help_owner', 'department_head' => 'reservation_ticket_ui.list_help_head', default => 'reservation_ticket_ui.list_help_employee' }) }}</p></div>
     @if($role !== 'owner')<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a>@endif
 </div>
@@ -64,11 +64,11 @@
                             <tr>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $row->public_id }}</span></td>
                                 <td>{{ __('reservation_ticket.operations.'.$row->operation_type) }}</td>
-                                <td dir="auto">{{ $row->customer_name ?? $row->agent_rep_name }}</td>
-                                <td dir="auto">{{ $row->passenger_name }}</td>
+                                <td><bdi dir="auto">{{ $row->customer_name ?? $row->agent_rep_name }}</bdi></td>
+                                <td><bdi dir="auto">{{ $row->passenger_name }}</bdi></td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $row->pnr }}</span></td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->flight_at_utc) }}</span></td>
-                                @if(in_array($role, ['department_head', 'owner'], true))<td dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</td>@endif
+                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
                                 <td><a class="btn btn-sm btn-outline-primary" href="{{ route($ticketRoutes.'show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
                             </tr>
                         @endforeach

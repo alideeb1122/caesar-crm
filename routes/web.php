@@ -19,6 +19,7 @@ use App\Http\Controllers\TeamLoginController;
 use App\Http\Controllers\TicketAttachmentController;
 use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketSupplierController;
+use App\Http\Controllers\VisaAdministrativeCorrectionController;
 use App\Http\Controllers\VisaAttachmentController;
 use App\Http\Controllers\VisaCatalogController;
 use App\Http\Controllers\VisaChangeReviewController;
@@ -146,6 +147,11 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('{publicId}/{command}', [VisaChangeReviewController::class, 'command'])->where('publicId', 'VIS-[0-9]{6,20}')
                 ->whereIn('command', VisaChangeReviewController::COMMANDS)->name('command');
         });
+        // S-11-V: the head's administrative correction after the lock (POST, CSRF); no employee route exists.
+        Route::prefix('visa/admin-corrections')->name('visa-admin-corrections.')->group(function (): void {
+            Route::get('{publicId}', [VisaAdministrativeCorrectionController::class, 'edit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('edit');
+            Route::post('{publicId}', [VisaAdministrativeCorrectionController::class, 'update'])->where('publicId', 'VIS-[0-9]{6,20}')->name('update');
+        });
     });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
         Route::get('login', [TeamLoginController::class, 'legacy'])->name('login');
@@ -192,6 +198,11 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('{publicId}/correct', [TicketController::class, 'ownerCorrect'])->where('publicId', TicketController::PUBLIC_ID)->name('correct');
             // S-07-S1-T: the Owner downloads a usable file company-wide; there is no Owner release route.
             Route::get('{publicId}/files/{id}', [TicketAttachmentController::class, 'ownerDownload'])->where(['publicId' => TicketController::PUBLIC_ID, 'id' => '[1-9][0-9]{0,17}'])->name('file');
+        });
+        // S-11-V: the Owner's exceptional visa administrative correction, reached from finance delivery; same command and reason.
+        Route::prefix('visa/admin-corrections')->name('visa-admin-corrections.')->group(function (): void {
+            Route::get('{publicId}', [VisaAdministrativeCorrectionController::class, 'ownerEdit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('edit');
+            Route::post('{publicId}', [VisaAdministrativeCorrectionController::class, 'ownerUpdate'])->where('publicId', 'VIS-[0-9]{6,20}')->name('update');
         });
         // S-07-U1: the Owner reads ground transport orders only; no create, supplier or correction route exists here.
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {

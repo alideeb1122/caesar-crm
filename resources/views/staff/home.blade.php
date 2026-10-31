@@ -9,12 +9,39 @@
         $department->status === 'active' => 'staff.ready_help',
         default => 'staff.waiting_help',
     };
+    // Active VISA staff reach every list from the sidebar too; home keeps one role action, the help behind a toggle and the queues below.
+    $visaStaff = $visaActive && in_array($role, ['employee', 'department_head'], true);
     $listRoute = $role === 'employee' ? 'staff.visa-requests.index' : 'staff.visa-reviews.index';
     // Links from a count open the matching list: the head's list in its all-requests view, filtered to that stage.
     $stageUrl = fn (string $stage): string => route($listRoute, ['lang' => $locale, ...($role === 'employee' ? [] : ['view' => 'all']), 'stage' => $stage]);
     $date = fn (?string $value): string => substr((string) $value, 0, 16);
 @endphp
 @section('content')
+@if(($financeAttention ?? null) !== null)
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status" data-finance-attention-summary>
+        <i class="ti tabler-alert-circle" aria-hidden="true"></i>
+        @if($financeAttention === 'unavailable')
+            <span>{{ __('finance_alerts.home_unavailable') }}</span>
+        @else
+            <span>{{ __('finance_alerts.home_pending', ['count' => $financeAttention]) }}</span>
+        @endif
+        <a class="alert-link" href="{{ route('staff.notifications.index', ['lang' => $locale, 'type' => 'finance_failure', 'status' => 'open']) }}">{{ __('finance_alerts.home_open') }}</a>
+    </div>
+@endif
+@if($visaStaff)
+<div class="page-heading visa-home-heading">
+    <div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }} · {{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</p></div>
+    @if($role === 'employee')
+        <a class="btn btn-primary" href="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('visa_request_ui.new_request') }}</a>
+    @else
+        <a class="btn btn-primary" href="{{ route('staff.visa-reviews.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('visa_review_ui.menu') }}</a>
+    @endif
+</div>
+<details class="visa-home-help card mb-6">
+    <summary class="card-body py-3">{{ __('visa_workspace.home_help_toggle') }}</summary>
+    <p class="card-body pt-0 mb-0 text-body-secondary small">{{ __($help) }}</p>
+</details>
+@else
 <div class="page-heading"><div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }}</p></div></div>
 <section class="card mb-6">
     <div class="card-header"><h2 class="mb-0">{{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</h2></div>
@@ -27,12 +54,11 @@
         <div class="alert {{ $department->status === 'active' ? 'alert-info' : 'alert-warning' }}" role="status"><h3>{{ __($department->status === 'active' ? 'staff.ready_title' : 'staff.waiting_title') }}</h3><p class="mb-0">{{ __($help) }}</p></div>
         <div class="visa-request-actions">
             <a class="btn btn-primary" href="{{ route('staff.sessions', ['lang' => $locale]) }}"><i class="ti tabler-devices" aria-hidden="true"></i>{{ __('owner.sessions') }}</a>
-            @if($role === 'department_head' && $visaActive)<a class="btn btn-outline-primary" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}"><i class="ti tabler-e-passport" aria-hidden="true"></i>{{ __('visa_catalog.catalog_title') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.visa-reviews.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('visa_review_ui.menu') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}"><i class="ti tabler-mail" aria-hidden="true"></i>{{ __('finance_recipients.menu') }}</a>@endif
-            @if($role === 'employee' && $visaActive)<a class="btn btn-outline-primary" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}"><i class="ti tabler-e-passport" aria-hidden="true"></i>{{ __('visa_request_ui.menu') }}</a><a class="btn btn-outline-primary" href="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('visa_request_ui.new_request') }}</a>@endif
         </div>
         @endif
     </div>
 </section>
+@endif
 @php
     $visaSummary ??= null;
     // Computed by NotificationCenter in the controller: an int, 'unavailable', or null when there is nothing to show.
@@ -120,9 +146,9 @@
                     <ul class="list-unstyled mb-0 visa-workspace-rows">
                         @foreach($visaSummary[$key] as $row)
                             <li>
-                                <div><span class="fw-medium" dir="ltr">{{ $row->public_id }}</span> <span dir="auto">{{ $row->customer_name }}</span>
+                                <div><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi> <span dir="auto">{{ $row->customer_name }}</span>
                                     @if($role !== 'employee')<span class="small text-body-secondary" dir="auto">— {{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span>@endif</div>
-                                <div>@include('visa.requests._stage', ['row' => $row, 'claims' => $role !== 'employee'])</div>
+                                <div class="visa-request-badges">@include('visa.requests._stage', ['row' => $row, 'claims' => $role !== 'employee'])</div>
                                 @if($stage === 'awaiting_employee')
                                     <p class="small mb-0"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>
                                     <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.returned_at', ['date' => $date($row->returned_at)]) }}</p>

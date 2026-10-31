@@ -19,6 +19,17 @@ return [
         'intro' => 'The department head approved this new request and sent it to finance. The details below are the approved version as fixed at approval, and the attached files are that version\'s files.',
         'version' => 'Version :version',
     ],
+    // S-11-V: the visa administrative_correction notice.
+    'correction' => [
+        'context_title' => 'Correction',
+        'subject' => 'Administrative correction to request :id',
+        'title' => 'Administrative correction to request :id',
+        'intro' => 'This request was corrected administratively after its version was locked. This is a correction of an existing request, not a new transaction. The details below are the complete record after the correction, followed by every changed value before and after. The attached files are the unchanged approved files.',
+        'by' => 'Corrected by', 'at' => 'Corrected at', 'reason' => 'Correction reason', 'role' => 'Corrected as',
+        'roles' => ['department_head' => 'Department head', 'owner' => 'Owner (exception)'],
+        'previous' => 'Previous finance notice', 'previous_value' => 'Notice :id',
+        'superseded' => 'The previous notice could not be delivered and is replaced by this correction; it will not be sent.',
+    ],
     'approval_title' => 'Approval',
     'record_title' => 'Complete approved record',
     'changes_title' => 'Changed values',

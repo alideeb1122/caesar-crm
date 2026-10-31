@@ -21,7 +21,7 @@ return [
     'country_has_active_children' => 'This country still has active visa types or services. Deactivate them first.',
     'not_found' => 'Item not found. Refresh the list and try again.',
     'catalog_title' => 'Visa catalog',
-    'catalog_help' => 'Countries, suppliers, visa types and services used by the visa department. This screen manages catalog entries only; visa requests are not available yet.',
+    'catalog_help' => 'Countries, suppliers, visa types and services used by the visa department. This screen manages catalog entries only; visa requests are created and followed from their own pages.',
     'kinds' => ['country' => 'Countries', 'supplier' => 'Suppliers', 'type' => 'Visa types', 'service' => 'Visa services'],
     'add' => ['country' => 'Add country', 'supplier' => 'Add supplier', 'type' => 'Add visa type', 'service' => 'Add visa service'],
     'sections' => 'Catalog sections',

@@ -96,6 +96,7 @@ final class StaffController extends Controller
             $data['visaSummary'] = $view === 'home' ? $this->visaSummary($request, $data) : null;
             $data['reminderSummary'] = $view === 'home' ? $this->reminderSummary($request, $data) : null;
             $data['reservationSummary'] = $view === 'home' ? $this->reservationSummary($request, $data) : null;
+            $data['financeAttention'] = $view === 'home' ? $this->financeAttention($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -173,5 +174,20 @@ final class StaffController extends Controller
     private function locale(Request $request): string
     {
         return $request->query('lang') === 'en' ? 'en' : 'ar';
+    }
+
+    private function financeAttention(Request $request, array $data): int|string|null
+    {
+        try {
+            $count = app(NotificationCenter::class)->pendingFinanceAttention($request->session());
+
+            return $count > 0 ? $count : null;
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('finance_attention_summary_unavailable', ['exception' => $error::class]);
+
+            return in_array($data['department']->code ?? null, ['VISA', 'RESERVATIONS'], true) ? 'unavailable' : null;
+        }
     }
 }

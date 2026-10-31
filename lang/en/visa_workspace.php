@@ -57,6 +57,7 @@ return [
     'notices_help' => 'Sender records only: acceptance by the mail server does not confirm arrival in an inbox.',
     'unavailable' => 'The request summary is unavailable right now. This does not mean there are no requests.',
     'show_list' => 'Show in the list',
+    'home_help_toggle' => 'What you can do here',
     'head_ready_help' => 'You can manage the visa catalog, review your department\'s requests and follow finance recipients and delivery.',
     'all_requests' => 'All requests',
 

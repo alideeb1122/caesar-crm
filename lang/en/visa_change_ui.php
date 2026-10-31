@@ -4,7 +4,7 @@ return [
     'menu' => 'Change requests',
     'queue_title' => 'Visa change requests',
     'route_not_selected' => 'Departure and destination are not selected. If the service you choose adds or removes the departure/destination requirement, the save is refused: keep a service with the same requirement, or also select Departure and Destination.',
-    'queue_help' => 'Change requests of your department waiting for a head decision whose files are all ready: scanned, or released for testing on Staging. Requests with files still waiting are not listed; open them from a direct link to see why and, on Staging, to release the files.',
+    'queue_help' => 'Department changes awaiting a decision whose current approved files are ready. Proposed files may still await scanning: you may review the change, but cannot accept it until its files are ready. Unscanned test-file releases apply on Staging only.',
     'queue_empty' => 'No change request is waiting for a decision.',
     'columns' => [
         'public_id' => 'Request number', 'item' => 'Country / item', 'customer' => 'Customer', 'creator' => 'Proposed by', 'status' => 'Current status',
@@ -37,7 +37,7 @@ return [
     'compare_help' => 'Each row shows the approved value and the proposed value. Unlisted fields stay exactly as approved.',
 
     'files_title' => 'Files of the approved version',
-    'files_help' => 'The files of the current approved version are kept unchanged. Replacing or adding files is not available in this step.',
+    'files_help' => 'Approved files stay unchanged unless the change selects Files to keep, remove or add them. Acceptance requires the new files to be scanned or explicitly released for testing on Staging only.',
     'files_empty' => 'The approved version lists no file.',
     'file_removed' => 'Removed',
     'scan_available' => 'Scan passed (no download on this screen)',

@@ -94,4 +94,46 @@ class FinanceDeliveryPresentationTest extends TestCase
             $this->assertStringContainsString(e(__('finance_delivery.accepted_note')), $detail);
         }
     }
+
+    /** D-263: a held file, a verification wait, a scan wait and an unknown result each read differently; none claims a failure. */
+    public function test_attention_hints_separate_held_files_scan_waits_and_unknown_results(): void
+    {
+        foreach (['ar', 'en'] as $locale) {
+            app()->setLocale($locale);
+            $filters = FinanceDeliveryReads::filters([]);
+            $render = fn (?string $files, ?string $alert, int $unknown, string $status = 'queued'): string => view('finance.delivery._detail', [
+                'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'filters' => $filters, 'context' => FinanceDeliveryReads::context($filters),
+                'withDepartment' => false, 'listRoute' => 'staff.finance-delivery.index',
+                'notification' => (object) ['id' => 9, 'air_ticket_id' => 3, 'ground_transport_order_id' => null, 'record_version' => 1, 'event_type' => 'request', 'status' => $status,
+                    'created_at' => '2026-10-30 09:00:00', 'next_attempt_at' => null, 'delivered_at' => null, 'previous_notification_id' => null, 'superseded_by_id' => null,
+                    'public_id' => 'TKT-000009', 'department_name_ar' => 'قسم', 'department_name_en' => 'Dept'],
+                'previous' => null, 'supersededBy' => null, 'attention' => ['files' => $files, 'alert' => $alert],
+                'retry' => ['phase' => 'none', 'requested_at' => null, 'counts' => ['total' => 2, 'delivered' => 0, 'failed' => 0, 'unknown' => $unknown, 'waiting' => 0, 'processing' => 0]],
+                'recipients' => new LengthAwarePaginator([], 0, 25, 1, ['path' => '/x', 'pageName' => 'recipient_page']),
+                'attempts' => new LengthAwarePaginator([], 0, 25, 1, ['path' => '/x', 'pageName' => 'attempt_page'])])->render();
+
+            $held = $render('held', 'open', 0);
+            $this->assertStringContainsString(e(__('finance_delivery.statuses.files_held')), $held);
+            $this->assertStringContainsString(e(__('finance_delivery.status_help.files_held')), $held);
+            $this->assertStringContainsString(e(__('finance_delivery.attention.alert_open')), $held);
+            $this->assertStringNotContainsString(e(__('finance_delivery.status_help.waiting_files')), $held);
+
+            $scan = $render('waiting', null, 0);
+            $this->assertStringContainsString(e(__('finance_delivery.status_help.waiting_files')), $scan);
+            foreach (['files_verifying', 'alert_open'] as $hint) {
+                $this->assertStringNotContainsString('data-finance-attention="'.$hint.'"', $scan);
+            }
+            $this->assertStringNotContainsString(e(__('finance_delivery.statuses.files_held')), $scan);
+
+            $verifying = $render('usable', null, 0);
+            $this->assertStringNotContainsString(e(__('finance_delivery.status_help.waiting_files')), $verifying);
+            $this->assertStringContainsString(e(__('finance_delivery.status_help.verifying_files')), $verifying);
+            $this->assertStringContainsString('data-finance-attention="files_verifying"', $verifying);
+
+            $unknown = $render(null, 'open', 2, 'unknown');
+            $this->assertStringContainsString(e(trans_choice('finance_delivery.attention.unknown', 2, ['count' => 2])), $unknown);
+            $this->assertStringContainsString(e(__('finance_delivery.statuses.unknown')), $unknown);
+            $this->assertStringNotContainsString(e(__('finance_delivery.statuses.failed_attention')), $unknown);
+        }
+    }
 }

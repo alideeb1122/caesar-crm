@@ -21,7 +21,7 @@
 @else
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
 <link rel="stylesheet" href="{{ asset('css/reservation-ground.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ground.css')), 0, 12) }}">
-<div class="page-heading">
+<div class="page-heading ticket-heading">
     <div><h1>{{ __('reservation_ground_ui.list_title') }}</h1><p>{{ __(match ($role) { 'owner' => 'reservation_ground_ui.list_help_owner', 'department_head' => 'reservation_ground_ui.list_help_head', default => 'reservation_ground_ui.list_help_employee' }) }}</p></div>
     @if($role !== 'owner')<a class="btn btn-primary" href="{{ route('staff.reservation-ground.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ground_ui.new_order') }}</a>@endif
 </div>
@@ -79,13 +79,13 @@
                             @php($loss = str_starts_with((string) $row->result_amount, '-'))
                             <tr>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $row->public_id }}</span></td>
-                                <td dir="auto">{{ $row->customer_name ?? $row->agent_rep_name }}@if($row->customer_type === 'agent_representative')<span class="d-block small text-body-secondary">{{ __('reservation_ground_ui.customer_types.agent_representative') }}@if($row->customer_name !== null): <span dir="auto">{{ $row->agent_rep_name }}</span>@endif</span>@endif</td>
-                                <td dir="auto">{{ $row->passenger_name }}</td>
+                                <td><bdi dir="auto">{{ $row->customer_name ?? $row->agent_rep_name }}</bdi>@if($row->customer_type === 'agent_representative')<span class="d-block small text-body-secondary">{{ __('reservation_ground_ui.customer_types.agent_representative') }}@if($row->customer_name !== null): <bdi dir="auto">{{ $row->agent_rep_name }}</bdi>@endif</span>@endif</td>
+                                <td><bdi dir="auto">{{ $row->passenger_name }}</bdi></td>
                                 <td class="ground-route-cell"><span dir="auto" class="ground-route-text d-block">{{ $row->origin_location }}</span><span class="ground-route-text d-block small text-body-secondary">{{ __('reservation_ground_ui.to') }} <span dir="auto">{{ $row->destination_location }}</span></span></td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->trip_at_utc) }}</span></td>
                                 <td>{{ __('reservation_ground_ui.payment_statuses.'.$row->payment_status) }}</td>
                                 <td>@if($loss)<span class="badge bg-label-danger">{{ __('reservation_ground_ui.loss') }}</span> @endif<span dir="ltr" class="ticket-ltr{{ $loss ? ' text-danger-emphasis' : '' }}">{{ $row->result_amount }} {{ $row->currency }}</span></td>
-                                @if(in_array($role, ['department_head', 'owner'], true))<td dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</td>@endif
+                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
                                 <td><a class="btn btn-sm btn-outline-primary" href="{{ route($groundRoutes.'show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ground_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
                             </tr>
                         @endforeach

@@ -1,7 +1,7 @@
 {{-- One delivery state as text + icon + semantic colour; $help adds the plain explanation below the badge. --}}
 @php
     $styles = [
-        'waiting_files' => ['secondary', 'clock'], 'queued' => ['secondary', 'clock'], 'processing' => ['info', 'mail'], 'retry_wait' => ['warning', 'history'],
+        'waiting_files' => ['secondary', 'clock'], 'verifying_files' => ['secondary', 'clock'], 'files_held' => ['danger', 'alert-circle'], 'queued' => ['secondary', 'clock'], 'processing' => ['info', 'mail'], 'retry_wait' => ['warning', 'history'],
         'partial' => ['warning', 'list-check'], 'delivered' => ['success', 'circle-check'], 'failed_attention' => ['danger', 'alert-circle'],
         'unknown' => ['warning', 'alert-circle'], 'superseded_by_correction' => ['secondary', 'x'], 'superseded' => ['secondary', 'x'],
     ];

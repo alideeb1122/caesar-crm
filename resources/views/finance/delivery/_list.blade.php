@@ -50,7 +50,7 @@
                     <tbody class="table-border-bottom-0">
                     @foreach($list as $row)
                         <tr>
-                            <td data-label="{{ __('finance_delivery.columns.reference') }}">@if(($row->ground_transport_order_id ?? null) !== null)<a dir="ltr" class="fw-medium" href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ $row->public_id }}</a>@else<span dir="ltr" class="fw-medium">{{ $row->public_id }}</span>@endif</td>
+                            <td data-label="{{ __('finance_delivery.columns.reference') }}"><bdi dir="ltr" class="fw-medium visa-request-pid">@if(($row->ground_transport_order_id ?? null) !== null)<a href="{{ route((str_starts_with($listRoute, 'owner.') ? 'owner.' : 'staff.').'reservation-ground.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ $row->public_id }}</a>@else{{ $row->public_id }}@endif</bdi></td>
                             <td data-label="{{ __('finance_delivery.columns.version') }}">{{ $row->record_version }}</td>
                             <td data-label="{{ __('finance_delivery.columns.event') }}">{{ __('finance_delivery.events.'.$row->event_type) }}</td>
                             @if($withDepartment)<td data-label="{{ __('finance_delivery.columns.department') }}">{{ ($locale === 'ar' ? $row->department_name_ar : $row->department_name_en) ?: $row->department_name_ar }}</td>@endif

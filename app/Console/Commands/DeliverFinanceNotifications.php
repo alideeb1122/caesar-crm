@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Finance\FinanceDelivery;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class DeliverFinanceNotifications extends Command
@@ -25,7 +26,8 @@ final class DeliverFinanceNotifications extends Command
             $this->line(json_encode($delivery->deliverDue($limit), JSON_THROW_ON_ERROR));
 
             return self::SUCCESS;
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            Log::error('finance_delivery_unavailable', ['exception' => $error::class]);
             $this->error('finance_delivery_unavailable');
 
             return self::FAILURE;

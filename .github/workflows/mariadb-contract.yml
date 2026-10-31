@@ -73,6 +73,9 @@ jobs:
       - name: Verify automatic staging ticket files on migrated MariaDB
         run: php vendor/bin/phpunit --filter='TicketAutomaticTestFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify frozen ticket finance attachment alerts on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='TicketFinanceHeldAlertTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify supplier management on migrated MariaDB
         run: php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
@@ -249,6 +252,9 @@ jobs:
 
       - name: Verify visa change screens on migrated MariaDB
         run: php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify visa administrative correction, finance correction notice and superseded alert on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify finance alert schema on migrated MariaDB
         run: php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -506,6 +512,7 @@ jobs:
           php vendor/bin/phpunit --filter='FinanceRetryControlsHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaChangeProposalHttpTest|VisaChangeReviewHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='FinanceAlertsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -524,4 +531,5 @@ jobs:
           php vendor/bin/phpunit --filter='GroundReminderSchemaTest|GroundRemindersTest|NotificationCenterHttpTest|NotificationPresentationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='ReservationWorkspaceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketAutomaticTestFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='TicketFinanceHeldAlertTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

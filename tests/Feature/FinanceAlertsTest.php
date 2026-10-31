@@ -9,6 +9,7 @@ use App\Finance\FinanceRoutes;
 use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
 use App\Identity\StaffLogin;
+use App\Notifications\NotificationCenter;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
@@ -21,6 +22,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
@@ -314,17 +316,159 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $this->assertSame(1, $this->database->table('notification_events')->count());
     }
 
-    public function test_unspent_budget_unknown_and_delivered_results_open_nothing(): void
+    public function test_unspent_budget_and_delivered_results_open_nothing(): void
     {
-        $notification = $this->approved(['finance-a@example.test', 'finance-b@example.test', 'finance-c@example.test']);
-        $this->sendAt(0, ['finance-a@example.test'], ['finance-b@example.test']);
+        $notification = $this->approved(['finance-a@example.test', 'finance-c@example.test']);
+        $this->sendAt(0, ['finance-a@example.test']);
         $this->sendAt(121, ['finance-a@example.test']);
         $this->sendAt(722);
-        $this->assertSame(['delivered', 'unknown'], [$this->attempt($notification->id, 'finance-a@example.test', 3)->result, $this->attempt($notification->id, 'finance-b@example.test', 1)->result]);
+        $this->assertSame('delivered', $this->attempt($notification->id, 'finance-a@example.test', 3)->result);
         $this->atClock(86400);
         $this->deliver();
         $this->assertSame('not_failed', $this->alerts()->record($notification->id));
         $this->assertSame([0, 0], [$this->database->table('notification_events')->count(), $this->database->table('user_notifications')->count()]);
+    }
+
+    /** @return array{notification: object, recipients: list<object>, attempts: list<object>, requests: list<object>} */
+    private function delivery(int $notification): array
+    {
+        $recipients = $this->database->table('finance_recipients')->where('finance_notification_id', $notification)->orderBy('id');
+
+        return [
+            'notification' => $this->database->table('finance_notifications')->where('id', $notification)->first(),
+            'recipients' => (clone $recipients)->get()->all(),
+            'attempts' => $this->database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->orderBy('id')->get()->all(),
+            'requests' => $this->database->table('finance_manual_retries')->whereIn('finance_recipient_id', (clone $recipients)->select('id'))->orderBy('id')->get()->all(),
+        ];
+    }
+
+    public function test_d263_a_closed_automatic_unknown_opens_one_honest_alert_and_is_never_resent(): void
+    {
+        $other = $this->member('department_head', 'head-two@example.test', $this->staff['department']);
+        $this->database->table('users')->where('id', $other['id'])->update(['preferred_locale' => 'en']);
+        $notification = $this->approved(['finance-a@example.test', 'finance-b@example.test', 'finance-c@example.test']);
+        // a is refused and still has budget, b's result is unknown, c is accepted: only b opens the alert, at once.
+        $this->sendAt(0, ['finance-a@example.test'], ['finance-b@example.test']);
+        $unknown = $this->attempt($notification->id, 'finance-b@example.test', 1);
+        $this->assertSame(['automatic', 'unknown'], [$unknown->trigger_kind, $unknown->result]);
+        $event = $this->event($notification->id);
+        $this->assertSame(['finance_delivery_failed:'.$notification->id, 'finance_delivery_failed', 'visa', 'open', $unknown->finished_at, null],
+            [$event->event_key, $event->kind, $event->source_module, $event->state, $event->occurred_at, $event->resolved_by_attempt_id]);
+        $publicId = $this->publicId($notification);
+        $inbox = $this->inbox($notification->id);
+        $expected = [$this->staff['id'], $this->employee['id'], $other['id']];
+        sort($expected);
+        $this->assertSame($expected, array_keys($inbox));
+        foreach ([$this->staff['id'] => 'ar', $other['id'] => 'en', $this->employee['id'] => 'ar'] as $user => $locale) {
+            $row = $inbox[$user];
+            $this->assertSame(['finance_alerts.delivery_unknown', __('finance_alerts.delivery_unknown_summary', ['request' => $publicId], $locale), 'critical'],
+                [$row->title_key, $row->safe_summary, $row->priority]);
+            foreach (['@', 'finance-b', 'smtp', 'lease'] as $private) {
+                $this->assertStringNotContainsString($private, $row->safe_summary);
+            }
+        }
+        $this->assertStringContainsString('not a confirmed failure', $inbox[$other['id']]->safe_summary);
+
+        // The refused recipient later exhausts its budget: still one event, its reason and rows unchanged (deduplicated).
+        $this->sendAt(121, ['finance-a@example.test']);
+        $this->sendAt(722, ['finance-a@example.test']);
+        $this->assertSame('failed', $this->attempt($notification->id, 'finance-a@example.test', 3)->result);
+        $this->assertEquals([$event, $inbox], [$this->event($notification->id), $this->inbox($notification->id)]);
+
+        // Recording again, later runs and a manual queue never resend b or write any delivery row.
+        $before = $this->delivery($notification->id);
+        $this->assertSame('exists', $this->alerts()->record($notification->id));
+        $this->atClock(86400);
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver());
+        $this->assertEquals($before, $this->delivery($notification->id));
+        $this->retryAsHead($notification->id);
+        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], $this->sendAt(86400));
+        $this->assertNull($this->attempt($notification->id, 'finance-b@example.test', 2), 'an unknown recipient is never sent again');
+        $this->assertSame('unknown', $this->database->table('finance_recipients')->where('finance_notification_id', $notification->id)->where('email_snapshot', 'finance-b@example.test')->value('delivery_status'));
+        $this->assertSame('unknown', $this->database->table('finance_notifications')->where('id', $notification->id)->value('status'));
+        $this->assertSame('open', $this->event($notification->id)->state, 'no fake resolution while b is unknown');
+        $this->assertSame([1, 3], [$this->database->table('notification_events')->count(), $this->database->table('user_notifications')->count()]);
+    }
+
+    public function test_finance_attention_home_count_is_only_the_signed_in_recipients_own_open_events(): void
+    {
+        $bystander = $this->member('employee', 'bystander@example.test', $this->staff['department']);
+        $center = app(NotificationCenter::class);
+        $this->assertSame(0, $center->pendingFinanceAttention($this->staffSession));
+        $notification = $this->approved(['finance-a@example.test']);
+        $this->sendAt(0, [], ['finance-a@example.test']);
+
+        $this->assertSame(1, $center->pendingFinanceAttention($this->staffSession));
+        $this->assertSame(1, $center->pendingFinanceAttention($this->employee['session']));
+        $this->assertSame(0, $center->pendingFinanceAttention($bystander['session']));
+        $this->assertSame('open', $this->event($notification->id)->state);
+        $this->assertSame(0, $this->database->table('user_notifications')->whereNotNull('read_at')->count());
+    }
+
+    public function test_d263_a_lease_recovered_unknown_opens_the_alert(): void
+    {
+        $notification = $this->approved(['finance-a@example.test']);
+        // The server accepts, but only after the attempt's lease ran out by the database clock: the worker records unknown.
+        $this->smtp->replies['RCPT'] = fn (): string => "250 OK\r\n";
+        $this->smtp->replies['.'] = function (): string {
+            $this->atClock(400);
+
+            return "250 Ok: queued as FIN\r\n";
+        };
+        $this->atClock(0);
+        try {
+            $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 1], $this->deliver());
+        } finally {
+            $this->smtp->replies = [];
+        }
+        $attempt = $this->database->table('finance_delivery_attempts as a')->join('finance_recipients as r', 'r.id', '=', 'a.finance_recipient_id')
+            ->where('r.finance_notification_id', $notification->id)->sole(['a.result', 'a.safe_error_code', 'a.finished_at']);
+        $this->assertSame(['unknown', 'lease_expired'], [$attempt->result, $attempt->safe_error_code]);
+        $this->assertSame([$attempt->finished_at, 'finance_alerts.delivery_unknown'],
+            [$this->event($notification->id)->occurred_at, $this->database->table('user_notifications')->value('title_key')]);
+    }
+
+    public function test_d263_a_manual_unknown_is_recorded_late_after_an_alert_fault_without_being_called_a_failure(): void
+    {
+        $notification = $this->approved(['finance-a@example.test']);
+        $this->sendAt(0, ['finance-a@example.test']);
+        $this->sendAt(121, ['finance-a@example.test']);
+        $this->database->unprepared('CREATE TRIGGER '.self::TRIGGER.' BEFORE INSERT ON user_notifications FOR EACH ROW BEGIN IF NEW.recipient_user_id = '
+            .$this->employee['id']." THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test inbox failure'; END IF; END");
+        try {
+            $this->sendAt(722, ['finance-a@example.test']);
+            $this->fail('An alert persistence failure is reported, not hidden.');
+        } catch (QueryException $error) {
+            $this->assertStringContainsString('test inbox failure', $error->getMessage());
+        }
+        $this->assertSame([0, 0], [$this->database->table('notification_events')->count(), $this->database->table('user_notifications')->count()]);
+
+        // The head's manual resend is unknown; the alert still fails inside its own transaction and leaves nothing behind.
+        $this->retryAsHead($notification->id);
+        try {
+            $this->sendAt(722, [], ['finance-a@example.test']);
+            $this->fail('An alert persistence failure is reported, not hidden.');
+        } catch (QueryException) {
+        }
+        $manual = $this->attempt($notification->id, 'finance-a@example.test', 4);
+        $this->assertSame(['manual', 'unknown'], [$manual->trigger_kind, $manual->result]);
+        $this->assertSame([0, 0], [$this->database->table('notification_events')->count(), $this->database->table('user_notifications')->count()]);
+
+        // The next run records it once, as unknown, from the earliest durable outcome; no attempt or request is added.
+        $this->database->unprepared('DROP TRIGGER '.self::TRIGGER);
+        $before = $this->delivery($notification->id);
+        $this->atClock(900);
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], $this->deliver());
+        $this->assertEquals($before, $this->delivery($notification->id));
+        $this->assertSame($this->attempt($notification->id, 'finance-a@example.test', 3)->finished_at, $this->event($notification->id)->occurred_at);
+        $this->assertSame(['finance_alerts.delivery_unknown'], $this->database->table('user_notifications')->distinct()->pluck('title_key')->all());
+        $this->assertCount(2, $this->inbox($notification->id));
+        try {
+            $this->retryAsHead($notification->id);
+            $this->fail('An unknown manual result can never be resent.');
+        } catch (ValidationException) {
+        }
+        $this->assertEquals($before, $this->delivery($notification->id));
     }
 
     public static function creators(): array
@@ -473,6 +617,10 @@ class FinanceAlertsTest extends StaffSetupTestCase
         $this->assertSame('open', $this->event($second->id)->state);
         $supersede($second);
         $this->assertSame('superseded', $this->alerts()->resolve($second->id, (int) $this->attempt($second->id, 'finance-d@example.test', 3)->id));
+        $this->assertSame('open', $this->event($second->id)->state);
+        // The inbox archives the superseded intent without rewriting its event or inventing a delivered attempt.
+        $center = app(NotificationCenter::class);
+        $this->assertSame(0, $center->pendingFinanceAttention($this->staffSession));
         $this->assertSame('open', $this->event($second->id)->state);
     }
 

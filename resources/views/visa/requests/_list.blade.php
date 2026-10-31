@@ -28,7 +28,7 @@
                     [$nameAr, $nameEn] = $item($row);
                 @endphp
                 <tr>
-                    <td class="visa-request-id" data-label="{{ __('visa_workspace.columns.public_id') }}"><span class="fw-medium" dir="ltr">{{ $row->public_id }}</span><span class="d-block small text-body-secondary">{{ __('visa_request_ui.modes.'.$row->request_mode) }}</span></td>
+                    <td class="visa-request-id" data-label="{{ __('visa_workspace.columns.public_id') }}"><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi><span class="d-block small text-body-secondary">{{ __('visa_request_ui.modes.'.$row->request_mode) }}</span></td>
                     <td data-label="{{ __('visa_workspace.columns.item') }}">@if($nameAr !== null)@include('visa.requests._names', ['ar' => $nameAr, 'en' => $nameEn])@else{{ __('visa_request_ui.no_value') }}@endif</td>
                     <td class="visa-request-customer" data-label="{{ __('visa_workspace.columns.customer') }}"><span dir="auto">{{ $row->customer_name }}</span></td>
                     @if($reader !== 'employee')
@@ -36,8 +36,8 @@
                     @endif
                     <td class="visa-request-date" data-label="{{ __('visa_workspace.columns.submission_date') }}"><span dir="ltr">{{ $row->submission_date }}</span></td>
                     <td data-label="{{ __('visa_workspace.columns.state') }}">
-                        <span class="badge bg-label-primary">{{ __('visa_request_ui.statuses.'.$row->status) }}</span>
-                        @include('visa.requests._stage', ['row' => $row, 'claims' => $reader === 'head'])
+                        <div class="visa-request-badges"><span class="badge visa-request-stage bg-label-primary">{{ __('visa_request_ui.statuses.'.$row->status) }}</span>
+                        @include('visa.requests._stage', ['row' => $row, 'claims' => $reader === 'head'])</div>
                         @if($row->stage === 'awaiting_employee')
                             <p class="small mb-0 mt-1"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>
                             <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.returned_at', ['date' => substr((string) $row->returned_at, 0, 16)]) }}</p>

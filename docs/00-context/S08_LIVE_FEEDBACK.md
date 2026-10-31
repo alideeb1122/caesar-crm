@@ -2,6 +2,8 @@
 
 ## القبول النهائي للكود — غير منشور
 
+تقدم النشر اليدوي: أكد المستخدم تطابقbundle المرفوع ثم BACKUP_OK `8f47f2555fd2001a2331dc0876fcd6d26f0bac737203f64dcc4923a1c28c693e`/214537bytes في `/home/caesar/.caesar-s08-db.87fGmPbu/before.sql`، لاDDL/تفعيل. أمر02-activate-s08.txt خارجGit SHA256 `2c92d240c595ffede1a2fc395e0224556aed8c6d336b7270f61e722eb8576b3a`، فئاتReleaseBundle/ReceivedBundlePreflight/ConsumedInbox/TrustedActivation مطابقةلمصدرالمستودع؛ التغييرببياناتmanifest/invocationوشروطbackup/currentفقط. bash-n وPHP TOKEN_PARSE ناجحان، لا تنفيذللتفعيل محلياًأوعلىالاستضافة. لاmigrationsمطلوبة، ينتظرنتيجةالمستخدمقبلتأكيدالنشر.
+
 حزمة الرفع المحلية المتحققة: artifact12885027760، GitHub SHA256 `77bc8062d6479ccded9c8c4bf058ba78d6b39b51bdbe5a59bf82133b3493b958`؛ bundle SHA256 `602511086f1cdf26254bee55a6e7836084b1506e49dd58a62be5a730f980f88c`،13973138bytes؛ manifest SHA256 `b6e1ff4691e264829599dbce5e063e8e9eef303377fbe1c7d6a9de72ed9ead8b`. تحقق المصدر والحجم وفك خاص عبرcheck-bundle ناجح6995ملفاً. composer.lock والترحيلات مطابقان08c65b6. الملف خارجGit فيoutputs/s08-release-3db335c-verified/bundle.zip. المستخدم أكدالحالية08c65b6 وFileUsage152701/200000؛ لا تنظيف أو رفع أو تفعيل حي منفذ. لا يستعمل أي أمر تفعيل سابق ببصمات08c65b6 لهذه الحزمة.
 
 المصدر المقبول `3db335c86df5ac48fa43cbb98a73802b55d0ef91`: General CI `40846452870` وMariaDB `40846452910` / job `123355015442` ناجحتان. اكتملت خطوات MariaDB الـ88، بما فيها البوابات القديمة والرجوع الكامل وإعادة إنشاء61ترحيلاً وإعادة الاختبارات دون تخطي. في آخر إعادة: الملخص4اختبارات/73تأكيداً، الملفات التلقائية3/132، الموردون12/400. بقيت108اختباراتNode و54عرضمتصفح اصطناعياً+2بدونJS و12فحصلوحةمفاتيح ناجحة.

@@ -54,10 +54,10 @@
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ground-detail-trip"><i class="ti tabler-bus" aria-hidden="true"></i>{{ __('reservation_ground_ui.sections.trip') }}</h2>
         <dl class="ticket-facts">
-            <div><dt>{{ __('reservation_ground_ui.supplier_snapshot') }}</dt><dd dir="auto">{{ $order->supplier_name_snapshot }}</dd></div>
+            <div><dt>{{ __('reservation_ground_ui.supplier_snapshot') }}</dt><dd><bdi dir="auto">{{ $order->supplier_name_snapshot }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ground_ui.fields.trip_datetime') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($order->trip_at_utc) }}</span> <span class="text-body-secondary small">{{ __('reservation_ground_ui.timezone') }}</span></dd></div>
-            <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.origin_location') }}</dt><dd dir="auto" class="ticket-notes">{{ $order->origin_location }}</dd></div>
-            <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.destination_location') }}</dt><dd dir="auto" class="ticket-notes">{{ $order->destination_location }}</dd></div>
+            <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.origin_location') }}</dt><dd class="ticket-notes"><bdi dir="auto">{{ $order->origin_location }}</bdi></dd></div>
+            <div class="ground-fact-wide"><dt>{{ __('reservation_ground_ui.fields.destination_location') }}</dt><dd class="ticket-notes"><bdi dir="auto">{{ $order->destination_location }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ground_ui.fields.reminder_offset_hours') }}</dt><dd>{{ __('reservation_ground_ui.reminders.'.$order->reminder_offset_hours) }}</dd></div>
             @if($reminderKey !== null)
                 {{-- The internal reminder state only; nothing here claims a browser push or any delivery beyond the center. --}}
@@ -65,7 +65,7 @@
                     @if($role !== 'owner' && $reminderKey === 'notified')<a class="d-inline-block" href="{{ route('staff.notifications.index', ['lang' => $locale, 'type' => 'ground_trip']) }}">{{ __('notifications.reminder_link') }}</a>@endif</dd></div>
             @endif
             <div><dt>{{ __('reservation_ground_ui.created_at') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($order->created_at) }}</span></dd></div>
-            <div><dt>{{ __('reservation_ground_ui.columns.created_by') }}</dt><dd dir="auto">{{ $creator }}</dd></div>
+            <div><dt>{{ __('reservation_ground_ui.columns.created_by') }}</dt><dd><bdi dir="auto">{{ $creator }}</bdi></dd></div>
         </dl>
     </div>
 </section>
@@ -74,10 +74,10 @@
     <div class="card-body">
         <h2 class="h5 ticket-section-title" id="ground-detail-parties"><i class="ti tabler-users" aria-hidden="true"></i>{{ __('reservation_ground_ui.sections.parties') }}</h2>
         <dl class="ticket-facts">
-            <div><dt>{{ __('reservation_ground_ui.fields.passenger_name') }}</dt><dd dir="auto">{{ $order->passenger_name }}</dd></div>
+            <div><dt>{{ __('reservation_ground_ui.fields.passenger_name') }}</dt><dd><bdi dir="auto">{{ $order->passenger_name }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ground_ui.fields.customer_type') }}</dt><dd>{{ __('reservation_ground_ui.customer_types.'.$order->customer_type) }}</dd></div>
-            <div><dt>{{ __('reservation_ground_ui.fields.customer_name') }}</dt><dd dir="auto">{{ $order->customer_name ?? __('reservation_ground_ui.none') }}</dd></div>
-            @if($order->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ground_ui.fields.agent_rep_name') }}</dt><dd dir="auto">{{ $order->agent_rep_name }}</dd></div>@endif
+            <div><dt>{{ __('reservation_ground_ui.fields.customer_name') }}</dt><dd><bdi dir="auto">{{ $order->customer_name ?? __('reservation_ground_ui.none') }}</bdi></dd></div>
+            @if($order->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ground_ui.fields.agent_rep_name') }}</dt><dd><bdi dir="auto">{{ $order->agent_rep_name }}</bdi></dd></div>@endif
             <div><dt>{{ __('reservation_ground_ui.fields.payment_status') }}</dt><dd>{{ __('reservation_ground_ui.payment_statuses.'.$order->payment_status) }}</dd></div>
             @if($order->cash_location !== null)<div><dt>{{ __('reservation_ground_ui.fields.cash_location') }}</dt><dd>{{ __('reservation_ground_ui.cash_locations.'.$order->cash_location) }}</dd></div>@endif
         </dl>

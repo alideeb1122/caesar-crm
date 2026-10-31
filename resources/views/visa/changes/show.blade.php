@@ -31,7 +31,11 @@
         <span class="badge bg-label-secondary">{{ __('visa_request_ui.preparation.'.$item->preparation_status) }}</span>
         <span class="badge bg-label-secondary">{{ __('visa_change_ui.version', ['version' => $item->current_version]) }}</span>
     </div>
-    <a class="btn btn-text-secondary" href="{{ route('staff.visa-changes.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_change_ui.back_queue') }}</a>
+    <div class="visa-request-actions">
+        {{-- S-11-V: the correction page states honestly whether a correction is possible now; its command re-checks everything. --}}
+        <a class="btn btn-outline-primary" href="{{ route('staff.visa-admin-corrections.edit', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_admin.open_link') }}</a>
+        <a class="btn btn-text-secondary" href="{{ route('staff.visa-changes.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_change_ui.back_queue') }}</a>
+    </div>
 </div>
 @if($outcome === 'uncertain')
     <div class="alert alert-warning" role="alert" id="change-outcome" tabindex="-1"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_change_ui.uncertain') }}</div>

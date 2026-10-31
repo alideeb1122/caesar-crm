@@ -33,7 +33,7 @@ final class NotificationCenter
 
     /**
      * Newest first with a stable id tie-break. "open" is an unfollowed current/future reminder or an unresolved finance failure;
-     * "done" includes followed, superseded and past-trip reminders, and resolved finance failures.
+     * "done" includes followed, superseded and past-trip reminders, and resolved or superseded finance notices.
      *
      * @param  array{type: ?string, status: ?string, page: int}  $filters
      */
@@ -51,7 +51,9 @@ final class NotificationCenter
                 $query->where(fn (Builder $where) => $where
                     ->where(fn (Builder $ground) => $ground->where('e.kind', GroundReminders::KIND)
                         ->whereRaw('(n.acknowledged_at IS NULL AND r.order_version = g.version AND r.trip_at_utc = g.trip_at_utc AND r.offset_hours = g.reminder_offset_hours AND r.trip_at_utc > ?) = ?', [$now, $open ? 1 : 0]))
-                    ->orWhere(fn (Builder $finance) => $finance->where('e.kind', self::TYPES['finance_failure'])->where('e.state', $open ? 'open' : 'resolved')));
+                    ->orWhere(fn (Builder $finance) => $finance->where('e.kind', self::TYPES['finance_failure'])
+                        ->when($open, fn (Builder $query) => $query->where('e.state', 'open')->where('f.status', '<>', 'superseded_by_correction'),
+                            fn (Builder $query) => $query->where(fn (Builder $done) => $done->where('e.state', 'resolved')->orWhere('f.status', 'superseded_by_correction')))));
             }
             $items = $query->orderByDesc('n.created_at')->orderByDesc('n.id')->paginate(self::PER_PAGE, [
                 'n.id', 'n.title_key', 'n.safe_summary', 'n.created_at', 'n.acknowledged_at',
@@ -69,6 +71,16 @@ final class NotificationCenter
         return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->own($user)->where('e.kind', GroundReminders::KIND)->whereNull('n.acknowledged_at')
             ->whereColumn('r.order_version', 'g.version')->whereColumn('r.trip_at_utc', 'g.trip_at_utc')->whereColumn('r.offset_hours', 'g.reminder_offset_hours')
             ->where('r.trip_at_utc', '>', DB::raw('UTC_TIMESTAMP(6)'))->count());
+    }
+
+    /** Open finance attention events in this recipient's own inbox, never all events of the department. */
+    public function pendingFinanceAttention(Session $session): int
+    {
+        // This financial count also runs in the finance-only schema rollback gate, before ground reminder columns exist.
+        return $this->sessions->transactionAsCurrent($session, fn (object $user): int => DB::connection('mariadb')
+            ->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
+            ->join('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')->where('n.recipient_user_id', $user->id)
+            ->where('e.kind', self::TYPES['finance_failure'])->where('e.state', 'open')->where('f.status', '<>', 'superseded_by_correction')->count());
     }
 
     /**
@@ -105,6 +117,7 @@ final class NotificationCenter
     private function own(object $user): Builder
     {
         return DB::connection('mariadb')->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
+            ->leftJoin('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')
             ->leftJoin('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
             ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', array_values(self::TYPES));
     }
@@ -124,7 +137,7 @@ final class NotificationCenter
         $notices = $database->table('finance_notifications as f')->leftJoin('visa_requests as v', 'v.id', '=', 'f.visa_request_id')
             ->leftJoin('air_tickets as t', 't.id', '=', 'f.air_ticket_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'f.ground_transport_order_id')
             ->whereIn('f.id', $rows->pluck('finance_notification_id')->filter()->all())
-            ->get(['f.id', 'f.department_id', 'f.creator_user_id', 'v.public_id as visa_id', 't.public_id as ticket_id', 'g.public_id as ground_id'])->keyBy('id');
+            ->get(['f.id', 'f.department_id', 'f.creator_user_id', 'f.status', 'v.public_id as visa_id', 't.public_id as ticket_id', 'g.public_id as ground_id'])->keyBy('id');
 
         return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now): object {
             $item = (object) ['id' => (int) $row->id, 'title_key' => $row->title_key, 'summary' => $row->safe_summary, 'created_at' => $row->created_at,
@@ -150,7 +163,7 @@ final class NotificationCenter
             }
             $notice = $notices->get($row->finance_notification_id);
             $item->type = 'finance_failure';
-            $item->state = $row->state === 'resolved' ? 'resolved' : 'open';
+            $item->state = $notice->status === 'superseded_by_correction' ? 'superseded' : ($row->state === 'resolved' ? 'resolved' : 'open');
             $item->followable = false;
             $sameDepartment = $viewer->department_active && $viewer->current_department_id === (int) $notice->department_id;
             if ($sameDepartment && $viewer->role_is_system && $viewer->role === 'department_head') {

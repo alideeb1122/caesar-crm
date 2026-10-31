@@ -17,8 +17,11 @@ use RuntimeException;
  */
 final class FinanceNotifications
 {
-    /** Event types produced, rendered and sent today; administrative_correction and void have no producer yet. */
-    public const SENDABLE = ['request', 'approved_change'];
+    /**
+     * Event types produced, rendered and sent today: the request, the approved change and the visa administrative correction
+     * (rendered by FinanceMessage from its frozen correction context). void has no producer.
+     */
+    public const SENDABLE = ['request', 'approved_change', 'administrative_correction'];
 
     public function __construct(private readonly VisaFileReadiness $readiness) {}
 
@@ -54,7 +57,97 @@ final class FinanceNotifications
         $recipients = $this->recipients($record, 'approved_change', $now, 'visa_change.finance_recipients_missing');
         $files = $this->files($record, json_decode($after->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
 
-        return $this->store($record, $this->payload($record, $versions->all(), ['actor' => $actor, 'now' => $now, 'proposal' => $proposal]), $recipients, $files);
+        return $this->store($record, $this->payload($record, $versions->all(), ['type' => 'approved_change', 'actor' => $actor, 'at' => $now, 'frozen' => [
+            'source_proposal_id' => (int) $proposal->id, 'employee_note' => $proposal->employee_note,
+        ]]), $recipients, $files);
+    }
+
+    /**
+     * Whether an administrative correction may follow the request's finance history now (D-143/D-152): the latest notice
+     * belongs to the current version and is either delivered to every recipient, or failed_attention for every recipient with
+     * no open attempt and no pending manual retry (that notice is then superseded by the correction). Every earlier notice is
+     * delivered or already superseded. Anything queued, in flight, partial, unknown or mixed blocks; nothing is resent or settled.
+     * With $lock the rows are locked in the worker's order: notifications, then the latest one's recipients, attempts and manual
+     * requests. Returns the verdict and the latest notice (id, status); only 'delivered' and 'failed_attention' allow a correction.
+     *
+     * @return array{verdict: string, notice: ?object}
+     */
+    public function correctionGate(int $requestId, int $currentVersion, bool $lock): array
+    {
+        $database = DB::connection('mariadb');
+        $query = $database->table('finance_notifications')->where('visa_request_id', $requestId)->orderBy('id');
+        $notices = ($lock ? $query->lockForUpdate() : $query)->get(['id', 'event_type', 'record_version', 'status']);
+        $latest = $notices->sortBy([['record_version', 'desc'], ['id', 'desc']])->first();
+        if ($latest === null) {
+            return ['verdict' => 'unsupported', 'notice' => null];
+        }
+        $notice = (object) ['id' => (int) $latest->id, 'status' => $latest->status];
+        $lockable = fn ($builder) => $lock ? $builder->lockForUpdate() : $builder;
+        $recipients = $lockable($database->table('finance_recipients')->where('finance_notification_id', $latest->id)->orderBy('id'))->get(['id', 'delivery_status']);
+        $ids = $recipients->pluck('id')->all();
+        $open = $lockable($database->table('finance_delivery_attempts')->whereIn('finance_recipient_id', $ids)->orderBy('finance_recipient_id')->orderBy('attempt_number'))
+            ->get(['finished_at'])->contains('finished_at', null);
+        $requested = $lockable($database->table('finance_manual_retries')->whereIn('finance_recipient_id', $ids)->whereNull('delivery_attempt_id')
+            ->whereNull('cancelled_at')->orderBy('id'))->get(['id'])->isNotEmpty();
+        $every = fn (string $status): bool => $recipients->isNotEmpty() && $recipients->every(fn (object $recipient): bool => $recipient->delivery_status === $status);
+
+        $verdict = match (true) {
+            (int) $latest->record_version !== $currentVersion || ! in_array($latest->event_type, ['request', 'approved_change', 'administrative_correction'], true) => 'unsupported',
+            $notices->contains(fn (object $row): bool => $row->id !== $latest->id && ! in_array($row->status, ['delivered', 'superseded_by_correction'], true)) => 'history',
+            $latest->status === 'unknown' || $recipients->contains('delivery_status', 'unknown') => 'unknown',
+            $latest->status === 'delivered' => $every('delivered') && ! $open && ! $requested ? 'delivered' : 'mixed',
+            $latest->status === 'failed_attention' => $every('failed_attention') && ! $open && ! $requested ? 'failed_attention' : 'mixed',
+            in_array($latest->status, ['queued', 'processing', 'retry_wait', 'partial'], true) => 'busy',
+            default => 'unsupported',
+        };
+
+        return ['verdict' => $verdict, 'notice' => $notice];
+    }
+
+    /**
+     * The administrative_correction notice of the request's new current version (D-143/D-152/D-157), called by
+     * VisaAdministrativeCorrection after it stored the version, under the locks taken by correctionGate. It links the latest
+     * earlier notice, which must be $correction['previous']; a failed_attention previous notice is superseded by this one in the
+     * same transaction and can never be sent afterwards, a delivered one stays as it is. The file set is the unchanged
+     * approved set of the previous version. Nothing is sent here.
+     *
+     * @param  array{actor: object, at: string, reason: string, actor_role: string, command_id: int, previous: int, supersede: bool}  $correction
+     */
+    public function administrativeCorrection(object $request, int $version, array $correction): int
+    {
+        $actor = $correction['actor'];
+        $now = $correction['at'];
+        $database = DB::connection('mariadb');
+        if ($database->transactionLevel() < 1) {
+            throw new RuntimeException('An administrative correction notification is written only inside the correcting transaction.');
+        }
+        $record = $database->table('visa_requests')->where('id', $request->id)
+            ->first(['id', 'public_id', 'department_id', 'creator_user_id', 'current_version']);
+        $versions = $database->table('visa_request_versions')->where('visa_request_id', $request->id)->whereIn('version_number', [$version - 1, $version])
+            ->orderBy('version_number')->get(['version_number', 'approved_snapshot', 'traveler_passports_snapshot', 'attachment_ids_snapshot', 'source_kind', 'source_id', 'approved_by_user_id', 'approved_at', 'locked_at']);
+        $after = $versions->last();
+        if ($record === null || (int) $record->current_version !== $version || $versions->count() !== 2
+            || $after->source_kind !== 'administrative_correction' || (int) $after->source_id !== $correction['command_id']
+            || $after->locked_at !== $now || (int) $after->approved_by_user_id !== (int) $actor->id || $after->approved_at !== $now
+            || $after->attachment_ids_snapshot !== $versions->first()->attachment_ids_snapshot) {
+            throw new RuntimeException('An administrative correction notification needs the locked current version just corrected by the actor.');
+        }
+
+        $recipients = $this->recipients($record, 'administrative_correction', $now, 'visa_admin.finance_recipients_missing');
+        $files = $this->files($record, json_decode($after->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
+        $id = $this->store($record, $this->payload($record, $versions->all(), ['type' => 'administrative_correction', 'actor' => $actor, 'at' => $now, 'frozen' => ['correction' => [
+            'reason' => $correction['reason'], 'actor_role' => $correction['actor_role'], 'command_id' => $correction['command_id'],
+            'previous_notification_id' => $correction['previous'], 'superseded_notification_id' => $correction['supersede'] ? $correction['previous'] : null,
+        ]]]), $recipients, $files);
+        if ((int) $database->table('finance_notifications')->where('id', $id)->value('previous_notification_id') !== $correction['previous']) {
+            throw new RuntimeException('An administrative correction notification must link the notice it was checked against.');
+        }
+        if ($correction['supersede'] && $database->table('finance_notifications')->where('id', $correction['previous'])->where('status', 'failed_attention')
+            ->update(['status' => 'superseded_by_correction', 'superseded_by_id' => $id, 'next_attempt_at' => null]) !== 1) {
+            throw new RuntimeException('Only the checked failed_attention notice can be superseded by a correction.');
+        }
+
+        return $id;
     }
 
     /**
@@ -408,13 +501,14 @@ final class FinanceNotifications
     }
 
     /**
-     * The full approved record with travelers and derived profit, before/after of every changed value, and the approval context
-     * (D-157): who approved when, the source proposal and the creator's optional note on it. No head reason exists for an approval.
+     * The full approved record with travelers and derived profit, before/after of every changed value, and the event's own
+     * context (D-157): who approved or corrected when, then for approved_change the source proposal and the creator's optional
+     * note, for administrative_correction the correction reason, role, command and the previous/superseded notice.
      *
      * @param  array{0: object, 1: object}  $versions  the previous and the new version rows
-     * @param  array{actor: object, now: string, proposal: object}  $approval
+     * @param  array{type: string, actor: object, at: string, frozen: array}  $event  the event, its actor and time, and its own keys
      */
-    private function payload(object $record, array $versions, array $approval): array
+    private function payload(object $record, array $versions, array $event): array
     {
         [$before, $after] = $versions;
         [$old, $new] = array_map(function (object $version): array {
@@ -436,12 +530,12 @@ final class FinanceNotifications
         }
 
         return [
-            'public_id' => $record->public_id, 'event_type' => 'approved_change', 'record_version' => (int) $after->version_number,
+            'public_id' => $record->public_id, 'event_type' => $event['type'], 'record_version' => (int) $after->version_number,
             'previous_version' => (int) $before->version_number, 'department_id' => (int) $record->department_id,
-            'creator_user_id' => (int) $record->creator_user_id, 'approved_by_user_id' => (int) $approval['actor']->id, 'approved_at' => $approval['now'],
-            'source_proposal_id' => (int) $approval['proposal']->id, 'employee_note' => $approval['proposal']->employee_note,
+            'creator_user_id' => (int) $record->creator_user_id, 'approved_by_user_id' => (int) $event['actor']->id, 'approved_at' => $event['at'],
+            ...$event['frozen'],
             'record' => $new, 'changes' => $changes,
-            'display' => $this->display($record, (int) $approval['actor']->id), 'locale' => $this->locale(),
+            'display' => $this->display($record, (int) $event['actor']->id), 'locale' => $this->locale(),
         ];
     }
 
