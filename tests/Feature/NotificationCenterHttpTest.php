@@ -323,13 +323,18 @@ class NotificationCenterHttpTest extends GroundTestCase
         $this->assertStringContainsString(e(route('staff.notifications.index', ['lang' => 'en', 'type' => 'ground_trip'])), $detail);
     }
 
-    public function test_the_owner_has_no_personal_inbox_and_a_signed_out_visitor_is_sent_to_sign_in(): void
+    public function test_owner_calendar_inbox_does_not_grant_staff_inbox_access_and_visitors_must_sign_in(): void
     {
-        $this->assertSame([], array_values(array_filter(array_keys(Route::getRoutes()->getRoutesByName()), fn (string $name): bool => str_starts_with($name, 'owner.') && str_contains($name, 'notification'))));
+        // D-268 adds exactly three calendar-only endpoints, not staff finance or ground follow authority.
+        $routes = array_values(array_filter(array_keys(Route::getRoutes()->getRoutesByName()), fn (string $name): bool => str_starts_with($name, 'owner.') && str_contains($name, 'notification')));
+        sort($routes);
+        $this->assertSame(['owner.notifications.index', 'owner.notifications.read', 'owner.notifications.summary'], $routes);
         $this->enableHttp();
         $this->httpRequest('/staff/notifications?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
+        $this->httpRequest('/owner/notifications?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
         $this->signInHttp();
         $this->httpRequest('/staff/notifications?lang=en')->assertRedirect(route('login', ['lang' => 'en']));
+        $this->httpRequest('/owner/notifications?lang=en')->assertOk();
         $this->assertSame(0, $this->database->table('user_notifications')->count());
     }
 }
