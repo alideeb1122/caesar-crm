@@ -1,5 +1,7 @@
 # المعمارية
 
+2026-10-31 مرشحتقويممشترك `app/Calendar` مستقل عن `Attendance` و`Reservations`: CalendarInputللتحققالنقي، CalendarAccessلحدودالجلسةوالنطاق، CalendarEventsللإنشاءالذري، CalendarFeed/CalendarRangeللقراءةالمقيدة. يعيداستعمالجلساتالهويةودفترcommand_attemptsوaudit_events، ولا يربطمواعيدالعملبإعفاءالدوامأويوهمبإشعارغيرمنفذ. ربطمركزالإشعاراتوالواجهةحزمتانلاحقتان. [النطاقوالقبول](../00-context/S12_CALENDAR.md).
+
 الحالة: `قيد التخطيط`
 
 ## الحدود المعتمدة

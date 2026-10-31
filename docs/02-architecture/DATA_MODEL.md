@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-10-31 مرشحmigration62 يضيف فقط جداول التقويم الأربعة: `calendar_events` للموعد الحالي مع مالكه ونطاقه وتوقيته ونسخته وأمر إنشائه، وجدولي `calendar_event_departments` و`calendar_event_users` لأهداف الرؤية بمفاتيح مركبة، و`calendar_event_revisions` للمحتوى المثبت وهوية الفاعل والأمر لكل نسخة. أحداث التقويم مستقلة تماماً عن استثناءات الدوام؛11مرجعاًFKمقيداً بلاcascades، وrollbackيرفضالجداولالمأهولة. الأوامر الحالية إنشاء/قراءةفقط؛ أعمدةالإلغاء/التحديثليستإثباتتنفيذأوامرها. ينتظرMariaDBقبلالقبولولاDDLحي. [العقدوالتحقق](../00-context/S12_CALENDAR.md).
+
 2026-10-28 migration61 لتخويل ملفات التذاكر مقبولة على08c65b6: MariaDB40761237756/job123073415688 كل85خطوة ناجحة، تشمل القيود والرجوع المعزول والرجوع الكامل وإعادة61 دون تخطي البوابات السابقة. لاDDLحي؛ C2تصحيحGroundغيرمضمن. [الدليل](../00-context/S07_TICKET_STAGING_FILES.md). وصف الترشيح التالي تاريخي.
 
 2026-10-28 مرشح migration61 الخاص بالتذاكر: `ticket_attachment_test_releases` يحفظ تخويل ملف تجريبي واحد بواسطة الرئيس، مع `reservation_attachment_id` فريد و`air_ticket_id` و`sha256_snapshot` و`released_by_user_id` و`released_at`. مرجع مركب حقيقي إلى `reservation_attachments(air_ticket_id,id)` يمنع ملف تذكرة أخرى أو Ground، ومرجع المنفذ إلىusers وقيدSHA256. لا تعديل scan_status أو نتيجة ماسح، والـdown يرفض الجدول المعبأ قبلDDL. قيد قبولMariaDB والرجوع/الإعادة؛ لاDDLحي. ليس migration تصحيحGroundالمؤجل. [العقد](../00-context/S07_TICKET_STAGING_FILES.md).

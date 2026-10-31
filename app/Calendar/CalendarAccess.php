@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Calendar;
+
+use App\Identity\OwnerSessions;
+use App\Identity\StaffSessions;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/** Session eligibility is rechecked on every command/read, never supplied as role or department form fields. */
+final class CalendarAccess
+{
+    public function __construct(private readonly StaffSessions $staff, private readonly OwnerSessions $owners) {}
+
+    public function asStaff(Session $session, callable $action): mixed
+    {
+        return $this->staff->transactionAsCurrent($session, fn (object $user): mixed => $action($this->viewer($user)));
+    }
+
+    public function asOwner(Session $session, callable $action): mixed
+    {
+        return $this->owners->transactionAsCurrent($session, fn (object $user): mixed => $action($this->viewer($user)));
+    }
+
+    public function publish(object $viewer, array $draft): void
+    {
+        if (! in_array($viewer->role, ['owner', 'hr', 'department_head'], true)
+            || ($viewer->role === 'department_head' && ($draft['audience'] === 'company'
+                || ($draft['audience'] === 'departments' && $draft['department_ids'] !== [$viewer->department_id])))) {
+            throw new AuthorizationException(__('calendar.forbidden'));
+        }
+    }
+
+    /** Restricts the root query before any detail or content is returned. Creator visibility never grants edit permission. */
+    public function visible(Builder $events, object $viewer): Builder
+    {
+        if ($viewer->role === 'owner') {
+            return $events;
+        }
+
+        return $events->where(fn (Builder $origin) => $origin->where('creator_role', '<>', 'department_head')
+            ->orWhere('owner_department_id', $viewer->department_id))
+            ->where(fn (Builder $scope) => $scope->where('creator_user_id', $viewer->id)
+                ->orWhere('audience', 'company')
+                ->orWhere(fn (Builder $departments) => $departments->where('audience', 'departments')
+                    ->whereExists(fn (Builder $target) => $target->selectRaw('1')->from('calendar_event_departments as d')
+                        ->whereColumn('d.event_id', 'calendar_events.id')->where('d.department_id', $viewer->department_id)))
+                ->orWhere(fn (Builder $users) => $users->where('audience', 'users')
+                    ->whereExists(fn (Builder $target) => $target->selectRaw('1')->from('calendar_event_users as u')
+                        ->whereColumn('u.event_id', 'calendar_events.id')->where('u.user_id', $viewer->id))));
+    }
+
+    private function viewer(object $user): object
+    {
+        $database = DB::connection('mariadb');
+        $role = $database->table('roles')->where('id', $user->current_role_id)->sharedLock()->first(['key', 'is_system']);
+        $department = $user->current_department_id === null ? null : $database->table('departments')
+            ->where('id', $user->current_department_id)->sharedLock()->first(['id', 'code', 'status']);
+        if ($role === null || (int) $role->is_system !== 1 || ! in_array($role->key, ['owner', 'hr', 'department_head', 'employee'], true)
+            || ($role->key !== 'owner' && ($department === null || $department->status !== 'active'))
+            || ($role->key === 'hr' && $department->code !== 'HR')) {
+            throw new AuthorizationException(__('calendar.forbidden'));
+        }
+
+        return (object) ['id' => (int) $user->id, 'role' => $role->key, 'role_id' => (int) $user->current_role_id,
+            'department_id' => $department === null ? null : (int) $department->id];
+    }
+}
