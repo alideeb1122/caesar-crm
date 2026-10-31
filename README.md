@@ -1,5 +1,7 @@
 # Caesar CRM
 
+2026-10-31 verified S11 source `74417713581424a76eb68ddbab083a3dd2aed4ca`: workspace decluttering and responsive fixes, scoped financial attention for unknown/held outcomes without duplicate resend, and reasoned Visa administrative corrections with dedicated finance mail. GeneralCI41184471640 and realMariaDB41184471649 SUCCESS all91steps including old gates and full rollback/recreation61migrations. No hosting deployment; administrative corrections keep the same approved file set. [Acceptance and remaining limits](docs/00-context/S11_LIVE_FEEDBACK_FIXES.md). Next: attendance/calendar planning; employee calendar presentation details deferred by the user until that slice starts.
+
 2026-10-23 verified financial tracking `5c3bc60`: purchasedVuexy head/Owner read-only lists, safe recipient/attempt history, filters and pagination. ActualMariaDB9HTTPtests470assertions passed initially and after full recreation; GeneralCI and all old gates successful. [Evidence and remaining retry/alerts](docs/00-context/S03_FINANCE_TRACKING.md). No hosting deployment or fullvisa completion.
 
 2026-10-23 verified approved-change financial sender `920a006`: real MariaDB17tests/646assertions passed before and after full recreation, GeneralCI and all old gates successful. Includes safe per-recipient retries and branded AR/EN mail, not all finance producers or full visa completion. [Evidence and next Vuexy tracking slice](docs/00-context/S03_FINANCE_DELIVERY.md). No hosting deployment.
