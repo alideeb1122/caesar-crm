@@ -305,6 +305,13 @@ class CalendarChangesTest extends CalendarTestCase
         $this->publisher();
         $created = $this->createEvent();
         $other = $this->otherDepartment();
+        if ($change === 'demoted') {
+            // Roles are created on demand; this isolated head fixture has not created an employee role yet.
+            $this->database->table('roles')->insertOrIgnore([
+                'key' => 'employee', 'name_ar' => 'موظف', 'name_en' => 'Employee', 'is_system' => 1,
+                'created_at' => '2026-10-31 00:00:00', 'updated_at' => '2026-10-31 00:00:00',
+            ]);
+        }
         if ($change !== 'escalated') {
             $this->database->table('users')->where('id', $this->staff['id'])->update($change === 'demoted'
                 ? ['current_role_id' => $this->database->table('roles')->where('key', 'employee')->value('id')]
