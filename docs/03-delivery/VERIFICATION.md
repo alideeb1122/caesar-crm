@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## 2026-11-01 — قبول ATT1a ومرشح ATT1b-C
+
+f199efda65367e75debbaede549f474f741aebfd: General41291971061 SUCCESS3وظائف؛ MariaDB41291971029/job124804884027 SUCCESS97خطوة/non_success=null، يشمل61اختباردوام أولي وبعدالرجوع65 وإعادةالإنشاءالكاملة وكلالقديم. لا استضافة. أوامرATT1b-C الجديدة: مراجعة09c570df قراءةفقط طلبت إصلاحM1/M2للملخص،نفذهماCodexمعS1/S2 واختبارفشلauditauto. محلياً phpunit Attendance(WorkDate|Schema|Clock|Access|Reads)Test:85اختباراً/26pass/47assertions/59DBskips؛Pint وwhitespace ناجحان. CI الموسّع مطلوبقبلالقبول؛ لاUIأوعاملأوتسوياتأوتقاريرأونشر.
+
 ## 2026-11-01 — ATT1a تحقق محلي، لا قبول قاعدة بيانات بعد
 
 Codex أعاد phpunit --filter='Attendance(WorkDate|Schema)Test' --display-warnings: 61 اختباراً، 26 ناجحاً،47 assertions،35 DB skips لغياب MariaDB المحلي. Pint للملفات الأربعة وgit diff --check ناجحان. مراجعة Claude المستقلة7b257b19 للمرشح الثابت readOnlyViolation=false؛ أصلح Codex اختبار start_unique كي لا ينجح بسبب open_user_unique، وأضاف يوم DST ذي25ساعة ورفض9999-12-31. الفحص الحقيقي ينتظر CI الأولي والرجوع65 إلى64 وإعادة الإنشاء وجميع الاختبارات السابقة؛ لا نجاح DB أو ضغط حي أو نشر مستنتج من هذه النتائج. مرجع المراجعة: docs/00-context/CLAUDE_S12_ATT1A_REVIEW.md.

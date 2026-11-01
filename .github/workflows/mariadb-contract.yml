@@ -68,7 +68,7 @@ jobs:
         run: php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest|FinanceAlertsTest|UnifiedLoginHttpTest|VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify attendance persistence and work date on migrated MariaDB
-        run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance rollback and recreation
         run: |
@@ -76,7 +76,7 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 64 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_events\", \"attendance_sessions\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 65) { exit(1); }'
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify shared calendar creation and visibility on migrated MariaDB
         run: php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -532,7 +532,7 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='StaffEmailVerificationTest|StaffEmailDeliveryTest|StaffEmailHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='StaffActivationTest|StaffSessionsTest|StaffLoginTest|StaffHttpTest|OwnerDepartmentActivationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
