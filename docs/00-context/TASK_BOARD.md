@@ -1,5 +1,7 @@
 # لوحة مهام التعاون
 
+ATT2-HR-UI-I (متابعة 2026-11-01): Claude ينفذ واجهة تسوياتHR فقط في ملفات جديدة AttendanceHrController.php وAttendanceHrScreens.php وAttendanceHrInput.php عند الحاجة، routes/attendance_hr.php، resources/views/attendance-hr/**، lang/ar/en/attendance_hr_ui.php، public/css/attendance-hr.css واختبار AttendanceHrHttpTest.php. يستعملJScomboboxالموجود دونتعديلsharedJS،ونماذجnativeثابتةالمحاولةبلاtransportمكرر. Codexيملكتكاملroutes/القوائم/CI/docs وإصلاححالتياختبارschema66الحاليتين. لاتعديلcore/schema/fixture/القديم/أسرار/tools/opsأواستضافةولاcommit/pushمنClaude. القبولبعدفحصصلاحياتHRفقط/منعOwnerوالرئيس/CSRF/المحاولةالمجهولة/التوقيتوالسجل AR/EN والعرضالبصريوالـDBالحقيقية. 116حالةالbackendفيf9ليسفيهاإلاخطآfixture؛التشغيللميعتمدبعد.
+
 ATT2-HRa REVIEWED SOURCE/CI PENDING: كل ملفاتHR محررة إلىCodex، بمافيهاRaceTest بعدمراجعةmainكاملة؛ حراسNULL الثلاثة وإقرارغيابendللفترةالمفتوحة مصححة. المراجع المستقل أغلقالمصدر، وقبلتعديلCI66الحدودي:92كتلةقديمةمحفوظة،36rollbackأول+1،الثانوي1محفوظ،26fullcounts+1،3فلاترموسعةوبوابةisolated66جديدة. Codex وحده يلتزم ويدفع إلىfeature لاالاستضافة. لا عامل نشط يملك مسارات كتابة؛ قبول التشغيل ينتظر MariaDB حقيقية دونskip.
 
 ATT2-HR-RACE: بعدتوقفClaudeبحده، عاملattendance_ui_review ينفذفقط tests/Feature/AttendanceCorrectionsRaceTest.php جديداً لاختباراتتزامنHR↔HR وHR↔recorder بعملياتPHPحقيقيةواستعمالauthالمحفوظوالخدمات،لاكودإنتاجأومخططأوfixtureأوCI/docs. CodexيراجعويملكبقيةHR/tests. لاتداخلملكيةولانشرأواعتبارDBskipsقبولاً؛الخريطةوالأسرار/tools/opsخارجالنطاق.

@@ -160,7 +160,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
         $this->refused(1452, fn () => $this->update($session, ['status' => 'voided', 'void_adjustment_id' => $approval, 'void_kind' => 'void']));
         // Nothing follows a void.
         $void = $this->adjustment($anchor, ['sequence' => 3, 'previous_sequence' => 2, 'kind' => 'void', 'set_start_at_utc' => null, 'set_work_date' => null,
-            'before_status' => 'completed', 'before_version' => 4, 'before_end_at_utc' => self::OUT, 'after_status' => 'voided', 'after_version' => 5,
+            'before_status' => 'completed', 'before_version' => 4, 'before_start_at_utc' => '2026-11-01 06:30:00', 'before_end_at_utc' => self::OUT, 'after_status' => 'voided', 'after_version' => 5,
             'after_end_at_utc' => self::OUT]);
         $this->refused(4025, fn () => $this->adjustment($anchor, ['sequence' => 4, 'previous_sequence' => 3, 'before_status' => 'voided', 'before_version' => 5,
             'after_status' => 'voided', 'after_version' => 6]));
@@ -253,7 +253,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             $this->assertSame('Refusing attendance HR adjustments migration: existing sessions do not satisfy the extended contract.', $error->getMessage());
         }
         $this->assertSame($restored, $this->schema());
-        $this->update($legacy, ['auto_closed_at_utc' => '2026-11-02 16:00:00']);
+        $this->update($legacy, ['auto_closed_at_utc' => '2026-11-02 16:00:00', 'updated_at' => '2026-11-02 16:05:00']);
 
         // The restored schema equals a fresh 65.
         $history = $this->database->table('attendance_sessions')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
