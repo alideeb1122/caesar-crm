@@ -16,7 +16,7 @@
     $ticketLink = in_array($role ?? null, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && ($department->status ?? null) === 'active';
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
-    if (request()->routeIs('staff.calendar.*')) {
+    if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*')) {
         $workspaceRequestSearch = null;
     } elseif (isset($shellSearch)) {
         $workspaceRequestSearch = $shellSearch;
@@ -35,6 +35,9 @@
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
         <li class="menu-item {{ request()->routeIs('staff.calendar.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.calendar.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.calendar.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-clock" aria-hidden="true"></i><div>{{ __('calendar_inbox.menu') }}</div></a></li>
+        @if(in_array($role ?? null, ['employee', 'department_head', 'hr'], true) && ($department->status ?? null) === 'active')
+            <li class="menu-item {{ request()->routeIs('staff.attendance.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.attendance.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.attendance.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-clock" aria-hidden="true"></i><div>{{ __('attendance_ui.title') }}</div></a></li>
+        @endif
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach

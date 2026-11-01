@@ -48,6 +48,7 @@ Route::get('/', function (Request $request) {
 
 if (app()->environment(['local', 'testing', 'staging'])) {
     require __DIR__.'/calendar.php';
+    require __DIR__.'/attendance.php';
     Route::prefix('staff/first-login')->name('staff-first-login.')->group(function (): void {
         Route::get('/', [TeamLoginController::class, 'legacy'])->name('login');
         Route::post('/', [TeamLoginController::class, 'start']);

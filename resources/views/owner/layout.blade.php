@@ -10,7 +10,7 @@
     $workspaceLanguageUrl = $languageUrl ?? $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
     // Connected ticket and ground areas search their own records; individual screens may override that destination.
     $workspaceRequestSearch = $shellSearch ?? match ($current) {
-        'calendar' => null,
+        'calendar', 'attendance' => null,
         'reservations' => ['action' => route('owner.reservation-tickets.index'), 'label' => 'reservation_ticket_ui.search_label', 'submit' => 'reservation_ticket_ui.apply', 'max' => 100],
         'transport' => ['action' => route('owner.reservation-ground.index'), 'label' => 'reservation_ground_ui.search_label', 'submit' => 'reservation_ground_ui.apply', 'max' => 100],
         default => ['action' => route('owner.page', ['page' => 'visa'])],

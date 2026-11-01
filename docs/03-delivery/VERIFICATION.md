@@ -1,5 +1,13 @@
 # سجل التحقق
 
+## 2026-11-01 — ATT1b-C مقبول وATT1c واجهة مرشحة
+
+قبول e622759: General41293801650 SUCCESS3jobs، MariaDB41293801554/job124810322786 SUCCESS97steps/non_success=null،85Attendance صارمة أولياً/بعد الرجوع65/بعدالإعادة، وكلالبواباتالقديمة. حالاتالانتظارأدناهتاريخية.
+
+واجهةATT1c:132اختبارJSنجح، منها13للدوام،Pintوgitdiffcheck ناجحان.8HTTPاختبارات اكتشفتوتخطتكلها لغيابDB المحلي؛ لا إثبات صلاحياتHTTP منالتخطي. render16Bladeفعلياًدونenv/DB، ثم68حالةChromiumاصطناعية للـAR/ENوأربعةأدواروعروض320/768/1024/1440 وnativeبدونJS وإعادةنفسالمفتاحواستعادةreload وlookupnull واختياربالكيبورد. فحصبصريأدىلتجميعأعمدةالجدول. مراجعةمستقلةattendance_ui_review وجدتauxiliaryfailureمخفي وbusyبعدpagehide؛ أصلحهماCodex وأضافregressions، ثمأغلقهماالمراجعقراءةفقط. لا إثباتBFCacheحيأوحملحي. CI93Attendanceعلىschema65مطلوبللقبول.
+
+عاملClaudeHR dde47408 توقفبحدالجلسةدونتقريرقبول؛ مسودة66غيرملتزمةوغيرمشمولةبهذاالمرشح. Codex أصلحhelperاسمهsessionالذييصطدمبـLaravel وأضاف9اختباراتserviceحقيقية؛ مع8schemaتكتشف17DBskipsفقط،ليستنجاحDB. لاDDLأونشرأوتفعيلحي.
+
 ## 2026-11-01 — قبول ATT1a ومرشح ATT1b-C
 
 f199efda65367e75debbaede549f474f741aebfd: General41291971061 SUCCESS3وظائف؛ MariaDB41291971029/job124804884027 SUCCESS97خطوة/non_success=null، يشمل61اختباردوام أولي وبعدالرجوع65 وإعادةالإنشاءالكاملة وكلالقديم. لا استضافة. أوامرATT1b-C الجديدة: مراجعة09c570df قراءةفقط طلبت إصلاحM1/M2للملخص،نفذهماCodexمعS1/S2 واختبارفشلauditauto. محلياً phpunit Attendance(WorkDate|Schema|Clock|Access|Reads)Test:85اختباراً/26pass/47assertions/59DBskips؛Pint وwhitespace ناجحان. CI الموسّع مطلوبقبلالقبول؛ لاUIأوعاملأوتسوياتأوتقاريرأونشر.
