@@ -1,5 +1,7 @@
 # نموذج البيانات
 
+2026-11-01 — ATT1a قيد التحقق: الترحيل الجديد65 يضيف attendance_events الأصلية وattendance_sessions بمراجع مركبة تحفظ المستخدم والقسم التاريخي ويوم الدوام ونوع الجلسة. قيد فريد مولد يمنع جلستين مفتوحتين للمستخدم؛ ليس بديلاً عن قفل الأوامر وفحص تداخل الفترات. لا ساعات مخزنة، ولا تعديلات HR بعد. يصبح العدد المخطط 65 ترحيلاً/55 جدول تطبيق عند اجتياز MariaDB الفعلي، لا من التخطي المحلي. تفاصيل النطاق وحدود امتداد التسويات في S12_ATTENDANCE.md وCLAUDE_S12_ATT1A_REVIEW.md ضمن docs/00-context.
+
 CAL2 migration64 متحقق فعلياً على505dcd7، MariaDB41237318668 SUCCESS95خطوة:64ترحيلاً/53جدول تطبيق، FK/unique/CHECK القديمة والجديدة، rollback64 منفرداً والرجوع الكامل والإعادة. لا DDLحي؛ down يرفض بيانات التقويم المعبأة قبلDDL. وصف «غير متحقق» أدناه تاريخي. [الدليل](../00-context/S12_CALENDAR.md).
 
 CAL2 مرشح غير متحقق بقاعدة بيانات بعد: migration64 يوسع notification_events بمرجع calendar_event_revision_id اختياري وunique(reference, kind) وFK RESTRICT. نوعا calendar_event وcalendar_scope_removed من source_module=calendar فقط، state=open وdepartment_id=NULL؛ جميع الأنواع السابقة تبقى ملزمة بقسمها. القراءة في user_notifications.read_at شخصية ولا تحل الحدث المشترك. down يرفض وجود إشعارات تقويم قبل DDL. يبقى عدد جداول التطبيق53؛ العدد المخطط64 ترحيلاً، دون ترحيل حي. التفاصيل والأدلة في S12_CALENDAR.md.
