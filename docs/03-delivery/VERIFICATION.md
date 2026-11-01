@@ -1,5 +1,9 @@
 # سجل التحقق
 
+HRUI/workerمرشح66الجديد:8HRHTTP+6Maintenance،كلها14متخطاةمحلياً؛13JSناجحة،Pintللملفاتالمملوكةناجح. المستقلقبلworkerودلتاUIعداحقلend_atالمشوه،عولجمصدرًاواختباريًا. QAاصطناعي74حالةمعBladeالحقيقيةنجح،وفحصبصريmainالتقطأيقوناتمفقودةلميكشفهاoverflow؛استبدلتوتعادبوابةSVGmask. تعافيشبكةHRيشملعمليةcommittedبالجلسةالحالية،لاادعاءتحملفقدالجلسةأوتنافسحفظها. CIالمقبل130Attendanceصارمةوكلالقديم،لااستضافة.
+
+2026-11-01 استئناف384a92d: General41336554821 SUCCESS3؛ MariaDB41336554830/job124937502125 فشل فقط في الخطوة56 FinanceManualRetryTest raceقبلالعملياتاللاحقة، فلايعاملعداد98completedكتأكيد98نجاحاً. الدوام116نجحأولياً وبعدرجوع66و65. الفشلstackمنSymfonydestructor→QUIT→حارسFinanceSmtpStream؛ إصلاحtest-onlyمراجعقرائياً وتنتظرالإعادة. العاملالجديد6DBtests وHRUIالأولي5DBtests جميعها متخطاةمحلياً، لا نجاحDBمنها. Pintللworker/routesواختباراتالماليةنجح؛35FinanceمحلياًمتخطاةلغيابMariaDB. المراجعةالمستقلةقبلتworkerمصدرًا وطلبتإصلاحUI committed-response-lossوإثباتجلساتOwner/employeeالفعليةقبلقبولها.
+
 2026-11-01: محاولةCI66الأولى25b4f2b فشلتبعدالترحيلالناجح؛2errors/16failures/116tests. لايعتبرنجاحGeneralقبولDB. أصلحCodexاستعادةendFKفيdown،ولقطةpendingالمخالفة،وexactkeysالقراءةمعassertionsالحقولالجديدة؛راجعهاالمستقلمصدرًاوقبلهابلاFKdisableأوحذفtests. إعادةCIمطلوبة. Pintو116محلياً26pass/90DBskipلاتغنيعنها.
 
 ## 2026-11-01 — مرشح تسويات HR66، تحقق محلي ومراجعة مصدر فقط

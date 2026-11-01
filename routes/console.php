@@ -1,5 +1,6 @@
 <?php
 
+use App\Attendance\AttendanceMaintenance;
 use App\Reservations\GroundFinancePreparation;
 use App\Reservations\GroundReminders;
 use App\Reservations\TicketFinancePreparation;
@@ -19,6 +20,8 @@ Schedule::command('finance:prepare-ground-notices --limit=10')->everyMinute()->e
 Schedule::command('finance:deliver-notifications --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 // Ground pre-trip reminders go to the internal notification center only; no SMTP, push or page visit is involved.
 Schedule::command('reservations:ground-reminders --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// D-274 closures lock each user row like any clock or HR change; the cache mutex only skips a redundant overlapping run.
+Schedule::command('attendance:close-overdue --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 
 // D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
 // decided; they need a human decision, never a silent bypass. Lists public IDs only and fails when any exist.
@@ -87,3 +90,23 @@ Artisan::command('reservations:ground-reminders {--limit=10}', function (GroundR
 
     return 0;
 })->purpose('Plan and emit ground transport pre-trip reminders to the internal notification center');
+
+// Bounded, idempotent D-274 closure of sessions open 24 hours; never sends a notice. Refused outside local, testing and staging.
+Artisan::command('attendance:close-overdue {--limit=25}', function (AttendanceMaintenance $maintenance): int {
+    if (! app()->environment(['local', 'testing', 'staging'])) {
+        $this->error('attendance:close-overdue is not enabled in this environment');
+
+        return 1;
+    }
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    $counts = $maintenance->closeDue($limit);
+    $this->info('closed: '.$counts['closed'].', already reconciled: '.$counts['skipped'].', failed: '.$counts['failed']
+        .($counts['reference'] === null ? '' : ', reference: '.$counts['reference']));
+
+    return $counts['failed'] === 0 ? 0 : 1;
+})->purpose('Close attendance sessions open 24 hours from their effective start for HR review (D-274)');

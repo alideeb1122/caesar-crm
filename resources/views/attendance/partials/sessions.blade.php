@@ -52,7 +52,11 @@
                         <div class="mt-1"><small class="text-body-secondary">{{ $column('end') }}</small> @if($row['closed_at_utc'] !== null)@include('attendance.partials.time', ['utc' => $row['closed_at_utc']])@else{{ __('attendance_ui.none') }}@endif</div>
                     </div>
                 </td>
-                <td data-label="{{ $column('counted') }}">{{ $counted }}</td>
+                <td data-label="{{ $column('counted') }}">{{ $counted }}
+                    @if(($viewRole ?? null) === 'hr')
+                        <div class="mt-1"><a href="{{ route('staff.attendance-hr.session', ['lang' => $locale, 'id' => $row['id']]) }}">{{ __('attendance_hr_ui.title') }}</a></div>
+                    @endif
+                </td>
                 @if($dayLinks)
                     <td data-label="{{ $column('day') }}"><a href="{{ route($routes.'day', ['lang' => $locale, 'work_date' => $row['work_date']] + ($scope === 'mine' ? [] : ['user' => $row['user_id']]) + ($scope === 'team' ? ['view' => 'team'] : [])) }}">{{ __('attendance_ui.day_summary') }}</a></td>
                 @endif

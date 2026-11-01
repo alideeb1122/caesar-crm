@@ -97,6 +97,13 @@ class FinanceDeliveryTest extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
+            // Close before releasing this fixture, never later through GC inside another test's transaction.
+            if (isset($this->transport)) {
+                $this->transport->stop();
+                $this->smtp->beforeAccept = null;
+                $this->smtp->onHandshake = null;
+                $this->smtp->replies = [];
+            }
             $this->database->statement('SET timestamp = DEFAULT');
             $this->database->table('user_notifications')->delete();
             $this->database->table('notification_events')->delete();

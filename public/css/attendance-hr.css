@@ -1,0 +1,14 @@
+/* ATT2-HR: additions to css/attendance.css for the HR correction screens; shell colours, fonts and spacing only. */
+.attendance-hr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; margin-block-end: 1.5rem; }
+.attendance-hr-action { border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); margin-block-end: .75rem; }
+.attendance-hr-action > summary { display: flex; align-items: center; min-block-size: 2.75rem; padding: .5rem 1rem; cursor: pointer; font-weight: 500; }
+.attendance-hr-action[open] > summary { border-block-end: 1px solid var(--bs-border-color); }
+.attendance-hr-action > form { padding: 1rem; }
+.attendance-hr-action .btn, .attendance-hr-grid + .card .btn { min-block-size: 2.75rem; display: inline-flex; align-items: center; gap: .375rem; }
+.attendance-hr-history { padding-inline-start: 1.25rem; margin: 0; }
+.attendance-hr-history > li { padding-block: .75rem; border-block-end: 1px solid var(--bs-border-color); }
+.attendance-hr-history > li:last-child { border-block-end: 0; }
+.attendance-hr-reason { white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 575.98px) {
+    .attendance-hr-action .btn { inline-size: 100%; justify-content: center; }
+}

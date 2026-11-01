@@ -107,6 +107,13 @@ class FinanceManualRetryTest extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
+            // A previous fixture must not defer SMTP QUIT until GC runs in a later lock-holding test.
+            if (isset($this->transport)) {
+                $this->transport->stop();
+                $this->smtp->beforeAccept = null;
+                $this->smtp->onHandshake = null;
+                $this->smtp->replies = [];
+            }
             $this->database->unprepared('DROP TRIGGER IF EXISTS '.self::TRIGGER);
             $this->database->statement('SET timestamp = DEFAULT');
             $this->database->table('user_notifications')->delete();
@@ -837,6 +844,8 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         $this->database->beginTransaction();
         $this->database->table('finance_notifications')->where('id', $notification->id)->lockForUpdate()->first();
         try {
+            // Regression: collect prior SMTP fixtures while the no-SMTP-inside-transaction guard is active.
+            gc_collect_cycles();
             for ($index = 0; $index < 2; $index++) {
                 $process = new Process([PHP_BINARY, '-r', $script], base_path(), ['APP_KEY' => config('app.key'), 'FINANCE_TEST_DISK' => $this->files.'/disk'], null, 20);
                 $process->start();
