@@ -10,7 +10,7 @@ function load() {
     return window.CaesarAttendance;
 }
 
-const KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+const KEY = 'attendance-test-attempt-0001';
 const OUT = { key: KEY, payload: { session_id: '41', version: '1', type: 'regular' } };
 const TEXTS = { sending: 'جارٍ الإرسال', outcome_unknown: 'نتيجة غير معروفة', not_found_yet: 'لم يُسجَّل بعد', checking: 'checking', check_failed: 'check failed',
     session_ended: 'session ended', expired: 'expired', throttled: 'throttled', storage_unavailable: 'storage unavailable', recovered: 'recovered', recorded: 'recorded' };

@@ -15,7 +15,7 @@ class VuexyWorkspacePresentationTest extends TestCase
     {
         $html = view('owner.sessions', $this->owner($locale, 'sessions') + ['sessions' => $this->sessions()])->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 16);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 17);
         $this->assertSessionControls($xpath, $html, $locale, 'owner');
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.sessions', ['lang' => $locale]).'"]')->length);
     }
@@ -49,7 +49,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         $presentation = $this->owner($locale, 'visa');
         $html = view('owner.workspace', $presentation)->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 16);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 17);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.$presentation['workspaceUrls']['visa'].'"]')->length);
         $this->assertStringContainsString(__('owner_preview.visa'), $xpath->query('//main[@id="content"]//h1')->item(0)?->textContent ?? '');
         $this->assertStringContainsString(e(__('owner_workspace.unconnected')), $html);
