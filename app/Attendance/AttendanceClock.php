@@ -29,6 +29,7 @@ final class AttendanceClock
     public function __construct(
         private readonly AttendanceAccess $access,
         private readonly AttendanceAutoClose $autoClose,
+        private readonly AttendanceIntervals $intervals,
         private readonly UserSessionRows $digests,
     ) {}
 
@@ -66,19 +67,10 @@ final class AttendanceClock
         });
     }
 
-    /** D-115/D-270: overtime follows a completed regular session of the same work date or one that ended inside it. */
+    /** D-115/D-270: overtime follows a completed regular session of the same effective work date or one that ended inside it. */
     public function overtimeAllowed(int $userId, string $now): bool
     {
-        $workDate = WorkDate::of(new DateTimeImmutable($now, new DateTimeZone('UTC')));
-        [$start, $end] = array_map(fn (DateTimeImmutable $at): string => $at->format('Y-m-d H:i:s.u'), WorkDate::bounds($workDate));
-
-        return DB::connection('mariadb')->table('attendance_sessions')
-            ->join('attendance_events as ended', 'ended.id', '=', 'attendance_sessions.end_event_id')
-            ->where('attendance_sessions.user_id', $userId)->where('attendance_sessions.session_type', 'regular')
-            ->where('attendance_sessions.status', 'completed')
-            ->where(fn ($day) => $day->where('attendance_sessions.work_date', $workDate)
-                ->orWhere(fn ($ended) => $ended->where('ended.occurred_at_utc', '>=', $start)->where('ended.occurred_at_utc', '<', $end)))
-            ->sharedLock()->exists();
+        return $this->intervals->overtimeAllowed($userId, $now);
     }
 
     private function run(Session $session, string $command, string $key, array $payload): array
@@ -116,12 +108,9 @@ final class AttendanceClock
         if ($payload['type'] === 'overtime' && ! $this->overtimeAllowed($actor->id, $now)) {
             return 'overtime_requires_regular';
         }
-        // Half-open intervals: an earlier session ending exactly now is adjacent, not overlapping.
-        $overlap = $database->table('attendance_sessions')->join('attendance_events as ended', 'ended.id', '=', 'attendance_sessions.end_event_id')
-            ->where('attendance_sessions.user_id', $actor->id)->where('attendance_sessions.status', '<>', 'voided')
-            ->where('ended.occurred_at_utc', '>', $now)->sharedLock()->exists();
 
-        return $overlap ? 'overlap' : null;
+        // Half-open intervals: an earlier session ending exactly now is adjacent, not overlapping.
+        return $this->intervals->overlaps($actor->id, $now, null) ? 'overlap' : null;
     }
 
     private function closeRefusal(object $actor, string $now, array $payload): ?string
@@ -136,7 +125,8 @@ final class AttendanceClock
             return 'session_stale';
         }
 
-        return $target->opened_at_utc < $now ? null : 'time_invalid';
+        // D-274: an HR-corrected start is the start this exit must follow.
+        return $target->effective_start_at_utc < $now ? null : 'time_invalid';
     }
 
     private function write(object $actor, string $now, array $intent, array $payload): object
@@ -165,7 +155,8 @@ final class AttendanceClock
             $sessionId = (int) $target->id;
             $after = ['status' => 'completed', 'version' => $payload['version'] + 1];
             $updated = $database->table('attendance_sessions')->where('id', $sessionId)->where('status', 'open')->where('version', $payload['version'])
-                ->update(['status' => 'completed', 'end_event_id' => $eventId, 'end_event_type' => 'clock_out', 'version' => $after['version'], 'updated_at' => $now]);
+                ->update(['status' => 'completed', 'end_event_id' => $eventId, 'end_event_type' => 'clock_out', 'original_end_at_utc' => $now,
+                    'version' => $after['version'], 'updated_at' => $now]);
             if ($updated !== 1) {
                 throw new RuntimeException('Attendance session changed under its user lock.');
             }

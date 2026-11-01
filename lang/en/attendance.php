@@ -12,4 +12,12 @@ return [
     'session_auto_closed' => 'This session was closed automatically after 24 hours and awaits HR review.',
     'time_invalid' => 'The server time does not allow ending this session now. Reload your attendance status.',
     'range_invalid' => 'Choose valid work dates spanning at most 31 days and a valid page.',
+    'reason_invalid' => 'Enter a reason of at most 1000 characters.',
+    'attestation_required' => 'Confirm that this person was required to record attendance during this period.',
+    'target_invalid' => 'Choose an existing account.',
+    'department_invalid' => 'Choose an existing department for this period.',
+    'time_future' => 'Attendance times cannot be later than the current server time.',
+    'duration_invalid' => 'A session must end after it starts and last at most 24 hours.',
+    'correction_unchanged' => 'This correction does not change the session.',
+    'exit_requires_add_exit' => 'An open session gets its exit through adding the missing exit.',
 ];

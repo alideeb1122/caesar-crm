@@ -31,8 +31,11 @@ abstract class AttendanceTestCase extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
-            // Sessions reference events, events reference attempts; users and departments go with the parent cleanup.
+            // Sessions reference adjustments, anchors and events; adjustments go newest first (each references its predecessor),
+            // then anchors, events and attempts. The seeded HR lock row stays; users and departments go with the parent cleanup.
             $this->database->table('attendance_sessions')->delete();
+            $this->database->table('attendance_adjustments')->orderByDesc('sequence')->delete();
+            $this->database->table('attendance_session_anchors')->delete();
             $this->database->table('attendance_events')->delete();
             $this->database->table('command_attempts')->where('command_type', 'like', 'attendance.%')->delete();
         }

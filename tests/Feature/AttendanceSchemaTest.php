@@ -29,8 +29,11 @@ class AttendanceSchemaTest extends StaffSetupTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
-            // Attendance rows first, then only attendance commands, before the parent removes users and departments.
+            // Attendance rows first (HR adjustments newest first, then anchors), then only attendance commands, before the parent
+            // removes users and departments.
             $this->database->table('attendance_sessions')->delete();
+            $this->database->table('attendance_adjustments')->orderByDesc('sequence')->delete();
+            $this->database->table('attendance_session_anchors')->delete();
             $this->database->table('attendance_events')->delete();
             $this->database->table('command_attempts')->where('command_type', 'like', 'attendance.%')->delete();
         }
@@ -43,8 +46,12 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         // No hours, duration or totals column: durations are always derived from the effective movement times.
         $this->assertSame(['id', 'user_id', 'department_id', 'work_date', 'session_type', 'event_type', 'occurred_at_utc', 'source', 'command_attempt_id', 'created_at'],
             $columns('attendance_events'));
+        // Migration 66 adds sourced HR pointers, the original exit snapshot and generated effective times, still no hours.
         $this->assertSame(['id', 'user_id', 'department_id', 'work_date', 'session_type', 'status', 'start_event_id', 'start_event_type', 'end_event_id',
-            'end_event_type', 'opened_at_utc', 'auto_closed_at_utc', 'version', 'open_user_id', 'created_at', 'updated_at'], $columns('attendance_sessions'));
+            'end_event_type', 'original_end_at_utc', 'opened_at_utc', 'auto_closed_at_utc', 'version', 'open_user_id', 'anchor_id', 'anchor_origin',
+            'origin_adjustment_id', 'origin_kind', 'start_adjustment_id', 'adj_start_at_utc', 'adj_work_date', 'end_adjustment_id', 'adj_end_at_utc',
+            'approval_adjustment_id', 'approval_kind', 'void_adjustment_id', 'void_kind', 'auto_close_basis_adjustment_id', 'auto_close_basis_at_utc',
+            'effective_work_date', 'effective_start_at_utc', 'effective_end_at_utc', 'created_at', 'updated_at'], $columns('attendance_sessions'));
 
         $generated = $this->database->selectOne("SELECT IS_GENERATED, EXTRA, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'attendance_sessions' AND COLUMN_NAME = 'open_user_id'");
         $this->assertSame('ALWAYS', $generated->IS_GENERATED);
@@ -54,9 +61,11 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         $this->assertSame([[0, 'open_user_id']], array_map(fn (object $row): array => [(int) $row->NON_UNIQUE, $row->COLUMN_NAME], $index));
 
         $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%'");
-        $this->assertCount(7, $references);
+        // 65: 7; 66: anchors 3, adjustments 6, session pointers and the original exit snapshot 15.
+        $this->assertCount(31, $references);
         foreach ($references as $reference) {
-            $this->assertContains($reference->REFERENCED_TABLE_NAME, ['users', 'departments', 'command_attempts', 'attendance_events']);
+            $this->assertContains($reference->REFERENCED_TABLE_NAME, ['users', 'departments', 'roles', 'command_attempts', 'attendance_events',
+                'attendance_session_anchors', 'attendance_adjustments']);
             $this->assertSame(['RESTRICT', 'RESTRICT'], [$reference->DELETE_RULE, $reference->UPDATE_RULE]);
         }
         $pairs = fn (string $constraint): array => array_map(fn (object $row): string => $row->COLUMN_NAME.'>'.$row->REFERENCED_COLUMN_NAME, $this->database->select(
@@ -85,7 +94,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         $auto = $this->event(['session_type' => 'overtime', 'event_type' => 'clock_out', 'source' => 'server_auto', 'command_attempt_id' => null,
             'occurred_at_utc' => '2026-11-02 16:00:00', 'created_at' => '2026-11-02 16:05:00']);
         $this->database->table('attendance_sessions')->where('id', $overtime)->update(['status' => 'pending_review', 'end_event_id' => $auto, 'end_event_type' => 'clock_out',
-            'auto_closed_at_utc' => '2026-11-02 16:05:00', 'version' => 2, 'updated_at' => '2026-11-02 16:05:00']);
+            'original_end_at_utc' => '2026-11-02 16:00:00', 'auto_closed_at_utc' => '2026-11-02 16:00:00', 'version' => 2, 'updated_at' => '2026-11-02 16:05:00']);
         $rows = $this->database->table('attendance_sessions')->orderBy('id')->get(['id', 'status', 'open_user_id']);
         $this->assertSame([[$regular, 'completed', null], [$overtime, 'pending_review', null]], $rows->map(fn (object $row): array => [(int) $row->id, $row->status, $row->open_user_id])->all());
         $this->openSession($second, ['opened_at_utc' => '2026-11-01 17:00:00', 'created_at' => '2026-11-02 16:06:00', 'updated_at' => '2026-11-02 16:06:00']);
@@ -156,7 +165,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
             'other' => $this->otherDepartment(), 'owner' => (int) $this->database->table('users')->where('id', '<>', $this->staff['id'])->value('id'), default => $value,
         }, $changes) + ['event_type' => 'clock_out', 'occurred_at_utc' => self::OUT, 'created_at' => self::OUT]);
         $this->refused(1452, fn () => $this->database->table('attendance_sessions')->where('id', $session)
-            ->update(['status' => 'completed', 'end_event_id' => $end, 'end_event_type' => 'clock_out', 'version' => 2, 'updated_at' => self::OUT]));
+            ->update(['status' => 'completed', 'end_event_id' => $end, 'end_event_type' => 'clock_out', 'original_end_at_utc' => self::OUT, 'version' => 2, 'updated_at' => self::OUT]));
     }
 
     public function test_session_start_is_its_own_original_clock_in_with_the_same_identity_and_time(): void
@@ -178,8 +187,9 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         $this->complete($this->openSession($start), $end, self::OUT);
         // No session is open here: only start_unique, not the open-user key, can reject this reuse.
         $this->refused(1062, fn () => $this->openSession($start, ['created_at' => self::OUT, 'updated_at' => self::OUT]));
-        $later = ['opened_at_utc' => '2026-11-01 16:00:00', 'created_at' => '2026-11-01 16:00:00', 'updated_at' => '2026-11-01 16:00:00'];
-        $other = $this->openSession($this->event(['occurred_at_utc' => '2026-11-01 16:00:00', 'created_at' => '2026-11-01 16:00:00']), $later);
+        // Opened before the reused exit, so 66's interval check passes and only end_unique can reject the reuse.
+        $later = ['opened_at_utc' => '2026-11-01 14:00:00', 'created_at' => '2026-11-01 16:00:00', 'updated_at' => '2026-11-01 16:00:00'];
+        $other = $this->openSession($this->event(['occurred_at_utc' => '2026-11-01 14:00:00', 'created_at' => '2026-11-01 16:00:00']), $later);
         $command = (int) $this->database->table('attendance_events')->where('id', $start)->value('command_attempt_id');
         foreach ([fn () => $this->complete($other, $end, '2026-11-01 16:00:00'),
             fn () => $this->event(['occurred_at_utc' => '2026-11-01 18:00:00', 'created_at' => '2026-11-01 18:00:00', 'command_attempt_id' => $command])] as $reuse) {
@@ -230,7 +240,8 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         } catch (RuntimeException $error) {
             $this->assertSame('Refusing rollback of populated attendance tables.', $error->getMessage());
         }
-        $this->assertSame(2, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%'")->count);
+        // The two 65 tables plus 66's anchors, adjustments and HR lock row table.
+        $this->assertSame(5, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%'")->count);
         $this->assertSame([1, 1], [$this->database->table('attendance_events')->count(), $this->database->table('attendance_sessions')->count()]);
     }
 
@@ -266,8 +277,9 @@ class AttendanceSchemaTest extends StaffSetupTestCase
 
     private function complete(int $session, int $end, string $at): int
     {
-        $this->database->table('attendance_sessions')->where('id', $session)
-            ->update(['status' => 'completed', 'end_event_id' => $end, 'end_event_type' => 'clock_out', 'version' => 2, 'updated_at' => $at]);
+        // 66: the original exit time is a snapshot proven by the event's composite identity.
+        $this->database->table('attendance_sessions')->where('id', $session)->update(['status' => 'completed', 'end_event_id' => $end, 'end_event_type' => 'clock_out',
+            'original_end_at_utc' => $this->database->table('attendance_events')->where('id', $end)->value('occurred_at_utc'), 'version' => 2, 'updated_at' => $at]);
 
         return $session;
     }
