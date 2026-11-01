@@ -142,7 +142,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 
         $anchor = $this->anchor($start);
         $correction = $this->adjustment($anchor, ['before_status' => 'pending_review', 'before_version' => 2, 'before_end_at_utc' => $boundary,
-            'after_status' => 'pending_review', 'after_version' => 3, 'after_end_at_utc' => '2026-11-02 06:30:00']);
+            'set_end_at_utc' => '2026-11-02 06:30:00', 'after_status' => 'pending_review', 'after_version' => 3, 'after_end_at_utc' => '2026-11-02 06:30:00']);
         $approval = $this->adjustment($anchor, ['sequence' => 2, 'previous_sequence' => 1, 'kind' => 'approve_auto_close', 'set_start_at_utc' => null,
             'set_work_date' => null, 'set_end_at_utc' => self::OUT, 'before_status' => 'pending_review', 'before_version' => 3,
             'before_start_at_utc' => '2026-11-01 06:30:00', 'before_end_at_utc' => '2026-11-02 06:30:00', 'after_status' => 'completed', 'after_version' => 4,

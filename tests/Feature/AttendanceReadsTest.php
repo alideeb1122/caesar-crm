@@ -29,8 +29,11 @@ class AttendanceReadsTest extends AttendanceTestCase
             $day['remaining_regular_seconds'], $day['regular_deficit_seconds'], $day['day_closed'], $day['open_sessions'], $day['pending_review_sessions']]);
         $this->assertSame([7200, 10830, 3600, 0], array_column($day['sessions'], 'approved_seconds'));
         // No movement or attempt reference leaves through a read.
-        $this->assertSame(['id', 'user_id', 'department_id', 'work_date', 'session_type', 'status', 'opened_at_utc', 'closed_at_utc', 'auto_closed', 'version', 'approved_seconds'],
+        $this->assertSame(['id', 'user_id', 'department_id', 'work_date', 'session_type', 'status', 'opened_at_utc', 'closed_at_utc', 'auto_closed', 'version', 'approved_seconds',
+            'adjusted', 'original_work_date', 'original_opened_at_utc', 'original_closed_at_utc', 'auto_closed_at_utc'],
             array_keys($day['sessions'][3]));
+        $this->assertSame([false, $day['sessions'][3]['work_date'], $day['sessions'][3]['opened_at_utc'], null, null],
+            array_values(array_intersect_key($day['sessions'][3], array_flip(['adjusted', 'original_work_date', 'original_opened_at_utc', 'original_closed_at_utc', 'auto_closed_at_utc']))));
         $this->assertSame([$open['session']['id'], null, 'open'], [$day['sessions'][3]['id'], $day['sessions'][3]['closed_at_utc'], $day['sessions'][3]['status']]);
 
         // After the day closes the open session still belongs to it; the deficit appears, then the late end completes the day.

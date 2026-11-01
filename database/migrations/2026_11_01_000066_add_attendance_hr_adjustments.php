@@ -335,8 +335,10 @@ return new class extends Migration
         if (DB::table('attendance_session_anchors')->exists() || DB::table('attendance_adjustments')->exists()) {
             throw new RuntimeException(self::HISTORY);
         }
+        // MariaDB may reuse the new longer exit index for 65's end FK and remove its old implicit index.
+        // Rebuild both original endpoint FKs below, so dropping 66's indexes also restores the exact 65 keys.
         DB::statement('ALTER TABLE attendance_sessions '.implode(', ', array_map(fn (string $key): string => 'DROP FOREIGN KEY '.$key,
-            ['attendance_sessions_start_fk', ...array_keys(self::SESSION_KEYS)])));
+            ['attendance_sessions_start_fk', 'attendance_sessions_end_fk', ...array_keys(self::SESSION_KEYS)])));
         DB::statement(<<<'SQL'
             ALTER TABLE attendance_sessions
                 DROP CONSTRAINT chk_attendance_sessions_endpoints,
@@ -375,6 +377,8 @@ return new class extends Migration
             ALTER TABLE attendance_sessions
                 ADD CONSTRAINT attendance_sessions_start_fk FOREIGN KEY (start_event_id, user_id, department_id, work_date, session_type, start_event_type, opened_at_utc)
                     REFERENCES attendance_events (id, user_id, department_id, work_date, session_type, event_type, occurred_at_utc) ON DELETE RESTRICT ON UPDATE RESTRICT,
+                ADD CONSTRAINT attendance_sessions_end_fk FOREIGN KEY (end_event_id, user_id, department_id, work_date, session_type, end_event_type)
+                    REFERENCES attendance_events (id, user_id, department_id, work_date, session_type, event_type) ON DELETE RESTRICT ON UPDATE RESTRICT,
                 ADD CONSTRAINT chk_attendance_sessions_endpoints CHECK (
                     BINARY start_event_type = 'clock_in' AND (end_event_id IS NULL) = (end_event_type IS NULL)
                     AND (end_event_type IS NULL OR BINARY end_event_type = 'clock_out') AND (end_event_id IS NULL OR end_event_id <> start_event_id)
