@@ -304,10 +304,10 @@ final class AttendanceHrController extends Controller
         return null;
     }
 
-    /** The current staff account, rechecked; an ended session is refused before anything is stored or read. */
+    /** Recheck HR before inspecting or storing intent, so a refused role cannot leave a blocking pending command. */
     private function account(Request $request): int
     {
-        return $this->sessions->transactionAsCurrent($request->session(), fn (object $user): int => (int) $user->id);
+        return (int) $this->screens->viewer($request->session())->id;
     }
 
     private function succeeded(Request $request, array $result, string $message): RedirectResponse
