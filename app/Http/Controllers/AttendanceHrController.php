@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Attendance\AttendanceCorrections;
+use App\Attendance\AttendanceExceptionInput;
+use App\Attendance\AttendanceExceptions;
 use App\Attendance\AttendanceHrInput;
 use App\Attendance\AttendanceHrScreens;
 use App\Identity\StaffSessions;
@@ -41,7 +43,7 @@ final class AttendanceHrController extends Controller
     private const ID = '/\A[1-9][0-9]{0,17}\z/';
 
     private const OLD_FIELDS = ['command', 'idempotency_key', 'session_id', 'version', 'user_id', 'department_id', 'type',
-        'start_at', 'end_at', 'start_shown', 'end_shown', 'reason', 'attest', 'confirm'];
+        'start_at', 'end_at', 'start_shown', 'end_shown', 'reason', 'attest', 'confirm', 'scope', 'user', 'exception_type', 'start_work_date', 'end_work_date', 'id'];
 
     /** One opaque reference per request for unexpected failures, shown to the reader and logged with the class. */
     private ?string $reference = null;
@@ -50,6 +52,7 @@ final class AttendanceHrController extends Controller
         private readonly StaffSessions $sessions,
         private readonly AttendanceHrScreens $screens,
         private readonly AttendanceCorrections $corrections,
+        private readonly AttendanceExceptions $exceptions,
     ) {}
 
     /** The pending-review queue. */
@@ -65,6 +68,47 @@ final class AttendanceHrController extends Controller
             return $this->view('attendance-hr.index', $shell + ['list' => $list === false ? null : $list,
                 'catalogLanguageUrl' => route('staff.attendance-hr.index', ['lang' => $shell['otherLocale'], 'page' => $page])], $list === false ? 503 : 200);
         });
+    }
+
+    public function exceptions(Request $request): Response|RedirectResponse
+    {
+        return $this->screen($request, function (array $shell) use ($request): Response {
+            $today = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Damascus'));
+            $from = $request->query('from', $today->format('Y-m-01'));
+            $to = $request->query('to', $today->format('Y-m-t'));
+            $scope = $request->query('scope', 'company');
+            $user = $request->query('user', '');
+            if (! in_array($scope, ['company', 'departments', 'users'], true) || ! is_string($user) || ($user !== '' && preg_match(self::ID, $user) !== 1)) {
+                return $this->message($shell, 'attendance_hr_ui.request_invalid', 422);
+            }
+            $search = $request->query('q', '');
+            $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
+            $list = $this->exceptions->forHr($request->session(), ['from' => $from, 'to' => $to]);
+            $people = $scope === 'users' ? $this->screens->people($request->session(), $search, $user === '' ? null : (int) $user) : ['choices' => [], 'chosen' => null];
+
+            return $this->view('attendance-hr.exceptions', $shell + [
+                'list' => $list, 'exceptionScope' => $scope, 'values' => ['user' => $user, 'q' => $search], 'from' => $from, 'to' => $to,
+                'choices' => $people['choices'], 'names' => ['users' => $people['chosen'] === null ? [] : [(int) $people['chosen']->id => $people['chosen']]],
+                'personRequired' => true, 'filterErrors' => $this->bag([]), 'chosen' => $people['chosen'],
+                'departments' => $scope === 'departments' ? $this->screens->departments($request->session()) : [],
+                'form' => $this->form($request, ['command' => 'create_exception', 'scope' => $scope]),
+                'cancelOld' => $request->session()->getOldInput('command') === 'cancel_exception'
+                    ? array_intersect_key($request->session()->getOldInput(), array_flip(['id', 'reason'])) : [],
+                'catalogLanguageUrl' => route('staff.attendance-hr.exceptions', ['lang' => $shell['otherLocale'], 'from' => $from, 'to' => $to, 'scope' => $scope, 'user' => $user]),
+            ]);
+        });
+    }
+
+    public function createException(Request $request): RedirectResponse
+    {
+        return $this->submit($request, 'create_exception', fn (): array => [(new AttendanceExceptionInput)->normalize($request->only([
+            'exception_type', 'scope', 'start_work_date', 'end_work_date', 'reason', 'department_ids', 'user_ids',
+        ])), []]);
+    }
+
+    public function cancelException(Request $request): RedirectResponse
+    {
+        return $this->submit($request, 'cancel_exception', fn (): array => [['id' => $request->input('id'), 'reason' => $request->input('reason')], []]);
     }
 
     /** One session: original and effective facts, its sourced history and only the actions its status allows. */
@@ -220,7 +264,7 @@ final class AttendanceHrController extends Controller
             return $this->run($request, $pending);
         }
         try {
-            $outcome = $this->corrections->attempt($request->session(), $pending['command'], $pending['key']);
+            $outcome = $this->commandService($pending['command'])->attempt($request->session(), $pending['command'], $pending['key']);
         } catch (Throwable $error) {
             return $this->failure($request, $error, $pending, 'attendance_ui.check_failed');
         }
@@ -236,12 +280,32 @@ final class AttendanceHrController extends Controller
     {
         $locale = $this->locale($request);
         app()->setLocale($locale);
-        $back = $command === 'add_session'
+        $scope = $this->text($request, 'scope');
+        $user = $this->text($request, 'user');
+        $window = array_filter($request->only(['from', 'to']), fn (mixed $date): bool => is_string($date) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $date) === 1);
+        $back = in_array($command, ['create_exception', 'cancel_exception'], true) ? route('staff.attendance-hr.exceptions', [
+            'lang' => $locale, 'scope' => in_array($scope, ['company', 'departments', 'users'], true) ? $scope : 'company',
+            'user' => preg_match(self::ID, $user) === 1 ? $user : '',
+        ] + $window) : ($command === 'add_session'
             ? route('staff.attendance-hr.add', ['lang' => $locale, 'user' => $this->text($request, 'user_id')]).'#attendance-hr-actions'
-            : route('staff.attendance-hr.session', ['lang' => $locale, 'id' => $this->text($request, 'session_id')]).'#attendance-hr-actions';
+            : route('staff.attendance-hr.session', ['lang' => $locale, 'id' => $this->text($request, 'session_id')]).'#attendance-hr-actions');
         $old = ['command' => $command] + array_map(fn (mixed $value): string => mb_substr($value, 0, 1000),
             array_filter($request->only(self::OLD_FIELDS), 'is_string'));
-        [$input, $errors] = $map();
+        if ($command === 'create_exception') {
+            $departments = $request->input('department_ids', []);
+            $old['department_ids'] = is_array($departments) && count($departments) <= 200
+                ? array_map('intval', array_filter($departments, fn (mixed $id): bool => is_string($id) && preg_match(self::ID, $id) === 1)) : [];
+        }
+        try {
+            [$input, $errors] = $map();
+        } catch (ValidationException $error) {
+            return redirect()->to($back, 303)->withErrors($error->errors())->withInput($old);
+        }
+        if ($command === 'create_exception') {
+            $old['department_ids'] = $input['department_ids'];
+            $back = route('staff.attendance-hr.exceptions', ['lang' => $locale, 'scope' => $input['scope'], 'user' => $input['user_ids'][0] ?? '',
+                'from' => $input['start_work_date'], 'to' => $input['start_work_date']]);
+        }
         if ($errors !== []) {
             return redirect()->to($back, 303)->withErrors($errors)->withInput($old);
         }
@@ -273,11 +337,13 @@ final class AttendanceHrController extends Controller
         $request->session()->put(self::PENDING, ['account' => $account] + $same + ['back' => $intent['back']]);
         $request->session()->save();
         $method = ['correct_time' => 'correctTime', 'add_session' => 'addSession', 'add_exit' => 'addExit',
-            'approve_auto_close' => 'approveAutoClose', 'void_session' => 'voidSession'][$intent['command']];
+            'approve_auto_close' => 'approveAutoClose', 'void_session' => 'voidSession', 'create_exception' => 'create', 'cancel_exception' => 'cancel'][$intent['command']];
         try {
-            $result = $this->corrections->{$method}($request->session(), $intent['key'], $intent['input']);
+            $result = $this->commandService($intent['command'])->{$method}($request->session(), $intent['key'], $intent['input']);
             // Success is only a returned adjustment with its current session; anything else is an unknown outcome.
-            if (! is_array($result['adjustment'] ?? null) || ! is_int($result['adjustment']['id'] ?? null) || ! is_int($result['session']['id'] ?? null)) {
+            $isException = in_array($intent['command'], ['create_exception', 'cancel_exception'], true);
+            if ($isException ? (! is_int($result['id'] ?? null) || ! is_bool($result['cancelled'] ?? null))
+                : (! is_array($result['adjustment'] ?? null) || ! is_int($result['adjustment']['id'] ?? null) || ! is_int($result['session']['id'] ?? null))) {
                 throw new UnexpectedValueException('Attendance correction returned no adjustment.');
             }
         } catch (Throwable $error) {
@@ -289,7 +355,12 @@ final class AttendanceHrController extends Controller
             return $this->failure($request, $error, $intent, 'attendance_hr_ui.outcome_unknown');
         }
 
-        return $this->succeeded($request, $result, $result['replayed'] ? 'attendance_ui.replayed' : 'attendance_hr_ui.done.'.$intent['command']);
+        return $this->succeeded($request, $result, $result['replayed'] ? 'attendance_ui.replayed' : ($isException ? 'attendance_exceptions.saved' : 'attendance_hr_ui.done.'.$intent['command']));
+    }
+
+    private function commandService(string $command): AttendanceCorrections|AttendanceExceptions
+    {
+        return in_array($command, ['create_exception', 'cancel_exception'], true) ? $this->exceptions : $this->corrections;
     }
 
     /** The stored intent of this account only; one left by another account in the same browser session is discarded. */
@@ -312,8 +383,13 @@ final class AttendanceHrController extends Controller
 
     private function succeeded(Request $request, array $result, string $message): RedirectResponse
     {
+        $pending = $request->session()->get(self::PENDING);
         $request->session()->forget(self::PENDING);
         $request->session()->flash('status', __($message));
+
+        if (isset($result['cancelled'])) {
+            return redirect()->to($pending['back'], 303);
+        }
 
         return redirect()->to(route('staff.attendance-hr.session', ['lang' => $this->locale($request), 'id' => $result['session']['id']]), 303);
     }

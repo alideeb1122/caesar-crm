@@ -1,0 +1,73 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+/** OWN2-UI-HELD presentation without a database: distinct ready, empty, invalid and unavailable states, escaping and isolation. */
+class ExecutiveDashboardViewTest extends TestCase
+{
+    private function render(array $dashboard, string $reader = 'owner', string $locale = 'en'): string
+    {
+        app()->setLocale($locale);
+
+        return view('dashboards._executive', ['dashboard' => $dashboard + ['filters' => [], 'invalid' => [], 'reference' => null, 'summary' => null],
+            'locale' => $locale, 'reader' => $reader, 'action' => 'https://crm.test/owner', 'links' => ['finance' => 'https://crm.test/owner/finance-delivery']])->render();
+    }
+
+    private function summary(): array
+    {
+        $period = fn (string $from, string $to, int $days): array => ['from' => $from, 'to' => $to, 'days' => $days, 'from_utc' => '', 'until_utc' => ''];
+        $money = ['count' => 2, 'sale' => '999999999999999.999', 'cost' => '0.001', 'result' => '999999999999999.998'];
+        $tickets = ['ordinary' => ['tickets' => 2, 'money' => ['IQD' => $money]], 'operations' => [
+            'issued' => ['tickets' => 2, 'money' => ['IQD' => $money]], 'change' => ['tickets' => 0, 'money' => []], 'split' => ['tickets' => 0, 'money' => []],
+            'full_refund' => ['tickets' => 1, 'money' => ['USD' => ['count' => 1, 'to_customer' => '70.000', 'from_supplier' => '20.500', 'result' => '-49.500']]],
+            'partial_refund' => ['tickets' => 0, 'money' => []]]];
+        $empty = ['ordinary' => ['tickets' => 0, 'money' => []], 'operations' => array_map(fn () => ['tickets' => 0, 'money' => []], $tickets['operations'])];
+        $finance = array_fill_keys(['queued', 'processing', 'retry_wait', 'partial', 'failed_attention', 'unknown', 'attention'], 0);
+
+        return ['reader' => 'owner', 'department' => 'RES<b>', 'semantics' => 'operational_current', 'generated_at_utc' => '',
+            'period' => ['key' => 'week', 'timezone' => 'Asia/Damascus', 'basis' => 'created_at', 'current' => $period('2026-09-25', '2026-10-01', 7),
+                'comparison' => $period('2026-09-18', '2026-09-24', 7)],
+            'visa' => null, 'tickets' => ['current' => $tickets, 'comparison' => $empty], 'ground' => ['current' => ['orders' => 0, 'money' => []], 'comparison' => ['orders' => 0, 'money' => []]],
+            'finance' => ['semantics' => 'current_state', 'attention_basis' => 'stored_delivery_status_only',
+                'held' => ['status' => 'connected', 'basis' => 'attachment_metadata_only', 'count' => 3, 'waiting' => 1, 'usable' => 0],
+                'visa' => $finance, 'tickets' => ['queued' => 4] + $finance, 'ground' => $finance],
+            'attendance' => ['status' => 'not_connected']];
+    }
+
+    public function test_ready_summary_isolates_money_codes_and_dates_and_never_shows_attendance_as_zero(): void
+    {
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => ['period' => 'week', 'department' => '"><x>']]);
+
+        $this->assertStringContainsString('data-executive-dashboard="ready"', $html);
+        $this->assertStringContainsString('Last 7 days', $html);
+        $this->assertStringContainsString('Compared with the previous 7 days', $html);
+        $this->assertStringContainsString('<bdi dir="ltr">2026-09-18</bdi>', $html);
+        $this->assertStringContainsString('<bdi dir="ltr" data-money="sale">999999999999999.999</bdi>', $html);
+        $this->assertStringContainsString('<bdi dir="ltr" data-money="result">-49.500</bdi>', $html);
+        $this->assertStringContainsString('<bdi dir="ltr">RES&lt;b&gt;</bdi>', $html);
+        $this->assertStringNotContainsString('"><x>', $html);
+        $this->assertStringContainsString('data-dashboard-count="finance.held.count">3</bdi>', $html);
+        $this->assertStringContainsString('data-dashboard-attendance="not_connected">'.__('ui_reference.unavailable'), $html);
+        $this->assertStringContainsString(__('executive_dashboard.empty'), $html);
+        $this->assertStringContainsString('method="get"', $html);
+        $this->assertStringContainsString('Month to date', $html);
+    }
+
+    public function test_invalid_and_unavailable_states_show_no_figures(): void
+    {
+        $invalid = $this->render(['state' => 'invalid', 'invalid' => ['period', '<i>'], 'filters' => ['period' => 'year']], 'head', 'ar');
+        $this->assertStringContainsString('data-dashboard-invalid', $invalid);
+        $this->assertStringContainsString(trans('executive_dashboard.fields.period', [], 'ar'), $invalid);
+        $this->assertStringContainsString('&lt;i&gt;', $invalid);
+        $this->assertStringNotContainsString('data-dashboard-count', $invalid);
+        $this->assertStringNotContainsString('id="dashboard-department"', $invalid);
+
+        $unavailable = $this->render(['state' => 'unavailable', 'reference' => 'a1b2c3d4e5f6']);
+        $this->assertStringContainsString('data-dashboard-unavailable', $unavailable);
+        $this->assertStringContainsString('<bdi dir="ltr"><code>a1b2c3d4e5f6</code></bdi>', $unavailable);
+        $this->assertStringNotContainsString('data-dashboard-count', $unavailable);
+        $this->assertStringNotContainsString('data-dashboard-attendance', $unavailable);
+    }
+}

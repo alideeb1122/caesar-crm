@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'day_exempt' => 'Exempt under an approved attendance exception',
     'title' => 'Attendance',
     'help' => [
         'employee' => 'Record the start and end of your work and review your own sessions.',

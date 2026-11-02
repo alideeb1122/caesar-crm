@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Attendance\AttendanceExceptions;
+use App\Attendance\AttendanceReads;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -83,6 +84,32 @@ class AttendanceExceptionsTest extends AttendanceTestCase
         $this->createException(['scope' => 'users', 'user_ids' => [$this->staff['id']]]);
         $this->assertTrue($exceptions->coversRecordedDay($this->staff['id'], $other, '2026-11-02'));
         $this->assertFalse($exceptions->coversRecordedDay($this->actors['hr']['id'], $other, '2026-11-02'));
+    }
+
+    public function test_whole_day_exemption_requires_all_recorded_departments_and_cancellation_restores_the_target(): void
+    {
+        $this->prepareHr();
+        $original = $this->staff['department'];
+        $other = $this->department('SECOND');
+        $first = $this->clockIn();
+        $this->tick(600);
+        $this->clockOut($first);
+        $this->transfer('staff', $other);
+        $second = $this->clockIn();
+        $this->tick(600);
+        $this->clockOut($second);
+        $read = fn (): array => app(AttendanceReads::class)->day($this->staffSession, ['work_date' => '2026-11-02']);
+        $this->createException(['scope' => 'departments', 'department_ids' => [$original]]);
+        $partial = $read();
+        $this->assertSame([false, 28800, 1200, 27600], [$partial['day_exempt'], $partial['required_regular_seconds'], $partial['regular_seconds'], $partial['remaining_regular_seconds']]);
+        $holiday = $this->createException(['scope' => 'departments', 'department_ids' => [$other]]);
+        $full = $read();
+        $this->assertSame([true, 0, 1200, 0], [$full['day_exempt'], $full['required_regular_seconds'], $full['regular_seconds'], $full['remaining_regular_seconds']]);
+        app(AttendanceExceptions::class)->cancel($this->actors['hr']['session'], $this->key(), ['id' => $holiday['id'], 'reason' => 'إلغاء استثناء القسم الثاني']);
+        $this->assertSame($partial, $read());
+        $this->assertSame($partial, app(AttendanceReads::class)->dayForOwner($this->session, ['work_date' => '2026-11-02', 'user_id' => $this->staff['id']]));
+        $empty = app(AttendanceReads::class)->day($this->staffSession, ['work_date' => '2026-11-03']);
+        $this->assertSame([false, null, null], [$empty['requirement_known'], $empty['day_exempt'], $empty['required_regular_seconds']]);
     }
 
     public function test_employee_head_and_owner_cannot_manage_hr_exceptions(): void

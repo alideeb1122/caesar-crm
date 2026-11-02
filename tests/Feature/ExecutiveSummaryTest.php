@@ -159,7 +159,8 @@ class ExecutiveSummaryTest extends StaffSetupTestCase
         $zero = ['queued' => 0, 'processing' => 0, 'retry_wait' => 0, 'partial' => 0, 'failed_attention' => 0, 'unknown' => 0, 'attention' => 0];
 
         return ['semantics' => 'current_state', 'attention_basis' => 'stored_delivery_status_only',
-            'held' => ['status' => 'not_connected', 'count' => null], 'visa' => $zero, 'tickets' => array_replace($zero, $tickets), 'ground' => $zero];
+            'held' => ['status' => 'connected', 'basis' => 'attachment_metadata_only', 'count' => $tickets['queued'] ?? 0, 'waiting' => 0, 'usable' => 0],
+            'visa' => $zero, 'tickets' => array_replace($zero, $tickets), 'ground' => $zero];
     }
 
     public function test_reservations_head_reads_exact_currency_separated_sums_of_today_against_yesterday(): void

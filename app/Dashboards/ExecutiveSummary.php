@@ -2,6 +2,7 @@
 
 namespace App\Dashboards;
 
+use App\Finance\FinanceMessage;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use App\Reservations\TicketInput;
@@ -38,7 +39,14 @@ final class ExecutiveSummary
 
     private const DEPARTMENT = '/\A[A-Z][A-Z0-9_]{0,31}\z/D';
 
-    public function __construct(private readonly OwnerSessions $owners, private readonly StaffSessions $staff) {}
+    /** Waiting ticket notices classified per read batch, so the snapshot read stays bounded however many are waiting. */
+    private const HELD_BATCH = 100;
+
+    public function __construct(
+        private readonly OwnerSessions $owners,
+        private readonly StaffSessions $staff,
+        private readonly FinanceMessage $message,
+    ) {}
 
     /**
      * Query keys: period, from, to (DashboardPeriod) and optional department (an existing department code).
@@ -221,10 +229,9 @@ final class ExecutiveSummary
             ->whereIn('status', self::FINANCE_OPEN)
             ->selectRaw("CASE WHEN visa_request_id IS NOT NULL THEN 'visa' WHEN air_ticket_id IS NOT NULL THEN 'tickets' ELSE 'ground' END AS module, status, COUNT(*) AS total")
             ->groupBy('module', 'status')->get();
-        // A file hold is derived, not a stored delivery status. Until its canonical batch read is connected, null is
-        // deliberately distinct from zero; these attention counts must not be presented as all financial problems.
-        $summary = ['semantics' => 'current_state', 'attention_basis' => 'stored_delivery_status_only',
-            'held' => ['status' => 'not_connected', 'count' => null]];
+        // A file hold is derived, not a stored delivery status: those notices stay counted once, as queued, and attention
+        // stays the stored failed_attention + unknown only.
+        $summary = ['semantics' => 'current_state', 'attention_basis' => 'stored_delivery_status_only', 'held' => $this->held($departments)];
         foreach (['visa', 'tickets', 'ground'] as $module) {
             $summary[$module] = array_fill_keys(self::FINANCE_OPEN, 0) + ['attention' => 0];
         }
@@ -236,6 +243,45 @@ final class ExecutiveSummary
         }
 
         return $summary;
+    }
+
+    /**
+     * Air ticket notices still waiting for their files (queued, no due time, no attempt: FinanceAlerts' own condition) by
+     * FinanceMessage::ticketRowsState over their frozen file metadata. held can never be sent as frozen; waiting is a normal
+     * pending scan; usable passes the metadata rule but the bytes are not proven here, so it is not "ready" or "sent".
+     * Each batch reads at most MAX_FILES + 1 snapshot rows per notice, in the canonical order, with the full stored count.
+     *
+     * @return array{status: 'connected', basis: 'attachment_metadata_only', count: int, waiting: int, usable: int}
+     */
+    private function held(array $departments): array
+    {
+        $database = DB::connection('mariadb');
+        $states = ['held' => 0, 'waiting' => 0, 'usable' => 0];
+        $after = 0;
+        do {
+            $notices = $database->table('finance_notifications as n')->whereIn('n.department_id', $departments)->whereNotNull('n.air_ticket_id')
+                ->where('n.status', 'queued')->whereNull('n.next_attempt_at')->where('n.id', '>', $after)
+                ->whereNotExists(fn (Builder $attempts) => $attempts->selectRaw('1')->from('finance_recipients as r')
+                    ->join('finance_delivery_attempts as t', 't.finance_recipient_id', '=', 'r.id')->whereColumn('r.finance_notification_id', 'n.id'))
+                ->orderBy('n.id')->limit(self::HELD_BATCH)->get(['n.id', 'n.air_ticket_id']);
+            if ($notices->isEmpty()) {
+                break;
+            }
+            $snapshots = $database->table('finance_notification_attachments')->whereIn('finance_notification_id', $notices->pluck('id')->all())
+                ->select(['id', 'finance_notification_id', 'reservation_attachment_id', 'filename_snapshot', 'sha256_snapshot'])
+                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY finance_notification_id ORDER BY id) AS position, COUNT(*) OVER (PARTITION BY finance_notification_id) AS frozen');
+            $rows = $database->query()->fromSub($snapshots, 's')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
+                ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')->where('s.position', '<=', FinanceMessage::MAX_FILES + 1)
+                ->orderBy('s.finance_notification_id')->orderBy('s.id')
+                ->get([...FinanceMessage::ticketRowColumns(), 's.finance_notification_id', 's.frozen'])->groupBy('finance_notification_id');
+            foreach ($notices as $notice) {
+                $own = $rows->get($notice->id, collect())->values();
+                $states[$this->message->ticketRowsState($own, (int) ($own->first()->frozen ?? 0), $notice)]++;
+            }
+            $after = (int) $notices->last()->id;
+        } while ($notices->count() === self::HELD_BATCH);
+
+        return ['status' => 'connected', 'basis' => 'attachment_metadata_only', 'count' => $states['held'], 'waiting' => $states['waiting'], 'usable' => $states['usable']];
     }
 
     /** @return array{count: int, sale: string, cost: string, result: string} */

@@ -6,21 +6,16 @@
 @if (isset($recoveryCodesRemaining) && $recoveryCodesRemaining === 0)
     <p class="alert alert-warning mb-6" data-recovery-codes-setup><i class="ti tabler-list-check me-2" aria-hidden="true"></i>{{ __('password_recovery.codes_setup_notice') }} <a href="{{ route('owner.recovery-codes', ['lang' => $locale]) }}">{{ __('password_recovery.codes_setup_action') }}</a></p>
 @endif
-<div class="row g-6 mb-6">
-    @foreach(['visa' => 'e-passport', 'reservations' => 'plane', 'transport' => 'bus', 'hr' => 'clock'] as $module => $icon)
-        <section class="col-12 col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body">
-            <span class="avatar bg-label-primary rounded mb-4"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i></span>
-            <h2 class="card-title mb-2">{{ __('owner_preview.'.$module) }}</h2>
-            <p class="text-body-secondary small mb-4">{{ __('ui_reference.pending') }}</p>
-            <p class="h5 mb-0">{{ __('ui_reference.unavailable') }}</p>
-        </div></div></section>
-    @endforeach
-</div>
+@isset($dashboard)
+    @include('dashboards._executive', ['reader' => 'owner', 'action' => route('owner.home'), 'links' => [
+        'visa' => route('owner.page', ['page' => 'visa', 'lang' => $locale]), 'tickets' => route('owner.reservation-tickets.index', ['lang' => $locale]),
+        'ground' => route('owner.reservation-ground.index', ['lang' => $locale]), 'finance' => $financeDeliveryUrl]])
+@endisset
 <div class="row g-6">
     <section class="col-12 col-xl-7"><div class="card h-100"><div class="card-header"><h2 class="mb-0">{{ __('owner_preview.operations') }}</h2></div>
         <div class="list-group list-group-flush">
             @foreach(['visa' => 'e-passport', 'reservations' => 'plane', 'transport' => 'bus', 'hr' => 'clock'] as $module => $icon)
-                <a class="list-group-item list-group-item-action module-link" href="{{ $workspaceUrls[$module] }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i><span><strong>{{ __('owner_preview.'.$module) }}</strong><small>{{ __('ui_reference.pending') }}</small></span><i class="ti tabler-chevron-left direction-arrow" aria-hidden="true"></i></a>
+                <a class="list-group-item list-group-item-action module-link" href="{{ $workspaceUrls[$module] }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i><span><strong>{{ __('owner_preview.'.$module) }}</strong><small>{{ $module === 'hr' ? __('ui_reference.pending') : __('executive_dashboard.open') }}</small></span><i class="ti tabler-chevron-left direction-arrow" aria-hidden="true"></i></a>
             @endforeach
         </div>
     </div></section>

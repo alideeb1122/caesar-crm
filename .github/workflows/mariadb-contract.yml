@@ -68,10 +68,10 @@ jobs:
         run: php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest|FinanceAlertsTest|UnifiedLoginHttpTest|VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify attendance persistence and work date on migrated MariaDB
-        run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify executive summaries on migrated MariaDB
-        run: php vendor/bin/phpunit --filter='DashboardPeriodTest|ExecutiveSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='DashboardPeriodTest|ExecutiveSummaryTest|ExecutiveDashboard(Home|View)Test|FinanceHeldSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance exceptions rollback and recreation
         run: |
@@ -79,7 +79,7 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 67 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_calendar_exceptions\", \"attendance_exception_departments\", \"attendance_exception_users\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 68 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn() !== 60) { exit(1); }'
-          php vendor/bin/phpunit --filter='Attendance(ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance notices rollback and recreation
         run: |
@@ -87,7 +87,7 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 66 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME IN (\"attendance_user_id\", \"attendance_adjustment_id\", \"attendance_event_id\", \"attendance_event_type\", \"attendance_event_source\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND ((TABLE_NAME = \"attendance_adjustments\" AND INDEX_NAME = \"attendance_adjustments_notice_unique\") OR (TABLE_NAME = \"attendance_events\" AND INDEX_NAME = \"attendance_events_notice_unique\"))")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $counts = ["migration_records" => (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn(), "application_tables" => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn()]; if ($counts !== ["migration_records" => 68, "application_tables" => 60]) { fwrite(STDERR, json_encode($counts).PHP_EOL); exit(1); }'
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance HR adjustments rollback and recreation
         run: |
@@ -95,7 +95,7 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 65 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_hr_locks\", \"attendance_session_anchors\", \"attendance_adjustments\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 68) { exit(1); }'
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance rollback and recreation
         run: |
@@ -103,7 +103,7 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 64 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_events\", \"attendance_sessions\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 68) { exit(1); }'
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify shared calendar creation and visibility on migrated MariaDB
         run: php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -559,7 +559,7 @@ jobs:
       - name: Recreate identity tables after rollback
         run: |
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='StaffEmailVerificationTest|StaffEmailDeliveryTest|StaffEmailHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='StaffActivationTest|StaffSessionsTest|StaffLoginTest|StaffHttpTest|OwnerDepartmentActivationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -603,4 +603,4 @@ jobs:
           php vendor/bin/phpunit --filter='TicketAutomaticTestFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketFinanceHeldAlertTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
-          php vendor/bin/phpunit --filter='DashboardPeriodTest|ExecutiveSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='DashboardPeriodTest|ExecutiveSummaryTest|ExecutiveDashboard(Home|View)Test|FinanceHeldSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

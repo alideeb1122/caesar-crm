@@ -30,7 +30,7 @@ final class FinanceMessage
 
     private const MAX_BYTES = 10485760;
 
-    private const MAX_FILES = 10;
+    public const MAX_FILES = 10;
 
     private const LOGO_CID = 'caesar-logo';
 
@@ -250,6 +250,18 @@ final class FinanceMessage
     public function ticketFileState(object $notification, bool $lock = false): string
     {
         [$rows, $frozen] = $this->ticketRows((int) $notification->id, $lock);
+
+        return $this->ticketRowsState($rows, $frozen, $notification);
+    }
+
+    /**
+     * ticketFileState's rule over already read rows, for batched readers: $rows are the notice's first frozen rows in snapshot
+     * order (at most MAX_FILES + 1) with the columns of ticketRowColumns, and $frozen the notice's stored snapshot count.
+     *
+     * @return 'held'|'usable'|'waiting'
+     */
+    public function ticketRowsState(Collection $rows, int $frozen, object $notification): string
+    {
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES || $rows->count() !== $frozen) {
             return 'held';
         }
@@ -272,11 +284,17 @@ final class FinanceMessage
             ->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
             ->join('finance_notifications as n', 'n.id', '=', 's.finance_notification_id')
             ->where('s.finance_notification_id', $notificationId)->orderBy('s.id')->limit(self::MAX_FILES + 1)->when($lock, fn ($query) => $query->sharedLock())
-            ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-                'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
-                DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+            ->get(self::ticketRowColumns());
 
         return [$rows, $database->table('finance_notification_attachments')->where('finance_notification_id', $notificationId)->count()];
+    }
+
+    /** Columns of one frozen ticket row joined as s (snapshot), a (reservation_attachments) and n (finance_notifications). */
+    public static function ticketRowColumns(): array
+    {
+        return ['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
+            'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
+            DB::raw('UTC_TIMESTAMP(6) AS checked_at')];
     }
 
     /** The sender's metadata rule for one frozen ticket row: the ticket's own, ready or a Staging test file, the frozen hash, valid storage data. */

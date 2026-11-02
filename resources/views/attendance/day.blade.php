@@ -60,7 +60,7 @@
             <dl class="attendance-facts attendance-summary">
                 <dt>{{ __('attendance_ui.regular_total') }}</dt><dd>{{ $duration($summary['regular_seconds']) }}</dd>
                 <dt>{{ __('attendance_ui.overtime_total') }}</dt><dd>{{ $duration($summary['overtime_seconds']) }}</dd>
-                <dt>{{ __('attendance_ui.required') }}</dt><dd>{{ $known ? $duration($summary['required_regular_seconds']) : __('attendance_ui.undetermined') }}</dd>
+                <dt>{{ __('attendance_ui.required') }}</dt><dd>{{ $known ? $duration($summary['required_regular_seconds']) : __('attendance_ui.undetermined') }}@if($summary['day_exempt'] ?? false) <span class="badge bg-label-info">{{ __('attendance_ui.day_exempt') }}</span>@endif</dd>
                 <dt>{{ __('attendance_ui.remaining') }}</dt><dd>{{ $summary['remaining_regular_seconds'] === null ? __('attendance_ui.undetermined') : $duration($summary['remaining_regular_seconds']) }}</dd>
                 <dt>{{ __('attendance_ui.deficit') }}</dt><dd data-attendance-deficit>{{ $deficit }}</dd>
                 <dt>{{ __('attendance_ui.open_sessions') }}</dt><dd>{{ $summary['open_sessions'] }}</dd>

@@ -29,7 +29,11 @@ final class AttendanceReads
 
     private const HISTORY_SIZE = 100;
 
-    public function __construct(private readonly AttendanceAccess $access, private readonly AttendanceClock $clock) {}
+    public function __construct(
+        private readonly AttendanceAccess $access,
+        private readonly AttendanceClock $clock,
+        private readonly AttendanceExceptions $exceptions,
+    ) {}
 
     /** The recorder's own state for the clock buttons. */
     public function current(Session $session): array
@@ -141,14 +145,16 @@ final class AttendanceReads
         $total = fn (string $type): int => $rows->where('session_type', $type)->sum('approved_seconds');
         // A department-only view may omit work before/after a transfer; empty days need dated eligibility, not guesses.
         $requirementKnown = $rows->isNotEmpty() && ($viewer->role !== 'department_head' || $userId === $viewer->id);
-        $remaining = $requirementKnown ? max(0, self::REQUIRED_REGULAR_SECONDS - $total('regular')) : null;
+        $exempt = $requirementKnown ? $this->exceptions->coversRecordedDepartments($userId, $rows->pluck('department_id')->all(), $query['work_date']) : null;
+        $required = $requirementKnown ? ($exempt ? 0 : self::REQUIRED_REGULAR_SECONDS) : null;
+        $remaining = $required === null ? null : max(0, $required - $total('regular'));
         $openCount = $rows->where('status', 'open')->count();
         $reviewCount = $rows->where('status', 'pending_review')->count();
         $closed = WorkDate::bounds($query['work_date'])[1]->format('Y-m-d H:i:s.u') <= $now;
 
         return [
             'user_id' => $userId, 'work_date' => $query['work_date'], 'day_closed' => $closed,
-            'requirement_known' => $requirementKnown, 'required_regular_seconds' => $requirementKnown ? self::REQUIRED_REGULAR_SECONDS : null,
+            'requirement_known' => $requirementKnown, 'required_regular_seconds' => $required, 'day_exempt' => $exempt,
             'regular_seconds' => $total('regular'), 'overtime_seconds' => $total('overtime'),
             'remaining_regular_seconds' => $remaining, 'regular_deficit_seconds' => $closed && $openCount === 0 && $reviewCount === 0 ? $remaining : null,
             'open_sessions' => $openCount, 'pending_review_sessions' => $reviewCount,

@@ -37,6 +37,25 @@ final class AttendanceExceptions
         return $this->command($session, self::CANCEL, $key, ['id' => $this->input->positive($input['id']), 'reason' => $this->input->reason($input['reason'])]);
     }
 
+    /** Only this HR account's original command result; absent is not proof that a delayed request cannot still arrive. */
+    public function attempt(Session $session, string $command, string $key): ?array
+    {
+        $type = match ($command) {
+            'create_exception' => self::CREATE, 'cancel_exception' => self::CANCEL,
+            default => throw ValidationException::withMessages(['attendance_exception' => [__('attendance.input_invalid')]]),
+        };
+        if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $key) !== 1) {
+            throw ValidationException::withMessages(['idempotency_key' => [__('attendance.idempotency_invalid')]]);
+        }
+
+        return $this->access->asHrViewer($session, function (object $actor) use ($type, $key): ?array {
+            $prior = DB::connection('mariadb')->table('command_attempts')->where('actor_user_id', $actor->id)->where('command_type', $type)
+                ->where('scope_key', 'exceptions')->where('idempotency_key', $key)->sharedLock()->first();
+
+            return $prior === null ? null : $this->replay($prior, $type, $prior->payload_hash);
+        });
+    }
+
     /** Only HR sees the operational reasons and cancellation history, with a bounded work-date window. */
     public function forHr(Session $session, array $query): array
     {
@@ -53,24 +72,45 @@ final class AttendanceExceptions
             $rows = DB::connection('mariadb')->table('attendance_calendar_exceptions')
                 ->where('start_work_date', '<=', $to)->where('end_work_date', '>=', $from)->orderByDesc('id')->limit(201)->get();
 
-            return ['rows' => $rows->take(200)->all(), 'has_more' => $rows->count() > 200];
+            $shown = $rows->take(200);
+            $ids = $shown->pluck('id')->all();
+            $departments = DB::connection('mariadb')->table('attendance_exception_departments as x')->join('departments as d', 'd.id', '=', 'x.department_id')
+                ->whereIn('x.exception_id', $ids)->orderBy('d.code')->get(['x.exception_id', 'd.code', 'd.name_ar', 'd.name_en'])->groupBy('exception_id');
+            $users = DB::connection('mariadb')->table('attendance_exception_users as x')->join('users as u', 'u.id', '=', 'x.user_id')
+                ->whereIn('x.exception_id', $ids)->orderBy('u.account_code')->get(['x.exception_id', 'u.account_code', 'u.display_name_ar', 'u.display_name_en'])->groupBy('exception_id');
+
+            return ['rows' => $shown->all(), 'has_more' => $rows->count() > 200, 'departments' => $departments->all(), 'users' => $users->all()];
         });
     }
 
     /** Internal predicate: the caller must supply the historical department proved for this work date, never today's guess. */
     public function coversRecordedDay(int $userId, int $historicalDepartmentId, string $workDate): bool
     {
-        $this->input->date($workDate);
+        return $this->coversRecordedDepartments($userId, [$historicalDepartmentId], $workDate);
+    }
 
-        return DB::connection('mariadb')->table('attendance_calendar_exceptions as e')->whereNull('e.cancelled_at')
-            ->where('e.start_work_date', '<=', $workDate)->where('e.end_work_date', '>=', $workDate)
-            ->where(function ($scope) use ($userId, $historicalDepartmentId): void {
-                $scope->where('e.scope', 'company')
-                    ->orWhereExists(fn ($departments) => $departments->selectRaw('1')->from('attendance_exception_departments as d')
-                        ->whereColumn('d.exception_id', 'e.id')->where('d.department_id', $historicalDepartmentId))
-                    ->orWhereExists(fn ($users) => $users->selectRaw('1')->from('attendance_exception_users as u')
-                        ->whereColumn('u.exception_id', 'e.id')->where('u.user_id', $userId));
-            })->exists();
+    /** A partial department holiday cannot exempt a person's whole recorded day. Empty history proves no eligibility. */
+    public function coversRecordedDepartments(int $userId, array $departmentIds, string $workDate): bool
+    {
+        $this->input->date($workDate);
+        $departmentIds = array_values(array_unique($departmentIds));
+        if ($departmentIds === []) {
+            return false;
+        }
+        $covered = DB::connection('mariadb')->table('departments as historical_department')->whereIn('historical_department.id', $departmentIds)
+            ->whereExists(function ($exceptions) use ($userId, $workDate): void {
+                $exceptions->selectRaw('1')->from('attendance_calendar_exceptions as e')->whereNull('e.cancelled_at')
+                    ->where('e.start_work_date', '<=', $workDate)->where('e.end_work_date', '>=', $workDate)
+                    ->where(function ($scope) use ($userId): void {
+                        $scope->where('e.scope', 'company')
+                            ->orWhereExists(fn ($departments) => $departments->selectRaw('1')->from('attendance_exception_departments as d')
+                                ->whereColumn('d.exception_id', 'e.id')->whereColumn('d.department_id', 'historical_department.id'))
+                            ->orWhereExists(fn ($users) => $users->selectRaw('1')->from('attendance_exception_users as u')
+                                ->whereColumn('u.exception_id', 'e.id')->where('u.user_id', $userId));
+                    });
+            })->count();
+
+        return $covered === count($departmentIds);
     }
 
     private function command(Session $session, string $type, string $key, array $payload): array

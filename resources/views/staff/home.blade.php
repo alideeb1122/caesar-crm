@@ -186,4 +186,10 @@
     @endif
     </div>
 @endif
+@if(($dashboard ?? null) !== null)
+    @include('dashboards._executive', ['reader' => 'head', 'action' => route('staff.home'), 'links' => $department->code === 'VISA'
+        ? ['visa' => route('staff.visa-reviews.index', ['lang' => $locale, 'view' => 'all']), 'finance' => route('staff.finance-delivery.index', ['lang' => $locale])]
+        : ['tickets' => route('staff.reservation-tickets.index', ['lang' => $locale]), 'ground' => route('staff.reservation-ground.index', ['lang' => $locale]),
+            'finance' => route('staff.finance-delivery.index', ['lang' => $locale])]])
+@endif
 @endsection

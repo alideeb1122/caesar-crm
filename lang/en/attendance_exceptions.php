@@ -1,5 +1,25 @@
 <?php
 
 return [
+    'title' => 'Attendance holidays and exceptions',
+    'help' => 'An exemption from required attendance, not a calendar appointment. Recorded work remains unchanged. A work day runs from 06:00 to 06:00 the next day.',
+    'saved' => 'The attendance exception action was recorded.',
+    'scope' => 'Who does this cover?',
+    'scopes' => ['company' => 'Whole company', 'departments' => 'Selected departments', 'users' => 'A selected person'],
+    'types' => ['official_holiday' => 'Official holiday', 'emergency' => 'Emergency exception'],
+    'type' => 'Exception type',
+    'start' => 'First work date',
+    'end' => 'Last work date (inclusive)',
+    'reason' => 'Documented reason',
+    'create' => 'Add exception',
+    'history' => 'Exceptions in this period',
+    'empty' => 'No exceptions in this period.',
+    'more' => 'More results exist. Narrow the date range to see them.',
+    'cancel' => 'Cancel exception',
+    'cancel_reason' => 'Cancellation reason',
+    'cancelled' => 'Cancelled — kept in history',
+    'active' => 'Active',
+    'choose' => 'Choose scope',
+    'departments_help' => 'Select one or more departments. A full-day exemption needs coverage of every department in which the person has recorded work that day.',
     'unavailable' => 'This exception does not exist or has already been cancelled. Refresh the list before trying again.',
 ];

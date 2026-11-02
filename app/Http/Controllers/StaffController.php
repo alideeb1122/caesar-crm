@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Dashboards\DashboardHome;
+use App\Dashboards\ExecutiveSummary;
 use App\Identity\StaffSessions;
 use App\Notifications\NotificationCenter;
 use App\Reservations\ReservationWorkspace;
 use App\Reservations\TicketCreatorAccess;
 use App\Visa\VisaRequestSearch;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -97,6 +100,7 @@ final class StaffController extends Controller
             $data['reminderSummary'] = $view === 'home' ? $this->reminderSummary($request, $data) : null;
             $data['reservationSummary'] = $view === 'home' ? $this->reservationSummary($request, $data) : null;
             $data['financeAttention'] = $view === 'home' ? $this->financeAttention($request, $data) : null;
+            $data['dashboard'] = $view === 'home' ? $this->executiveSummary($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -169,6 +173,23 @@ final class StaffController extends Controller
         }
 
         return $reservations || $count > 0 ? $count : null;
+    }
+
+    /**
+     * The head's executive summary (DashboardHome), scoped by ExecutiveSummary's own fresh check of the current department,
+     * never by the query; null for every other reader, including a head refused by that check.
+     */
+    private function executiveSummary(Request $request, array $data): ?array
+    {
+        if ($data['role'] !== 'department_head' || ! isset(ExecutiveSummary::HEAD_SECTIONS[$data['department']->code ?? ''])
+            || ($data['department']->status ?? null) !== 'active') {
+            return null;
+        }
+        try {
+            return app(DashboardHome::class)->read('head', $request->session(), $request->query());
+        } catch (AuthorizationException) {
+            return null;
+        }
     }
 
     private function locale(Request $request): string
