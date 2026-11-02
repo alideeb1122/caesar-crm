@@ -20,9 +20,15 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 
     private bool $restoreNotices = false;
 
+    private bool $restoreExceptions = false;
+
     protected function setUp(): void
     {
         parent::setUp();
+        if (Schema::connection('mariadb')->hasTable('attendance_calendar_exceptions')) {
+            (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->down();
+            $this->restoreExceptions = true;
+        }
         // Exercise the exact 66/65 contracts without later incoming notice FKs; restore 67 after cleanup.
         if (Schema::connection('mariadb')->hasColumn('notification_events', 'attendance_user_id')) {
             (require database_path('migrations/2026_11_01_000067_add_attendance_notifications.php'))->down();
@@ -47,6 +53,9 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             $this->database->table('command_attempts')->where('command_type', 'like', 'attendance.%')->delete();
             if ($this->restoreNotices) {
                 (require database_path('migrations/2026_11_01_000067_add_attendance_notifications.php'))->up();
+            }
+            if ($this->restoreExceptions) {
+                (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->up();
             }
         }
         parent::tearDown();

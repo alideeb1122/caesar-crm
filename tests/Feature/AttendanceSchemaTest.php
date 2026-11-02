@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\StaffSetupTestCase;
@@ -17,9 +18,16 @@ class AttendanceSchemaTest extends StaffSetupTestCase
 
     private const OUT = '2026-11-01 15:00:00.000000';
 
+    private bool $restoreExceptions = false;
+
     protected function setUp(): void
     {
         parent::setUp();
+        // Keep the existing exact 65/66 metadata assertions independent of the later exception tables.
+        if (Schema::connection('mariadb')->hasTable('attendance_calendar_exceptions')) {
+            (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->down();
+            $this->restoreExceptions = true;
+        }
         $this->activeStaff('employee');
     }
 
@@ -36,6 +44,9 @@ class AttendanceSchemaTest extends StaffSetupTestCase
             $this->database->table('attendance_session_anchors')->delete();
             $this->database->table('attendance_events')->delete();
             $this->database->table('command_attempts')->where('command_type', 'like', 'attendance.%')->delete();
+            if ($this->restoreExceptions) {
+                (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->up();
+            }
         }
         parent::tearDown();
     }
