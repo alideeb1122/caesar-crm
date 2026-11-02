@@ -1,6 +1,6 @@
 # إشعارات الدوام 67
 
-الحالة: مرشح مصدر مراجع، بانتظار MariaDB. لا نشر ولا فحص أمني شامل.
+الحالة في 2026-11-02: مقبول على `31a259fe0ad8c0b7cd6ce7384dac22f390effb40`. General `41415469446` ناجح بثلاث وظائف، وMariaDB `41415469440` / job `125178116085` ناجح بكامل 99 خطوة دون failures، بما فيها 171 Attendance الصارمة والبوابات السابقة والرجوع والإعادة. انتهى الانتظار لهذه الدفعة؛ لا نشر ولا ادعاء فحص أمني شامل أو اكتمال الدوام. توثيق القبول هذا checkpoint محلي بعد المصدر المقبول.
 
 Claudeef91c121 نفذmigration67 وAttendanceNotices واختباريSchema/Notices؛CodexقرأالمصدروربطالاستدعاءينداخلTXوالـInboxوالمركزوالControllerوالجرسوالعرضواللغات. عاملattendance_ui_reviewنفذAttendanceInboxTestمنفصلاًوراجعهCodex. Claudeفي2026-11-02أكملتوافقFinanceAlertSchemaTestوقبلمصدرInbox/67؛لميراجعController/Center/fixturesفيتلكالجولةالمقننة،وراجعهاCodexمباشرة. لايدعَىتغطيةمستقلةلمراجعةلمتجرِ.
 

@@ -39,7 +39,7 @@ final class VisaRequestSearch
     private const DATE = '/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/';
 
     /** Fixed SQL, no input: the current stage from the active guard and the recorded request notice. */
-    private const STAGE = "CASE WHEN g.change_request_id IS NOT NULL THEN 'change_request'
+    public const STAGE = "CASE WHEN g.change_request_id IS NOT NULL THEN 'change_request'
         WHEN e.state = 'awaiting_employee' THEN 'awaiting_employee' WHEN e.state = 'awaiting_head' THEN 'awaiting_head'
         WHEN EXISTS (SELECT 1 FROM finance_notifications AS n WHERE n.visa_request_id = r.id AND n.event_type = 'request') THEN 'approved'
         WHEN r.status = 'submitted' THEN 'new' ELSE 'none' END";
