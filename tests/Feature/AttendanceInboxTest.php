@@ -51,7 +51,8 @@ class AttendanceInboxTest extends AttendanceTestCase
 
     private function calendarFor(int $userId): void
     {
-        app(CalendarEvents::class)->createForOwner($this->session, $this->key(), [
+        // D-269 excludes the actor from their own notice; HR publishes so even an Owner recipient is distinct.
+        app(CalendarEvents::class)->createForStaff($this->actors['hr']['session'], $this->key(), [
             'title' => 'Actual calendar event', 'label' => 'business', 'audience' => 'users', 'department_ids' => [],
             'user_ids' => [$userId], 'all_day' => '0', 'starts_at' => '2026-11-01T12:00', 'ends_at' => '2026-11-01T13:00',
         ]);
