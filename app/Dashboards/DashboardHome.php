@@ -27,8 +27,8 @@ final class DashboardHome
     public function read(string $reader, Session $session, array $query): array
     {
         unset($query['lang']);
-        // An empty form field means "not chosen"; any other value is validated as sent.
-        $query = array_filter($query, fn (mixed $value, int|string $key): bool => ! (in_array($key, self::FILTERS, true) && $value === ''), ARRAY_FILTER_USE_BOTH);
+        // Laravel converts empty query fields to null; both spellings mean "not chosen" only for known form fields.
+        $query = array_filter($query, fn (mixed $value, int|string $key): bool => ! (in_array($key, self::FILTERS, true) && ($value === '' || $value === null)), ARRAY_FILTER_USE_BOTH);
         $filters = array_filter(array_intersect_key($query, array_flip(self::FILTERS)), 'is_string');
         $state = ['state' => 'ready', 'summary' => null, 'filters' => $filters, 'invalid' => [], 'reference' => null];
         try {

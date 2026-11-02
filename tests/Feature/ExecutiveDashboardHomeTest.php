@@ -12,7 +12,9 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
     private function signInStaff(string $role, string $code = 'RESERVATIONS'): void
     {
         $this->activeStaff($role);
-        app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل القسم']);
+        if ($this->database->table('departments')->where('id', $this->staff['department'])->value('status') !== 'active') {
+            app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل القسم']);
+        }
         $this->database->table('departments')->where('id', $this->staff['department'])->update(['code' => $code]);
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
