@@ -97,6 +97,7 @@ class AttendanceExceptionHttpTest extends AttendanceTestCase
         $this->httpRequest('/staff/attendance/hr/exceptions/create?lang=en', $this->form(['scope' => 'departments', 'department_ids' => [(string) $this->staff['department']]]))->assertStatus(303);
         $this->assertSame($this->staff['department'], (int) $this->database->table('attendance_exception_departments')->value('department_id'));
         $this->httpRequest('/staff/attendance/hr/exceptions?lang=en&scope=departments')->assertOk()->assertSee('name="department_ids[]"', false);
+        $this->httpRequest('/staff/logout?lang=en', [])->assertRedirect(route('login', ['lang' => 'en']));
         $this->staffHttp($this->staff['account_code']);
         $this->httpRequest('/staff/attendance/hr/exceptions?lang=en')->assertForbidden();
         $this->httpRequest('/staff/attendance/hr/exceptions/create?lang=en', $this->form())->assertForbidden();
