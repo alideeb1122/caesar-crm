@@ -29,8 +29,8 @@
     }
 @endphp
 @section('workspace_tools')
-    {{-- Calendar unread count is fetched separately; the shell never marks an inbox row read. --}}
-    <a class="btn btn-icon btn-text-secondary workspace-notifications calendar-notification-bell position-relative" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}" data-calendar-unread-url="{{ route('staff.notifications.summary', ['lang' => $locale]) }}" data-calendar-unread-label="{{ __('calendar_inbox.unread_help', ['count' => ':count']) }}" data-calendar-unread-error="{{ __('calendar_inbox.unread_unavailable') }}"><i class="ti tabler-bell" aria-hidden="true"></i><span class="badge bg-danger" data-calendar-unread hidden></span></a>
+    {{-- Personal unread counts are fetched separately; the shell never marks an inbox row read. --}}
+    <a class="btn btn-icon btn-text-secondary workspace-notifications calendar-notification-bell position-relative" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}" data-calendar-unread-url="{{ route('staff.notifications.summary', ['lang' => $locale]) }}" data-calendar-unread-label="{{ __('notifications.unread_help', ['count' => ':count']) }}" data-calendar-unread-error="{{ __('notifications.unread_unavailable') }}"><i class="ti tabler-bell" aria-hidden="true"></i><span class="badge bg-danger" data-calendar-unread hidden></span></a>
 @endsection
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">

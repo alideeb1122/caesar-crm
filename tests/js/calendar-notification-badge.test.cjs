@@ -61,3 +61,17 @@ test('hidden pages do not poll until visible and real JSON updates the badge', a
     assert.equal(node.badge.textContent, '3');
     stop();
 });
+
+test('the staff badge uses the combined total and never hides an invalid total behind a valid calendar count', async () => {
+    for (const [total, expected] of [[5, '5'], [null, '!'], ['5', '!'], [-1, '!']]) {
+        const node = link();
+        const document = new EventTarget();
+        document.visibilityState = 'visible';
+        const environment = { document, fetch: async () => ({ ok: true, json: async () => ({ unread_calendar: 2, unread_total: total }) }),
+            setTimeout: () => 10, clearTimeout: () => {}, setInterval: () => 20, clearInterval: () => {} };
+        const stop = start(node, environment);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(node.badge.textContent, expected);
+        stop();
+    }
+});

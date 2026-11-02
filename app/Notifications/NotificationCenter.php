@@ -26,11 +26,11 @@ final class NotificationCenter
     public const PER_PAGE = 25;
 
     /** Filter value => stored event kind. */
-    public const TYPES = ['ground_trip' => GroundReminders::KIND, 'finance_failure' => 'finance_delivery_failed', 'calendar' => 'calendar_event'];
+    public const TYPES = ['ground_trip' => GroundReminders::KIND, 'finance_failure' => 'finance_delivery_failed', 'calendar' => 'calendar_event', 'attendance' => 'attendance_adjusted'];
 
     public const STATUSES = ['open', 'done'];
 
-    public function __construct(private readonly StaffSessions $sessions, private readonly CalendarInbox $calendar) {}
+    public function __construct(private readonly StaffSessions $sessions, private readonly CalendarInbox $calendar, private readonly AttendanceInbox $attendance) {}
 
     /**
      * Newest first with a stable id tie-break. "open" is an unfollowed current/future reminder or an unresolved finance failure;
@@ -45,7 +45,9 @@ final class NotificationCenter
             $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
             $query = $this->own($user);
             if ($filters['type'] !== null) {
-                $query->whereIn('e.kind', $filters['type'] === 'calendar' ? CalendarInbox::KINDS : [self::TYPES[$filters['type']]]);
+                $query->whereIn('e.kind', match ($filters['type']) {
+                    'calendar' => CalendarInbox::KINDS, 'attendance' => AttendanceInbox::KINDS, default => [self::TYPES[$filters['type']]],
+                });
             }
             if ($filters['status'] !== null) {
                 $open = $filters['status'] === 'open';
@@ -56,11 +58,14 @@ final class NotificationCenter
                         ->when($open, fn (Builder $query) => $query->where('e.state', 'open')->where('f.status', '<>', 'superseded_by_correction'),
                             fn (Builder $query) => $query->where(fn (Builder $done) => $done->where('e.state', 'resolved')->orWhere('f.status', 'superseded_by_correction'))))
                     ->orWhere(fn (Builder $calendar) => $calendar->whereIn('e.kind', CalendarInbox::KINDS)
+                        ->when($open, fn (Builder $query) => $query->whereNull('n.read_at'), fn (Builder $query) => $query->whereNotNull('n.read_at')))
+                    ->orWhere(fn (Builder $attendance) => $attendance->whereIn('e.kind', AttendanceInbox::KINDS)
                         ->when($open, fn (Builder $query) => $query->whereNull('n.read_at'), fn (Builder $query) => $query->whereNotNull('n.read_at'))));
             }
             $items = $query->orderByDesc('n.created_at')->orderByDesc('n.id')->paginate(self::PER_PAGE, [
                 'n.id', 'n.title_key', 'n.safe_summary', 'n.created_at', 'n.acknowledged_at', 'n.read_at',
                 'e.kind', 'e.state', 'e.finance_notification_id', 'e.ground_trip_reminder_id', 'e.calendar_event_revision_id',
+                'e.attendance_adjustment_id', 'e.attendance_event_id',
             ], 'page', $filters['page']);
             $items->setCollection($this->present($items->getCollection(), $viewer, $now, $user));
 
@@ -74,6 +79,22 @@ final class NotificationCenter
         return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->own($user)->where('e.kind', GroundReminders::KIND)->whereNull('n.acknowledged_at')
             ->whereColumn('r.order_version', 'g.version')->whereColumn('r.trip_at_utc', 'g.trip_at_utc')->whereColumn('r.offset_hours', 'g.reminder_offset_hours')
             ->where('r.trip_at_utc', '>', DB::raw('UTC_TIMESTAMP(6)'))->count());
+    }
+
+    /** Staff bell includes only personal calendar and attendance unread marks; Owner keeps its calendar-only endpoint. */
+    public function summary(Session $session): array
+    {
+        $calendar = $this->calendar->unreadForStaff($session);
+        $attendance = $this->attendance->unread($session);
+
+        return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance];
+    }
+
+    public function read(Session $session, int $id): string
+    {
+        $status = $this->attendance->read($session, $id);
+
+        return $status === 'not_found' ? $this->calendar->readForStaff($session, $id) : 'attendance_'.$status;
     }
 
     /** Open finance attention events in this recipient's own inbox, never all events of the department. */
@@ -122,7 +143,8 @@ final class NotificationCenter
         return DB::connection('mariadb')->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
             ->leftJoin('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')
             ->leftJoin('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
-            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed']);
+            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed', 'attendance_auto_closed'])
+            ->where(fn (Builder $scope) => $scope->whereNotIn('e.kind', AttendanceInbox::KINDS)->orWhere('e.attendance_user_id', $user->id));
     }
 
     /**
@@ -143,10 +165,14 @@ final class NotificationCenter
             ->get(['f.id', 'f.department_id', 'f.creator_user_id', 'f.status', 'v.public_id as visa_id', 't.public_id as ticket_id', 'g.public_id as ground_id'])->keyBy('id');
 
         $calendar = $this->calendar->present($rows->whereIn('kind', CalendarInbox::KINDS), $user)->keyBy('id');
+        $attendance = $this->attendance->present($rows->whereIn('kind', AttendanceInbox::KINDS), $user)->keyBy('id');
 
-        return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now, $calendar): object {
+        return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now, $calendar, $attendance): object {
             if (in_array($row->kind, CalendarInbox::KINDS, true)) {
                 return $calendar->get($row->id);
+            }
+            if (in_array($row->kind, AttendanceInbox::KINDS, true)) {
+                return $attendance->get($row->id);
             }
             $item = (object) ['id' => (int) $row->id, 'title_key' => $row->title_key, 'summary' => $row->safe_summary, 'created_at' => $row->created_at,
                 'followed_at' => $row->acknowledged_at, 'open' => null, 'details' => null];

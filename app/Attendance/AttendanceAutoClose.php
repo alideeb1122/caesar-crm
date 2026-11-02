@@ -10,11 +10,11 @@ use RuntimeException;
  * clock_out at exactly that start plus 24 hours and waits for HR review (pending_review counts zero approved time). The
  * basis is frozen with its HR source, so a later correction never moves the recorded closure. It never becomes completed
  * through a later manual clock out. The caller must already hold the user's row lock in its transaction; repeating it is a
- * no-op. The scheduled worker and the HR/employee notices are later, separate slices.
+ * no-op. Its internal notice is part of this same transaction; the scheduled worker calls this same reconciler.
  */
 final class AttendanceAutoClose
 {
-    public function __construct(private readonly AttendanceIntervals $intervals) {}
+    public function __construct(private readonly AttendanceIntervals $intervals, private readonly AttendanceNotices $notices) {}
 
     /** @return array{session_id: int, version: int}|null */
     public function reconcile(int $userId, string $now): ?array
@@ -51,6 +51,8 @@ final class AttendanceAutoClose
                 'auto_closed_at_utc' => $boundary, 'auto_close_basis_at_utc' => $session->effective_start_at_utc,
             ], JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => $now,
         ]);
+
+        $this->notices->autoClosed($eventId, $now);
 
         return ['session_id' => (int) $session->id, 'version' => $version];
     }

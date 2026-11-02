@@ -204,6 +204,13 @@ class FinanceAlertSchemaTest extends TestCase
             $expected[self::EVENTS]['department_id'] = ['bigint(20) unsigned', 'YES', null];
             $expected[self::EVENTS]['calendar_event_revision_id'] = ['bigint(20) unsigned', 'YES', null];
         }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_user_id')) {
+            foreach (['attendance_user_id', 'attendance_adjustment_id', 'attendance_event_id'] as $column) {
+                $expected[self::EVENTS][$column] = ['bigint(20) unsigned', 'YES', null];
+            }
+            $expected[self::EVENTS]['attendance_event_type'] = ['varchar(16)', 'YES', 'ascii_bin'];
+            $expected[self::EVENTS]['attendance_event_source'] = ['varchar(16)', 'YES', 'ascii_bin'];
+        }
         foreach ($expected as $table => $columns) {
             $meta = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ?", [$table]);
             $this->assertSame(['InnoDB', 'utf8mb4_unicode_ci'], [$meta->ENGINE, $meta->TABLE_COLLATION]);
@@ -262,6 +269,21 @@ class FinanceAlertSchemaTest extends TestCase
             ksort($expected[self::EVENTS][0], SORT_STRING);
             array_unshift($expected[self::EVENTS][1], $restrict('notification_events_calendar_revision_foreign', 'calendar_event_revision_id', 'calendar_event_revisions'));
             array_push($expected[self::EVENTS][2], 'chk_notification_events_calendar_reference', 'chk_notification_events_calendar_state', 'chk_notification_events_department');
+            sort($expected[self::EVENTS][2], SORT_STRING);
+        }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_user_id')) {
+            $expected[self::EVENTS][0] += [
+                'notification_events_attendance_adjustment_index:1' => ['attendance_adjustment_id', 'attendance_user_id', 'department_id'],
+                'notification_events_attendance_adjustment_unique:0' => ['attendance_adjustment_id'],
+                'notification_events_attendance_event_index:1' => ['attendance_event_id', 'attendance_user_id', 'department_id', 'attendance_event_type', 'attendance_event_source'],
+                'notification_events_attendance_event_unique:0' => ['attendance_event_id'],
+            ];
+            ksort($expected[self::EVENTS][0], SORT_STRING);
+            array_unshift($expected[self::EVENTS][1],
+                ['notification_events_attendance_adjustment_foreign', 'attendance_adjustment_id,attendance_user_id,department_id', 'attendance_adjustments', 'id,user_id,department_id', 'RESTRICT', 'RESTRICT'],
+                ['notification_events_attendance_event_foreign', 'attendance_event_id,attendance_user_id,department_id,attendance_event_type,attendance_event_source', 'attendance_events',
+                    'id,user_id,department_id,event_type,source', 'RESTRICT', 'RESTRICT']);
+            array_push($expected[self::EVENTS][2], 'chk_notification_events_attendance_reference', 'chk_notification_events_attendance_state');
             sort($expected[self::EVENTS][2], SORT_STRING);
         }
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {

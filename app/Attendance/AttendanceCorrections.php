@@ -280,6 +280,7 @@ final class AttendanceCorrections
                 'session_type' => $anchor->session_type] + ($command === self::ADD_SESSION ? ['eligible_attestation' => true] : []), JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => $now,
         ]);
+        app(AttendanceNotices::class)->adjusted($adjustmentId, $now);
         // D-274: a start corrected or added far enough back is already due; it closes now, with this adjustment as its basis.
         if ($after['status'] === 'open') {
             $this->autoClose->reconcile((int) $anchor->user_id, $now);

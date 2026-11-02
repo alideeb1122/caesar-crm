@@ -93,9 +93,9 @@ final class NotificationController extends Controller
     private function summary(Request $request, string $scope): JsonResponse
     {
         try {
-            $count = $scope === 'owner' ? $this->calendar->unreadForOwner($request->session()) : $this->calendar->unreadForStaff($request->session());
+            $counts = $scope === 'owner' ? ['unread_calendar' => $this->calendar->unreadForOwner($request->session())] : $this->center->summary($request->session());
 
-            return response()->json(['unread_calendar' => $count], 200, self::HEADERS);
+            return response()->json($counts, 200, self::HEADERS);
         } catch (ValidationException) {
             return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
         } catch (Throwable $error) {
@@ -123,7 +123,7 @@ final class NotificationController extends Controller
         $page = $this->page($request->request->get('page'));
         $back = route($scope.'.notifications.index', ['lang' => $locale] + $context + ($page > 1 ? ['page' => $page] : []));
         try {
-            $status = $scope === 'owner' ? $this->calendar->readForOwner($request->session(), (int) $id) : $this->calendar->readForStaff($request->session(), (int) $id);
+            $status = $scope === 'owner' ? $this->calendar->readForOwner($request->session(), (int) $id) : $this->center->read($request->session(), (int) $id);
         } catch (ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
         } catch (Throwable $error) {
@@ -133,7 +133,7 @@ final class NotificationController extends Controller
         }
         abort_if($status === 'not_found', 404, '', self::HEADERS);
 
-        return redirect()->to($back.'#notification-'.(int) $id, 303)->with('status', __('calendar_inbox.read_saved'));
+        return redirect()->to($back.'#notification-'.(int) $id, 303)->with('status', __(str_starts_with($status, 'attendance_') ? 'notifications.read_saved' : 'calendar_inbox.read_saved'));
     }
 
     /** Marks the user's own reminder followed; replays and double submissions return the same page without a second change. */

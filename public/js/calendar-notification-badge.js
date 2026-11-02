@@ -33,7 +33,7 @@
                 });
                 if (!response.ok) throw new Error('Calendar count unavailable');
                 const payload = await response.json();
-                if (!stopped) displayCount(link, payload.unread_calendar);
+                if (!stopped) displayCount(link, Object.hasOwn(payload, 'unread_total') ? payload.unread_total : payload.unread_calendar);
             } catch (error) {
                 if (!stopped) displayFailure(link);
             } finally {

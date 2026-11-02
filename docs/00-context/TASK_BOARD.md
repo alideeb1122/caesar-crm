@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+2026-11-02 متابعةمقننة: دفعة3c5d370نجحتبجميع98خطوةMariaDBوGeneral،فلاتعاد. لاworkerقديمحيبعدانقطاعالمحادثة. Claudeef91c121يملكفقط FinanceAlertSchemaTest.php لاستكمالتوقعات67المشروطة،ويراجعربطNotices/Inbox/coreقراءةفقطللموانعالملموسة؛Codexيملكباقيالربطوالفحوصات/docs. لا نطاقجديدأونشر،ولاscansواسعةأوإعادةمراجعةالمقبول.
+
+ATT2-SCHEMA67-COMPAT: عاملattendance_ui_review يملك مؤقتاً tests/Feature/FinanceAlertSchemaTest.php فقط لتوسيعتوقعاتأعمدة/index/FKمركزالإشعاراتعندوجود67مثلشرط64الموجود،معالحفاظعلىكلضمانات43/60/64والاختباراتوالأعلام. لاتعديلtestsأخرى؛Codexيراجعdiffوالتشغيلالفعلي. الملفمحررلهبعدتسليمAttendanceInboxTest.
+
+ATT2-CI67-M: عاملmigration_operator_review يملك مؤقتاً .github/workflows/mariadb-contract.yml فقط لتحويل67الميكانيكي:37أولrollback+1،ثانويaudit1محفوظ،27countكامل66→67،4فلاترAttendanceتشملNotificationSchema/Notices/Inbox،وبوابةisolated67→66→67. كل98stepالقديمةوأسماؤهاوأعلامstrictتبقى. Codexيراجعالميكانيكوالدليل قبلcommit،ولاكاتبآخرعلىCIحتىالتسليم.
+
+ATT2-INBOX-T: عاملattendance_ui_review يملك فقط tests/Feature/AttendanceInboxTest.php جديداً لاختباراتInbox/HTTPحقيقيةمع67والمنتجالمربوطبالأوامر؛CodexيملكAttendanceInbox/NotificationCenter/controller/views/badge/لغات/fixtures/CI،وClaudeيصلح67والمنتجواختباريهمافيملكيتهالمنفصلة. لاmockللمجالولاFKdisableأوتعديلsharedtests،لاtools/opsأوأسرارأونشر.
+
 ATT2-NOTICES-I: بعدحسمD278، Claude آخر يملكفقط migration000067_add_attendance_notifications.php جديداً وAttendanceNotices.php جديداً واختباري AttendanceNotificationSchemaTest/AttendanceNoticesTest جديدين. يوسعمركزالإشعاراتالحاليبمراجعFKحقيقيةللأصلHR/server_auto؛ يكتبداخلTXالقائمبعدالمصدر، ويضمنعدمreplayduplication ويحفظالموقوفولايرسلالـOwner. لاsharedinbox/UI/corecallsite/fixture/CI/docs تعديلات؛ Codexيملكهابعدتسليمالعقدوالفحص. لاSMTPأومخزنإشعاراتثانأونشر، ولاtools/ops/أسرار/أنظمةقديمة. الواجهةHRدلتامنفصلةبلاoverlap.
 
 ATT2-CI-FINANCE-GC: Codex يملك تنظيفtearDownفي FinanceDeliveryTest/FinanceManualRetryTest فقط بعد تشخيص مستقل attendance_ui_review؛ يغلقSymfonytransportبعدrollbackوقبلتنظيفDBويجبرGCداخلقفلrace. لا تغييرSMTPguardأوruntimeماليأوإضعافexactly-once. إعادةفحصMariaDBمطلوبة، ليستثغرةإرسالحي مثبتة.
