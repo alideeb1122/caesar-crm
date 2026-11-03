@@ -34,6 +34,11 @@ abstract class AttendanceTestCase extends StaffSetupTestCase
             $notices = $this->database->table('notification_events')->where('source_module', 'attendance')->pluck('id');
             $this->database->table('user_notifications')->whereIn('notification_event_id', $notices)->delete();
             $this->database->table('notification_events')->whereIn('id', $notices)->delete();
+            // Reminders reference settings, settings their HR commands; a schema test may have rolled 69 back for a moment.
+            if ($this->database->getSchemaBuilder()->hasTable('attendance_missing_checkin_alerts')) {
+                $this->database->table('attendance_missing_checkin_alerts')->delete();
+                $this->database->table('attendance_reminder_settings')->delete();
+            }
             // Sessions reference adjustments, anchors and events; adjustments go newest first (each references its predecessor),
             // then anchors, events and attempts. The seeded HR lock row stays; users and departments go with the parent cleanup.
             $this->database->table('attendance_sessions')->delete();

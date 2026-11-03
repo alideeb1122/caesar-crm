@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Attendance;
+
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+
+/**
+ * D-122 daily report over several people, one page at a time. It lists people with a session visible to the reader on the
+ * work date plus people AttendanceEligibility proves required on the whole closed date (a head: sessions recorded in, and
+ * proof by, the head's current department; HR and the Owner: everyone), then reads each person through AttendanceReads::day,
+ * which authorizes again, holds every figure and the status, so the report can never disagree with the day summary. Anyone
+ * else is not listed and never reported absent. An Employee has the personal day summary instead.
+ */
+final class AttendanceDailyReport
+{
+    public const PAGE_SIZE = 25;
+
+    public function __construct(
+        private readonly AttendanceAccess $access,
+        private readonly AttendanceReads $reads,
+        private readonly AttendanceEligibility $eligibility,
+    ) {}
+
+    public function forStaff(Session $session, array $query): array
+    {
+        $query = $this->query($query);
+        $page = $this->access->asStaffViewer($session, function (object $viewer) use ($query): array {
+            if ($viewer->role === 'employee') {
+                throw new AuthorizationException(__('attendance.forbidden'));
+            }
+
+            return $this->people($viewer, $query);
+        });
+
+        return $this->read($page, $query, fn (int $userId): array => $this->reads->day($session, ['work_date' => $query['work_date'], 'user_id' => $userId]));
+    }
+
+    public function forOwner(Session $session, array $query): array
+    {
+        $query = $this->query($query);
+        $page = $this->access->asOwner($session, fn (object $viewer): array => $this->people($viewer, $query));
+
+        return $this->read($page, $query, fn (int $userId): array => $this->reads->dayForOwner($session, ['work_date' => $query['work_date'], 'user_id' => $userId]));
+    }
+
+    /** @return array{users: list<int>, has_more: bool} */
+    private function people(object $viewer, array $query): array
+    {
+        $database = DB::connection('mariadb');
+        $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $sessions = $this->access->visible($database->table('attendance_sessions'), $viewer)
+            ->where('attendance_sessions.effective_work_date', $query['work_date'])->select('attendance_sessions.user_id');
+        $required = $this->eligibility->visibleRequired($viewer, $query['work_date'], $now)->select('c.user_id');
+        $rows = $database->query()->fromSub($sessions->union($required), 'people')
+            ->join('users', 'users.id', '=', 'people.user_id')
+            ->orderBy('users.account_code')->orderBy('people.user_id')
+            ->offset(($query['page'] - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE + 1)
+            ->get(['people.user_id']);
+
+        return ['users' => $rows->take(self::PAGE_SIZE)->map(fn (object $row): int => (int) $row->user_id)->all(), 'has_more' => $rows->count() > self::PAGE_SIZE];
+    }
+
+    private function read(array $page, array $query, callable $day): array
+    {
+        return ['work_date' => $query['work_date'], 'page' => $query['page'], 'has_more' => $page['has_more'],
+            'days' => array_map(fn (int $userId): array => $day($userId), $page['users'])];
+    }
+
+    private function query(array $query): array
+    {
+        $page = $query['page'] ?? '1';
+        if (array_diff(array_keys($query), ['work_date', 'page']) !== [] || ! is_string($query['work_date'] ?? null)
+            || ! is_string($page) || preg_match('/\A[1-9][0-9]{0,3}\z/', $page) !== 1 || (int) $page > 1000) {
+            $this->invalid();
+        }
+        try {
+            WorkDate::bounds($query['work_date']);
+        } catch (InvalidArgumentException) {
+            $this->invalid();
+        }
+
+        return ['work_date' => $query['work_date'], 'page' => (int) $page];
+    }
+
+    private function invalid(): never
+    {
+        throw ValidationException::withMessages(['attendance' => [__('attendance.range_invalid')]]);
+    }
+}

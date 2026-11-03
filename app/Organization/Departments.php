@@ -2,6 +2,7 @@
 
 namespace App\Organization;
 
+use App\Identity\EligibilityHistory;
 use App\Identity\OwnerSessions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Session\Session;
@@ -12,7 +13,10 @@ use Illuminate\Validation\ValidationException;
 
 final class Departments
 {
-    public function __construct(private readonly OwnerSessions $sessions) {}
+    public function __construct(
+        private readonly OwnerSessions $sessions,
+        private readonly EligibilityHistory $eligibility,
+    ) {}
 
     public function listForOwner(Session $session): LengthAwarePaginator
     {
@@ -26,7 +30,9 @@ final class Departments
         $department = $this->validatedDepartment($input);
 
         try {
-            return $this->sessions->transactionAsCurrent($session, fn (object $owner): int => $this->insertWithAudit($owner, $department));
+            // The eligibility activation row is locked before the Owner row (ATT5 lock contract).
+            return $this->sessions->transactionAsCurrentEligibilityFirst($session,
+                fn (object $owner): int => $this->insertWithAudit($owner, $department));
         } catch (QueryException $error) {
             if ((int) ($error->errorInfo[1] ?? 0) !== 1062 || ! str_contains($error->getMessage(), 'departments_code_unique')) {
                 throw $error;
@@ -45,7 +51,7 @@ final class Departments
         if ($reason === '') {
             throw ValidationException::withMessages(['reason' => __('owner_departments.reason_required')]);
         }
-        $this->sessions->transactionAsCurrent($session, function (object $owner) use ($id, $reason): void {
+        $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner) use ($id, $reason): void {
             $database = DB::connection('mariadb');
             $department = $database->table('departments')->where('id', $id)->lockForUpdate()->first();
             if ($department === null || $department->status !== 'inactive') {
@@ -61,16 +67,18 @@ final class Departments
             if ($leaders->isEmpty()) {
                 throw ValidationException::withMessages(['department' => __('owner_departments.leader_required')]);
             }
+            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
             $database->table('departments')->where('id', $id)->update([
-                'status' => 'active', 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+                'status' => 'active', 'updated_at' => $now,
             ]);
-            $database->table('audit_events')->insert([
+            $auditId = (int) $database->table('audit_events')->insertGetId([
                 'event_type' => 'department.activated', 'actor_user_id' => $owner->id,
                 'actor_role_id' => $owner->current_role_id, 'actor_department_id' => $owner->current_department_id,
                 'subject_type' => 'department', 'subject_id' => $id, 'department_id' => $id, 'reason' => $reason,
                 'before_json' => '{"status":"inactive"}', 'after_json' => '{"status":"active"}',
-                'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
+                'result' => 'success', 'occurred_at' => $now,
             ]);
+            $this->eligibility->recordDepartment($id, 'active', 'department_activated', $auditId, $now);
         });
     }
 
@@ -101,17 +109,18 @@ final class Departments
     private function insertWithAudit(object $owner, array $department): int
     {
         $database = DB::connection('mariadb');
+        $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $id = $database->table('departments')->insertGetId([
-            ...$department, 'status' => 'inactive',
-            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ...$department, 'status' => 'inactive', 'created_at' => $now, 'updated_at' => $now,
         ]);
-        $database->table('audit_events')->insert([
+        $auditId = (int) $database->table('audit_events')->insertGetId([
             'event_type' => 'department.created', 'actor_user_id' => $owner->id,
             'actor_role_id' => $owner->current_role_id, 'actor_department_id' => $owner->current_department_id,
             'subject_type' => 'department', 'subject_id' => $id, 'department_id' => $id,
             'after_json' => json_encode([...$department, 'status' => 'inactive'], JSON_THROW_ON_ERROR),
-            'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            'result' => 'success', 'occurred_at' => $now,
         ]);
+        $this->eligibility->recordDepartment($id, 'inactive', 'department_created', $auditId, $now);
 
         return $id;
     }

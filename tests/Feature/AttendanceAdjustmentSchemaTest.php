@@ -22,9 +22,16 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 
     private bool $restoreExceptions = false;
 
+    private bool $restoreReminders = false;
+
     protected function setUp(): void
     {
         parent::setUp();
+        // 69 depends on 67 and 65; roll it back first so the older exact metadata stays comparable.
+        if (Schema::connection('mariadb')->hasTable('attendance_missing_checkin_alerts')) {
+            (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->down();
+            $this->restoreReminders = true;
+        }
         if (Schema::connection('mariadb')->hasTable('attendance_calendar_exceptions')) {
             (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->down();
             $this->restoreExceptions = true;
@@ -56,6 +63,9 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             }
             if ($this->restoreExceptions) {
                 (require database_path('migrations/2026_11_02_000068_create_attendance_exceptions.php'))->up();
+            }
+            if ($this->restoreReminders) {
+                (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->up();
             }
         }
         parent::tearDown();

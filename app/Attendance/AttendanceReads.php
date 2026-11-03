@@ -16,7 +16,8 @@ use RuntimeException;
  * Authorized attendance reads. Durations are derived from the effective times (original movements or HR-sourced values,
  * grouped by the effective work date of D-273): only completed sessions count;
  * open and pending_review sessions count zero, regular and overtime stay separate, and overtime never offsets the D-120
- * regular target. No wages, no "not recorded" days (historical eligibility is not modelled yet), and no event or attempt IDs.
+ * regular target. No wages and no event or attempt IDs. An empty day is "no registration" only when AttendanceEligibility
+ * proves the whole closed day required (ATT5); otherwise it stays unknown, never absence.
  * Reads never mutate; an overdue open session is reported with its auto close instant until a command or worker closes it.
  */
 final class AttendanceReads
@@ -33,6 +34,7 @@ final class AttendanceReads
         private readonly AttendanceAccess $access,
         private readonly AttendanceClock $clock,
         private readonly AttendanceExceptions $exceptions,
+        private readonly AttendanceEligibility $eligibility,
     ) {}
 
     /** The recorder's own state for the clock buttons. */
@@ -83,6 +85,21 @@ final class AttendanceReads
         $query = $this->dayQuery($query);
 
         return $this->access->asOwner($session, fn (object $viewer): array => $this->summary($viewer, $query));
+    }
+
+    /** D-122 monthly summary of one person, built from the same day reads; future work dates are not listed. */
+    public function month(Session $session, array $query): array
+    {
+        $query = $this->monthQuery($query);
+
+        return $this->access->asStaffViewer($session, fn (object $viewer): array => $this->monthly($viewer, $query));
+    }
+
+    public function monthForOwner(Session $session, array $query): array
+    {
+        $query = $this->monthQuery($query);
+
+        return $this->access->asOwner($session, fn (object $viewer): array => $this->monthly($viewer, $query));
     }
 
     /** The HR adjustment history of one session the viewer may see, oldest first and bounded. */
@@ -143,23 +160,103 @@ final class AttendanceReads
         $rows = $this->rows($viewer, $userId)->where('attendance_sessions.effective_work_date', $query['work_date'])
             ->orderBy('attendance_sessions.effective_start_at_utc')->orderBy('attendance_sessions.id')->get()->map(fn (object $row): array => $this->row($row));
         $total = fn (string $type): int => $rows->where('session_type', $type)->sum('approved_seconds');
-        // A department-only view may omit work before/after a transfer; empty days need dated eligibility, not guesses.
-        $requirementKnown = $rows->isNotEmpty() && ($viewer->role !== 'department_head' || $userId === $viewer->id);
-        $exempt = $requirementKnown ? $this->exceptions->coversRecordedDepartments($userId, $rows->pluck('department_id')->all(), $query['work_date']) : null;
+        // A department-only view may omit work before/after a transfer; an empty day needs proven dated eligibility, not guesses.
+        $proven = $rows->isEmpty() ? $this->provenDepartment($viewer, $userId, $query['work_date'], $now) : null;
+        $requirementKnown = ($rows->isNotEmpty() && ($viewer->role !== 'department_head' || $userId === $viewer->id)) || $proven !== null;
+        $exempt = $requirementKnown ? $this->exceptions->coversRecordedDepartments($userId, $proven === null ? $rows->pluck('department_id')->all() : [$proven], $query['work_date']) : null;
         $required = $requirementKnown ? ($exempt ? 0 : self::REQUIRED_REGULAR_SECONDS) : null;
         $remaining = $required === null ? null : max(0, $required - $total('regular'));
         $openCount = $rows->where('status', 'open')->count();
         $reviewCount = $rows->where('status', 'pending_review')->count();
         $closed = WorkDate::bounds($query['work_date'])[1]->format('Y-m-d H:i:s.u') <= $now;
-
-        return [
+        $day = [
             'user_id' => $userId, 'work_date' => $query['work_date'], 'day_closed' => $closed,
             'requirement_known' => $requirementKnown, 'required_regular_seconds' => $required, 'day_exempt' => $exempt,
+            'proven_department_id' => $proven,
             'regular_seconds' => $total('regular'), 'overtime_seconds' => $total('overtime'),
             'remaining_regular_seconds' => $remaining, 'regular_deficit_seconds' => $closed && $openCount === 0 && $reviewCount === 0 ? $remaining : null,
             'open_sessions' => $openCount, 'pending_review_sessions' => $reviewCount,
             'sessions' => $rows->all(),
         ];
+
+        return ['status' => self::status($day)] + $day;
+    }
+
+    /**
+     * The one interpretation of a day read for every report: null figures stay undetermined, never a shortfall or complete.
+     * no_registration is only a closed empty day proven required; no_visible_record is an empty day whose requirement is unknown.
+     */
+    private static function status(array $day): string
+    {
+        return match (true) {
+            $day['sessions'] === [] && ! $day['requirement_known'] => 'no_visible_record',
+            ! $day['requirement_known'] => 'partial_view',
+            $day['day_exempt'] === true => 'exempt',
+            $day['regular_deficit_seconds'] === null => 'pending',
+            $day['sessions'] === [] => 'no_registration',
+            $day['regular_deficit_seconds'] > 0 => 'deficit',
+            default => 'complete',
+        };
+    }
+
+    /**
+     * The historical department proving an empty closed day required. A head concludes about another person only inside the
+     * head's own department and only when that person has no session anywhere on the date; otherwise its view is partial.
+     */
+    private function provenDepartment(object $viewer, int $userId, string $workDate, string $now): ?int
+    {
+        $department = $this->eligibility->required($workDate, $now)->where('c.user_id', $userId)->value('c.department_id');
+        if ($department === null || ($viewer->role === 'department_head' && $userId !== $viewer->id && ((int) $department !== $viewer->department_id
+            || DB::connection('mariadb')->table('attendance_sessions')->where('user_id', $userId)->where('effective_work_date', $workDate)->exists()))) {
+            return null;
+        }
+
+        return (int) $department;
+    }
+
+    /**
+     * Each day is the day read itself, so the month can never disagree with it. Recorded hours always add up. Requirement
+     * figures cover closed days only: the known subtotals add the closed days whose obligation is settled, and the complete
+     * totals stay null while any closed day is unknown or not final, so an unknown day never becomes zero. Proven required
+     * and no-registration days count closed proven dates only. A head's department-only view adds no target or deficit.
+     */
+    private function monthly(object $viewer, array $query): array
+    {
+        $today = WorkDate::of(new DateTimeImmutable(DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now, new DateTimeZone('UTC')));
+        $counts = array_fill_keys(['complete', 'deficit', 'no_registration', 'pending', 'exempt', 'partial_view', 'no_visible_record'], 0);
+        $totals = ['regular_seconds' => 0, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0];
+        $coverage = ['closed_days' => 0, 'known_days' => 0, 'unknown_days' => 0, 'required_days' => 0, 'not_recorded_days' => 0,
+            'known_required_regular_seconds' => 0, 'known_regular_deficit_seconds' => 0];
+        $days = [];
+        for ($date = new DateTimeImmutable($query['month'].'-01'); $date->format('Y-m') === $query['month'] && $date->format('Y-m-d') <= $today; $date = $date->modify('+1 day')) {
+            $day = $this->summary($viewer, ['work_date' => $date->format('Y-m-d'), 'user_id' => $query['user_id']]);
+            $counts[$day['status']]++;
+            $totals['regular_seconds'] += $day['regular_seconds'];
+            $totals['overtime_seconds'] += $day['overtime_seconds'];
+            $totals['adjusted_sessions'] += count(array_filter($day['sessions'], fn (array $row): bool => $row['adjusted']));
+            $totals['auto_closed_sessions'] += count(array_filter($day['sessions'], fn (array $row): bool => $row['auto_closed']));
+            if ($day['day_closed']) {
+                $coverage['closed_days']++;
+                $settled = $day['requirement_known'] && $day['regular_deficit_seconds'] !== null;
+                $coverage['known_days'] += (int) $settled;
+                $coverage['unknown_days'] += (int) ! $day['requirement_known'];
+                $coverage['required_days'] += (int) ($settled && $day['required_regular_seconds'] > 0);
+                $coverage['not_recorded_days'] += (int) ($day['status'] === 'no_registration');
+                $coverage['known_required_regular_seconds'] += $settled ? $day['required_regular_seconds'] : 0;
+                $coverage['known_regular_deficit_seconds'] += $settled ? $day['regular_deficit_seconds'] : 0;
+            }
+            $days[] = ['work_date' => $day['work_date'], 'status' => $day['status'], 'proven_department_id' => $day['proven_department_id'],
+                'regular_seconds' => $day['regular_seconds'], 'overtime_seconds' => $day['overtime_seconds'],
+                'regular_deficit_seconds' => $day['regular_deficit_seconds'], 'sessions' => count($day['sessions'])];
+        }
+        $complete = $coverage['known_days'] === $coverage['closed_days'];
+
+        return ['user_id' => $query['user_id'] ?? $viewer->id, 'month' => $query['month'], 'through_work_date' => $days === [] ? null : end($days)['work_date'],
+            'days_by_status' => $counts] + $totals + $coverage + [
+                'required_regular_seconds' => $complete ? $coverage['known_required_regular_seconds'] : null,
+                'regular_deficit_seconds' => $complete ? $coverage['known_regular_deficit_seconds'] : null,
+                'days' => $days,
+            ];
     }
 
     private function rows(object $viewer, ?int $userId): Builder
@@ -219,6 +316,17 @@ final class AttendanceReads
 
         return ['work_date' => $this->workDate($query['work_date']),
             'user_id' => array_key_exists('user_id', $query) ? $this->positive($query['user_id']) : null];
+    }
+
+    private function monthQuery(array $query): array
+    {
+        $this->only($query, ['month'], ['user_id']);
+        if (! is_string($query['month']) || preg_match('/\A[1-9][0-9]{3}-(0[1-9]|1[0-2])\z/', $query['month']) !== 1) {
+            $this->invalid();
+        }
+        $this->workDate($query['month'].'-01');
+
+        return ['month' => $query['month'], 'user_id' => array_key_exists('user_id', $query) ? $this->positive($query['user_id']) : null];
     }
 
     private function sessionQuery(array $query): int

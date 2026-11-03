@@ -194,7 +194,11 @@ class ExecutiveSummaryTest extends StaffSetupTestCase
         $this->assertSame(['orders' => 1, 'money' => ['AED' => $this->money(1, '1.000', '1.000', '0.000')]], $summary['ground']['comparison']);
         // Two open notices however many recipients and versions; the superseded one and the other department's are not counted.
         $this->assertSame($this->finance(['queued' => 2, 'failed_attention' => 1, 'attention' => 1]), $summary['finance']);
-        $this->assertSame(['status' => 'not_connected'], $summary['attendance']);
+        // No attendance was recorded: zero recorded sessions, while days without a record stay unknown rather than absent.
+        $none = ['people' => 0, 'sessions' => 0, 'open_sessions' => 0, 'completed_sessions' => 0, 'pending_review_sessions' => 0, 'voided_sessions' => 0,
+            'regular_seconds' => 0, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0];
+        $this->assertSame(['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $none, 'comparison' => $none,
+            'now' => ['open_sessions' => 0, 'pending_review_sessions' => 0], 'not_recorded_days' => null], $summary['attendance']);
     }
 
     public function test_owner_reads_every_department_or_one_validated_department(): void

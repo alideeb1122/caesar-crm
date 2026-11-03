@@ -2,6 +2,7 @@
 
 namespace App\Dashboards;
 
+use App\Attendance\AttendanceTotals;
 use App\Finance\FinanceMessage;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
@@ -24,7 +25,8 @@ use Illuminate\Validation\ValidationException;
  * Period cohorts count records by creation time in Damascus civil days (DashboardPeriod); the visa queue and finance
  * delivery counts are the current state, independent of the period. Money is summed in SQL DECIMAL per currency and
  * returned as strings, never mixed across currencies or passed through PHP float (D-034). One row is one record: versions,
- * revisions, delivery attempts and recipients are never counted. Attendance is not connected yet and is reported so.
+ * revisions, delivery attempts and recipients are never counted. Attendance counts recorded sessions by effective work date in their
+ * historical department (AttendanceTotals); days without a record are never shown as absence, they stay unknown.
  */
 final class ExecutiveSummary
 {
@@ -46,6 +48,7 @@ final class ExecutiveSummary
         private readonly OwnerSessions $owners,
         private readonly StaffSessions $staff,
         private readonly FinanceMessage $message,
+        private readonly AttendanceTotals $attendance,
     ) {}
 
     /**
@@ -120,8 +123,20 @@ final class ExecutiveSummary
             'tickets' => in_array('tickets', $sections, true) ? $cohorts($this->tickets(...)) : null,
             'ground' => in_array('ground', $sections, true) ? $cohorts($this->ground(...)) : null,
             'finance' => in_array('finance', $sections, true) ? $this->finance($departments) : null,
-            'attendance' => ['status' => 'not_connected'],
+            'attendance' => $this->attendance($period, $comparison, $departments),
         ];
+    }
+
+    /**
+     * Work dates carry the period's date labels (06:00–06:00 Damascus); a head sees department aggregates only, never a person's
+     * day total or deficit. not_recorded_days stays null: who was required on an empty past day is not recorded.
+     */
+    private function attendance(DashboardPeriod $period, DashboardPeriod $comparison, array $departments): array
+    {
+        $read = fn (DashboardPeriod $days): array => $this->attendance->forDepartments($departments, $days->from->toDateString(), $days->to->toDateString());
+
+        return ['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $read($period), 'comparison' => $read($comparison),
+            'now' => $this->attendance->nowForDepartments($departments), 'not_recorded_days' => null];
     }
 
     /**

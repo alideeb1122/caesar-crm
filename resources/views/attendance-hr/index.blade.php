@@ -6,7 +6,7 @@
 @endphp
 @section('content')
 @include('attendance-hr.partials.head', ['heading' => __('attendance_hr_ui.title')])
-<p><a href="{{ route('staff.attendance-hr.exceptions', ['lang' => $locale]) }}">{{ __('attendance_exceptions.title') }}</a></p>
+<p><a href="{{ route('staff.attendance-hr.exceptions', ['lang' => $locale]) }}">{{ __('attendance_exceptions.title') }}</a> · <a href="{{ route('staff.attendance-hr.reminders', ['lang' => $locale]) }}">{{ __('attendance_reminders.title') }}</a></p>
 <p><a class="btn btn-outline-primary" href="{{ route('staff.attendance-hr.add', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i><span>{{ __('attendance_hr_ui.add_title') }}</span></a></p>
 <section class="card" aria-labelledby="attendance-hr-queue-title">
     <div class="card-header"><h2 class="h5 mb-0" id="attendance-hr-queue-title">{{ __('attendance_hr_ui.queue_title') }}</h2></div>

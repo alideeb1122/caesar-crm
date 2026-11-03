@@ -7,6 +7,7 @@ use App\Attendance\AttendanceExceptionInput;
 use App\Attendance\AttendanceExceptions;
 use App\Attendance\AttendanceHrInput;
 use App\Attendance\AttendanceHrScreens;
+use App\Attendance\AttendanceReminders;
 use App\Identity\StaffSessions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,8 @@ final class AttendanceHrController extends Controller
     private const ID = '/\A[1-9][0-9]{0,17}\z/';
 
     private const OLD_FIELDS = ['command', 'idempotency_key', 'session_id', 'version', 'user_id', 'department_id', 'type',
-        'start_at', 'end_at', 'start_shown', 'end_shown', 'reason', 'attest', 'confirm', 'scope', 'user', 'exception_type', 'start_work_date', 'end_work_date', 'id'];
+        'start_at', 'end_at', 'start_shown', 'end_shown', 'reason', 'attest', 'confirm', 'scope', 'user', 'exception_type', 'start_work_date', 'end_work_date', 'id',
+        'effective_from', 'enabled', 'time'];
 
     /** One opaque reference per request for unexpected failures, shown to the reader and logged with the class. */
     private ?string $reference = null;
@@ -53,6 +55,7 @@ final class AttendanceHrController extends Controller
         private readonly AttendanceHrScreens $screens,
         private readonly AttendanceCorrections $corrections,
         private readonly AttendanceExceptions $exceptions,
+        private readonly AttendanceReminders $reminders,
     ) {}
 
     /** The pending-review queue. */
@@ -109,6 +112,45 @@ final class AttendanceHrController extends Controller
     public function cancelException(Request $request): RedirectResponse
     {
         return $this->submit($request, 'cancel_exception', fn (): array => [['id' => $request->input('id'), 'reason' => $request->input('reason')], []]);
+    }
+
+    /** One person's dated reminder versions (D-121, D-138) and the form for a new version; the person is chosen first. */
+    public function reminders(Request $request): Response|RedirectResponse
+    {
+        return $this->screen($request, function (array $shell) use ($request): Response {
+            $user = $request->query('user', '');
+            if (! is_string($user) || ($user !== '' && preg_match(self::ID, $user) !== 1)) {
+                return $this->message($shell, 'attendance_hr_ui.request_invalid', 422);
+            }
+            $search = $request->query('q', '');
+            $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
+            $people = $this->guarded(fn (): array => $this->screens->people($request->session(), $search, $user === '' ? null : (int) $user));
+            $chosen = is_array($people) ? $people['chosen'] : null;
+            $settings = $chosen === null ? null : $this->guarded(fn (): array => $this->reminders->forHr($request->session(), ['user_id' => (int) $chosen->id]));
+            $unavailable = $people === false || $settings === false;
+
+            return $this->view('attendance-hr.reminders', $shell + [
+                'values' => ['user' => $user, 'q' => $search], 'choices' => is_array($people) ? $people['choices'] : [], 'chosen' => $chosen,
+                'names' => ['users' => $chosen === null ? [] : [(int) $chosen->id => $chosen]], 'personRequired' => true, 'filterErrors' => $this->bag([]),
+                'settings' => is_array($settings) ? $settings : null, 'unavailable' => $unavailable,
+                'form' => $chosen === null ? null : $this->form($request, ['command' => 'set_reminder', 'user_id' => (string) $chosen->id]),
+                'catalogLanguageUrl' => route('staff.attendance-hr.reminders', ['lang' => $shell['otherLocale']] + array_filter(['user' => $user, 'q' => $search])),
+            ], $unavailable ? 503 : 200);
+        });
+    }
+
+    /** "enabled" is the select value 1 or 0; a disabled version carries no time. AttendanceReminders validates the rest. */
+    public function setReminder(Request $request): RedirectResponse
+    {
+        return $this->submit($request, 'set_reminder', function () use ($request): array {
+            $enabled = $this->text($request, 'enabled');
+            if (! in_array($enabled, ['0', '1'], true)) {
+                return [[], ['enabled' => [__('attendance_reminders.enabled_invalid')]]];
+            }
+
+            return [['user_id' => $this->text($request, 'user_id'), 'effective_from' => $this->text($request, 'effective_from'), 'enabled' => $enabled === '1',
+                'time' => $enabled === '1' ? $this->text($request, 'time') : null, 'reason' => $this->text($request, 'reason')], []];
+        });
     }
 
     /** One session: original and effective facts, its sourced history and only the actions its status allows. */
@@ -264,7 +306,8 @@ final class AttendanceHrController extends Controller
             return $this->run($request, $pending);
         }
         try {
-            $outcome = $this->commandService($pending['command'])->attempt($request->session(), $pending['command'], $pending['key']);
+            $outcome = $pending['command'] === 'set_reminder' ? $this->reminders->attempt($request->session(), $pending['key'])
+                : $this->commandService($pending['command'])->attempt($request->session(), $pending['command'], $pending['key']);
         } catch (Throwable $error) {
             return $this->failure($request, $error, $pending, 'attendance_ui.check_failed');
         }
@@ -286,9 +329,11 @@ final class AttendanceHrController extends Controller
         $back = in_array($command, ['create_exception', 'cancel_exception'], true) ? route('staff.attendance-hr.exceptions', [
             'lang' => $locale, 'scope' => in_array($scope, ['company', 'departments', 'users'], true) ? $scope : 'company',
             'user' => preg_match(self::ID, $user) === 1 ? $user : '',
-        ] + $window) : ($command === 'add_session'
-            ? route('staff.attendance-hr.add', ['lang' => $locale, 'user' => $this->text($request, 'user_id')]).'#attendance-hr-actions'
-            : route('staff.attendance-hr.session', ['lang' => $locale, 'id' => $this->text($request, 'session_id')]).'#attendance-hr-actions');
+        ] + $window) : match ($command) {
+            'set_reminder' => route('staff.attendance-hr.reminders', ['lang' => $locale, 'user' => $this->text($request, 'user_id')]),
+            'add_session' => route('staff.attendance-hr.add', ['lang' => $locale, 'user' => $this->text($request, 'user_id')]).'#attendance-hr-actions',
+            default => route('staff.attendance-hr.session', ['lang' => $locale, 'id' => $this->text($request, 'session_id')]).'#attendance-hr-actions',
+        };
         $old = ['command' => $command] + array_map(fn (mixed $value): string => mb_substr($value, 0, 1000),
             array_filter($request->only(self::OLD_FIELDS), 'is_string'));
         if ($command === 'create_exception') {
@@ -337,13 +382,18 @@ final class AttendanceHrController extends Controller
         $request->session()->put(self::PENDING, ['account' => $account] + $same + ['back' => $intent['back']]);
         $request->session()->save();
         $method = ['correct_time' => 'correctTime', 'add_session' => 'addSession', 'add_exit' => 'addExit',
-            'approve_auto_close' => 'approveAutoClose', 'void_session' => 'voidSession', 'create_exception' => 'create', 'cancel_exception' => 'cancel'][$intent['command']];
+            'approve_auto_close' => 'approveAutoClose', 'void_session' => 'voidSession', 'create_exception' => 'create', 'cancel_exception' => 'cancel', 'set_reminder' => 'set'][$intent['command']];
         try {
             $result = $this->commandService($intent['command'])->{$method}($request->session(), $intent['key'], $intent['input']);
             // Success is only a returned adjustment with its current session; anything else is an unknown outcome.
             $isException = in_array($intent['command'], ['create_exception', 'cancel_exception'], true);
-            if ($isException ? (! is_int($result['id'] ?? null) || ! is_bool($result['cancelled'] ?? null))
-                : (! is_array($result['adjustment'] ?? null) || ! is_int($result['adjustment']['id'] ?? null) || ! is_int($result['session']['id'] ?? null))) {
+            $isReminder = $intent['command'] === 'set_reminder';
+            $returned = match (true) {
+                $isReminder => is_int($result['id'] ?? null) && is_bool($result['replayed'] ?? null),
+                $isException => is_int($result['id'] ?? null) && is_bool($result['cancelled'] ?? null),
+                default => is_array($result['adjustment'] ?? null) && is_int($result['adjustment']['id'] ?? null) && is_int($result['session']['id'] ?? null),
+            };
+            if (! $returned) {
                 throw new UnexpectedValueException('Attendance correction returned no adjustment.');
             }
         } catch (Throwable $error) {
@@ -355,11 +405,15 @@ final class AttendanceHrController extends Controller
             return $this->failure($request, $error, $intent, 'attendance_hr_ui.outcome_unknown');
         }
 
-        return $this->succeeded($request, $result, $result['replayed'] ? 'attendance_ui.replayed' : ($isException ? 'attendance_exceptions.saved' : 'attendance_hr_ui.done.'.$intent['command']));
+        return $this->succeeded($request, $result, $result['replayed'] ? 'attendance_ui.replayed' : ($isReminder ? 'attendance_reminders.saved' : ($isException ? 'attendance_exceptions.saved' : 'attendance_hr_ui.done.'.$intent['command'])));
     }
 
-    private function commandService(string $command): AttendanceCorrections|AttendanceExceptions
+    private function commandService(string $command): AttendanceCorrections|AttendanceExceptions|AttendanceReminders
     {
+        if ($command === 'set_reminder') {
+            return $this->reminders;
+        }
+
         return in_array($command, ['create_exception', 'cancel_exception'], true) ? $this->exceptions : $this->corrections;
     }
 
@@ -387,7 +441,7 @@ final class AttendanceHrController extends Controller
         $request->session()->forget(self::PENDING);
         $request->session()->flash('status', __($message));
 
-        if (isset($result['cancelled'])) {
+        if (isset($result['cancelled']) || ($pending['command'] ?? null) === 'set_reminder') {
             return redirect()->to($pending['back'], 303);
         }
 

@@ -1,13 +1,14 @@
 @unless($auxUnavailable ?? false)
 @php
     // One person chooser. Without JavaScript: a native search submit and inline radio choices (at most 25, from
-    // AttendanceScreens). With it: the same field becomes one searchable combobox over the scoped options endpoint.
+    // AttendanceScreens). With it: the same field becomes one searchable combobox over the scoped options endpoint. A report
+    // screen passes its period ($optionsPeriod) so people proven required in it are choosable too.
     $chosenId = preg_match('/\A[1-9][0-9]{0,17}\z/', $values['user']) === 1 ? (int) $values['user'] : null;
     $chosenLabel = $chosenId === null ? '' : \App\Http\Controllers\AttendanceController::label($names['users'][$chosenId] ?? null, $locale);
     $listed = array_map(fn (object $row): int => (int) $row->id, $choices);
     $invalid = $filterErrors->has('user');
 @endphp
-<div class="attendance-field attendance-person" data-attendance-person data-options-url="{{ route($routes.'options', ['lang' => $locale]) }}"
+<div class="attendance-field attendance-person" data-attendance-person data-options-url="{{ route($routes.'options', ['lang' => $locale] + ($optionsPeriod ?? [])) }}"
     data-message-short="{{ __('attendance_ui.search_short') }}" data-message-loading="{{ __('attendance_ui.searching') }}" data-message-empty="{{ __('attendance_ui.no_matches') }}"
     data-message-failed="{{ __('attendance_ui.options_failed') }}" data-message-session="{{ __('attendance_ui.session_ended') }}" data-message-results="{{ __('attendance_ui.matches') }}">
     <div class="attendance-combo" data-attendance-person-combo hidden>

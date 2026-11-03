@@ -13,7 +13,11 @@ use SensitiveParameter;
 
 final class OwnerSessions
 {
-    public function __construct(private readonly FirstOwnerCredentials $credentials, private readonly UserSessionRows $rows) {}
+    public function __construct(
+        private readonly FirstOwnerCredentials $credentials,
+        private readonly UserSessionRows $rows,
+        private readonly EligibilityHistory $eligibility,
+    ) {}
 
     public function owners(): Builder
     {
@@ -181,14 +185,24 @@ final class OwnerSessions
         return $this->withCurrent($session, $action);
     }
 
-    private function withCurrent(Session $session, callable $action): mixed
+    /** As transactionAsCurrent, for a lifecycle writer of eligibility history: the activation row comes before the Owner row. */
+    public function transactionAsCurrentEligibilityFirst(Session $session, callable $action): mixed
+    {
+        return $this->withCurrent($session, $action, true);
+    }
+
+    private function withCurrent(Session $session, callable $action, bool $eligibilityFirst = false): mixed
     {
         $this->assertServerSide($session);
         $payload = $this->payload($session);
         $userId = DB::connection('mariadb')->table('user_sessions')->where('id', $payload['user_session_id'])->value('user_id');
         $owners = $this->owners()->where('users.id', $userId);
 
-        return DB::connection('mariadb')->transaction(function () use ($session, $owners, $action): mixed {
+        return DB::connection('mariadb')->transaction(function () use ($session, $owners, $action, $eligibilityFirst): mixed {
+            // Every attempt takes the eligibility row first, before any Owner, session or domain lock (ATT5 lock contract).
+            if ($eligibilityFirst) {
+                $this->eligibility->activatedAt();
+            }
             $owner = (clone $owners)->lockForUpdate()->first();
             if ($owner === null) {
                 $this->reject($session);

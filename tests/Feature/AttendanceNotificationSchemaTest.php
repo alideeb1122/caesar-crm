@@ -14,6 +14,18 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
 {
     private const HISTORY = 'Refusing rollback of attendance notifications with attendance history.';
 
+    private bool $restoreReminders = false;
+
+    /** Migration 67's exact contract is checked without 69's later reminder reference; 69 is restored after cleanup. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (Schema::connection('mariadb')->hasTable('attendance_missing_checkin_alerts')) {
+            (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->down();
+            $this->restoreReminders = true;
+        }
+    }
+
     protected function tearDown(): void
     {
         if (isset($this->database)) {
@@ -25,6 +37,9 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
             $this->database->table('notification_events')->whereIn('id', $events)->delete();
             if (! Schema::connection('mariadb')->hasColumn('notification_events', 'attendance_user_id')) {
                 $this->migration()->up();
+            }
+            if ($this->restoreReminders) {
+                (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->up();
             }
         }
         parent::tearDown();

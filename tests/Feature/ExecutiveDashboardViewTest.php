@@ -55,6 +55,24 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertStringContainsString('Month to date', $html);
     }
 
+    public function test_connected_attendance_shows_recorded_facts_and_keeps_empty_days_unknown(): void
+    {
+        $totals = ['people' => 2, 'sessions' => 3, 'open_sessions' => 0, 'completed_sessions' => 2, 'pending_review_sessions' => 1, 'voided_sessions' => 0,
+            'regular_seconds' => 30659, 'overtime_seconds' => 3599, 'adjusted_sessions' => 1, 'auto_closed_sessions' => 1];
+        $summary = ['attendance' => ['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $totals,
+            'comparison' => array_map(fn (): int => 0, $totals), 'now' => ['open_sessions' => 1, 'pending_review_sessions' => 1], 'not_recorded_days' => null]] + $this->summary();
+        $html = $this->render(['state' => 'ready', 'summary' => $summary, 'filters' => ['period' => 'week']], 'head', 'ar');
+
+        $this->assertStringContainsString('data-dashboard-attendance="connected"', $html);
+        // 8h 30m 59s and 59m 59s are rounded down for display; the exact seconds stay alongside.
+        $this->assertMatchesRegularExpression('/data-dashboard-count="attendance\.current\.regular_seconds" data-seconds="30659">8:30<\/bdi>/', $html);
+        $this->assertStringContainsString('data-seconds="3599">0:59</bdi>', $html);
+        $this->assertStringContainsString('data-dashboard-count="attendance.now.pending_review_sessions">1</bdi>', $html);
+        $this->assertStringContainsString('data-dashboard-count="attendance.comparison.people">0</bdi>', $html);
+        $this->assertStringContainsString(trans('executive_dashboard.attendance_unknown', [], 'ar'), $html);
+        $this->assertStringNotContainsString('data-dashboard-attendance="not_connected"', $html);
+    }
+
     public function test_invalid_and_unavailable_states_show_no_figures(): void
     {
         $invalid = $this->render(['state' => 'invalid', 'invalid' => ['period', '<i>'], 'filters' => ['period' => 'year']], 'head', 'ar');

@@ -172,8 +172,32 @@
             @endif
             <section class="executive-dashboard-section" aria-labelledby="dashboard-attendance-title" data-dashboard-section="attendance">
                 <h3 id="dashboard-attendance-title" class="h6">{{ __('executive_dashboard.attendance') }}</h3>
-                {{-- Not connected: never shown as zero. --}}
-                <p class="small mb-0" data-dashboard-attendance="{{ $summary['attendance']['status'] }}">{{ __('ui_reference.unavailable') }}</p>
+                @php
+                    $attendance = $summary['attendance'];
+                    // Hours and minutes rounded down; the exact approved seconds stay in the data attribute.
+                    $hours = fn (int $seconds): string => sprintf('%d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
+                @endphp
+                @if(($attendance['status'] ?? null) === 'connected')
+                    <p class="small text-body-secondary mb-1" data-dashboard-attendance="connected">{{ __('executive_dashboard.attendance_help') }}</p>
+                    <h4 class="h6 small fw-medium">{{ __('executive_dashboard.attendance_now') }}</h4>
+                    <ul class="executive-dashboard-counts list-unstyled">
+                        @foreach($attendance['now'] as $key => $count)
+                            <li @class(['fw-medium text-danger-emphasis' => $key === 'pending_review_sessions' && $count > 0])><span>{{ __('executive_dashboard.attendance_counts.'.$key) }}</span><bdi dir="ltr" class="executive-dashboard-number" data-dashboard-count="attendance.now.{{ $key }}">{{ $count }}</bdi></li>
+                        @endforeach
+                    </ul>
+                    @foreach($periods as $periodKey => $title)
+                        <h4 class="h6 small fw-medium mt-3">{{ $title }}</h4>
+                        <ul class="executive-dashboard-counts list-unstyled">
+                            @foreach($attendance[$periodKey] as $key => $value)
+                                <li><span>{{ __('executive_dashboard.attendance_counts.'.$key) }}</span><bdi dir="ltr" class="executive-dashboard-number" data-dashboard-count="attendance.{{ $periodKey }}.{{ $key }}"@if(str_ends_with($key, '_seconds')) data-seconds="{{ $value }}"@endif>{{ str_ends_with($key, '_seconds') ? $hours($value) : $value }}</bdi></li>
+                            @endforeach
+                        </ul>
+                    @endforeach
+                    <p class="small text-body-secondary mb-0 mt-2" data-dashboard-attendance-unknown>{{ __('executive_dashboard.attendance_unknown') }}</p>
+                @else
+                    {{-- Not connected: never shown as zero. --}}
+                    <p class="small mb-0" data-dashboard-attendance="{{ $attendance['status'] ?? 'not_connected' }}">{{ __('ui_reference.unavailable') }}</p>
+                @endif
             </section>
             </div>
         @endif

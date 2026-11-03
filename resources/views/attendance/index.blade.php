@@ -16,6 +16,12 @@
 <div class="page-heading">
     <div><h1>{{ __('attendance_ui.title') }}</h1><p>{{ __('attendance_ui.help.'.$viewRole) }}</p></div>
 </div>
+<nav class="mb-4" aria-label="{{ __('attendance_reports.nav') }}" data-attendance-reports>
+    <a href="{{ route($routes.'month', ['lang' => $locale] + ($scope === 'team' ? ['view' => 'team'] : [])) }}"><i class="ti tabler-calendar-stats" aria-hidden="true"></i> {{ __('attendance_reports.month_title') }}</a>
+    @if($viewer->role !== 'employee')
+        · <a href="{{ route($routes.'report', ['lang' => $locale]) }}"><i class="ti tabler-table" aria-hidden="true"></i> {{ __('attendance_reports.daily_title') }}</a>
+    @endif
+</nav>
 @if($auxUnavailable ?? false)
     <div class="alert alert-warning" role="alert">{{ __('attendance_ui.unavailable') }} @if($reference){{ __('attendance_ui.reference', ['reference' => $reference]) }}@endif</div>
 @endif

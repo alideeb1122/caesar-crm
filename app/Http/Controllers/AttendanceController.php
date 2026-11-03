@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Attendance\AttendanceClock;
+use App\Attendance\AttendanceDailyReport;
 use App\Attendance\AttendanceReads;
 use App\Attendance\AttendanceScreens;
 use App\Attendance\WorkDate;
@@ -51,6 +52,7 @@ final class AttendanceController extends Controller
         private readonly AttendanceReads $reads,
         private readonly AttendanceClock $clock,
         private readonly AttendanceScreens $screens,
+        private readonly AttendanceDailyReport $reports,
     ) {}
 
     /** The recorder's clock panel, then the scoped session history: own, the head's team, or everyone for HR and the Owner. */
@@ -130,8 +132,8 @@ final class AttendanceController extends Controller
                 }
             }
             $rows = is_array($summary) ? $summary['sessions'] : [];
-            $names = $this->names($request, $shell, $rows, $values['user']);
-            $choices = $this->choices($request, $shell, $values['q']);
+            $names = $this->names($request, $shell, $rows, $values['user'], is_array($summary) && $summary['proven_department_id'] !== null ? $summary['work_date'] : null);
+            $choices = $this->choices($request, $shell, $values['q'], $this->period($values['work_date'], null));
             $context = array_filter(['view' => $shell['scope'] === 'team' ? 'team' : '', 'work_date' => $values['work_date'],
                 'user' => $values['user'], 'q' => $values['q']], fn (string $value): bool => $value !== '');
             $unavailable = $summary === false || $names === false || $choices === false;
@@ -143,6 +145,84 @@ final class AttendanceController extends Controller
                 'values' => $values, 'names' => is_array($names) ? $names : ['users' => [], 'departments' => []],
                 'choices' => is_array($choices) ? $choices : [], 'context' => $context, 'filterErrors' => $this->bag($errors),
                 'catalogLanguageUrl' => route($shell['routes'].'day', ['lang' => $shell['otherLocale']] + $context),
+            ], $unavailable ? 503 : ($errors === [] ? 200 : 422));
+        });
+    }
+
+    /** D-122 monthly summary of one person; an empty day is "no registration" only when proven required, else unknown. */
+    public function month(Request $request): Response|RedirectResponse
+    {
+        return $this->screen($request, function (array $shell) use ($request): Response {
+            $errors = [];
+            $values = ['month' => $this->field($request, 'month', substr($this->today(), 0, 7), $errors)];
+            if (! isset($errors['month']) && (preg_match('/\A[1-9][0-9]{3}-(0[1-9]|1[0-2])\z/', $values['month']) !== 1 || ! $this->workDate($values['month'].'-01'))) {
+                $errors['month'] = [__('attendance_reports.month_invalid')];
+            }
+            $values += $this->person($request, $shell, $errors);
+            $session = $request->session();
+            $needsPerson = $shell['scope'] !== 'mine' && $values['user'] === '';
+            $month = null;
+            if ($errors === [] && ! $needsPerson) {
+                $query = ['month' => $values['month']] + $this->personQuery($shell, $values);
+                try {
+                    $month = $this->guarded(fn (): array => $shell['asOwner'] ? $this->reads->monthForOwner($session, $query) : $this->reads->month($session, $query));
+                } catch (ValidationException $error) {
+                    if ($this->sessionEnded($error)) {
+                        throw $error;
+                    }
+                    $errors['month'] = [collect($error->errors())->flatten()->first()];
+                }
+            }
+            $proven = is_array($month) ? array_values(array_filter($month['days'], fn (array $day): bool => $day['proven_department_id'] !== null)) : [];
+            $names = $this->names($request, $shell, [], $values['user'], $proven === [] ? null : $proven[0]['work_date']);
+            $choices = $this->choices($request, $shell, $values['q'], $this->period(null, $values['month']));
+            $context = array_filter(['view' => $shell['scope'] === 'team' ? 'team' : '', 'month' => $values['month'],
+                'user' => $values['user'], 'q' => $values['q']], fn (string $value): bool => $value !== '');
+            $unavailable = $month === false || $names === false || $choices === false;
+
+            return $this->view('attendance.month', $shell + [
+                'month' => is_array($month) ? $month : null, 'monthUnavailable' => $month === false, 'needsPerson' => $needsPerson,
+                'reference' => $this->reference, 'auxUnavailable' => $names === false || $choices === false,
+                'values' => $values, 'names' => is_array($names) ? $names : ['users' => [], 'departments' => []],
+                'choices' => is_array($choices) ? $choices : [], 'context' => $context, 'filterErrors' => $this->bag($errors),
+                'catalogLanguageUrl' => route($shell['routes'].'month', ['lang' => $shell['otherLocale']] + $context),
+            ], $unavailable ? 503 : ($errors === [] ? 200 : 422));
+        });
+    }
+
+    /** D-122 daily report over people with a visible session or proven required on one work day; heads, HR and the Owner only. */
+    public function report(Request $request): Response|RedirectResponse
+    {
+        return $this->screen($request, function (array $shell) use ($request): Response {
+            if ($shell['viewer']->role === 'employee') {
+                return $this->message($shell, 'attendance_ui.denied', 403);
+            }
+            $errors = [];
+            $values = ['work_date' => $this->field($request, 'work_date', $this->today(), $errors), 'page' => $this->field($request, 'page', '1', $errors)];
+            if (! isset($errors['work_date']) && ! $this->workDate($values['work_date'])) {
+                $errors['work_date'] = [__('attendance_ui.date_invalid')];
+            }
+            if (! isset($errors['page']) && (preg_match('/\A[1-9][0-9]{0,3}\z/', $values['page']) !== 1 || (int) $values['page'] > 1000)) {
+                $errors['page'] = [__('attendance_ui.page_invalid')];
+            }
+            $session = $request->session();
+            $report = null;
+            if ($errors === []) {
+                $query = ['work_date' => $values['work_date'], 'page' => $values['page']];
+                $report = $this->guarded(fn (): array => $shell['asOwner'] ? $this->reports->forOwner($session, $query) : $this->reports->forStaff($session, $query));
+            }
+            $rows = is_array($report) ? array_merge(...array_column($report['days'], 'sessions') ?: [[]]) : [];
+            $users = is_array($report) ? array_column($report['days'], 'user_id') : [];
+            $departments = [...array_column($rows, 'department_id'), ...(is_array($report) ? array_filter(array_column($report['days'], 'proven_department_id')) : [])];
+            $names = $rows === [] && $users === [] ? ['users' => [], 'departments' => []]
+                : $this->guarded(fn (): array => $this->screens->names($session, $shell['asOwner'], false, $users, $departments, $values['work_date']));
+            $context = ['work_date' => $values['work_date']] + ($values['page'] === '1' ? [] : ['page' => $values['page']]);
+            $unavailable = $report === false || $names === false;
+
+            return $this->view('attendance.report', $shell + [
+                'report' => is_array($report) && is_array($names) ? $report : null, 'reportUnavailable' => $unavailable, 'reference' => $this->reference,
+                'values' => $values, 'names' => is_array($names) ? $names : ['users' => [], 'departments' => []], 'filterErrors' => $this->bag($errors),
+                'catalogLanguageUrl' => route($shell['routes'].'report', ['lang' => $shell['otherLocale']] + $context),
             ], $unavailable ? 503 : ($errors === [] ? 200 : 422));
         });
     }
@@ -192,7 +272,10 @@ final class AttendanceController extends Controller
             return response()->json(['message' => __('attendance_ui.search_short')], 422, self::HEADERS);
         }
         try {
-            $rows = $this->screens->choices($request->session(), $this->asOwner($request), $search);
+            $workDate = $request->query('work_date');
+            $month = $request->query('month');
+            $rows = $this->screens->choices($request->session(), $this->asOwner($request), $search,
+                $this->period(is_string($workDate) ? $workDate : null, is_string($month) ? $month : null));
         } catch (Throwable $error) {
             return $this->jsonError($error, 'attendance_options_unavailable');
         }
@@ -302,7 +385,8 @@ final class AttendanceController extends Controller
         return $values['user'] === '' ? [] : ['user_id' => $values['user']];
     }
 
-    private function names(Request $request, array $shell, array $rows, string $user): array|false
+    /** $provenDate: a date the read proved the person required, so the name also resolves through that proof only. */
+    private function names(Request $request, array $shell, array $rows, string $user, ?string $provenDate = null): array|false
     {
         $users = array_column($rows, 'user_id');
         if ($user !== '' && preg_match('/\A[1-9][0-9]{0,17}\z/', $user) === 1) {
@@ -310,12 +394,32 @@ final class AttendanceController extends Controller
         }
 
         return $this->guarded(fn (): array => $this->screens->names($request->session(), $shell['asOwner'], $shell['scope'] === 'mine',
-            $users, array_column($rows, 'department_id')));
+            $users, array_column($rows, 'department_id'), $provenDate));
     }
 
-    private function choices(Request $request, array $shell, string $search): array|false|null
+    private function choices(Request $request, array $shell, string $search, array $period = []): array|false|null
     {
-        return $shell['scope'] === 'mine' ? null : $this->guarded(fn (): array => $this->screens->choices($request->session(), $shell['asOwner'], $search));
+        return $shell['scope'] === 'mine' ? null : $this->guarded(fn (): array => $this->screens->choices($request->session(), $shell['asOwner'], $search, $period));
+    }
+
+    /**
+     * The dates of a report screen's period (one work date or the days of one month) for its person choices; an invalid or
+     * missing period gives none, so the choices stay session-based.
+     */
+    private function period(?string $workDate, ?string $month): array
+    {
+        if ($workDate !== null) {
+            return $this->workDate($workDate) ? [$workDate] : [];
+        }
+        if ($month === null || preg_match('/\A[1-9][0-9]{3}-(0[1-9]|1[0-2])\z/', $month) !== 1 || ! $this->workDate($month.'-01')) {
+            return [];
+        }
+        $dates = [];
+        for ($date = new DateTimeImmutable($month.'-01'); $date->format('Y-m') === $month && $this->workDate($date->format('Y-m-d')); $date = $date->modify('+1 day')) {
+            $dates[] = $date->format('Y-m-d');
+        }
+
+        return $dates;
     }
 
     /** Shell, current attendance viewer, then the screen; an ended session goes to login, an ineligible account sees 403. */

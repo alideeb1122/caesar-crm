@@ -13,6 +13,8 @@ foreach (['staff' => EnsureStaffSession::class, 'owner' => EnsureOwnerSession::c
     Route::prefix($area.'/attendance')->name($area.'.attendance.')->middleware($guard)->group(function () use ($area): void {
         Route::get('/', [AttendanceController::class, 'index'])->name('index');
         Route::get('day', [AttendanceController::class, 'day'])->name('day');
+        Route::get('month', [AttendanceController::class, 'month'])->name('month');
+        Route::get('report', [AttendanceController::class, 'report'])->name('report');
         Route::get('options', [AttendanceController::class, 'options'])->middleware('throttle:visa-options')->name('options');
         if ($area === 'staff') {
             Route::post('clock-in', [AttendanceController::class, 'clockIn'])->name('clock-in');

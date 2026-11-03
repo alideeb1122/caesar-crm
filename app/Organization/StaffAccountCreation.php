@@ -3,6 +3,7 @@
 namespace App\Organization;
 
 use App\Identity\AccountCodeReservation;
+use App\Identity\EligibilityHistory;
 use App\Identity\OwnerSessions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Session\Session;
@@ -22,6 +23,7 @@ final class StaffAccountCreation
         private readonly OwnerSessions $sessions,
         private readonly AccountCodeReservation $codes,
         private readonly StaffAccountPolicy $policy,
+        private readonly EligibilityHistory $eligibility,
     ) {}
 
     public function listForOwner(Session $session): LengthAwarePaginator
@@ -53,7 +55,8 @@ final class StaffAccountCreation
         $temporaryPassword = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
         $passwordHash = Hash::make($temporaryPassword);
         try {
-            $this->sessions->transactionAsCurrent($session, function (object $owner) use ($account, $code, $passwordHash): void {
+            // The eligibility activation row is locked before the Owner, department and role rows (ATT5 lock contract).
+            $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner) use ($account, $code, $passwordHash): void {
                 $department = DB::connection('mariadb')->table('departments')->where('id', $account['department_id'])->lockForUpdate()->first();
                 $this->assertDepartment($department, $account['role']);
                 $this->insertWithAudit($owner, $account, $code, $passwordHash);
@@ -126,20 +129,22 @@ final class StaffAccountCreation
     {
         $database = DB::connection('mariadb');
         $roleId = $this->roleId($account['role']);
+        $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $userId = $database->table('users')->insertGetId([
             'account_code' => $code, 'display_name_ar' => $account['display_name_ar'], 'display_name_en' => $account['display_name_en'],
             'recovery_email' => $account['recovery_email'], 'password_hash' => $passwordHash, 'must_change_password' => 1,
             'temporary_password_expires_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 24 HOUR'),
             'current_department_id' => $account['department_id'], 'current_role_id' => $roleId,
             'preferred_locale' => $account['preferred_locale'], 'status' => 'pending_first_login', 'created_by_user_id' => $owner->id,
-            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            'created_at' => $now, 'updated_at' => $now,
         ]);
-        $database->table('audit_events')->insert([
+        $auditId = (int) $database->table('audit_events')->insertGetId([
             'event_type' => 'user.created', 'actor_user_id' => $owner->id, 'actor_role_id' => $owner->current_role_id,
             'actor_department_id' => $owner->current_department_id, 'subject_type' => 'user', 'subject_id' => $userId,
             'department_id' => $account['department_id'], 'after_json' => json_encode([
                 'account_code' => $code, 'role' => $account['role'], 'department_id' => (int) $account['department_id'], 'status' => 'pending_first_login',
-            ], JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => DB::raw('UTC_TIMESTAMP(6)'),
+            ], JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => $now,
         ]);
+        $this->eligibility->recordUser($userId, $roleId, (int) $account['department_id'], 'pending_first_login', 'account_created', $auditId, $now);
     }
 }

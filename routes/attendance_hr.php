@@ -15,6 +15,8 @@ Route::prefix('staff/attendance/hr')->name('staff.attendance-hr.')->middleware(E
     Route::get('exceptions', [AttendanceHrController::class, 'exceptions'])->name('exceptions');
     Route::post('exceptions/create', [AttendanceHrController::class, 'createException'])->name('exceptions.create');
     Route::post('exceptions/cancel', [AttendanceHrController::class, 'cancelException'])->name('exceptions.cancel');
+    Route::get('reminders', [AttendanceHrController::class, 'reminders'])->name('reminders');
+    Route::post('reminders/set', [AttendanceHrController::class, 'setReminder'])->name('reminders.set');
     Route::get('options', [AttendanceHrController::class, 'options'])->middleware('throttle:visa-options')->name('options');
     Route::post('correct-time', [AttendanceHrController::class, 'correctTime'])->name('correct-time');
     Route::post('add-exit', [AttendanceHrController::class, 'addExit'])->name('add-exit');

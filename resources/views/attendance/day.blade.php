@@ -35,7 +35,7 @@
                 @if($filterErrors->has('work_date'))<div class="invalid-feedback" id="attendance-work_date-error">{{ $filterErrors->first('work_date') }}</div>@endif
             </div>
             @if($scope !== 'mine')
-                @include('attendance.partials.person', ['personRequired' => true])
+                @include('attendance.partials.person', ['personRequired' => true, 'optionsPeriod' => ['work_date' => $values['work_date']]])
             @endif
             <div class="attendance-field attendance-submit">
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i><span>{{ __('attendance_ui.apply') }}</span></button>

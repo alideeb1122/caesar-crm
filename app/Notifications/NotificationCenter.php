@@ -143,7 +143,7 @@ final class NotificationCenter
         return DB::connection('mariadb')->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
             ->leftJoin('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')
             ->leftJoin('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
-            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed', 'attendance_auto_closed'])
+            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed', 'attendance_auto_closed', 'attendance_missing_checkin'])
             ->where(fn (Builder $scope) => $scope->whereNotIn('e.kind', AttendanceInbox::KINDS)->orWhere('e.attendance_user_id', $user->id));
     }
 

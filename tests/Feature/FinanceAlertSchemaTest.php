@@ -211,6 +211,9 @@ class FinanceAlertSchemaTest extends TestCase
             $expected[self::EVENTS]['attendance_event_type'] = ['varchar(16)', 'YES', 'ascii_bin'];
             $expected[self::EVENTS]['attendance_event_source'] = ['varchar(16)', 'YES', 'ascii_bin'];
         }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_missing_checkin_id')) {
+            $expected[self::EVENTS]['attendance_missing_checkin_id'] = ['bigint(20) unsigned', 'YES', null];
+        }
         foreach ($expected as $table => $columns) {
             $meta = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ?", [$table]);
             $this->assertSame(['InnoDB', 'utf8mb4_unicode_ci'], [$meta->ENGINE, $meta->TABLE_COLLATION]);
@@ -284,6 +287,18 @@ class FinanceAlertSchemaTest extends TestCase
                 ['notification_events_attendance_event_foreign', 'attendance_event_id,attendance_user_id,department_id,attendance_event_type,attendance_event_source', 'attendance_events',
                     'id,user_id,department_id,event_type,source', 'RESTRICT', 'RESTRICT']);
             array_push($expected[self::EVENTS][2], 'chk_notification_events_attendance_reference', 'chk_notification_events_attendance_state');
+            sort($expected[self::EVENTS][2], SORT_STRING);
+        }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_missing_checkin_id')) {
+            $expected[self::EVENTS][0] += [
+                'notification_events_missing_checkin_index:1' => ['attendance_missing_checkin_id', 'attendance_user_id', 'department_id'],
+                'notification_events_missing_checkin_unique:0' => ['attendance_missing_checkin_id'],
+            ];
+            ksort($expected[self::EVENTS][0], SORT_STRING);
+            $expected[self::EVENTS][1][] = ['notification_events_missing_checkin_foreign', 'attendance_missing_checkin_id,attendance_user_id,department_id',
+                'attendance_missing_checkin_alerts', 'id,user_id,department_id', 'RESTRICT', 'RESTRICT'];
+            usort($expected[self::EVENTS][1], fn (array $left, array $right): int => strcmp($left[0], $right[0]));
+            $expected[self::EVENTS][2][] = 'chk_notification_events_missing_checkin';
             sort($expected[self::EVENTS][2], SORT_STRING);
         }
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {

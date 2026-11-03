@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /** Personal attendance read marks in the existing inbox; a GET never acknowledges or resolves the shared event. */
 final class AttendanceInbox
 {
-    public const KINDS = ['attendance_adjusted', 'attendance_auto_closed'];
+    public const KINDS = ['attendance_adjusted', 'attendance_auto_closed', 'attendance_missing_checkin'];
 
     public function __construct(private readonly StaffSessions $staff) {}
 
@@ -66,7 +66,9 @@ final class AttendanceInbox
                 'id' => (int) $row->id, 'type' => 'attendance', 'title_key' => $row->title_key, 'summary' => $row->safe_summary,
                 'created_at' => $row->created_at, 'read_at' => $row->read_at, 'state' => $row->read_at === null ? 'unread' : 'read',
                 'followed_at' => null, 'followable' => false, 'details' => null,
-                'open' => ! $readable || $period === null ? null : ['staff.attendance.day', ['user' => (int) $user->id, 'work_date' => $period->effective_work_date]],
+                // A missing clock-in reminder opens the person's own clock page; it names no session.
+                'open' => ! $readable ? null : ($row->kind === 'attendance_missing_checkin' ? ['staff.attendance.index', []]
+                    : ($period === null ? null : ['staff.attendance.day', ['user' => (int) $user->id, 'work_date' => $period->effective_work_date]])),
             ];
         });
     }

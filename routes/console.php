@@ -1,6 +1,8 @@
 <?php
 
 use App\Attendance\AttendanceMaintenance;
+use App\Attendance\AttendanceReminders;
+use App\Identity\EligibilityHistory;
 use App\Reservations\GroundFinancePreparation;
 use App\Reservations\GroundReminders;
 use App\Reservations\TicketFinancePreparation;
@@ -22,6 +24,8 @@ Schedule::command('finance:deliver-notifications --limit=10')->everyMinute()->en
 Schedule::command('reservations:ground-reminders --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 // D-274 closures lock each user row like any clock or HR change; the cache mutex only skips a redundant overlapping run.
 Schedule::command('attendance:close-overdue --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// Missing clock-in reminders lock each user row like a clock command; the unique day key prevents a second reminder.
+Schedule::command('attendance:missing-checkin --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 
 // D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
 // decided; they need a human decision, never a silent bypass. Lists public IDs only and fails when any exist.
@@ -110,3 +114,38 @@ Artisan::command('attendance:close-overdue {--limit=25}', function (AttendanceMa
 
     return $counts['failed'] === 0 ? 0 : 1;
 })->purpose('Close attendance sessions open 24 hours from their effective start for HR review (D-274)');
+
+// Bounded, idempotent missing clock-in reminders of the current work day, to the internal inbox only (D-121, D-272).
+Artisan::command('attendance:missing-checkin {--limit=25}', function (AttendanceReminders $reminders): int {
+    if (! app()->environment(['local', 'testing', 'staging'])) {
+        $this->error('attendance:missing-checkin is not enabled in this environment');
+
+        return 1;
+    }
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    $counts = $reminders->deliverDue($limit);
+    $this->info('sent: '.$counts['sent'].', no longer due: '.$counts['skipped'].', failed: '.$counts['failed']
+        .($counts['reference'] === null ? '' : ', reference: '.$counts['reference']));
+
+    return $counts['failed'] === 0 ? 0 : 1;
+})->purpose('Send due missing clock-in reminders of the current work day to the internal inbox');
+
+// ATT5: explicit, idempotent operator activation of the dated eligibility history; never scheduled or run by a migration.
+// It snapshots the state at its own instant only, never an earlier day. Refused outside local, testing and staging.
+Artisan::command('attendance:activate-eligibility-history', function (EligibilityHistory $history): int {
+    if (! app()->environment(['local', 'testing', 'staging'])) {
+        $this->error('attendance:activate-eligibility-history is not enabled in this environment');
+
+        return 1;
+    }
+    $result = $history->activate();
+    $this->info(($result['activated'] ? 'activated at ' : 'already activated at ').$result['activated_at'].' UTC, users: '
+        .$result['users'].', departments: '.$result['departments']);
+
+    return 0;
+})->purpose('Activate the dated attendance eligibility history from this instant (no backfill)');
