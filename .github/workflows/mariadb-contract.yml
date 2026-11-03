@@ -51,7 +51,7 @@ jobs:
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
-          extensions: bcmath, intl, mbstring, pdo_mysql, pdo_sqlite, sqlite3, zip
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, pdo_sqlite, sqlite3, xmlreader, zip
           coverage: none
           tools: composer:2
 
@@ -69,6 +69,9 @@ jobs:
 
       - name: Verify attendance persistence and work date on migrated MariaDB
         run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp|ReminderSchema|Reminders|Month|EligibilityHistory|EligibilityRead|ReminderHttp|ReportHttp|ReportView)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
+      - name: Verify attendance export capture on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='AttendanceExportDataTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify executive summaries on migrated MariaDB
         run: php vendor/bin/phpunit --filter='DashboardPeriodTest|DashboardAttendanceTest|ExecutiveSummaryTest|ExecutiveDashboard(Home|View)Test|FinanceHeldSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -619,3 +622,4 @@ jobs:
           php vendor/bin/phpunit --filter='TicketFinanceHeldAlertTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='SupplierManagement(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='DashboardPeriodTest|DashboardAttendanceTest|ExecutiveSummaryTest|ExecutiveDashboard(Home|View)Test|FinanceHeldSummaryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='AttendanceExportDataTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
