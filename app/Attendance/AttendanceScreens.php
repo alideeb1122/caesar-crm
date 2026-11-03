@@ -40,20 +40,39 @@ final class AttendanceScreens
      */
     public function names(Session $session, bool $asOwner, bool $personal, array $userIds, array $departmentIds, ?string $workDate = null): array
     {
-        return $this->as($session, $asOwner, function (object $viewer) use ($personal, $userIds, $departmentIds, $workDate): array {
-            $database = DB::connection('mariadb');
-            $userIds = $this->ids($userIds);
-            $departmentIds = $this->ids($departmentIds);
+        return $this->as($session, $asOwner, fn (object $viewer): array => $this->scopedNames($viewer, $personal, $userIds, $departmentIds,
+            $workDate === null ? [] : [$workDate], null));
+    }
 
-            return [
-                'users' => $userIds === [] ? [] : $database->table('users')->whereIn('id', $userIds)
-                    ->where(fn (Builder $scope) => $this->within($scope, $viewer, $personal, 'user_id', $workDate === null ? [] : [$workDate]))
-                    ->get(['id', 'account_code', 'display_name_ar', 'display_name_en'])->keyBy(fn (object $row): int => (int) $row->id)->all(),
-                'departments' => $departmentIds === [] ? [] : $database->table('departments')->whereIn('id', $departmentIds)
-                    ->where(fn (Builder $scope) => $this->within($scope, $viewer, $personal, 'department_id', $workDate === null ? [] : [$workDate]))
-                    ->get(['id', 'code', 'name_ar', 'name_en', 'status'])->keyBy(fn (object $row): int => (int) $row->id)->all(),
-            ];
-        });
+    /**
+     * Internal export seam: names() for a viewer the caller authorized inside the same transaction, through its proven dates
+     * (one month at most) at its read instant. At most 100 identifiers of each kind per call, like names().
+     *
+     * @return array{users: array<int, object>, departments: array<int, object>}
+     */
+    public function namesFor(object $viewer, bool $personal, array $userIds, array $departmentIds, array $workDates, string $now): array
+    {
+        if (count($workDates) > self::PERIOD_MAX) {
+            throw new InvalidArgumentException('A report period spans one month at most.');
+        }
+
+        return $this->scopedNames($viewer, $personal, $userIds, $departmentIds, $workDates, $now);
+    }
+
+    private function scopedNames(object $viewer, bool $personal, array $userIds, array $departmentIds, array $workDates, ?string $now): array
+    {
+        $database = DB::connection('mariadb');
+        $userIds = $this->ids($userIds);
+        $departmentIds = $this->ids($departmentIds);
+
+        return [
+            'users' => $userIds === [] ? [] : $database->table('users')->whereIn('id', $userIds)
+                ->where(fn (Builder $scope) => $this->within($scope, $viewer, $personal, 'user_id', $workDates, $now))
+                ->get(['id', 'account_code', 'display_name_ar', 'display_name_en'])->keyBy(fn (object $row): int => (int) $row->id)->all(),
+            'departments' => $departmentIds === [] ? [] : $database->table('departments')->whereIn('id', $departmentIds)
+                ->where(fn (Builder $scope) => $this->within($scope, $viewer, $personal, 'department_id', $workDates, $now))
+                ->get(['id', 'code', 'name_ar', 'name_en', 'status'])->keyBy(fn (object $row): int => (int) $row->id)->all(),
+        ];
     }
 
     /**
@@ -88,13 +107,13 @@ final class AttendanceScreens
      * id in the viewer's session scope ($column: user_id or department_id), or, for the given dates only, in the rows the
      * viewer may see as proven required on those closed dates: exactly the empty-day rows a report can return, nothing date-free.
      */
-    private function within(Builder $scope, object $viewer, bool $personal, string $column, array $workDates): void
+    private function within(Builder $scope, object $viewer, bool $personal, string $column, array $workDates, ?string $now = null): void
     {
         $database = DB::connection('mariadb');
         $sessions = $database->table('attendance_sessions');
         $sessions = $personal ? $sessions->where('attendance_sessions.user_id', $viewer->id) : $this->access->visible($sessions, $viewer);
         $scope->whereIn('id', $sessions->select('attendance_sessions.'.$column));
-        $now = $workDates === [] ? null : $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $now = $workDates === [] ? null : ($now ?? $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now);
         foreach ($workDates as $workDate) {
             $required = $personal ? $this->eligibility->required($workDate, $now)->where('c.user_id', $viewer->id)
                 : $this->eligibility->visibleRequired($viewer, $workDate, $now);

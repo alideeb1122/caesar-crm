@@ -4,6 +4,7 @@ namespace App\Attendance;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -47,21 +48,47 @@ final class AttendanceDailyReport
         return $this->read($page, $query, fn (int $userId): array => $this->reads->dayForOwner($session, ['work_date' => $query['work_date'], 'user_id' => $userId]));
     }
 
+    /**
+     * Internal export seam: the next $limit people of the report cohort after the keyset $after = [account_code, user_id], in
+     * the report's order, for a viewer the caller authorized at $now inside the same transaction.
+     *
+     * @param  array{0: string, 1: int}|null  $after
+     * @return list<array{0: string, 1: int}> [account_code, user_id]
+     */
+    public function cohortAfter(object $viewer, string $workDate, string $now, ?array $after, int $limit): array
+    {
+        $rows = $this->cohort($viewer, $workDate, $now);
+        if ($after !== null) {
+            $rows->where(fn (Builder $next) => $next->where('users.account_code', '>', $after[0])
+                ->orWhere(fn (Builder $tie) => $tie->where('users.account_code', $after[0])->where('people.user_id', '>', $after[1])));
+        }
+
+        return $rows->limit($limit)->get(['users.account_code', 'people.user_id'])
+            ->map(fn (object $row): array => [(string) $row->account_code, (int) $row->user_id])->all();
+    }
+
     /** @return array{users: list<int>, has_more: bool} */
     private function people(object $viewer, array $query): array
     {
-        $database = DB::connection('mariadb');
-        $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
-        $sessions = $this->access->visible($database->table('attendance_sessions'), $viewer)
-            ->where('attendance_sessions.effective_work_date', $query['work_date'])->select('attendance_sessions.user_id');
-        $required = $this->eligibility->visibleRequired($viewer, $query['work_date'], $now)->select('c.user_id');
-        $rows = $database->query()->fromSub($sessions->union($required), 'people')
-            ->join('users', 'users.id', '=', 'people.user_id')
-            ->orderBy('users.account_code')->orderBy('people.user_id')
+        $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $rows = $this->cohort($viewer, $query['work_date'], $now)
             ->offset(($query['page'] - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE + 1)
             ->get(['people.user_id']);
 
         return ['users' => $rows->take(self::PAGE_SIZE)->map(fn (object $row): int => (int) $row->user_id)->all(), 'has_more' => $rows->count() > self::PAGE_SIZE];
+    }
+
+    /** Everyone with a visible session on the date or visibly proven required on it, in the report's order. */
+    private function cohort(object $viewer, string $workDate, string $now): Builder
+    {
+        $database = DB::connection('mariadb');
+        $sessions = $this->access->visible($database->table('attendance_sessions'), $viewer)
+            ->where('attendance_sessions.effective_work_date', $workDate)->select('attendance_sessions.user_id');
+        $required = $this->eligibility->visibleRequired($viewer, $workDate, $now)->select('c.user_id');
+
+        return $database->query()->fromSub($sessions->union($required), 'people')
+            ->join('users', 'users.id', '=', 'people.user_id')
+            ->orderBy('users.account_code')->orderBy('people.user_id');
     }
 
     private function read(array $page, array $query, callable $day): array

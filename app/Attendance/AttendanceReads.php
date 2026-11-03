@@ -10,6 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use LogicException;
 use RuntimeException;
 
 /**
@@ -102,6 +103,47 @@ final class AttendanceReads
         return $this->access->asOwner($session, fn (object $viewer): array => $this->monthly($viewer, $query));
     }
 
+    /**
+     * Internal seam for one consistent export capture. $action($viewer, $now, $day, $month) runs inside one authorized access
+     * transaction: the actor stays locked, so a revocation waits for the end, and every plain read sees the same InnoDB
+     * snapshot. That snapshot needs REPEATABLE READ, so any other session isolation fails closed before anything is read.
+     * $now is the one UTC read instant; $day(workDate, userId) and $month(month, ?userId) are the day and month reads
+     * at $now with their own query validation and authorization, and refuse to run once $action has returned.
+     */
+    public function capture(Session $session, bool $asOwner, callable $action): mixed
+    {
+        $read = function (object $viewer) use ($action): mixed {
+            $database = DB::connection('mariadb');
+            if ($database->selectOne('SELECT @@session.tx_isolation AS level')->level !== 'REPEATABLE-READ') {
+                throw new RuntimeException('An attendance capture needs REPEATABLE READ for one consistent snapshot.');
+            }
+            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+            $open = true;
+            $guard = function () use (&$open): void {
+                if (! $open) {
+                    throw new LogicException('An attendance capture read ran after its capture ended.');
+                }
+            };
+            $day = function (string $workDate, int $userId) use ($viewer, $now, $guard): array {
+                $guard();
+
+                return $this->summary($viewer, $this->dayQuery(['work_date' => $workDate, 'user_id' => $userId]), $now);
+            };
+            $month = function (string $month, ?int $userId) use ($viewer, $now, $guard): array {
+                $guard();
+
+                return $this->monthly($viewer, $this->monthQuery(['month' => $month] + ($userId === null ? [] : ['user_id' => $userId])), $now);
+            };
+            try {
+                return $action(clone $viewer, $now, $day, $month);
+            } finally {
+                $open = false;
+            }
+        };
+
+        return $asOwner ? $this->access->asOwner($session, $read) : $this->access->asStaffViewer($session, $read);
+    }
+
     /** The HR adjustment history of one session the viewer may see, oldest first and bounded. */
     public function adjustments(Session $session, array $query): array
     {
@@ -150,13 +192,14 @@ final class AttendanceReads
             'page' => $query['page'], 'has_more' => $rows->count() > self::PAGE_SIZE];
     }
 
-    private function summary(object $viewer, array $query): array
+    /** $now: the caller's read instant; a screen read takes its own. */
+    private function summary(object $viewer, array $query, ?string $now = null): array
     {
         if ($viewer->role === 'employee' ? ($query['user_id'] ?? $viewer->id) !== $viewer->id : $query['user_id'] === null) {
             throw new AuthorizationException(__('attendance.forbidden'));
         }
         $userId = $query['user_id'] ?? $viewer->id;
-        $now = DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $now ??= DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $rows = $this->rows($viewer, $userId)->where('attendance_sessions.effective_work_date', $query['work_date'])
             ->orderBy('attendance_sessions.effective_start_at_utc')->orderBy('attendance_sessions.id')->get()->map(fn (object $row): array => $this->row($row));
         $total = fn (string $type): int => $rows->where('session_type', $type)->sum('approved_seconds');
@@ -220,17 +263,19 @@ final class AttendanceReads
      * figures cover closed days only: the known subtotals add the closed days whose obligation is settled, and the complete
      * totals stay null while any closed day is unknown or not final, so an unknown day never becomes zero. Proven required
      * and no-registration days count closed proven dates only. A head's department-only view adds no target or deficit.
+     * Every day of the month is read at one instant.
      */
-    private function monthly(object $viewer, array $query): array
+    private function monthly(object $viewer, array $query, ?string $now = null): array
     {
-        $today = WorkDate::of(new DateTimeImmutable(DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now, new DateTimeZone('UTC')));
+        $now ??= DB::connection('mariadb')->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $today = WorkDate::of(new DateTimeImmutable($now, new DateTimeZone('UTC')));
         $counts = array_fill_keys(['complete', 'deficit', 'no_registration', 'pending', 'exempt', 'partial_view', 'no_visible_record'], 0);
         $totals = ['regular_seconds' => 0, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0];
         $coverage = ['closed_days' => 0, 'known_days' => 0, 'unknown_days' => 0, 'required_days' => 0, 'not_recorded_days' => 0,
             'known_required_regular_seconds' => 0, 'known_regular_deficit_seconds' => 0];
         $days = [];
         for ($date = new DateTimeImmutable($query['month'].'-01'); $date->format('Y-m') === $query['month'] && $date->format('Y-m-d') <= $today; $date = $date->modify('+1 day')) {
-            $day = $this->summary($viewer, ['work_date' => $date->format('Y-m-d'), 'user_id' => $query['user_id']]);
+            $day = $this->summary($viewer, ['work_date' => $date->format('Y-m-d'), 'user_id' => $query['user_id']], $now);
             $counts[$day['status']]++;
             $totals['regular_seconds'] += $day['regular_seconds'];
             $totals['overtime_seconds'] += $day['overtime_seconds'];
