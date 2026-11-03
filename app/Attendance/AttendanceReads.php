@@ -205,7 +205,8 @@ final class AttendanceReads
      */
     private function provenDepartment(object $viewer, int $userId, string $workDate, string $now): ?int
     {
-        $department = $this->eligibility->required($workDate, $now)->where('c.user_id', $userId)->value('c.department_id');
+        // required() already selects (user_id, department_id), and value() would return its first column; read the named one.
+        $department = $this->eligibility->required($workDate, $now)->where('c.user_id', $userId)->first()?->department_id;
         if ($department === null || ($viewer->role === 'department_head' && $userId !== $viewer->id && ((int) $department !== $viewer->department_id
             || DB::connection('mariadb')->table('attendance_sessions')->where('user_id', $userId)->where('effective_work_date', $workDate)->exists()))) {
             return null;

@@ -150,7 +150,8 @@ class AttendanceRemindersTest extends AttendanceTestCase
     {
         $this->assertSame('2026-11-01 03:00:00.000000', AttendanceReminders::dueAt('2026-11-01', '06:00'));
         $this->assertSame('2026-11-02 02:59:00.000000', AttendanceReminders::dueAt('2026-11-01', '05:59'));
-        $this->assertSame('2026-11-01 21:00:00.000000', AttendanceReminders::dueAt('2026-11-02', '00:00'));
+        // D-272: midnight of the 2nd's work date is the end of that day, 2026-11-03 00:00 Damascus.
+        $this->assertSame('2026-11-02 21:00:00.000000', AttendanceReminders::dueAt('2026-11-02', '00:00'));
     }
 
     private function deliver(): array

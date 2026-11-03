@@ -82,8 +82,10 @@ class AttendanceEligibilityHistoryTest extends StaffSetupTestCase
         // Regression (ATT5 review P1): the real Owner commands complete through the eligibility-first transaction.
         $this->assertSame('active', $this->database->table('users')->where('id', $this->staff['id'])->value('status'));
         $this->assertSame('active', $this->database->table('departments')->where('id', $this->staff['department'])->value('status'));
-        foreach (['department.created', 'user.created', 'user.activated', 'department.activated'] as $event) {
-            $this->assertSame(1, $this->database->table('audit_events')->where('event_type', $event)->count(), $event);
+        // The Owner bootstrap writes its own user.activated; each staff and department event is counted by its subject.
+        foreach (['department.created' => $this->staff['department'], 'user.created' => $this->staff['id'], 'user.activated' => $this->staff['id'],
+            'department.activated' => $this->staff['department']] as $event => $subject) {
+            $this->assertSame(1, $this->database->table('audit_events')->where('event_type', $event)->where('subject_id', $subject)->count(), $event);
         }
         $this->assertSame(0, $this->database->table('attendance_user_eligibility_changes')->count());
         $this->assertSame(0, $this->database->table('attendance_department_status_changes')->count());
@@ -155,7 +157,7 @@ class AttendanceEligibilityHistoryTest extends StaffSetupTestCase
         $this->failing(fn () => app(StaffActivation::class)->activate($this->staffSession));
         $this->assertSame('pending_first_login', $this->database->table('users')->where('id', $this->staff['id'])->value('status'));
         $this->assertSame(0, $this->database->table('user_status_changes')->where('user_id', $this->staff['id'])->count());
-        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'user.activated')->count());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'user.activated')->where('subject_id', $this->staff['id'])->count());
         $this->database->statement('DROP TRIGGER crm_eligibility_user_fail');
         app(StaffActivation::class)->activate($this->staffSession);
 

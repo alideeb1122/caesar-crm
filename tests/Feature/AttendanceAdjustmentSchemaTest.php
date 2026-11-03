@@ -24,6 +24,8 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 
     private bool $restoreReminders = false;
 
+    private bool $restoreEligibility = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -42,6 +44,12 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             $this->restoreNotices = true;
         }
         $this->activeStaff('employee');
+        // 70 references only identity tables. The lifecycle commands above lock its marker, so roll it back after them; while
+        // not activated it captured nothing, and the exact counts below stay those of 65/66.
+        if (Schema::connection('mariadb')->hasTable('attendance_eligibility_activation')) {
+            (require database_path('migrations/2026_11_03_000070_add_attendance_eligibility_history.php'))->down();
+            $this->restoreEligibility = true;
+        }
     }
 
     protected function tearDown(): void
@@ -66,6 +74,9 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             }
             if ($this->restoreReminders) {
                 (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->up();
+            }
+            if ($this->restoreEligibility) {
+                (require database_path('migrations/2026_11_03_000070_add_attendance_eligibility_history.php'))->up();
             }
         }
         parent::tearDown();

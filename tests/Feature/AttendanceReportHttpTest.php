@@ -87,9 +87,11 @@ class AttendanceReportHttpTest extends AttendanceTestCase
             ->assertSee('data-report-person="'.$this->actors['other']['id'].'" data-report-status="deficit"', false);
         $this->httpRequest('/owner/attendance/month?lang=en&month=2026-11')->assertOk()->assertSee(__('attendance_reports.pick_person', [], 'en'))
             ->assertDontSee('data-attendance-month="ready"', false);
+        // The only closed day (11-01) is settled and the open 11-02 is not counted, so the closed-day totals are determined.
         $this->httpRequest('/owner/attendance/month?lang=en&month=2026-11&user='.$this->staff['id'])->assertOk()
-            ->assertSee('data-attendance-month="ready"', false)->assertSee('data-month-count="complete">1<', false)
-            ->assertSee('data-month-total="required">'.__('attendance_ui.undetermined', [], 'en').'<', false)->assertSee('data-month-day="no_visible_record"', false);
+            ->assertSee('data-attendance-month="ready"', false)->assertSee('data-month-count="complete">1<', false)->assertSee('data-month-coverage="1/1"', false)
+            ->assertSee('data-month-total="required">'.__('attendance_ui.duration', ['hours' => 8, 'minutes' => '00'], 'en').'<', false)
+            ->assertSee('data-month-day="no_visible_record"', false);
     }
 
     public function test_monthly_report_is_personal_for_an_employee_and_partial_for_a_head_team_view(): void
