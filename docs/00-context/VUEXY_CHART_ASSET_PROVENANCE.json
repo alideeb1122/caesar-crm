@@ -1,0 +1,19 @@
+{
+  "vendor_release": "Vuexy admin v10.12.1 HTML Bootstrap5 full-version",
+  "library": "ApexCharts v4.7.0 (MIT), as bundled by Vuexy",
+  "policy": "Purchased local assets copied unchanged; no demo data or scripts, no CDN or npm dependency. Loaded only by the ready executive summary.",
+  "assets": [
+    {
+      "source": "assets/vendor/libs/apex-charts/apexcharts.js",
+      "target": "public/ui/vuexy/charts/apexcharts.js",
+      "sha256": "c96060f6519ad432d23417e3134de9234d02117da858b11c8fb547e4206d0272",
+      "bytes": 579810
+    },
+    {
+      "source": "assets/vendor/libs/apex-charts/apex-charts.css",
+      "target": "public/ui/vuexy/charts/apex-charts.css",
+      "sha256": "84800d5eddc63f4cb89147368749fd33f8bac17c6cf9ccd2e83a63a02e8d1ecd",
+      "bytes": 18868
+    }
+  ]
+}

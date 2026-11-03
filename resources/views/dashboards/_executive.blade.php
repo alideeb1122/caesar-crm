@@ -10,6 +10,11 @@
     $amounts = ['sale' => __('executive_dashboard.sale'), 'cost' => __('executive_dashboard.cost'), 'result' => __('executive_dashboard.result')];
     $refundAmounts = ['to_customer' => __('executive_dashboard.to_customer'), 'from_supplier' => __('executive_dashboard.from_supplier'), 'result' => __('executive_dashboard.refund_result')];
 @endphp
+@if($dashboard['state'] === 'ready')
+    {{-- The purchased Vuexy ApexCharts bundle, unchanged, only where charts can draw; it runs before the dashboard script. --}}
+    <link rel="stylesheet" href="{{ asset('ui/vuexy/charts/apex-charts.css').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/charts/apex-charts.css')), 0, 12) }}">
+    <script defer src="{{ asset('ui/vuexy/charts/apexcharts.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/charts/apexcharts.js')), 0, 12) }}"></script>
+@endif
 <link rel="stylesheet" href="{{ asset('css/executive-dashboard.css').'?v='.substr(hash_file('sha256', public_path('css/executive-dashboard.css')), 0, 12) }}">
 <script defer src="{{ asset('js/executive-dashboard.js').'?v='.substr(hash_file('sha256', public_path('js/executive-dashboard.js')), 0, 12) }}"></script>
 <section class="card mb-6 executive-dashboard" aria-labelledby="executive-dashboard-title" data-executive-dashboard="{{ $dashboard['state'] }}">
@@ -72,6 +77,8 @@
                 <p class="small text-body-secondary mb-1">{{ __('executive_dashboard.compared', ['days' => $period['comparison']['days']]) }}: <bdi dir="ltr">{{ $period['comparison']['from'] }}</bdi> – <bdi dir="ltr">{{ $period['comparison']['to'] }}</bdi></p>
                 <p class="small text-body-secondary mb-0">{{ __('executive_dashboard.basis') }} {{ __('executive_dashboard.money_help') }}</p>
             </div>
+
+            @include('dashboards._charts')
 
             <div class="executive-dashboard-sections">
             @if($summary['visa'] !== null)

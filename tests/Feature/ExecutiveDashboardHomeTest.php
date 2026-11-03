@@ -28,7 +28,9 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
             ->assertSee('data-executive-dashboard="ready"', false)->assertSee('data-dashboard-period="week"', false)
             ->assertSeeInOrder(['Last 7 days', 'Compared with the previous 7 days'])
             ->assertSee('data-dashboard-attendance="connected"', false)->assertSee('data-dashboard-count="attendance.now.pending_review_sessions">0</bdi>', false)->assertSee('data-dashboard-attendance-unknown', false)->assertSee('data-dashboard-count="finance.held.count"', false)
-            ->assertSee('data-dashboard-section="tickets"', false)->assertSee(e(route('owner.finance-delivery', ['lang' => 'en'])), false);
+            ->assertSee('data-dashboard-section="tickets"', false)->assertSee(e(route('owner.finance-delivery', ['lang' => 'en'])), false)
+            ->assertSee('data-executive-charts hidden', false)->assertSee('data-executive-chart="operations"', false)->assertSee('ui/vuexy/charts/apexcharts.js', false)
+            ->assertSee('"label":"Visa requests"', false);
         // Empty form fields mean "not chosen"; the month is the month to date.
         $this->httpRequest('/owner?lang=en&period=month&from=&to=&department=')->assertOk()
             ->assertSee('data-dashboard-period="month"', false)->assertSee('Month to date');
@@ -40,7 +42,8 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
         $this->signInHttp();
         foreach (['period=year', 'period=today&from=2026-01-01', 'department=NOPE', 'period=custom&from=2026-02-30&to=2026-03-01', 'extra=1'] as $query) {
             $this->httpRequest('/owner?lang=en&'.$query)->assertOk()->assertSee('data-executive-dashboard="invalid"', false)
-                ->assertDontSee('data-dashboard-count=', false)->assertDontSee('data-dashboard-attendance', false);
+                ->assertDontSee('data-dashboard-count=', false)->assertDontSee('data-dashboard-attendance', false)
+                ->assertDontSee('data-executive-charts', false)->assertDontSee('apexcharts', false);
         }
         $this->httpRequest('/owner?lang=en&department=%3Cscript%3Ex')->assertOk()->assertSee('data-executive-dashboard="invalid"', false)
             ->assertDontSee('<script>x', false);
@@ -53,7 +56,8 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
         $this->httpRequest('/staff?lang=en&period=week')->assertOk()->assertSee('data-executive-dashboard="ready"', false)
             ->assertSee('data-dashboard-section="tickets"', false)->assertSee('data-dashboard-section="ground"', false)
             ->assertDontSee('data-dashboard-section="visa"', false)->assertDontSee('id="dashboard-department"', false)
-            ->assertSee('data-reservation-summary', false)->assertSee(e(route('staff.finance-delivery.index', ['lang' => 'en'])), false);
+            ->assertSee('data-reservation-summary', false)->assertSee(e(route('staff.finance-delivery.index', ['lang' => 'en'])), false)
+            ->assertSee('"label":"Ordinary tickets"', false)->assertSee('"label":"Ground orders"', false)->assertDontSee('"label":"Visa requests"', false);
         $this->httpRequest('/staff?lang=en&department=RESERVATIONS')->assertOk()->assertSee('data-executive-dashboard="invalid"', false)
             ->assertDontSee('data-dashboard-count=', false);
     }
@@ -62,7 +66,7 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
     {
         $this->signInStaff('employee');
         $this->httpRequest('/staff?lang=en&period=week')->assertOk()->assertDontSee('data-executive-dashboard', false)
-            ->assertSee('data-reservation-summary', false);
+            ->assertSee('data-reservation-summary', false)->assertDontSee('data-executive-charts', false)->assertDontSee('apexcharts', false);
     }
 
     public function test_failed_read_shows_an_unavailable_reference_without_leaking_sql_or_reporting_zero(): void

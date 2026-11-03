@@ -71,4 +71,12 @@ return [
         'overtime_seconds' => 'Approved overtime hours',
     ],
     'open' => 'Open list',
+    'charts' => 'Period comparison charts',
+    'charts_help' => 'Each bar pair shows the current period beside the comparison period. The exact figures stay listed in the sections below.',
+    'chart_operations' => 'Records created per module',
+    'chart_operations_help' => 'Each module is counted on its own and never added to another. Ordinary tickets are issued, change and split only.',
+    'chart_attendance' => 'Approved attendance hours',
+    'chart_attendance_help' => 'Hours and minutes rounded down from the approved seconds; overtime stays separate from regular time.',
+    'chart_categories' => ['visa' => 'Visa requests', 'tickets' => 'Ordinary tickets', 'ground' => 'Ground orders', 'regular' => 'Regular', 'overtime' => 'Overtime'],
+    'chart_unavailable' => 'The chart is not shown; the exact figures are listed below.',
 ];

@@ -73,6 +73,60 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertStringNotContainsString('data-dashboard-attendance="not_connected"', $html);
     }
 
+    private function chartPayload(string $html): array
+    {
+        $this->assertSame(1, preg_match('#<script type="application/json" data-executive-charts-data>(.*?)</script>#s', $html, $match));
+
+        return json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_ready_charts_carry_only_visible_module_counts_and_no_money_or_department_text(): void
+    {
+        $summary = $this->summary();
+        $summary['ground']['comparison']['orders'] = 5;
+        $html = $this->render(['state' => 'ready', 'summary' => $summary, 'filters' => ['period' => 'week']]);
+
+        $this->assertStringContainsString('ui/vuexy/charts/apexcharts.js?v=', $html);
+        $this->assertStringContainsString('ui/vuexy/charts/apex-charts.css?v=', $html);
+        $this->assertLessThan(strpos($html, 'js/executive-dashboard.js'), strpos($html, 'ui/vuexy/charts/apexcharts.js'));
+        $this->assertMatchesRegularExpression('/<section class="executive-dashboard-charts[^"]*"[^>]*data-executive-charts hidden/', $html);
+        $this->assertSame([
+            'labels' => ['current' => 'Current period', 'comparison' => 'Comparison period'],
+            // Visa is not visible to this reader, so it has no bar; refunds and money are never charted.
+            'operations' => [['label' => 'Ordinary tickets', 'current' => 2, 'comparison' => 0], ['label' => 'Ground orders', 'current' => 0, 'comparison' => 5]],
+            'attendance' => null,
+        ], $this->chartPayload($html));
+        $this->assertStringNotContainsString('RES<b>', $html);
+        $this->assertMatchesRegularExpression('/data-executive-chart="attendance">\s*<figcaption[^>]*>Approved attendance hours<\/figcaption>\s*<p class="small mb-0" data-chart-status>'.preg_quote(__('ui_reference.unavailable'), '/').'/', $html);
+        $this->assertStringNotContainsString('data-dashboard-count="visa.', $html);
+    }
+
+    public function test_connected_attendance_chart_uses_the_exact_approved_seconds_in_arabic(): void
+    {
+        $totals = ['people' => 2, 'sessions' => 3, 'open_sessions' => 0, 'completed_sessions' => 2, 'pending_review_sessions' => 1, 'voided_sessions' => 0,
+            'regular_seconds' => 30659, 'overtime_seconds' => 3599, 'adjusted_sessions' => 1, 'auto_closed_sessions' => 1];
+        $summary = ['attendance' => ['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $totals,
+            'comparison' => ['regular_seconds' => 0, 'overtime_seconds' => 7200] + $totals, 'now' => ['open_sessions' => 0, 'pending_review_sessions' => 0], 'not_recorded_days' => null]] + $this->summary();
+        $payload = $this->chartPayload($this->render(['state' => 'ready', 'summary' => $summary, 'filters' => []], 'head', 'ar'));
+
+        $this->assertSame([
+            ['label' => trans('executive_dashboard.chart_categories.regular', [], 'ar'), 'current' => 30659, 'comparison' => 0],
+            ['label' => trans('executive_dashboard.chart_categories.overtime', [], 'ar'), 'current' => 3599, 'comparison' => 7200],
+        ], $payload['attendance']);
+        $this->assertSame(trans('executive_dashboard.current', [], 'ar'), $payload['labels']['current']);
+    }
+
+    public function test_chart_labels_are_escaped_inside_the_json_island(): void
+    {
+        app()->setLocale('en');
+        __('executive_dashboard.title'); // load the group first so only this one line is replaced
+        app('translator')->addLines(['executive_dashboard.chart_categories.ground' => '</script><img src=x>'], 'en');
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []]);
+
+        $this->assertStringNotContainsString('</script><img', $html);
+        $this->assertSame('</script><img src=x>', $this->chartPayload($html)['operations'][1]['label']);
+    }
+
     public function test_invalid_and_unavailable_states_show_no_figures(): void
     {
         $invalid = $this->render(['state' => 'invalid', 'invalid' => ['period', '<i>'], 'filters' => ['period' => 'year']], 'head', 'ar');
@@ -87,5 +141,10 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertStringContainsString('<bdi dir="ltr"><code>a1b2c3d4e5f6</code></bdi>', $unavailable);
         $this->assertStringNotContainsString('data-dashboard-count', $unavailable);
         $this->assertStringNotContainsString('data-dashboard-attendance', $unavailable);
+        foreach ([$invalid, $unavailable] as $html) {
+            $this->assertStringNotContainsString('apexcharts', $html);
+            $this->assertStringNotContainsString('data-executive-charts', $html);
+            $this->assertStringContainsString('js/executive-dashboard.js', $html);
+        }
     }
 }
