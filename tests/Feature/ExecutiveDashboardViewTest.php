@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** OWN2-UI-HELD presentation without a database: distinct ready, empty, invalid and unavailable states, escaping and isolation. */
@@ -50,6 +51,8 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertStringNotContainsString('"><x>', $html);
         $this->assertStringContainsString('data-dashboard-count="finance.held.count">3</bdi>', $html);
         $this->assertStringContainsString('data-dashboard-attendance="not_connected">'.__('ui_reference.unavailable'), $html);
+        $this->assertStringNotContainsString('no_registration', $html);
+        $this->assertStringNotContainsString(__('executive_dashboard.attendance_missing.scope'), $html);
         $this->assertStringContainsString(__('executive_dashboard.empty'), $html);
         $this->assertStringContainsString('method="get"', $html);
         $this->assertStringContainsString('Month to date', $html);
@@ -71,6 +74,53 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertStringContainsString('data-dashboard-count="attendance.comparison.people">0</bdi>', $html);
         $this->assertStringContainsString(trans('executive_dashboard.attendance_unknown', [], 'ar'), $html);
         $this->assertStringNotContainsString('data-dashboard-attendance="not_connected"', $html);
+        // A summary from before the proven missing-registration contract keeps both figures unknown, never zero.
+        foreach (['current', 'comparison'] as $period) {
+            foreach (['known_not_recorded_days', 'proven_person_days'] as $key) {
+                $this->assertStringContainsString('data-dashboard-unknown="attendance.'.$period.'.no_registration.'.$key.'">'.trans('executive_dashboard.attendance_missing.unknown', [], 'ar').'</span>', $html);
+            }
+        }
+        $this->assertStringNotContainsString('.no_registration.known_not_recorded_days">0', $html);
+    }
+
+    public static function locales(): array
+    {
+        return ['english' => ['en'], 'arabic' => ['ar']];
+    }
+
+    #[DataProvider('locales')]
+    public function test_proven_missing_registrations_show_person_days_and_keep_an_empty_cohort_unknown(string $locale): void
+    {
+        $totals = ['people' => 1, 'sessions' => 1, 'open_sessions' => 0, 'completed_sessions' => 1, 'pending_review_sessions' => 0, 'voided_sessions' => 0,
+            'regular_seconds' => 28800, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0];
+        $attendance = fn (array $current, array $comparison): array => ['attendance' => ['status' => 'connected', 'basis' => 'effective_work_date',
+            'current' => $totals, 'comparison' => $totals, 'now' => ['open_sessions' => 0, 'pending_review_sessions' => 0], 'not_recorded_days' => null,
+            'no_registration' => ['scope' => 'proven_subset', 'basis' => 'closed_whole_day_proof', 'current' => $current, 'comparison' => $comparison]]] + $this->summary();
+        $count = fn (string $period, string $key, int $value): string => 'data-dashboard-count="attendance.'.$period.'.no_registration.'.$key.'">'.$value.'</bdi>';
+        $unknown = fn (string $period, string $key): string => 'data-dashboard-unknown="attendance.'.$period.'.no_registration.'.$key.'">'
+            .trans('executive_dashboard.attendance_missing.unknown', [], $locale).'</span>';
+
+        $html = $this->render(['state' => 'ready', 'summary' => $attendance(['proven_person_days' => 12, 'known_not_recorded_days' => 3],
+            ['proven_person_days' => 0, 'known_not_recorded_days' => null]), 'filters' => ['period' => 'week']], 'owner', $locale);
+        $this->assertMatchesRegularExpression('#<li><span>'.preg_quote(trans('executive_dashboard.attendance_missing.known_not_recorded_days', [], $locale), '#')
+            .'</span><bdi dir="ltr" class="executive-dashboard-number" '.preg_quote($count('current', 'known_not_recorded_days', 3), '#').'</li>#', $html);
+        $this->assertStringContainsString($count('current', 'proven_person_days', 12), $html);
+        // Nobody proven required: the coverage is a real zero, the missing days stay unknown.
+        $this->assertStringContainsString($count('comparison', 'proven_person_days', 0), $html);
+        $this->assertStringContainsString($unknown('comparison', 'known_not_recorded_days'), $html);
+        $this->assertStringContainsString(trans('executive_dashboard.attendance_missing.scope', [], $locale), $html);
+        $this->assertStringContainsString(trans('executive_dashboard.attendance_unknown', [], $locale), $html);
+        // The recorded facts are unchanged beside the new rows.
+        $this->assertStringContainsString('data-dashboard-count="attendance.current.regular_seconds" data-seconds="28800">8:00</bdi>', $html);
+        $this->assertStringContainsString('data-dashboard-count="attendance.now.open_sessions">0</bdi>', $html);
+
+        // A known cohort that all recorded is a real zero, independent of the other period.
+        $html = $this->render(['state' => 'ready', 'summary' => $attendance(['proven_person_days' => 0, 'known_not_recorded_days' => null],
+            ['proven_person_days' => 4, 'known_not_recorded_days' => 0]), 'filters' => ['period' => 'week']], 'head', $locale);
+        $this->assertStringContainsString($count('comparison', 'known_not_recorded_days', 0), $html);
+        $this->assertStringContainsString($count('comparison', 'proven_person_days', 4), $html);
+        $this->assertStringContainsString($unknown('current', 'known_not_recorded_days'), $html);
+        $this->assertStringNotContainsString($count('current', 'known_not_recorded_days', 0), $html);
     }
 
     private function chartPayload(string $html): array

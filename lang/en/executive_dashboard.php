@@ -56,7 +56,13 @@ return [
     'held_usable' => 'File details pass; copy not yet verified',
     'attendance' => 'Attendance',
     'attendance_help' => 'Recorded sessions by work day (06:00–06:00 Damascus) in their historical department. Approved hours count completed sessions only; overtime is separate and never fills regular time.',
-    'attendance_unknown' => 'Days without a record: unknown. Who was required to attend on a past day is not recorded, so they are never shown as absence.',
+    'attendance_unknown' => 'Total days without a record: unknown. A day not proven as a whole required work day is not counted and never shown as absence.',
+    'attendance_missing' => [
+        'known_not_recorded_days' => 'Proven days without a record',
+        'proven_person_days' => 'Proven employee days',
+        'unknown' => 'Unknown',
+        'scope' => 'Proven employee days only, not distinct people or total absence.',
+    ],
     'attendance_now' => 'Now',
     'attendance_counts' => [
         'people' => 'People who recorded',

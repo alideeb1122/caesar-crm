@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Attendance\AttendanceCorrections;
 use App\Attendance\AttendanceDailyReport;
 use App\Attendance\AttendanceEligibility;
 use App\Attendance\AttendanceExceptions;
@@ -234,14 +235,22 @@ class AttendanceEligibilityReadTest extends AttendanceTestCase
         $exceptions->cancel($this->actors['hr']['session'], $this->key(), ['id' => $holiday['id'], 'reason' => 'إلغاء']);
         $agree([10, 6], [4, 2]);
 
-        // A session in any other department still makes the day not empty, and adds nothing to that department's cohort.
-        $this->database->table('attendance_sessions')->where('user_id', $this->staff['id'])->update(['department_id' => $ops]);
-        $agree([10, 6], [4, 2]);
+        // HR's attested session for the VISA head in another department makes that proven day not empty, and adds nothing to
+        // that department's cohort; voiding it keeps the day recorded.
+        $corrections = app(AttendanceCorrections::class);
+        $added = $corrections->addSession($this->actors['hr']['session'], $this->key(), ['user_id' => $this->actors['lead']['id'], 'department_id' => $ops,
+            'type' => 'regular', 'start_at_utc' => $this->utc('2026-10-03 08:00'), 'end_at_utc' => $this->utc('2026-10-03 16:00'),
+            'eligible_attestation' => true, 'reason' => 'إقرار بفترة عمل منسية في قسم آخر']);
+        $agree([10, 5], [4, 2]);
+        $voided = $corrections->voidSession($this->actors['hr']['session'], $this->key(), ['session_id' => $added['session']['id'],
+            'version' => $added['session']['version'], 'reason' => 'إلغاء احتساب الفترة مع حفظ تاريخها']);
+        $this->assertSame('voided', $voided['session']['status']);
+        $agree([10, 5], [4, 2]);
         // An untracked live change ends the late account's proof: unknown, not absent, in either department.
         $this->database->table('users')->where('id', $this->actors['late']['id'])->update(['current_department_id' => $ops]);
-        $agree([8, 5], [4, 2]);
+        $agree([8, 4], [4, 2]);
         $this->database->table('departments')->where('id', $ops)->update(['status' => 'inactive']);
-        $agree([8, 5], [0, null]);
+        $agree([8, 4], [0, null]);
     }
 
     /** One query for the longest dashboard period, the very rows of the per-date read, and no run beyond the bound. */
