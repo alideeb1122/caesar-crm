@@ -29,7 +29,9 @@ class AttendanceEligibilityReadTest extends AttendanceTestCase
             while ($this->database->transactionLevel() > 0) {
                 $this->database->rollBack();
             }
-            $this->database->table('attendance_calendar_exceptions')->delete();
+            foreach (['attendance_exception_users', 'attendance_exception_departments', 'attendance_calendar_exceptions'] as $table) {
+                $this->database->table($table)->delete();
+            }
             $this->database->table('attendance_user_eligibility_changes')->delete();
             $this->database->table('attendance_department_status_changes')->delete();
             $this->database->table('attendance_eligibility_activation')->update(['activated_at' => null, 'audit_event_id' => null]);
