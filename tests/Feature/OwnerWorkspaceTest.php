@@ -85,7 +85,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            // ATT4 connected attendance: recorded-session figures only; empty days stay unknown, never a count or absence.
+            // Without dated eligibility, no missing-day count is proven. The partial metric must not turn unknown into zero.
             ->assertSeeInOrder(['الملخص التنفيذي', trans('executive_dashboard.attendance_help', [], 'ar'), trans('executive_dashboard.attendance_unknown', [], 'ar'),
                 'الأقسام والتشغيل', 'مساحة الإدارة'])
             ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
@@ -93,7 +93,11 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
             ->assertSee('data-dashboard-attendance="connected"', false)
             ->assertSee('data-dashboard-attendance-unknown', false)
             ->assertDontSee('data-dashboard-attendance="not_connected"', false)
-            ->assertDontSee('not_recorded_days', false)
+            ->assertDontSee('data-dashboard-count="attendance.not_recorded_days"', false)
+            ->assertSee('data-dashboard-unknown="attendance.current.no_registration.known_not_recorded_days">'.trans('executive_dashboard.attendance_missing.unknown', [], 'ar').'</span>', false)
+            ->assertSee('data-dashboard-unknown="attendance.comparison.no_registration.known_not_recorded_days">'.trans('executive_dashboard.attendance_missing.unknown', [], 'ar').'</span>', false)
+            ->assertDontSee('data-dashboard-count="attendance.current.no_registration.known_not_recorded_days">0', false)
+            ->assertDontSee('data-dashboard-count="attendance.comparison.no_registration.known_not_recorded_days">0', false)
             ->assertSee('css/vuexy-workspace.css', false)
             ->assertSee(e(route('owner.departments', ['lang' => 'ar'])), false)
             ->assertSee(e(route('owner.accounts', ['lang' => 'ar'])), false)
