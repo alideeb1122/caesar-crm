@@ -2,6 +2,7 @@
 
 namespace App\Dashboards;
 
+use App\Attendance\AttendanceMissingRegistrations;
 use App\Attendance\AttendanceTotals;
 use App\Finance\FinanceMessage;
 use App\Identity\OwnerSessions;
@@ -26,7 +27,8 @@ use Illuminate\Validation\ValidationException;
  * delivery counts are the current state, independent of the period. Money is summed in SQL DECIMAL per currency and
  * returned as strings, never mixed across currencies or passed through PHP float (D-034). One row is one record: versions,
  * revisions, delivery attempts and recipients are never counted. Attendance counts recorded sessions by effective work date in their
- * historical department (AttendanceTotals); days without a record are never shown as absence, they stay unknown.
+ * historical department (AttendanceTotals); a day without a record is a missing registration only on whole-day proof,
+ * otherwise it stays unknown and is never shown as absence.
  */
 final class ExecutiveSummary
 {
@@ -49,6 +51,7 @@ final class ExecutiveSummary
         private readonly StaffSessions $staff,
         private readonly FinanceMessage $message,
         private readonly AttendanceTotals $attendance,
+        private readonly AttendanceMissingRegistrations $missing,
     ) {}
 
     /**
@@ -123,20 +126,23 @@ final class ExecutiveSummary
             'tickets' => in_array('tickets', $sections, true) ? $cohorts($this->tickets(...)) : null,
             'ground' => in_array('ground', $sections, true) ? $cohorts($this->ground(...)) : null,
             'finance' => in_array('finance', $sections, true) ? $this->finance($departments) : null,
-            'attendance' => $this->attendance($period, $comparison, $departments),
+            'attendance' => $this->attendance($period, $comparison, $departments, $now->format('Y-m-d H:i:s.u')),
         ];
     }
 
     /**
      * Work dates carry the period's date labels (06:00–06:00 Damascus); a head sees department aggregates only, never a person's
-     * day total or deficit. not_recorded_days stays null: who was required on an empty past day is not recorded.
+     * day total or deficit. not_recorded_days stays null: the whole number of empty required days is not known. no_registration
+     * counts only the closed person days proven required in their historical department (AttendanceMissingRegistrations).
      */
-    private function attendance(DashboardPeriod $period, DashboardPeriod $comparison, array $departments): array
+    private function attendance(DashboardPeriod $period, DashboardPeriod $comparison, array $departments, string $now): array
     {
         $read = fn (DashboardPeriod $days): array => $this->attendance->forDepartments($departments, $days->from->toDateString(), $days->to->toDateString());
+        $missing = fn (DashboardPeriod $days): array => $this->missing->forDepartments($departments, $days->from->toDateString(), $days->to->toDateString(), $now);
 
         return ['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $read($period), 'comparison' => $read($comparison),
-            'now' => $this->attendance->nowForDepartments($departments), 'not_recorded_days' => null];
+            'now' => $this->attendance->nowForDepartments($departments), 'not_recorded_days' => null,
+            'no_registration' => ['scope' => 'proven_subset', 'basis' => 'closed_whole_day_proof', 'current' => $missing($period), 'comparison' => $missing($comparison)]];
     }
 
     /**

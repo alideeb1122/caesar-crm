@@ -3,12 +3,17 @@
 namespace Tests\Feature;
 
 use App\Attendance\AttendanceDailyReport;
+use App\Attendance\AttendanceEligibility;
 use App\Attendance\AttendanceExceptions;
+use App\Attendance\AttendanceMissingRegistrations;
 use App\Attendance\AttendanceReads;
 use App\Attendance\AttendanceScreens;
+use App\Dashboards\DashboardPeriod;
+use App\Dashboards\ExecutiveSummary;
 use App\Identity\EligibilityHistory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Tests\Support\AttendanceTestCase;
 
 /**
@@ -171,6 +176,104 @@ class AttendanceEligibilityReadTest extends AttendanceTestCase
             ->assertSee('data-report-person="'.$late['id'].'" data-report-status="no_registration"', false)->assertSee($late['code']);
         $this->httpRequest('/owner/attendance/day?lang=en&work_date=2026-10-04&user='.$late['id'])->assertOk()
             ->assertSee($late['code'])->assertSee(__('attendance_ui.duration', ['hours' => 8, 'minutes' => '00'], 'en'));
+    }
+
+    /** The executive no_registration figure is the department aggregate of the authorized day reads, never more. */
+    public function test_executive_missing_registrations_are_the_proven_subset_of_the_day_reads(): void
+    {
+        $this->timeline();
+        $reads = app(AttendanceReads::class);
+        $summary = app(ExecutiveSummary::class);
+        $visa = $this->staff['department'];
+        $ops = $this->actors['head']['department'];
+        $period = ['period' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-06'];
+        $owner = fn (array $query = []): array => $summary->forOwner($this->session, $period + $query)['attendance']['no_registration'];
+        $figures = fn (array $read): array => [$read['current']['proven_person_days'], $read['current']['known_not_recorded_days']];
+        // The Owner's day reads of every recorder over the period, counted by the department proving each no_registration day.
+        $days = function () use ($reads): array {
+            $missing = [];
+            foreach (['staff', 'lead', 'late', 'head'] as $name) {
+                foreach (['01', '02', '03', '04', '05', '06'] as $day) {
+                    $read = $reads->dayForOwner($this->session, ['work_date' => '2026-10-'.$day, 'user_id' => $this->actors[$name]['id']]);
+                    if ($read['status'] === 'no_registration') {
+                        $missing[$read['proven_department_id']] = ($missing[$read['proven_department_id']] ?? 0) + 1;
+                    }
+                }
+            }
+
+            return $missing;
+        };
+        $agree = function (array $visaFigures, array $opsFigures) use ($owner, $figures, $summary, $days, $period, $visa, $ops): void {
+            $this->assertSame([$visaFigures, $opsFigures], [$figures($owner(['department' => 'VISA'])), $figures($owner(['department' => 'OPS']))]);
+            $this->assertSame($visaFigures, $figures($summary->forHead($this->actors['lead']['session'], $period)['attendance']['no_registration']));
+            $all = $figures($owner());
+            $this->assertSame($visaFigures[0] + $opsFigures[0], $all[0]);
+            $this->assertSame(array_filter([$visa => $visaFigures[1], $ops => $opsFigures[1]]), $days());
+            $this->assertSame(array_sum($days()), (int) $all[1]);
+        };
+
+        // The 1st ends at the activation and the 6th is open: neither counts. Staff worked the 4th, the 5th is a company holiday,
+        // the late account is proven from the 4th only; days before the activation give the comparison no cohort at all.
+        $agree([10, 6], [4, 3]);
+        $read = $owner();
+        $this->assertSame(['proven_subset', 'closed_whole_day_proof', ['proven_person_days' => 0, 'known_not_recorded_days' => null]],
+            [$read['scope'], $read['basis'], $read['comparison']]);
+        $this->assertSame([0, null], $figures($owner(['department' => 'HR'])));
+        // A known cohort that all worked or was exempt reads zero; the open day is no cohort, so null.
+        $today = $summary->forOwner($this->session, ['period' => 'today'])['attendance']['no_registration'];
+        $this->assertSame([['proven_person_days' => 0, 'known_not_recorded_days' => null], ['proven_person_days' => 4, 'known_not_recorded_days' => 0]],
+            [$today['current'], $today['comparison']]);
+
+        // Department and person exemptions apply to the proven department or person; a cancelled one no longer does.
+        $exceptions = app(AttendanceExceptions::class);
+        $holiday = $exceptions->create($this->actors['hr']['session'], $this->key(), ['exception_type' => 'emergency', 'scope' => 'departments',
+            'department_ids' => [$visa], 'start_work_date' => '2026-10-03', 'end_work_date' => '2026-10-03', 'reason' => 'طارئ']);
+        $exceptions->create($this->actors['hr']['session'], $this->key(), ['exception_type' => 'emergency', 'scope' => 'users',
+            'user_ids' => [$this->actors['head']['id']], 'start_work_date' => '2026-10-02', 'end_work_date' => '2026-10-02', 'reason' => 'إجازة']);
+        $agree([10, 4], [4, 2]);
+        $exceptions->cancel($this->actors['hr']['session'], $this->key(), ['id' => $holiday['id'], 'reason' => 'إلغاء']);
+        $agree([10, 6], [4, 2]);
+
+        // A session in any other department still makes the day not empty, and adds nothing to that department's cohort.
+        $this->database->table('attendance_sessions')->where('user_id', $this->staff['id'])->update(['department_id' => $ops]);
+        $agree([10, 6], [4, 2]);
+        // An untracked live change ends the late account's proof: unknown, not absent, in either department.
+        $this->database->table('users')->where('id', $this->actors['late']['id'])->update(['current_department_id' => $ops]);
+        $agree([8, 5], [4, 2]);
+        $this->database->table('departments')->where('id', $ops)->update(['status' => 'inactive']);
+        $agree([8, 5], [0, null]);
+    }
+
+    /** One query for the longest dashboard period, the very rows of the per-date read, and no run beyond the bound. */
+    public function test_missing_registrations_read_a_bounded_run_in_one_query(): void
+    {
+        $this->timeline();
+        $now = $this->database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $eligibility = app(AttendanceEligibility::class);
+        $ids = $this->database->table('departments')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+
+        $batched = $eligibility->requiredBetween('2026-09-30', '2026-10-06', $now)->get()
+            ->map(fn (object $row): string => $row->work_date.':'.$row->user_id.':'.$row->department_id)->sort()->values()->all();
+        $daily = [];
+        foreach (['09-30', '10-01', '10-02', '10-03', '10-04', '10-05', '10-06'] as $date) {
+            foreach ($eligibility->required('2026-'.$date, $now)->get() as $row) {
+                $daily[] = '2026-'.$date.':'.$row->user_id.':'.$row->department_id;
+            }
+        }
+        sort($daily);
+        $this->assertCount(14, $daily);
+        $this->assertSame($daily, $batched);
+
+        $this->assertSame(DashboardPeriod::MAX_DAYS, AttendanceEligibility::MAX_DAYS);
+        $this->database->flushQueryLog();
+        $this->database->enableQueryLog();
+        $year = app(AttendanceMissingRegistrations::class)->forDepartments($ids, '2025-10-06', '2026-10-06', $now);
+        $this->assertCount(1, $this->database->getQueryLog());
+        $this->database->disableQueryLog();
+        $this->assertSame(['proven_person_days' => 14, 'known_not_recorded_days' => 9], $year);
+
+        $this->expectException(InvalidArgumentException::class);
+        $eligibility->requiredBetween('2025-10-05', '2026-10-06', $now);
     }
 
     /**

@@ -4,6 +4,8 @@ namespace App\Attendance;
 
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -98,19 +100,26 @@ final class AttendanceExceptions
             return false;
         }
         $covered = DB::connection('mariadb')->table('departments as historical_department')->whereIn('historical_department.id', $departmentIds)
-            ->whereExists(function ($exceptions) use ($userId, $workDate): void {
-                $exceptions->selectRaw('1')->from('attendance_calendar_exceptions as e')->whereNull('e.cancelled_at')
-                    ->where('e.start_work_date', '<=', $workDate)->where('e.end_work_date', '>=', $workDate)
-                    ->where(function ($scope) use ($userId): void {
-                        $scope->where('e.scope', 'company')
-                            ->orWhereExists(fn ($departments) => $departments->selectRaw('1')->from('attendance_exception_departments as d')
-                                ->whereColumn('d.exception_id', 'e.id')->whereColumn('d.department_id', 'historical_department.id'))
-                            ->orWhereExists(fn ($users) => $users->selectRaw('1')->from('attendance_exception_users as u')
-                                ->whereColumn('u.exception_id', 'e.id')->where('u.user_id', $userId));
-                    });
-            })->count();
+            ->whereExists(fn (Builder $exceptions) => self::active($exceptions, $workDate, 'historical_department.id', $userId))->count();
 
         return $covered === count($departmentIds);
+    }
+
+    /**
+     * The one active-exemption rule, as the subquery $exceptions: an uncancelled exemption over the work date for the whole
+     * company, the department in $departmentColumn or the person. Work date and person are bound values or trusted columns.
+     */
+    public static function active(Builder $exceptions, Expression|string $workDate, string $departmentColumn, Expression|int $userId): Builder
+    {
+        return $exceptions->selectRaw('1')->from('attendance_calendar_exceptions as e')->whereNull('e.cancelled_at')
+            ->where('e.start_work_date', '<=', $workDate)->where('e.end_work_date', '>=', $workDate)
+            ->where(function (Builder $scope) use ($departmentColumn, $userId): void {
+                $scope->where('e.scope', 'company')
+                    ->orWhereExists(fn (Builder $departments) => $departments->selectRaw('1')->from('attendance_exception_departments as ed')
+                        ->whereColumn('ed.exception_id', 'e.id')->whereColumn('ed.department_id', $departmentColumn))
+                    ->orWhereExists(fn (Builder $users) => $users->selectRaw('1')->from('attendance_exception_users as eu')
+                        ->whereColumn('eu.exception_id', 'e.id')->where('eu.user_id', $userId));
+            });
     }
 
     private function command(Session $session, string $type, string $key, array $payload): array

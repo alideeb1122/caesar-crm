@@ -197,8 +197,11 @@ class ExecutiveSummaryTest extends StaffSetupTestCase
         // No attendance was recorded: zero recorded sessions, while days without a record stay unknown rather than absent.
         $none = ['people' => 0, 'sessions' => 0, 'open_sessions' => 0, 'completed_sessions' => 0, 'pending_review_sessions' => 0, 'voided_sessions' => 0,
             'regular_seconds' => 0, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0];
+        // Without the eligibility activation nobody is proven required, so the missing registrations stay unknown, not zero.
+        $unproven = ['proven_person_days' => 0, 'known_not_recorded_days' => null];
         $this->assertSame(['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $none, 'comparison' => $none,
-            'now' => ['open_sessions' => 0, 'pending_review_sessions' => 0], 'not_recorded_days' => null], $summary['attendance']);
+            'now' => ['open_sessions' => 0, 'pending_review_sessions' => 0], 'not_recorded_days' => null,
+            'no_registration' => ['scope' => 'proven_subset', 'basis' => 'closed_whole_day_proof', 'current' => $unproven, 'comparison' => $unproven]], $summary['attendance']);
     }
 
     public function test_owner_reads_every_department_or_one_validated_department(): void

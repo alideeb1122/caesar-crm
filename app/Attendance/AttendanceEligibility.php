@@ -2,9 +2,13 @@
 
 namespace App\Attendance;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * ATT5 temporal read of the dated eligibility history that App\Identity\EligibilityHistory writes; nothing here writes. A
@@ -19,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class AttendanceEligibility
 {
+    /** The longest run of dates one requiredBetween() query covers. */
+    public const MAX_DAYS = 366;
+
     private const RECORDER_ROLES = ['employee', 'department_head'];
 
     private const USER_SOURCES = ['account_created' => 'user.created', 'account_activated' => 'user.activated'];
@@ -28,10 +35,50 @@ final class AttendanceEligibility
     /** Rows (c.user_id, c.department_id) of everyone proven required on the whole work date; none before it closes. */
     public function required(string $workDate, string $now): Builder
     {
-        [$start, $end] = array_map(fn ($instant): string => $instant->format('Y-m-d H:i:s.u'), WorkDate::bounds($workDate));
+        [$start, $end] = $this->window($workDate);
+        $rows = $this->within($start, $end)->select(['c.user_id', 'c.department_id']);
+
+        return $end <= $now ? $rows : $rows->whereRaw('0 = 1');
+    }
+
+    /**
+     * Rows (w.work_date, c.user_id, c.department_id): required() for every closed date of [$from, $to], at most MAX_DAYS dates,
+     * in one query. w is a derived table of each date's own WorkDate::bounds window, so the predicate is the same one.
+     */
+    public function requiredBetween(string $from, string $to, string $now): Builder
+    {
+        $windows = [];
+        for ($date = $from; $date <= $to; $date = DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'))->modify('+1 day')->format('Y-m-d')) {
+            if (count($windows) === self::MAX_DAYS) {
+                throw new InvalidArgumentException('Too many work dates.');
+            }
+            [$start, $end] = $this->window($date);
+            $windows[] = [$date, $start, $end];
+        }
+        // Later dates close later, so the closed dates are a prefix; with none, the empty window of $from returns no row.
+        $closed = array_values(array_filter($windows, fn (array $window): bool => $window[2] <= $now));
+        $days = null;
+        foreach ($closed === [] ? [[$from, ...$this->window($from)]] : $closed as $window) {
+            $day = DB::connection('mariadb')->query()->selectRaw('CAST(? AS DATE) AS work_date, CAST(? AS DATETIME(6)) AS start_at, CAST(? AS DATETIME(6)) AS end_at', $window);
+            $days = $days === null ? $day : $days->unionAll($day);
+        }
+        $rows = $this->within(new Expression('w.start_at'), new Expression('w.end_at'))->crossJoinSub($days, 'w')
+            ->select(['w.work_date', 'c.user_id', 'c.department_id']);
+
+        return $closed === [] ? $rows->whereRaw('0 = 1') : $rows;
+    }
+
+    /** @return array{0: string, 1: string} the UTC DATETIME(6) window of the work date */
+    private function window(string $workDate): array
+    {
+        return array_map(fn ($instant): string => $instant->format('Y-m-d H:i:s.u'), WorkDate::bounds($workDate));
+    }
+
+    /** Proven required rows for a window given as bound instants or trusted columns. */
+    private function within(Expression|string $start, Expression|string $end): Builder
+    {
         $rows = $this->tracked()->join('users as u', 'u.id', '=', 'c.user_id')->join('departments as d', 'd.id', '=', 'c.department_id')
-            ->where('m.activated_at', '<=', $start)->where('c.effective_at', '<=', $start)
-            ->select(['c.user_id', 'c.department_id']);
+            ->where('m.activated_at', '<=', $start)->where('c.effective_at', '<=', $start);
         $this->governs($rows, 'attendance_user_eligibility_changes', 'c', 'user_id', $end);
         $this->openEnded($rows, 'attendance_user_eligibility_changes', 'c', 'user_id', $end,
             'u.current_role_id = c.role_id AND u.current_department_id <=> c.department_id AND BINARY u.status = BINARY c.status');
@@ -43,7 +90,7 @@ final class AttendanceEligibility
             $this->provenance($department, 'dc', 'department_id', 'department', self::DEPARTMENT_SOURCES);
         });
 
-        return $end <= $now ? $rows : $rows->whereRaw('0 = 1');
+        return $rows;
     }
 
     /** The same required rows restricted like AttendanceAccess::visible, by the proven historical department for a head. */
@@ -71,7 +118,7 @@ final class AttendanceEligibility
     }
 
     /** $row is the latest row of its key starting before $end. */
-    private function governs(Builder $rows, string $table, string $row, string $key, string $end): void
+    private function governs(Builder $rows, string $table, string $row, string $key, Expression|string $end): void
     {
         $rows->whereNotExists(fn (Builder $later) => $later->selectRaw('1')->from($table.' as '.$row.'_later')
             ->whereColumn($row.'_later.'.$key, $row.'.'.$key)->where($row.'_later.effective_at', '<', $end)
@@ -80,7 +127,7 @@ final class AttendanceEligibility
     }
 
     /** A later tracked row bounds $row; without one, the live state must still match it. */
-    private function openEnded(Builder $rows, string $table, string $row, string $key, string $end, string $live): void
+    private function openEnded(Builder $rows, string $table, string $row, string $key, Expression|string $end, string $live): void
     {
         $rows->where(fn (Builder $tail) => $tail->whereExists(fn (Builder $next) => $next->selectRaw('1')->from($table.' as '.$row.'_next')
             ->whereColumn($row.'_next.'.$key, $row.'.'.$key)->where($row.'_next.effective_at', '>=', $end))->orWhereRaw($live));
