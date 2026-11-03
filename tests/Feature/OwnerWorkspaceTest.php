@@ -85,10 +85,15 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['الملخص التنفيذي', trans('ui_reference.unavailable', [], 'ar'), 'الأقسام والتشغيل', 'مساحة الإدارة'])
+            // ATT4 connected attendance: recorded-session figures only; empty days stay unknown, never a count or absence.
+            ->assertSeeInOrder(['الملخص التنفيذي', trans('executive_dashboard.attendance_help', [], 'ar'), trans('executive_dashboard.attendance_unknown', [], 'ar'),
+                'الأقسام والتشغيل', 'مساحة الإدارة'])
             ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
             ->assertSee('data-executive-dashboard="ready"', false)
-            ->assertSee('data-dashboard-attendance="not_connected"', false)
+            ->assertSee('data-dashboard-attendance="connected"', false)
+            ->assertSee('data-dashboard-attendance-unknown', false)
+            ->assertDontSee('data-dashboard-attendance="not_connected"', false)
+            ->assertDontSee('not_recorded_days', false)
             ->assertSee('css/vuexy-workspace.css', false)
             ->assertSee(e(route('owner.departments', ['lang' => 'ar'])), false)
             ->assertSee(e(route('owner.accounts', ['lang' => 'ar'])), false)

@@ -20,7 +20,7 @@ final class StaffActivation
         $database = DB::connection('mariadb');
         $database->transaction(function () use ($session, $eligible, $database): void {
             // The eligibility activation row is always locked before the user row (ATT5 lock contract).
-            $this->eligibility->activatedAt();
+            $activatedAt = $this->eligibility->activatedAt();
             $user = (clone $eligible)->lockForUpdate()->first();
             if ($user === null) {
                 $this->setup->forget($session);
@@ -49,7 +49,7 @@ final class StaffActivation
                 'result' => 'success', 'occurred_at' => $now,
             ]);
             $this->eligibility->recordUser((int) $user->id, (int) $user->current_role_id,
-                $user->current_department_id === null ? null : (int) $user->current_department_id, 'active', 'account_activated', $auditId, $now);
+                $user->current_department_id === null ? null : (int) $user->current_department_id, 'active', 'account_activated', $auditId, $now, $activatedAt);
         }, 3);
         // Never destroy the retry proof on a persistence failure, and never grant a login here.
         $this->setup->forget($session);

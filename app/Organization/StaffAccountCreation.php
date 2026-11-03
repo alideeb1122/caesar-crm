@@ -56,10 +56,10 @@ final class StaffAccountCreation
         $passwordHash = Hash::make($temporaryPassword);
         try {
             // The eligibility activation row is locked before the Owner, department and role rows (ATT5 lock contract).
-            $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner) use ($account, $code, $passwordHash): void {
+            $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner, object $current, ?string $activatedAt) use ($account, $code, $passwordHash): void {
                 $department = DB::connection('mariadb')->table('departments')->where('id', $account['department_id'])->lockForUpdate()->first();
                 $this->assertDepartment($department, $account['role']);
-                $this->insertWithAudit($owner, $account, $code, $passwordHash);
+                $this->insertWithAudit($owner, $account, $code, $passwordHash, $activatedAt);
             });
         } catch (QueryException $error) {
             if ((int) ($error->errorInfo[1] ?? 0) !== 1062 || ! str_contains($error->getMessage(), 'users_recovery_email_unique')) {
@@ -125,7 +125,8 @@ final class StaffAccountCreation
         ]);
     }
 
-    private function insertWithAudit(object $owner, array $account, string $code, #[SensitiveParameter] string $passwordHash): void
+    /** No read follows the audit insert: the saved handoff must not depend on one (the eligibility marker was read first). */
+    private function insertWithAudit(object $owner, array $account, string $code, #[SensitiveParameter] string $passwordHash, ?string $activatedAt): void
     {
         $database = DB::connection('mariadb');
         $roleId = $this->roleId($account['role']);
@@ -145,6 +146,6 @@ final class StaffAccountCreation
                 'account_code' => $code, 'role' => $account['role'], 'department_id' => (int) $account['department_id'], 'status' => 'pending_first_login',
             ], JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => $now,
         ]);
-        $this->eligibility->recordUser($userId, $roleId, (int) $account['department_id'], 'pending_first_login', 'account_created', $auditId, $now);
+        $this->eligibility->recordUser($userId, $roleId, (int) $account['department_id'], 'pending_first_login', 'account_created', $auditId, $now, $activatedAt);
     }
 }

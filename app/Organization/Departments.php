@@ -32,7 +32,7 @@ final class Departments
         try {
             // The eligibility activation row is locked before the Owner row (ATT5 lock contract).
             return $this->sessions->transactionAsCurrentEligibilityFirst($session,
-                fn (object $owner): int => $this->insertWithAudit($owner, $department));
+                fn (object $owner, object $current, ?string $activatedAt): int => $this->insertWithAudit($owner, $department, $activatedAt));
         } catch (QueryException $error) {
             if ((int) ($error->errorInfo[1] ?? 0) !== 1062 || ! str_contains($error->getMessage(), 'departments_code_unique')) {
                 throw $error;
@@ -51,7 +51,7 @@ final class Departments
         if ($reason === '') {
             throw ValidationException::withMessages(['reason' => __('owner_departments.reason_required')]);
         }
-        $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner) use ($id, $reason): void {
+        $this->sessions->transactionAsCurrentEligibilityFirst($session, function (object $owner, object $current, ?string $activatedAt) use ($id, $reason): void {
             $database = DB::connection('mariadb');
             $department = $database->table('departments')->where('id', $id)->lockForUpdate()->first();
             if ($department === null || $department->status !== 'inactive') {
@@ -78,7 +78,7 @@ final class Departments
                 'before_json' => '{"status":"inactive"}', 'after_json' => '{"status":"active"}',
                 'result' => 'success', 'occurred_at' => $now,
             ]);
-            $this->eligibility->recordDepartment($id, 'active', 'department_activated', $auditId, $now);
+            $this->eligibility->recordDepartment($id, 'active', 'department_activated', $auditId, $now, $activatedAt);
         });
     }
 
@@ -106,7 +106,7 @@ final class Departments
         return $department;
     }
 
-    private function insertWithAudit(object $owner, array $department): int
+    private function insertWithAudit(object $owner, array $department, ?string $activatedAt): int
     {
         $database = DB::connection('mariadb');
         $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
@@ -120,7 +120,7 @@ final class Departments
             'after_json' => json_encode([...$department, 'status' => 'inactive'], JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => $now,
         ]);
-        $this->eligibility->recordDepartment($id, 'inactive', 'department_created', $auditId, $now);
+        $this->eligibility->recordDepartment($id, 'inactive', 'department_created', $auditId, $now, $activatedAt);
 
         return $id;
     }

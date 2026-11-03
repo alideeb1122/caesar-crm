@@ -185,7 +185,10 @@ final class OwnerSessions
         return $this->withCurrent($session, $action);
     }
 
-    /** As transactionAsCurrent, for a lifecycle writer of eligibility history: the activation row comes before the Owner row. */
+    /**
+     * As transactionAsCurrent, for a lifecycle writer of eligibility history: the activation row comes before the Owner row.
+     * $action receives ($owner, $current, $activatedAt): that attempt's locked marker value, for EligibilityHistory::record*().
+     */
     public function transactionAsCurrentEligibilityFirst(Session $session, callable $action): mixed
     {
         return $this->withCurrent($session, $action, true);
@@ -200,16 +203,14 @@ final class OwnerSessions
 
         return DB::connection('mariadb')->transaction(function () use ($session, $owners, $action, $eligibilityFirst): mixed {
             // Every attempt takes the eligibility row first, before any Owner, session or domain lock (ATT5 lock contract).
-            if ($eligibilityFirst) {
-                $this->eligibility->activatedAt();
-            }
+            $activatedAt = $eligibilityFirst ? $this->eligibility->activatedAt() : null;
             $owner = (clone $owners)->lockForUpdate()->first();
             if ($owner === null) {
                 $this->reject($session);
             }
             $current = $this->assertCurrent($session, $owner);
 
-            return $action($owner, $current);
+            return $eligibilityFirst ? $action($owner, $current, $activatedAt) : $action($owner, $current);
         }, 3);
     }
 

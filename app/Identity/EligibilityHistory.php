@@ -25,11 +25,8 @@ final class EligibilityHistory
     /** Share-locks the activation row (a no-op wait when already held). Null while the history is not activated. */
     public function activatedAt(): ?string
     {
-        $database = DB::connection('mariadb');
-        if ($database->transactionLevel() === 0) {
-            throw new LogicException('Eligibility capture must run inside the lifecycle transaction.');
-        }
-        $row = $database->table('attendance_eligibility_activation')->where('id', 1)->sharedLock()->first(['activated_at']);
+        $this->assertInTransaction();
+        $row = DB::connection('mariadb')->table('attendance_eligibility_activation')->where('id', 1)->sharedLock()->first(['activated_at']);
         if ($row === null) {
             throw new RuntimeException('The attendance eligibility activation row is missing.');
         }
@@ -37,9 +34,13 @@ final class EligibilityHistory
         return $row->activated_at;
     }
 
-    public function recordUser(int $userId, int $roleId, ?int $departmentId, string $status, string $source, int $auditEventId, string $now): void
+    /**
+     * $activatedAt is what activatedAt() returned as the first lock of this same transaction attempt. The marker stays
+     * share-locked until commit, so it cannot change; no read follows the caller's audit insert.
+     */
+    public function recordUser(int $userId, int $roleId, ?int $departmentId, string $status, string $source, int $auditEventId, string $now, ?string $activatedAt): void
     {
-        $activatedAt = $this->activatedAt();
+        $this->assertInTransaction();
         if ($activatedAt !== null) {
             DB::connection('mariadb')->table('attendance_user_eligibility_changes')->insert([
                 'user_id' => $userId, 'role_id' => $roleId, 'department_id' => $departmentId, 'status' => $status,
@@ -48,9 +49,10 @@ final class EligibilityHistory
         }
     }
 
-    public function recordDepartment(int $departmentId, string $status, string $source, int $auditEventId, string $now): void
+    /** As recordUser: $activatedAt comes from this transaction attempt's first-lock activatedAt(). */
+    public function recordDepartment(int $departmentId, string $status, string $source, int $auditEventId, string $now, ?string $activatedAt): void
     {
-        $activatedAt = $this->activatedAt();
+        $this->assertInTransaction();
         if ($activatedAt !== null) {
             DB::connection('mariadb')->table('attendance_department_status_changes')->insert([
                 'department_id' => $departmentId, 'status' => $status, 'source' => $source,
@@ -110,6 +112,13 @@ final class EligibilityHistory
 
             return ['activated' => true, 'activated_at' => $now, 'users' => $users->count(), 'departments' => $departments->count()];
         }, 3);
+    }
+
+    private function assertInTransaction(): void
+    {
+        if (DB::connection('mariadb')->transactionLevel() === 0) {
+            throw new LogicException('Eligibility capture must run inside the lifecycle transaction.');
+        }
     }
 
     private function outermost(): ConnectionInterface

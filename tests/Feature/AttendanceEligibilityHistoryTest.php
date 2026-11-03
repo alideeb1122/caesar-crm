@@ -7,6 +7,7 @@ use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
 use App\Organization\Departments;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -129,8 +130,27 @@ class AttendanceEligibilityHistoryTest extends StaffSetupTestCase
     public function test_lifecycle_commands_capture_their_own_change_with_their_audit_event_after_activation(): void
     {
         $activatedAt = app(EligibilityHistory::class)->activate()['activated_at'];
+        // Order of marker reads, audit inserts and history inserts: the marker is read first, never after the audit insert.
+        $order = [];
+        DB::listen(function (QueryExecuted $query) use (&$order): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'select') && str_contains($sql, '`attendance_eligibility_activation`')) {
+                $order[] = 'marker';
+            } elseif (str_starts_with($sql, 'insert into `audit_events`')) {
+                $order[] = 'audit';
+            } elseif (str_starts_with($sql, 'insert into `attendance_user_eligibility_changes`') || str_starts_with($sql, 'insert into `attendance_department_status_changes`')) {
+                $order[] = 'history';
+            }
+        });
         $this->activeStaff();
         app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'Ready']);
+        // department.created, user.created, user.activated, department.activated: each its own marker-first transaction.
+        $this->assertSame(4, count(array_keys($order, 'history', true)));
+        foreach (array_keys($order, 'history', true) as $index) {
+            $this->assertSame('audit', $order[$index - 1]);
+            $this->assertContains('marker', array_slice($order, 0, $index - 1));
+        }
+        $this->assertSame(4, count(array_keys($order, 'marker', true)));
 
         $users = $this->database->table('attendance_user_eligibility_changes')->where('user_id', $this->staff['id'])->orderBy('id')->get();
         $this->assertSame(['account_created', 'account_activated'], $users->pluck('source')->all());
