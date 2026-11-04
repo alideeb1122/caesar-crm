@@ -135,6 +135,7 @@ jobs:
           test ! -e "$RUNNER_TEMP/crm-roundtrip/app/local-only.php"
           test ! -e "$RUNNER_TEMP/crm-roundtrip/.env"
           git show "$BUILD_COMMIT:app/Providers/AppServiceProvider.php" | cmp - "$RUNNER_TEMP/crm-roundtrip/app/Providers/AppServiceProvider.php"
+          php tools/deploy/check-attendance-export-runtime.php "$RUNNER_TEMP/crm-roundtrip"
 
       - name: Save verified bundle and source manifest only
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0

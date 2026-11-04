@@ -46,7 +46,8 @@ class AttendanceExportSnapshotTest extends AttendanceTestCase
         $this->assertSame(['monthly', '2026-10', $this->staff['id'], 'employee', null, $readAt, 4, $summary, $capture['names'], null],
             [$meta['kind'], $meta['month'], $meta['user_id'], $meta['reader'], $meta['department_id'], $meta['read_at_utc'], $meta['rows'], $meta['summary'],
                 $meta['names'], $meta['scope_department']]);
-        $this->assertSame(['complete', 32400, 3600], [$rows[3]['status'], $rows[3]['regular_seconds'], $rows[3]['overtime_seconds']]);
+        // The sessions ended, but the 06:00–06:00 work day is still open: its shortfall is not settled yet.
+        $this->assertSame(['pending', 32400, 3600, null], [$rows[3]['status'], $rows[3]['regular_seconds'], $rows[3]['overtime_seconds'], $rows[3]['regular_deficit_seconds']]);
         $this->assertSame($this->account($this->staff['id']), $meta['exported_by']);
 
         // The Owner's daily report: the same streamed rows and names, the Owner named as exporter.

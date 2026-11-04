@@ -120,6 +120,74 @@ final class ReleaseBuilderTest extends TestCase
         $this->build();
     }
 
+    public function test_reviewed_mpdf_profile_keeps_code_and_every_licence_byte_and_omits_only_unused_assets(): void
+    {
+        $kept = $this->mpdf('v8.3.1');
+        $this->build();
+        foreach ($kept as $source => $bundled) {
+            self::assertSame(file_get_contents($this->directory.'/source/'.$source), file_get_contents($this->directory.'/output/verified/'.$bundled), $source);
+        }
+        $zip = new ZipArchive;
+        self::assertTrue($zip->open($this->directory.'/output/bundle.zip'));
+        $mpdf = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            if (str_starts_with($zip->getNameIndex($index), 'vendor/mpdf/')) {
+                $mpdf[] = $zip->getNameIndex($index);
+            }
+        }
+        $zip->close();
+        $expected = array_values(array_filter($kept, fn (string $name): bool => str_starts_with($name, 'vendor/mpdf/')));
+        sort($expected);
+        sort($mpdf);
+        self::assertSame($expected, $mpdf, 'Only development metadata, bundled font binaries and index collations are omitted.');
+    }
+
+    #[DataProvider('refusedMpdfTrees')]
+    public function test_unreviewed_mpdf_trees_and_unrelated_unsafe_vendor_paths_get_no_success_manifest(string $version, string $extra): void
+    {
+        $this->mpdf($version);
+        if ($extra !== '') {
+            if (! is_dir(dirname($this->directory.'/source/'.$extra))) {
+                mkdir(dirname($this->directory.'/source/'.$extra), 0700, true);
+            }
+            file_put_contents($this->directory.'/source/'.$extra, 'refuse');
+        }
+        try {
+            $this->build();
+            self::fail('Unreviewed tree accepted.');
+        } catch (\RuntimeException) {
+            self::assertFileDoesNotExist($this->directory.'/output/manifest.json');
+            self::assertDirectoryDoesNotExist($this->directory.'/output/verified');
+        }
+    }
+
+    public static function refusedMpdfTrees(): array
+    {
+        return [
+            'unreviewed mPDF version' => ['v8.3.2', ''],
+            'unknown font-directory resource' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/loader.php'],
+            'unmapped licence name with spaces' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/Other font OFL.txt'],
+            'licence rename conflict' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/Lateef-font-OFL.txt'],
+            'secret in omitted metadata' => ['v8.3.1', 'vendor/mpdf/mpdf/.github/.env'],
+            'nested collation' => ['v8.3.1', 'vendor/mpdf/mpdf/data/collations/nested/English.php'],
+            'unsafe mPDF code path' => ['v8.3.1', 'vendor/mpdf/mpdf/src/Bad name.php'],
+            'other package metadata' => ['v8.3.1', 'vendor/example/runtime/.github/workflows/ci.yml'],
+            'other package spaced name' => ['v8.3.1', 'vendor/example/runtime/data/A (B).php'],
+            'other package secret' => ['v8.3.1', 'vendor/example/runtime/auth.json'],
+        ];
+    }
+
+    public function test_symlink_inside_omitted_mpdf_assets_is_still_refused(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            self::markTestSkipped('Linux filesystem symlink contract.');
+        }
+        $this->mpdf('v8.3.1');
+        symlink($this->directory.'/source/artisan', $this->directory.'/source/vendor/mpdf/mpdf/ttfonts/Linked.ttf');
+        $this->expectExceptionMessage('symlink refused');
+        $this->build();
+    }
+
     #[DataProvider('missingMetadata')]
     public function test_missing_dependency_metadata_fails_before_output(string $missing): void
     {
@@ -158,6 +226,48 @@ final class ReleaseBuilderTest extends TestCase
     private function installed(bool $dev, array $packages): void
     {
         file_put_contents($this->directory.'/source/vendor/composer/installed.json', json_encode(['dev' => $dev, 'packages' => $packages], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * A locked and installed mPDF tree shaped like the reviewed v8.3.1 dist, beside the brand fonts the renderer uses.
+     *
+     * @return array<string, string> each file the bundle must keep, source path to bundle path
+     */
+    private function mpdf(string $version): array
+    {
+        $packages = [['name' => 'example/runtime', 'version' => 'v1.0.0'], ['name' => 'mpdf/mpdf', 'version' => $version]];
+        file_put_contents($this->directory.'/source/composer.lock', json_encode(['packages' => $packages], JSON_THROW_ON_ERROR));
+        $this->installed(false, $packages);
+        $licence = "Copyright (c) font authors\r\nSIL Open Font License 1.1\n\x00\xff\xfe".random_bytes(32);
+        $files = [
+            'vendor/mpdf/mpdf/src/Mpdf.php' => ['<?php // runtime code', null],
+            'vendor/mpdf/mpdf/data/mpdf.css' => ['body {}', null],
+            'vendor/mpdf/mpdf/LICENSE.txt' => ['GPL-2.0-only', null],
+            'vendor/mpdf/mpdf/ttfonts/DejaVuinfo.txt' => ['DejaVu '.$licence, null],
+            'vendor/mpdf/mpdf/ttfonts/Lateef font OFL.txt' => ['Lateef '.$licence, 'vendor/mpdf/mpdf/ttfonts/Lateef-font-OFL.txt'],
+            'vendor/mpdf/mpdf/ttfonts/XW Zar Font Info.txt' => ['XW Zar '.$licence, 'vendor/mpdf/mpdf/ttfonts/XW-Zar-Font-Info.txt'],
+            'public/ui/vuexy/brand/IBMPlexSansArabic-Regular.ttf' => ["\x00\x01\x00\x00".random_bytes(64), null],
+            'public/ui/vuexy/brand/OFL.txt' => ['IBM Plex '.$licence, null],
+            'vendor/mpdf/mpdf/.github/FUNDING.yml' => ['omit', false],
+            'vendor/mpdf/mpdf/.github/workflows/tests.yml' => ['omit', false],
+            'vendor/mpdf/mpdf/ttfonts/XB Riyaz.ttf' => ['omit', false],
+            'vendor/mpdf/mpdf/ttfonts/damase_v.2.ttf' => ['omit', false],
+            'vendor/mpdf/mpdf/ttfonts/Aegean.otf' => ['omit', false],
+            'vendor/mpdf/mpdf/data/collations/Azeri_(Latin)_Azerbaijan.php' => ['omit', false],
+            'vendor/mpdf/mpdf/data/collations/English_United_States.php' => ['omit', false],
+        ];
+        $kept = [];
+        foreach ($files as $path => [$bytes, $bundled]) {
+            if (! is_dir(dirname($this->directory.'/source/'.$path))) {
+                mkdir(dirname($this->directory.'/source/'.$path), 0700, true);
+            }
+            file_put_contents($this->directory.'/source/'.$path, $bytes);
+            if ($bundled !== false) {
+                $kept[$path] = $bundled ?? $path;
+            }
+        }
+
+        return $kept;
     }
 
     private function build(): void
