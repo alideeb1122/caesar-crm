@@ -70,7 +70,15 @@
     "plus",
     "device-floppy",
     "x",
-    "search"
+    "search",
+    "calendar",
+    "calendar-stats",
+    "table",
+    "refresh",
+    "ban",
+    "trash",
+    "adjustments-horizontal",
+    "chart-donut"
   ],
   "files": {
     "core.css": {
@@ -130,8 +138,8 @@
       "bytes": 4456
     },
     "icons.css": {
-      "sha256": "94f40bad73a899bb660eecbc2a1150231311a5beaab9f8cc29dbc68052c3a248",
-      "bytes": 13593
+      "sha256": "c9a80fe6ea95c99ef474102b60ad3370e2d3974b5635a5a9b74d90646c6b3d42",
+      "bytes": 16568
     }
   }
 }
