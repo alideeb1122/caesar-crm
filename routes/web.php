@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AttendanceExportController;
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
 use App\Http\Controllers\FinanceDeliveryController;
@@ -50,6 +51,16 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     require __DIR__.'/calendar.php';
     require __DIR__.'/attendance.php';
     require __DIR__.'/attendance_hr.php';
+    // ATT6-INTEGRATION manual exports: each request is its requester's own; the service rechecks session, role and scope.
+    foreach (['staff' => EnsureStaffSession::class, 'owner' => EnsureOwnerSession::class] as $area => $guard) {
+        Route::prefix($area.'/attendance/exports')->name($area.'.attendance.exports.')->middleware($guard)->group(function (): void {
+            Route::get('/', [AttendanceExportController::class, 'index'])->name('index');
+            Route::post('/', [AttendanceExportController::class, 'store'])->name('store');
+            Route::get('{id}', [AttendanceExportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::post('{id}/retry', [AttendanceExportController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
+            Route::get('{id}/download', [AttendanceExportController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')->name('download');
+        });
+    }
     Route::prefix('staff/first-login')->name('staff-first-login.')->group(function (): void {
         Route::get('/', [TeamLoginController::class, 'legacy'])->name('login');
         Route::post('/', [TeamLoginController::class, 'start']);

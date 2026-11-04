@@ -41,8 +41,11 @@ final class AttendanceXlsxRenderer
 
     public function __construct(private readonly AttendanceExportSnapshot $snapshots, private readonly AttendanceExportFiles $files) {}
 
-    /** Renders $snapshot in $locale into a new private XLSX file and returns its path; a failure leaves no XLSX behind. */
-    public function render(string $snapshot, string $locale): string
+    /**
+     * Renders $snapshot in $locale into a new private XLSX file and returns its path; a failure leaves no XLSX behind. $key is
+     * an export attempt's file key (AttendanceExportFiles::reserve).
+     */
+    public function render(string $snapshot, string $locale, ?string $key = null): string
     {
         $table = new AttendanceExportTable($locale);
         $meta = $this->snapshots->meta($snapshot);
@@ -55,7 +58,7 @@ final class AttendanceXlsxRenderer
             'count' => $base->withFormat('0'), 'duration' => $base->withFormat('[h]:mm'),
             'date' => $base->withFormat('yyyy-mm-dd'), 'time' => $base->withFormat('yyyy-mm-dd hh:mm'),
         ];
-        $output = $this->files->reserve('xlsx');
+        $output = $this->files->reserve('xlsx', $key);
         $writer = new Writer(new Options(
             FALLBACK_STYLE: $base, tempFolder: $this->files->scratch(),
             pageSetup: new PageSetup(PageOrientation::LANDSCAPE, PaperSize::A4, fitToHeight: 0, fitToWidth: 1),

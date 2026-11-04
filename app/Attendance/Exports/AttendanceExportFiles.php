@@ -43,13 +43,20 @@ final class AttendanceExportFiles
         return $scratch;
     }
 
-    /** A new empty file of this type, created exclusively; it never replaces an existing file. */
-    public function reserve(string $extension): string
+    /**
+     * A new empty file of this type, created exclusively; it never replaces an existing file. $key is an export attempt's own
+     * random file key (recorded before any file exists, so a crashed attempt's files can be found and removed exactly); its
+     * snapshot and its document share it with different extensions. Without a key the name is fresh randomness.
+     */
+    public function reserve(string $extension, ?string $key = null): string
     {
         if (! in_array($extension, self::EXTENSIONS, true)) {
             throw new RuntimeException('Unknown attendance export file type.');
         }
-        $path = $this->directory().DIRECTORY_SEPARATOR.bin2hex(random_bytes(16)).'.'.$extension;
+        if ($key !== null && preg_match('/\A[0-9a-f]{32}\z/', $key) !== 1) {
+            throw new RuntimeException('Not an attendance export file key.');
+        }
+        $path = $this->directory().DIRECTORY_SEPARATOR.($key ?? bin2hex(random_bytes(16))).'.'.$extension;
         $handle = @fopen($path, 'x');
         if ($handle === false) {
             throw new RuntimeException('An attendance export file could not be reserved.');
@@ -85,6 +92,16 @@ final class AttendanceExportFiles
         }
 
         return $path;
+    }
+
+    /** The exact path of one file key and type; nothing is created or checked. */
+    public function path(string $key, string $extension): string
+    {
+        if (preg_match('/\A[0-9a-f]{32}\z/', $key) !== 1 || ! in_array($extension, self::EXTENSIONS, true)) {
+            throw new RuntimeException('Not an attendance export file key.');
+        }
+
+        return $this->directory().DIRECTORY_SEPARATOR.$key.'.'.$extension;
     }
 
     /** Removes this one export file if it is still there; anything else is refused, never searched or swept. */

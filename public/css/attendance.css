@@ -53,3 +53,11 @@
     .attendance-actions .btn { inline-size: 100%; justify-content: center; }
     .attendance-actions form { flex: 1 1 100%; }
 }
+
+/* ATT6-INTEGRATION export disclosure: a compact control under the report, not a button wall. */
+.attendance-export-area { border-block-start: 1px solid var(--bs-border-color); padding-block-start: 1rem; }
+.attendance-export > summary { list-style: none; display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.75rem; }
+.attendance-export > summary::-webkit-details-marker { display: none; }
+.attendance-export[open] > summary { margin-block-end: .75rem; }
+.attendance-export-form { max-inline-size: 36rem; }
+.attendance-export-formats { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-block-end: .5rem; }

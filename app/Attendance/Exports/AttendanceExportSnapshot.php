@@ -57,18 +57,55 @@ final class AttendanceExportSnapshot
     {
         return $this->write('monthly', function (callable $put) use ($session, $asOwner, $month, $userId): array {
             $exporter = $this->exporter($session, $asOwner);
-            $capture = $this->data->month($session, $asOwner, $month, $userId);
-            foreach ($capture['data']['days'] as $day) {
-                $put($day);
-            }
-            $summary = $capture['data'];
-            unset($summary['days']);
 
-            return ['kind' => 'monthly', 'month' => $capture['month'], 'user_id' => $capture['user_id'], 'reader' => $capture['reader'],
-                'department_id' => $capture['department_id'], 'read_at_utc' => $capture['read_at_utc'], 'rows' => count($capture['data']['days']),
-                'summary' => $summary, 'names' => $capture['names']] + $this->identity($exporter, $capture['department_id'],
-                    $capture['department_id'] === null ? null : ($capture['names']['departments'][$capture['department_id']] ?? null));
+            return $this->monthMeta($put, $exporter, $this->data->month($session, $asOwner, $month, $userId));
         });
+    }
+
+    /**
+     * ATT6-INTEGRATION: the snapshot of one claimed export request, written under the attempt's file key. The capture
+     * authorizes the persisted requester and the claim itself (AttendanceAccess::asExportRequest); the exporter's names come
+     * from its locked account in that same capture, including when the report has no rows.
+     *
+     * @param  object{id: int|string, report_kind: string, work_date: ?string, month: ?string, subject_user_id: int|string|null, requester_department_id: int|string|null}  $request
+     */
+    public function forRequest(object $request, string $token, string $key): string
+    {
+        $id = (int) $request->id;
+        if ($request->report_kind === 'daily') {
+            return $this->write('daily', function (callable $put) use ($id, $token, $request): array {
+                $scope = null;
+                $meta = $this->data->dailyForRequest($id, $token, $request->work_date, function (array $day, array $names) use ($put, $request, &$scope): void {
+                    $scope ??= $request->requester_department_id === null ? null : ($names['departments'][(int) $request->requester_department_id] ?? null);
+                    $put(['day' => $day, 'names' => $names]);
+                });
+                $exporter = $meta['exporter'];
+                unset($meta['exporter']);
+
+                return $meta + $this->identity($exporter, $meta['department_id'], $scope);
+            }, $key);
+        }
+
+        return $this->write('monthly', function (callable $put) use ($id, $token, $request): array {
+            $capture = $this->data->monthForRequest($id, $token, $request->month, $request->subject_user_id === null ? null : (int) $request->subject_user_id);
+
+            return $this->monthMeta($put, $capture['exporter'], $capture);
+        }, $key);
+    }
+
+    /** The month capture's rows and trailer, shared by month() and forRequest(). */
+    private function monthMeta(callable $put, array $exporter, array $capture): array
+    {
+        foreach ($capture['data']['days'] as $day) {
+            $put($day);
+        }
+        $summary = $capture['data'];
+        unset($summary['days']);
+
+        return ['kind' => 'monthly', 'month' => $capture['month'], 'user_id' => $capture['user_id'], 'reader' => $capture['reader'],
+            'department_id' => $capture['department_id'], 'read_at_utc' => $capture['read_at_utc'], 'rows' => count($capture['data']['days']),
+            'summary' => $summary, 'names' => $capture['names']] + $this->identity($exporter, $capture['department_id'],
+                $capture['department_id'] === null ? null : ($capture['names']['departments'][$capture['department_id']] ?? null));
     }
 
     /**
@@ -79,7 +116,15 @@ final class AttendanceExportSnapshot
      */
     private function exporter(Session $session, bool $asOwner): array
     {
-        $user = $asOwner ? $this->owners->current($session) : $this->staff->current($session);
+        return $this->account($asOwner ? $this->owners->current($session) : $this->staff->current($session));
+    }
+
+    /** @return array{user: array, department_id: ?int} */
+    private function account(?object $user): array
+    {
+        if ($user === null) {
+            throw new RuntimeException('The exporting account is missing.');
+        }
 
         return ['user' => ['id' => (int) $user->id, 'account_code' => $user->account_code, 'display_name_ar' => $user->display_name_ar,
             'display_name_en' => $user->display_name_en], 'department_id' => $user->current_department_id === null ? null : (int) $user->current_department_id];
@@ -128,11 +173,11 @@ final class AttendanceExportSnapshot
      * The one snapshot format writer, behind daily() and month(); trusted internal code only, never request input (the
      * renderer tests feed it named synthetic fixtures). $produce($put) calls $put(array $row) per row and returns the capture
      * metadata of $kind. The snapshot is complete only once the trailer is written and the file closed; on any failure the
-     * reserved file is removed.
+     * reserved file is removed. $key is an export attempt's file key (AttendanceExportFiles::reserve).
      */
-    public function write(string $kind, callable $produce): string
+    public function write(string $kind, callable $produce, ?string $key = null): string
     {
-        $path = $this->files->reserve('jsonl');
+        $path = $this->files->reserve('jsonl', $key);
         $handle = null;
         $complete = false;
         try {

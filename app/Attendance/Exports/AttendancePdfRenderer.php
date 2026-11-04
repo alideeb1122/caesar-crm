@@ -31,13 +31,16 @@ final class AttendancePdfRenderer
 
     public function __construct(private readonly AttendanceExportSnapshot $snapshots, private readonly AttendanceExportFiles $files) {}
 
-    /** Renders $snapshot in $locale into a new private PDF file and returns its path; a failure leaves no PDF behind. */
-    public function render(string $snapshot, string $locale): string
+    /**
+     * Renders $snapshot in $locale into a new private PDF file and returns its path; a failure leaves no PDF behind. $key is an
+     * export attempt's file key (AttendanceExportFiles::reserve).
+     */
+    public function render(string $snapshot, string $locale, ?string $key = null): string
     {
         $table = new AttendanceExportTable($locale);
         $meta = $this->snapshots->meta($snapshot);
         $kind = $meta['kind'];
-        $output = $this->files->reserve('pdf');
+        $output = $this->files->reserve('pdf', $key);
         $complete = false;
         try {
             $assets = new DeniedPdfAssets;

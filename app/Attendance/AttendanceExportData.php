@@ -36,13 +36,31 @@ final class AttendanceExportData
      */
     public function daily(Session $session, bool $asOwner, string $workDate, callable $row): array
     {
+        return $this->dailyWith(fn (callable $read): mixed => $this->reads->capture($session, $asOwner, $read), $workDate, $row);
+    }
+
+    /** daily() for an ATT6 export request under its claim (AttendanceReads::captureForRequest), never a browser session. */
+    public function dailyForRequest(int $requestId, string $token, string $workDate, callable $row): array
+    {
+        return $this->dailyWith(fn (callable $read): mixed => $this->reads->captureForRequest($requestId, $token, $read), $workDate, $row);
+    }
+
+    /** month() for an ATT6 export request under its claim. */
+    public function monthForRequest(int $requestId, string $token, string $month, ?int $userId): array
+    {
+        return $this->monthWith(fn (callable $read): mixed => $this->reads->captureForRequest($requestId, $token, $read), $month, $userId);
+    }
+
+    /** @param callable(callable): mixed $capture one AttendanceReads capture entry */
+    private function dailyWith(callable $capture, string $workDate, callable $row): array
+    {
         try {
             WorkDate::bounds($workDate);
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['attendance' => [__('attendance.range_invalid')]]);
         }
 
-        return $this->reads->capture($session, $asOwner, function (object $viewer, string $now, callable $day) use ($workDate, $row): array {
+        return $capture(function (object $viewer, string $now, callable $day) use ($workDate, $row): array {
             if ($viewer->role === 'employee') {
                 throw new AuthorizationException(__('attendance.forbidden'));
             }
@@ -69,7 +87,8 @@ final class AttendanceExportData
             } while (count($batch) === self::BATCH);
 
             return ['kind' => 'daily', 'work_date' => $workDate, 'reader' => $viewer->role,
-                'department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null, 'read_at_utc' => $now, 'rows' => $count];
+                'department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null, 'read_at_utc' => $now, 'rows' => $count]
+                + (isset($viewer->exporter) ? ['exporter' => $viewer->exporter] : []);
         });
     }
 
@@ -82,7 +101,13 @@ final class AttendanceExportData
      */
     public function month(Session $session, bool $asOwner, string $month, ?int $userId): array
     {
-        return $this->reads->capture($session, $asOwner, function (object $viewer, string $now, callable $day, callable $read) use ($month, $userId): array {
+        return $this->monthWith(fn (callable $read): mixed => $this->reads->capture($session, $asOwner, $read), $month, $userId);
+    }
+
+    /** @param callable(callable): mixed $capture one AttendanceReads capture entry */
+    private function monthWith(callable $capture, string $month, ?int $userId): array
+    {
+        return $capture(function (object $viewer, string $now, callable $day, callable $read) use ($month, $userId): array {
             $data = $read($month, $userId);
             $proven = array_values(array_filter($data['days'], fn (array $date): bool => $date['proven_department_id'] !== null));
             $departments = array_values(array_unique(array_column($proven, 'proven_department_id')));
@@ -90,7 +115,8 @@ final class AttendanceExportData
 
             return ['kind' => 'monthly', 'month' => $data['month'], 'user_id' => $data['user_id'], 'reader' => $viewer->role,
                 'department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null, 'read_at_utc' => $now,
-                'data' => $data, 'names' => $this->names($names, $data['user_id'], $departments)];
+                'data' => $data, 'names' => $this->names($names, $data['user_id'], $departments)]
+                + (isset($viewer->exporter) ? ['exporter' => $viewer->exporter] : []);
         });
     }
 

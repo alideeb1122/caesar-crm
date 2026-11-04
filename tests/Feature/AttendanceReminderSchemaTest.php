@@ -13,10 +13,25 @@ class AttendanceReminderSchemaTest extends AttendanceTestCase
 {
     private const HISTORY = 'Refusing rollback of attendance reminders with reminder history.';
 
+    private bool $restoreExports = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 71 widens 69's kind/source check and references command attempts; roll it back first, restore it last.
+        if (Schema::connection('mariadb')->hasTable('attendance_export_requests')) {
+            (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->down();
+            $this->restoreExports = true;
+        }
+    }
+
     protected function tearDown(): void
     {
         if (isset($this->database) && ! Schema::connection('mariadb')->hasTable('attendance_missing_checkin_alerts')) {
             $this->migration()->up();
+        }
+        if (isset($this->database) && $this->restoreExports) {
+            (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->up();
         }
         parent::tearDown();
     }

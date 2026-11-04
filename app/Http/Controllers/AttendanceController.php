@@ -162,6 +162,7 @@ final class AttendanceController extends Controller
             $session = $request->session();
             $needsPerson = $shell['scope'] !== 'mine' && $values['user'] === '';
             $month = null;
+            $query = [];
             if ($errors === [] && ! $needsPerson) {
                 $query = ['month' => $values['month']] + $this->personQuery($shell, $values);
                 try {
@@ -185,6 +186,8 @@ final class AttendanceController extends Controller
                 'reference' => $this->reference, 'auxUnavailable' => $names === false || $choices === false,
                 'values' => $values, 'names' => is_array($names) ? $names : ['users' => [], 'departments' => []],
                 'choices' => is_array($choices) ? $choices : [], 'context' => $context, 'filterErrors' => $this->bag($errors),
+                'exportForm' => $this->exportForm($request, ['kind' => 'monthly', 'month' => $values['month']]
+                    + (isset($query['user_id']) ? ['user' => (string) $query['user_id']] : []) + ($shell['scope'] === 'team' ? ['view' => 'team'] : [])),
                 'catalogLanguageUrl' => route($shell['routes'].'month', ['lang' => $shell['otherLocale']] + $context),
             ], $unavailable ? 503 : ($errors === [] ? 200 : 422));
         });
@@ -222,6 +225,7 @@ final class AttendanceController extends Controller
             return $this->view('attendance.report', $shell + [
                 'report' => is_array($report) && is_array($names) ? $report : null, 'reportUnavailable' => $unavailable, 'reference' => $this->reference,
                 'values' => $values, 'names' => is_array($names) ? $names : ['users' => [], 'departments' => []], 'filterErrors' => $this->bag($errors),
+                'exportForm' => $this->exportForm($request, ['kind' => 'daily', 'work_date' => $values['work_date']]),
                 'catalogLanguageUrl' => route($shell['routes'].'report', ['lang' => $shell['otherLocale']] + $context),
             ], $unavailable ? 503 : ($errors === [] ? 200 : 422));
         });
@@ -358,6 +362,22 @@ final class AttendanceController extends Controller
         }
 
         return $forms;
+    }
+
+    /**
+     * The export disclosure of one shown report (ATT6-INTEGRATION): the report's fixed fields and a fresh attempt key. A refused
+     * or unknown export returns with its input, so the same report keeps the same key and a repeat replays the first request.
+     */
+    private function exportForm(Request $request, array $fields): array
+    {
+        $old = $request->session()->getOldInput();
+        $same = array_intersect_key($old, $fields + ['user' => '', 'view' => '']) == $fields && is_string($old['idempotency_key'] ?? null)
+            && preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $old['idempotency_key']) === 1;
+        $errors = $request->session()->get('errors');
+
+        return ['kind' => $fields['kind'], 'fields' => $fields, 'idempotency_key' => $same ? $old['idempotency_key'] : bin2hex(random_bytes(16)),
+            'format' => $same && in_array($old['format'] ?? null, ['pdf', 'xlsx'], true) ? $old['format'] : 'xlsx',
+            'errors' => $errors instanceof ViewErrorBag ? $errors->getBag('export') : new MessageBag];
     }
 
     /** The person filter of HR, the Owner and the head's team view; a malformed identifier is a field error, not "everyone". */

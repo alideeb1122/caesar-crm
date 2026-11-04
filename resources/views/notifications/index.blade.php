@@ -98,7 +98,7 @@
                         @if($item->open !== null || $item->followable || $item->followed_at !== null)
                             <div class="notification-actions">
                                 @if($item->open !== null)
-                                    <a class="btn btn-sm btn-primary" href="{{ route($item->open[0], $item->open[1] + ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'left' : 'right' }}" aria-hidden="true"></i>{{ __(match ($item->type) { 'calendar' => 'calendar_inbox.open', 'attendance' => 'attendance_notices.open', 'ground_trip' => 'notifications.open_order', default => $item->open[0] === 'staff.finance-delivery.show' ? 'notifications.finance.open_head' : 'notifications.finance.open_record' }) }}</a>
+                                    <a class="btn btn-sm btn-primary" href="{{ route($item->open[0], $item->open[1] + ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'left' : 'right' }}" aria-hidden="true"></i>{{ __($item->open_key ?? match ($item->type) { 'calendar' => 'calendar_inbox.open', 'attendance' => 'attendance_notices.open', 'ground_trip' => 'notifications.open_order', default => $item->open[0] === 'staff.finance-delivery.show' ? 'notifications.finance.open_head' : 'notifications.finance.open_record' }) }}</a>
                                 @endif
                                 @if($item->followable)
                                     {{-- A personal mark on this recipient's row only; the server ignores a repeated submission. --}}

@@ -16,10 +16,17 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
 
     private bool $restoreReminders = false;
 
+    private bool $restoreExports = false;
+
     /** Migration 67's exact contract is checked without 69's later reminder reference; 69 is restored after cleanup. */
     protected function setUp(): void
     {
         parent::setUp();
+        // 71 widens 69's kind/source check and references command attempts; roll it back first, restore it last.
+        if (Schema::connection('mariadb')->hasTable('attendance_export_requests')) {
+            (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->down();
+            $this->restoreExports = true;
+        }
         if (Schema::connection('mariadb')->hasTable('attendance_missing_checkin_alerts')) {
             (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->down();
             $this->restoreReminders = true;
@@ -40,6 +47,9 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
             }
             if ($this->restoreReminders) {
                 (require database_path('migrations/2026_11_02_000069_add_attendance_reminders.php'))->up();
+            }
+            if ($this->restoreExports) {
+                (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->up();
             }
         }
         parent::tearDown();

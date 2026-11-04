@@ -2,6 +2,7 @@
 
 use App\Attendance\AttendanceMaintenance;
 use App\Attendance\AttendanceReminders;
+use App\Attendance\Exports\AttendanceExportWorker;
 use App\Identity\EligibilityHistory;
 use App\Reservations\GroundFinancePreparation;
 use App\Reservations\GroundReminders;
@@ -26,6 +27,8 @@ Schedule::command('reservations:ground-reminders --limit=25')->everyMinute()->en
 Schedule::command('attendance:close-overdue --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 // Missing clock-in reminders lock each user row like a clock command; the unique day key prevents a second reminder.
 Schedule::command('attendance:missing-checkin --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// Manual attendance exports: request leases already prevent a double attempt; the mutex only skips an overlapping run.
+Schedule::command('attendance:exports --limit=5')->everyMinute()->environments(['staging'])->withoutOverlapping(20);
 
 // D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
 // decided; they need a human decision, never a silent bypass. Lists public IDs only and fails when any exist.
@@ -134,6 +137,28 @@ Artisan::command('attendance:missing-checkin {--limit=25}', function (Attendance
 
     return $counts['failed'] === 0 ? 0 : 1;
 })->purpose('Send due missing clock-in reminders of the current work day to the internal inbox');
+
+// Bounded manual attendance exports: removes expired and abandoned file bytes by exact key, then works due requests under
+// their lease. Refused outside local, testing and staging.
+Artisan::command('attendance:exports {--limit=5}', function (AttendanceExportWorker $worker): int {
+    if (! app()->environment(['local', 'testing', 'staging'])) {
+        $this->error('attendance:exports is not enabled in this environment');
+
+        return 1;
+    }
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 20]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-20');
+
+        return 1;
+    }
+    $counts = $worker->work($limit);
+    $this->info('ready: '.$counts['ready'].', retrying: '.$counts['retrying'].', failed: '.$counts['failed'].', lost claims: '.$counts['lost']
+        .', expired: '.$counts['expired'].', files removed: '.$counts['swept'].', errors: '.$counts['errors']
+        .($counts['reference'] === null ? '' : ', reference: '.$counts['reference']));
+
+    return $counts['errors'] === 0 ? 0 : 1;
+})->purpose('Prepare queued manual attendance exports and remove expired export files');
 
 // ATT5: explicit, idempotent operator activation of the dated eligibility history; never scheduled or run by a migration.
 // It snapshots the state at its own instant only, never an earlier day. Refused outside local, testing and staging.

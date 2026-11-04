@@ -36,7 +36,7 @@ return [
     'daily_help' => 'Lists people with a session visible to you on the work day (06:00–06:00 Damascus time) and people proven required for the whole closed day within your scope, 25 per page.',
     'daily_empty' => 'No sessions visible to you and no proven requirement on this work day.',
     'daily_unknown_note' => 'People without a session and without proven eligibility for the whole day are not listed and are never counted absent. A head\'s view covers the department only, so it sets a person\'s requirement or shortfall only when proven in the department for the whole day with no session anywhere.',
-    'export_pending' => 'PDF and Excel export is not available yet; it waits for an approved template.',
+    'export_pending' => 'Export reads this report at one moment as PDF or Excel. Small exports download right away; larger ones are prepared in the background and appear in your exports.',
     'pages' => 'Report pages',
     'previous' => 'Previous',
     'next' => 'Next',

@@ -84,7 +84,10 @@
                 @endif
             @endif
             <p class="alert alert-secondary mt-4 mb-2" role="note">{{ __('attendance_reports.daily_unknown_note') }}</p>
-            <p class="small text-body-secondary mb-0">{{ __('attendance_reports.export_pending') }}</p>
+            <div class="attendance-export-area mt-3">
+                <p class="small text-body-secondary mb-2">{{ __('attendance_reports.export_pending') }}</p>
+                @isset($exportForm)@include('attendance.partials.export', ['exportErrors' => $exportForm['errors']])@endisset
+            </div>
         </div>
     </section>
 @endif

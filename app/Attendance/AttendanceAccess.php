@@ -2,6 +2,7 @@
 
 namespace App\Attendance;
 
+use App\Attendance\Exports\AttendanceExportClaimLost;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -72,6 +73,46 @@ final class AttendanceAccess
     public function asHrViewer(Session $session, callable $action): mixed
     {
         return $this->staff->transactionAsCurrent($session, fn (object $user): mixed => $action($this->viewer($user, ['hr'])));
+    }
+
+    /**
+     * ATT6 export work for a persisted request, without any browser session. The requester's eligibility query (StaffSessions
+     * staff() or OwnerSessions owners(): the same active-account rules as a login) is built before the transaction. Inside it
+     * the actor row is locked first and the viewer derived from it as for every read; only then is the request row locked and
+     * rechecked: still processing under this claim token with an unexpired lease, and the same role row, role and department
+     * it was requested under. The stored role and department are a ceiling: any change ends the request, never widens it.
+     * $action($viewer, $request) runs in that transaction.
+     */
+    public function asExportRequest(int $requestId, string $token, callable $action): mixed
+    {
+        $database = DB::connection('mariadb');
+        $requester = $database->table('attendance_export_requests')->where('id', $requestId)->first(['requester_user_id', 'requester_role']);
+        if ($requester === null) {
+            throw new AuthorizationException(__('attendance.forbidden'));
+        }
+        $owner = $requester->requester_role === 'owner';
+        $eligible = ($owner ? $this->owners->owners() : $this->staff->staff())->where('users.id', $requester->requester_user_id);
+
+        return $database->transaction(function () use ($database, $eligible, $owner, $requestId, $token, $action): mixed {
+            $user = (clone $eligible)->lockForUpdate()->first();
+            if ($user === null) {
+                throw new AuthorizationException(__('attendance.forbidden'));
+            }
+            $viewer = $this->viewer($user, $owner ? ['owner'] : [...self::RECORDERS, 'hr']);
+            $request = $database->table('attendance_export_requests')->where('id', $requestId)->lockForUpdate()->first();
+            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+            if ($request->state !== 'processing' || ! hash_equals((string) $request->claim_token_hash, hash('sha256', $token)) || $request->lease_expires_at <= $now) {
+                throw new AttendanceExportClaimLost('The attendance export claim is no longer held.');
+            }
+            if ((int) $request->requester_user_id !== $viewer->id || (int) $request->requester_role_id !== $viewer->role_id || $request->requester_role !== $viewer->role
+                || ($request->requester_department_id === null ? null : (int) $request->requester_department_id) !== $viewer->department_id) {
+                throw new AuthorizationException(__('attendance.forbidden'));
+            }
+            $viewer->exporter = ['user' => ['id' => (int) $user->id, 'account_code' => $user->account_code,
+                'display_name_ar' => $user->display_name_ar, 'display_name_en' => $user->display_name_en], 'department_id' => $viewer->department_id];
+
+            return $action($viewer, $request);
+        }, 1);
     }
 
     /**

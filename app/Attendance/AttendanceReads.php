@@ -112,36 +112,50 @@ final class AttendanceReads
      */
     public function capture(Session $session, bool $asOwner, callable $action): mixed
     {
-        $read = function (object $viewer) use ($action): mixed {
-            $database = DB::connection('mariadb');
-            if ($database->selectOne('SELECT @@session.tx_isolation AS level')->level !== 'REPEATABLE-READ') {
-                throw new RuntimeException('An attendance capture needs REPEATABLE READ for one consistent snapshot.');
-            }
-            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
-            $open = true;
-            $guard = function () use (&$open): void {
-                if (! $open) {
-                    throw new LogicException('An attendance capture read ran after its capture ended.');
-                }
-            };
-            $day = function (string $workDate, int $userId) use ($viewer, $now, $guard): array {
-                $guard();
-
-                return $this->summary($viewer, $this->dayQuery(['work_date' => $workDate, 'user_id' => $userId]), $now);
-            };
-            $month = function (string $month, ?int $userId) use ($viewer, $now, $guard): array {
-                $guard();
-
-                return $this->monthly($viewer, $this->monthQuery(['month' => $month] + ($userId === null ? [] : ['user_id' => $userId])), $now);
-            };
-            try {
-                return $action(clone $viewer, $now, $day, $month);
-            } finally {
-                $open = false;
-            }
-        };
+        $read = fn (object $viewer): mixed => $this->captured($viewer, $action);
 
         return $asOwner ? $this->access->asOwner($session, $read) : $this->access->asStaffViewer($session, $read);
+    }
+
+    /**
+     * The same capture for an ATT6 export request worked without a browser session: AttendanceAccess::asExportRequest
+     * authorizes the persisted requester and this claim inside the capture transaction, under the request's role and
+     * department ceiling.
+     */
+    public function captureForRequest(int $requestId, string $token, callable $action): mixed
+    {
+        return $this->access->asExportRequest($requestId, $token, fn (object $viewer): mixed => $this->captured($viewer, $action));
+    }
+
+    /** The one capture core: one REPEATABLE READ snapshot, one read instant, and reads that refuse to outlive it. */
+    private function captured(object $viewer, callable $action): mixed
+    {
+        $database = DB::connection('mariadb');
+        if ($database->selectOne('SELECT @@session.tx_isolation AS level')->level !== 'REPEATABLE-READ') {
+            throw new RuntimeException('An attendance capture needs REPEATABLE READ for one consistent snapshot.');
+        }
+        $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
+        $open = true;
+        $guard = function () use (&$open): void {
+            if (! $open) {
+                throw new LogicException('An attendance capture read ran after its capture ended.');
+            }
+        };
+        $day = function (string $workDate, int $userId) use ($viewer, $now, $guard): array {
+            $guard();
+
+            return $this->summary($viewer, $this->dayQuery(['work_date' => $workDate, 'user_id' => $userId]), $now);
+        };
+        $month = function (string $month, ?int $userId) use ($viewer, $now, $guard): array {
+            $guard();
+
+            return $this->monthly($viewer, $this->monthQuery(['month' => $month] + ($userId === null ? [] : ['user_id' => $userId])), $now);
+        };
+        try {
+            return $action(clone $viewer, $now, $day, $month);
+        } finally {
+            $open = false;
+        }
     }
 
     /** The HR adjustment history of one session the viewer may see, oldest first and bounded. */
