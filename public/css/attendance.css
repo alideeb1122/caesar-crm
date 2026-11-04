@@ -11,10 +11,13 @@
 
 .attendance-views { flex-wrap: wrap; gap: .5rem; }
 
-.attendance-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-block-end: 1.5rem; }
+/* Fields align by their tops so a help or error line under one never shifts the others; the button keeps a label-high spacer. */
+.attendance-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-block-end: 1.5rem; }
 .attendance-field { flex: 1 1 12rem; min-inline-size: 0; }
+.attendance-field > .form-label, .attendance-combo > .form-label { display: block; }
 .attendance-field .form-control, .attendance-field .form-select { min-block-size: 2.75rem; }
 .attendance-submit { flex: 0 0 auto; }
+.attendance-submit > .form-label { display: block; visibility: hidden; }
 .attendance-person { flex-basis: 18rem; }
 .attendance-combo { position: relative; }
 .attendance-options { position: absolute; inset-inline: 0; z-index: 5; max-block-size: 16rem; overflow-y: auto; box-shadow: var(--bs-box-shadow); }
@@ -52,6 +55,9 @@
     .attendance-facts dd { margin-block-end: .5rem; }
     .attendance-actions .btn { inline-size: 100%; justify-content: center; }
     .attendance-actions form { flex: 1 1 100%; }
+    /* Stacked on a phone, the button sits on its own row and needs no spacer. */
+    .attendance-submit > .form-label { display: none; }
+    .attendance-submit, .attendance-submit .btn { inline-size: 100%; justify-content: center; }
 }
 
 /* ATT6-INTEGRATION export disclosure: a compact control under the report, not a button wall. */
@@ -61,3 +67,7 @@
 .attendance-export[open] > summary { margin-block-end: .75rem; }
 .attendance-export-form { max-inline-size: 36rem; }
 .attendance-export-formats { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-block-end: .5rem; }
+
+/* Report links above the history: icon and words as one touchable item, evenly spaced around the separator. */
+[data-attendance-reports] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+[data-attendance-reports] a { display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.75rem; }

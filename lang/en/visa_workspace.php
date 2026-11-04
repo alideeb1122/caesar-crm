@@ -11,6 +11,8 @@ return [
         'employee' => 'Created by', 'country' => 'Country', 'supplier' => 'Supplier', 'view' => 'Show', 'per_page' => 'Per page', 'page' => 'Page',
     ],
     'any' => 'All',
+    'more_filters' => 'More filters',
+    'active_filters' => ':count active',
     'views' => ['queue' => 'Review queue (submitted requests)', 'all' => 'All department requests'],
     'stage_options' => [
         'new' => 'Waiting for initial approval', 'awaiting_employee' => 'Returned to the employee', 'awaiting_head' => 'Corrected, waiting for the head',

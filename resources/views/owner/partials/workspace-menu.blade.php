@@ -1,7 +1,7 @@
 @php
     $workspaceNavigation = [
         ['overview', 'smart-home', $overviewUrl, __('owner_preview.overview')],
-        ['calendar', 'clock', route('owner.calendar.index', ['lang' => $locale]), __('calendar_inbox.menu')],
+        ['calendar', 'calendar', route('owner.calendar.index', ['lang' => $locale]), __('calendar_inbox.menu')],
         ['attendance', 'clock', route('owner.attendance.index', ['lang' => $locale]), __('attendance_ui.title')],
         ['visa', 'e-passport', $workspaceUrls['visa'], __('owner_preview.visa')],
         ['reservations', 'plane', $workspaceUrls['reservations'], __('owner_preview.reservations')],

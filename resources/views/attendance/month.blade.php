@@ -30,6 +30,7 @@
                 @include('attendance.partials.person', ['personRequired' => true, 'optionsPeriod' => ['month' => $values['month']]])
             @endif
             <div class="attendance-field attendance-submit">
+                <span class="form-label" aria-hidden="true">&nbsp;</span>
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i><span>{{ __('attendance_ui.apply') }}</span></button>
             </div>
         </form>

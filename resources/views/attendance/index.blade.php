@@ -128,6 +128,7 @@
                 @include('attendance.partials.person', ['personRequired' => false])
             @endif
             <div class="attendance-field attendance-submit">
+                <span class="form-label" aria-hidden="true">&nbsp;</span>
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i><span>{{ __('attendance_ui.apply') }}</span></button>
             </div>
             <p class="form-text attendance-range-help" id="attendance-range-help">{{ __('attendance_ui.range_help') }}</p>

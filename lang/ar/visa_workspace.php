@@ -11,6 +11,8 @@ return [
         'employee' => 'المُنشئ', 'country' => 'الدولة', 'supplier' => 'المورد', 'view' => 'العرض', 'per_page' => 'عدد العناصر في الصفحة', 'page' => 'الصفحة',
     ],
     'any' => 'الكل',
+    'more_filters' => 'فلاتر إضافية',
+    'active_filters' => ':count مفعّل',
     'views' => ['queue' => 'قائمة المراجعة (الطلبات المقدَّمة)', 'all' => 'كل طلبات القسم'],
     'stage_options' => [
         'new' => 'بانتظار الاعتماد الأولي', 'awaiting_employee' => 'معاد إلى الموظف', 'awaiting_head' => 'مصحَّح وبانتظار الرئيس',

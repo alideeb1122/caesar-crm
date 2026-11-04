@@ -210,3 +210,90 @@ test('a status written from the page is set as text, never as markup', () => {
     assert.equal(parts.operations.status.innerHTML, undefined);
     assert.equal(/innerHTML|insertAdjacentHTML|eval\(|new Function/.test(source), false);
 });
+
+function queuePage(queue, extra = {}) {
+    const { doc, region } = page({ labels, operations, attendance, queue }, 'rtl', []);
+    const canvas = new Element({ 'data-chart-canvas': '' });
+    const status = new Element({ 'data-chart-status': '', hidden: '' });
+    region.append(new Element({ 'data-executive-chart': 'queue', 'data-chart-total': 'Waiting', ...extra }).append(canvas, status));
+    return { doc, canvas, status };
+}
+
+const queue = [{ label: 'New', value: 3 }, { label: 'With the employee', value: 0 }, { label: 'With the head', value: 2 }, { label: 'Change requested', value: 1 }];
+
+test('the visa queue is drawn as a labelled ring of its own stages, with the exact total and no motion or tooltip', () => {
+    const { doc, canvas } = queuePage(queue);
+    const media = { matches: true, added: 0, addEventListener() { this.added += 1; } };
+    const { made, Apex } = recorder();
+    load().mountCharts(doc, { matchMedia: () => media }, Apex);
+    const ring = made.find((chart) => chart.element === canvas);
+    assert.ok(ring);
+    const options = ring.options;
+    assert.equal(options.chart.type, 'donut');
+    assert.deepEqual([...options.series], [3, 0, 2, 1]);
+    assert.deepEqual([...options.labels], ['New', 'With the employee', 'With the head', 'Change requested']);
+    assert.equal(options.colors.length, 4);
+    assert.equal(options.tooltip.enabled, false);
+    assert.equal(options.legend.show, false);
+    assert.equal(options.chart.animations.enabled, false);
+    assert.equal(options.plotOptions.pie.donut.labels.total.label, 'Waiting');
+    assert.equal(options.plotOptions.pie.donut.labels.total.formatter(), '6');
+    // Only bar charts listen for the compact width; the ring is never redrawn.
+    assert.equal(media.added, 0);
+});
+
+test('an empty queue says so in its own words, and an unsafe or oversized one is refused rather than drawn', () => {
+    const api = load();
+    const empty = queuePage(queue.map((row) => ({ ...row, value: 0 })), { 'data-chart-empty': 'No visa request is waiting now.' });
+    const first = recorder();
+    api.mountCharts(empty.doc, null, first.Apex);
+    assert.equal(first.made.some((chart) => chart.element === empty.canvas), false);
+    assert.equal(empty.canvas.hidden, true);
+    assert.equal(empty.status.textContent, 'No visa request is waiting now.');
+    for (const bad of [[{ label: 'New', value: -1 }], [{ label: 'New', value: 1.5 }], [{ label: 'New', value: '2' }], [{ value: 2 }], [],
+        Array(5).fill({ label: 'x', value: 1 }), [{ label: 'a', value: 9007199254740991 }, { label: 'b', value: 1 }], null]) {
+        const refused = queuePage(bad);
+        const second = recorder();
+        api.mountCharts(refused.doc, null, second.Apex);
+        assert.equal(second.made.some((chart) => chart.element === refused.canvas), false, JSON.stringify(bad));
+        assert.equal(refused.status.textContent, 'The chart is not shown.', JSON.stringify(bad));
+    }
+});
+
+function filterForm(value, { fixed = false, refused = false } = {}) {
+    const period = new Element({ name: 'period' });
+    period.value = value;
+    const from = new Element({ name: 'from' });
+    if (refused) from.className = 'form-control is-invalid';
+    const fromField = new Element({ 'data-dashboard-custom': '' }).append(from);
+    const more = new Element({ 'data-dashboard-more': '' }).append(fromField);
+    if (fixed) more.append(new Element({ 'data-dashboard-fixed': '' }));
+    const form = new Element({ class: 'executive-dashboard-filters' }).append(period, more);
+    const body = new Element().append(form);
+    return { doc: { querySelectorAll: (s) => body.querySelectorAll(s) }, period, from, fromField, more };
+}
+
+test('the custom dates appear and the disclosure opens only for a custom range, never hiding a refused date', () => {
+    const api = load();
+    const head = filterForm('week');
+    api.mountFilters(head.doc);
+    assert.equal(head.from.disabled, true);
+    assert.equal(head.fromField.hidden, true);
+    assert.equal(head.more.hidden, true, 'a dates-only disclosure has nothing to show outside a custom range');
+    head.period.value = 'custom';
+    head.period.listeners.change();
+    assert.equal(head.from.disabled, false);
+    assert.equal(head.fromField.hidden, false);
+    assert.equal(head.more.hidden, false);
+    assert.equal(head.more.open, true);
+
+    const owner = filterForm('today', { fixed: true });
+    api.mountFilters(owner.doc);
+    assert.equal(owner.more.hidden, false, 'the department code stays reachable');
+    assert.equal(owner.fromField.hidden, true);
+
+    const refused = filterForm('week', { refused: true });
+    api.mountFilters(refused.doc);
+    assert.equal(refused.fromField.hidden, false);
+    assert.equal(refused.more.hidden, false);
+});

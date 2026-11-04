@@ -23,6 +23,7 @@
                 @if($filterErrors->has('work_date'))<div class="invalid-feedback" id="attendance-report-date-error">{{ $filterErrors->first('work_date') }}</div>@endif
             </div>
             <div class="attendance-field attendance-submit">
+                <span class="form-label" aria-hidden="true">&nbsp;</span>
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i><span>{{ __('attendance_ui.apply') }}</span></button>
             </div>
         </form>

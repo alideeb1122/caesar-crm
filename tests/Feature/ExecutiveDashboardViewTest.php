@@ -177,6 +177,45 @@ class ExecutiveDashboardViewTest extends TestCase
         $this->assertSame('</script><img src=x>', $this->chartPayload($html)['operations'][1]['label']);
     }
 
+    public function test_visa_reader_gets_its_queue_ring_and_full_figures_stay_folded(): void
+    {
+        $summary = $this->summary();
+        $summary['visa'] = ['current' => ['requests' => 3, 'money' => []], 'comparison' => ['requests' => 1, 'money' => []],
+            'queue' => ['new' => 2, 'awaiting_employee' => 0, 'awaiting_head' => 1, 'change_request' => 0]];
+        $html = $this->render(['state' => 'ready', 'summary' => $summary, 'filters' => ['period' => 'week']]);
+
+        $this->assertSame([
+            ['label' => __('visa_workspace.stage_options.new'), 'value' => 2], ['label' => __('visa_workspace.stage_options.awaiting_employee'), 'value' => 0],
+            ['label' => __('visa_workspace.stage_options.awaiting_head'), 'value' => 1], ['label' => __('visa_workspace.stage_options.change_request'), 'value' => 0],
+        ], $this->chartPayload($html)['queue']);
+        $this->assertSame(['label' => 'Visa requests', 'current' => 3, 'comparison' => 1], $this->chartPayload($html)['operations'][0]);
+        $this->assertStringContainsString('data-executive-chart="queue" data-chart-total="'.__('executive_dashboard.chart_queue_total').'"', $html);
+        // The exact queue stays readable beside the ring and in the folded figures.
+        $this->assertStringContainsString('data-dashboard-count="visa.queue.awaiting_head">1</bdi>', $html);
+        $this->assertStringContainsString('data-dashboard-kpi="visa"', $html);
+        // Finance delivery reads only in its module card, never as a top statistic beside the held files.
+        $this->assertStringNotContainsString('data-dashboard-kpi="finance"', $html);
+        $this->assertStringContainsString('data-dashboard-count="finance.held.count">3</bdi>', $html);
+        // Nothing is open by default; the extra filters have nothing in use.
+        $this->assertDoesNotMatchRegularExpression('/<details[^>]*\sopen[\s>]/', $html);
+        $this->assertStringNotContainsString('data-dashboard-active-filters', $html);
+        $this->assertStringNotContainsString('%', strip_tags($html));
+    }
+
+    public function test_extra_filters_open_while_in_use_or_refused_and_keep_their_native_names(): void
+    {
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => ['period' => 'week', 'department' => 'RES']]);
+        $this->assertMatchesRegularExpression('/<details class="executive-dashboard-more" data-dashboard-more\s+open\s*>/', $html);
+        $this->assertStringContainsString('data-dashboard-active-filters="1"', $html);
+        $this->assertStringContainsString('name="department" value="RES"', $html);
+
+        $invalid = $this->render(['state' => 'invalid', 'invalid' => ['from'], 'filters' => ['period' => 'week', 'from' => 'x']], 'head');
+        $this->assertMatchesRegularExpression('/data-dashboard-more\s+open\s*>/', $invalid);
+        $this->assertMatchesRegularExpression('/class="form-control\s+is-invalid\s*" type="date" id="dashboard-from" name="from"/', $invalid);
+        $this->assertStringContainsString('name="period"', $invalid);
+        $this->assertStringContainsString('name="to"', $invalid);
+    }
+
     public function test_invalid_and_unavailable_states_show_no_figures(): void
     {
         $invalid = $this->render(['state' => 'invalid', 'invalid' => ['period', '<i>'], 'filters' => ['period' => 'year']], 'head', 'ar');

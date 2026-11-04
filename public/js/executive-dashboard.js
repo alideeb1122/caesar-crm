@@ -70,11 +70,47 @@
         return chart;
     }
 
+    // One unit split by its current stage (the visa queue): every part a safe count, the labelled total itself safe.
+    function compositionState(rows) {
+        if (!Array.isArray(rows) || rows.length === 0 || rows.length > 4) return 'unavailable';
+        const valid = rows.every(function (row) {
+            return row !== null && typeof row === 'object' && typeof row.label === 'string' && safeValue(row.value);
+        });
+        if (!valid) return 'unavailable';
+        const total = rows.reduce(function (sum, row) { return sum + row.value; }, 0);
+        if (!safeValue(total)) return 'unavailable';
+        return total === 0 ? 'empty' : 'ready';
+    }
+
+    // The Vuexy statistics donut without tooltip, legend or motion; the card's own list is the legend and exact reading.
+    function donutOptions(rows, options) {
+        const theme = options.theme;
+        const total = rows.reduce(function (sum, row) { return sum + row.value; }, 0);
+        return {
+            chart: { type: 'donut', height: 240, parentHeightOffset: 0, fontFamily: theme.font, toolbar: { show: false }, animations: { enabled: false },
+                selection: { enabled: false }, redrawOnWindowResize: true },
+            series: rows.map(function (row) { return row.value; }),
+            labels: rows.map(function (row) { return row.label; }),
+            colors: theme.composition.slice(0, rows.length),
+            stroke: { width: 4, colors: [theme.paper] },
+            dataLabels: { enabled: false },
+            legend: { show: false },
+            tooltip: { enabled: false },
+            states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } },
+            plotOptions: { pie: { expandOnClick: false, donut: { size: '72%', labels: { show: true,
+                name: { show: true, offsetY: 22, color: theme.text, fontSize: '13px' },
+                value: { show: true, offsetY: -14, color: theme.current, fontSize: '26px', fontWeight: 600, formatter: function (value) { return String(value); } },
+                total: { show: true, showAlways: true, label: options.totalLabel, color: theme.text, fontSize: '13px', formatter: function () { return String(total); } } } } } },
+        };
+    }
+
     function chartTheme(view, element) {
         const style = view && view.getComputedStyle ? view.getComputedStyle(element) : null;
         const read = function (name, fallback) { return (style && style.getPropertyValue(name).trim()) || fallback; };
         return { current: read('--bs-heading-color', '#1b2d40'), comparison: read('--bs-primary', '#a98243'), text: read('--bs-body-color', '#5e6a78'),
-            border: read('--bs-border-color', '#e2dfd7'), font: (style && style.fontFamily) || 'inherit' };
+            border: read('--bs-border-color', '#e2dfd7'), paper: read('--bs-paper-bg', '#fffefa'), font: (style && style.fontFamily) || 'inherit',
+            composition: [read('--executive-composition-1', '#1b2d40'), read('--executive-composition-2', '#a98243'),
+                read('--executive-composition-3', '#446b83'), read('--executive-composition-4', '#d7c19b')] };
     }
 
     function mountCharts(doc, view, Apex) {
@@ -97,17 +133,22 @@
             const refuse = function (state) {
                 canvas.hidden = true;
                 canvas.textContent = '';
-                status.textContent = region.getAttribute(state === 'empty' ? 'data-chart-empty' : 'data-chart-unavailable');
+                // A figure may word its own empty state (the queue is a current state, not a period).
+                const message = state === 'empty' ? (figure.getAttribute('data-chart-empty') || region.getAttribute('data-chart-empty')) : region.getAttribute('data-chart-unavailable');
+                status.textContent = message;
                 status.hidden = false;
             };
             const key = figure.getAttribute('data-executive-chart');
             const rows = payload[key];
-            const state = typeof Apex === 'function' ? chartState(rows) : 'unavailable';
+            const composition = key === 'queue';
+            const state = typeof Apex !== 'function' ? 'unavailable' : (composition ? compositionState(rows) : chartState(rows));
             if (state !== 'ready') return refuse(state);
             const draw = function () {
                 try {
-                    const drawn = new Apex(canvas, chartOptions(rows, { labels: payload.labels, format: key === 'attendance' ? 'hours' : 'count',
-                        theme: chartTheme(view, region), rtl: rtl, compact: media !== null && media.matches }));
+                    const theme = chartTheme(view, region);
+                    const drawn = new Apex(canvas, composition ? donutOptions(rows, { theme: theme, totalLabel: figure.getAttribute('data-chart-total') || '' })
+                        : chartOptions(rows, { labels: payload.labels, format: key === 'attendance' ? 'hours' : 'count',
+                            theme: theme, rtl: rtl, compact: media !== null && media.matches }));
                     Promise.resolve(drawn.render()).catch(function () { refuse('unavailable'); });
                     return drawn;
                 } catch (error) {
@@ -118,8 +159,8 @@
             let chart = draw();
             if (chart === null) return;
             charts.push(chart);
-            // Crossing the compact width redraws in the other layout; a refused chart stays refused.
-            if (media !== null && typeof media.addEventListener === 'function') {
+            // Crossing the compact width redraws the bars in the other layout; a refused chart stays refused, a ring needs no redraw.
+            if (!composition && media !== null && typeof media.addEventListener === 'function') {
                 media.addEventListener('change', function () {
                     if (chart === null || canvas.hidden) return;
                     chart.destroy();
@@ -134,10 +175,23 @@
         doc.querySelectorAll('.executive-dashboard-filters').forEach(function (form) {
             const period = form.querySelector('[name="period"]');
             const dates = form.querySelectorAll('[name="from"], [name="to"]');
+            const more = form.querySelector('[data-dashboard-more]');
+            // Without this script the dates stay plain fields in the disclosure; with it they appear for a custom range only.
+            const custom = form.querySelectorAll('[data-dashboard-custom]');
+            // A disclosure holding only the dates (the head's) has nothing to offer outside a custom range.
+            const datesOnly = more !== null && more.querySelector('[data-dashboard-fixed]') === null;
             function updateDates() {
-                dates.forEach(function (field) { field.disabled = period.value !== 'custom'; });
+                const chosen = period.value === 'custom';
+                dates.forEach(function (field) { field.disabled = !chosen; });
+                // A refused date stays in sight with its period, so the reader can see what to correct.
+                const refused = Array.prototype.some.call(dates, function (field) { return (field.className || '').indexOf('is-invalid') !== -1; });
+                custom.forEach(function (field) { field.hidden = !chosen && !refused; });
+                if (datesOnly) more.hidden = !chosen && !refused;
             }
-            period.addEventListener('change', updateDates);
+            period.addEventListener('change', function () {
+                updateDates();
+                if (period.value === 'custom' && more) more.open = true;
+            });
             updateDates();
         });
     }
