@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## ATT6-CI-FINANCE-METADATA — 2026-11-04
+
+Claude ينفذ تصحيحاً ضيقاً في tests/Feature/FinanceAlertSchemaTest.php فقط؛ Codex يراجع ويعيد الفحص. المصدر0a0ff73 فشل MariaDB41818242344/job126534462918 بالخطوة39: exact metadata لا تتضمن مرجع التصدير الجديد منmigration71. المطلوب إضافة توقعات العمود والفهارس وFK وCHECK حرفياً عند وجود العمود كما يفعل الاختبار لـcalendar/attendance69، مع بقاء assertSame وكل التوقعات القديمة وعدم تجاهل أعمدة غير معروفة. لا تعديل runtime أو migrations أوCI، ولا staging/commit/push أوأسرار/استضافة/tools/ops. القبول مراجعة مقابلDDL71 وفحوص تنسيق/صياغة ثم CI71 الكامل؛ التخطي المحلي ليس قبولاً.
+
 ## ATT6-INTEGRATION — 2026-11-04، Claude تنفيذ وCodex مراجعة
 
 طلب المالك صراحةً إسناد كامل المتبقي لكلود لإغلاق دورة التصدير قبل تجهيز الرفع. الأساس2c6c63b؛ هذه مهمة تنفيذ لا دراسة أخرى. Claude يملك app/Attendance/Exports، إضافات التفويض المرتبطة بالطلب في AttendanceAccess/AttendanceReads/AttendanceExportData، متحكمات التصدير الجديدة وربط متحكمات الدوام القائمة، routes/web.php وroutes/console.php، NotificationCenter وإضافة ExportInbox مستقلة، شاشات الدوام والتقارير والقوالب/اللغة/JS/CSS المرتبطة بالتصدير فقط، migration000071 الجديدة، اختبارات التصدير والإشعارات ذات الصلة، وامتدادات CI اللازمة مع حفظ كل البوابات القديمة. لا تعديل للمحاسبة أو معادلات الدوام أو الهوية العامة أو التقويم أو tools/ops أو أدوات النشر أو الاعتماديات. Codex يملك التوثيق والمراجعة المستقلة والاعتماد والدفع. لا staging/commit/push أو وصول للاستضافة عند Claude.

@@ -214,6 +214,9 @@ class FinanceAlertSchemaTest extends TestCase
         if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_missing_checkin_id')) {
             $expected[self::EVENTS]['attendance_missing_checkin_id'] = ['bigint(20) unsigned', 'YES', null];
         }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_export_request_id')) {
+            $expected[self::EVENTS]['attendance_export_request_id'] = ['bigint(20) unsigned', 'YES', null];
+        }
         foreach ($expected as $table => $columns) {
             $meta = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ?", [$table]);
             $this->assertSame(['InnoDB', 'utf8mb4_unicode_ci'], [$meta->ENGINE, $meta->TABLE_COLLATION]);
@@ -299,6 +302,18 @@ class FinanceAlertSchemaTest extends TestCase
                 'attendance_missing_checkin_alerts', 'id,user_id,department_id', 'RESTRICT', 'RESTRICT'];
             usort($expected[self::EVENTS][1], fn (array $left, array $right): int => strcmp($left[0], $right[0]));
             $expected[self::EVENTS][2][] = 'chk_notification_events_missing_checkin';
+            sort($expected[self::EVENTS][2], SORT_STRING);
+        }
+        if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'attendance_export_request_id')) {
+            $expected[self::EVENTS][0] += [
+                'notification_events_export_index:1' => ['attendance_export_request_id', 'department_id'],
+                'notification_events_export_kind_unique:0' => ['attendance_export_request_id', 'kind'],
+            ];
+            ksort($expected[self::EVENTS][0], SORT_STRING);
+            $expected[self::EVENTS][1][] = ['notification_events_export_request_foreign', 'attendance_export_request_id,department_id',
+                'attendance_export_requests', 'id,requester_department_id', 'RESTRICT', 'RESTRICT'];
+            usort($expected[self::EVENTS][1], fn (array $left, array $right): int => strcmp($left[0], $right[0]));
+            $expected[self::EVENTS][2][] = 'chk_notification_events_export_reference';
             sort($expected[self::EVENTS][2], SORT_STRING);
         }
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {
