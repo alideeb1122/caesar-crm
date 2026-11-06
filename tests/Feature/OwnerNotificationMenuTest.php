@@ -55,23 +55,28 @@ class OwnerNotificationMenuTest extends CalendarTestCase
         $this->httpRequest('/owner/notifications/summary')->assertOk()->assertJsonPath('unread_calendar', 0);
     }
 
-    public function test_a_removed_recipient_gets_no_stale_event_title_or_event_link_in_the_menu(): void
+    public function test_owner_removal_notice_stays_generic_without_revoking_owner_calendar_oversight(): void
     {
         $this->publisher('hr');
         $event = $this->createEvent(['title' => 'عنوان لا يظهر بعد الاستبعاد', 'audience' => 'users',
             'department_ids' => [], 'user_ids' => [$this->ownerId()]]);
-        app(CalendarChanges::class)->updateForOwner($this->session, $event['id'], [
+        app(CalendarChanges::class)->updateForStaff($this->staffSession, $event['id'], [
             'idempotency_key' => str_repeat('u', 32), 'expected_version' => 1, 'reason' => 'تغيير نطاق الإدراج',
             'event' => $this->draft(['title' => 'عنوان جديد خاص', 'audience' => 'users', 'department_ids' => [], 'user_ids' => [$this->staff['id']]]),
         ]);
         $this->signInHttp();
         $this->withHeaders(['Accept' => 'application/json']);
         $response = $this->httpRequest('/owner/notifications/menu?lang=en')->assertOk();
-        $this->assertNotEmpty($response->json('items'));
-        foreach ($response->json('items') as $notice) {
-            $this->assertNull($notice['url']);
-            $this->assertStringNotContainsString('عنوان', $notice['text']);
-        }
+        $response->assertJsonCount(2, 'items');
+        $removed = collect($response->json('items'))->sole(fn (array $notice): bool => $notice['title'] === __('calendar_inbox.removed_title', [], 'en'));
+        $this->assertNull($removed['url']);
+        $this->assertStringNotContainsString('عنوان لا يظهر بعد الاستبعاد', $removed['text']);
+        $this->assertStringNotContainsString('عنوان جديد خاص', $removed['text']);
+        $this->assertNotEmpty($removed['inbox_url']);
+        // The old creation notice still resolves through the Owner's unchanged global calendar oversight.
+        $original = collect($response->json('items'))->sole(fn (array $notice): bool => $notice['title'] === __('calendar_inbox.title', [], 'en'));
+        $this->assertSame('عنوان جديد خاص', $original['text']);
+        $this->assertSame(route('owner.calendar.show', ['id' => $event['id'], 'lang' => 'en']), $original['url']);
         $response->assertHeader('Cache-Control', 'no-store, private');
     }
 }
