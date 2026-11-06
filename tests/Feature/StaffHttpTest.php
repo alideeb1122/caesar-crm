@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\StaffSetupTestCase;
@@ -98,7 +100,11 @@ class StaffHttpTest extends StaffSetupTestCase
         $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password])->assertRedirect(route('owner.home', ['lang' => 'ar']));
         $owner = session('owner_session');
         $this->httpRequest('/staff')->assertRedirect(route('login', ['lang' => 'ar']));
-        $this->httpRequest('/owner')->assertOk()->assertSee('class="vuexy-workspace"', false)->assertSee('css/vuexy-workspace.css', false)->assertDontSee('owner-data.js', false)->assertDontSee('ui-reference/', false);
+        $html = $this->httpRequest('/owner')->assertOk()->assertSee('css/vuexy-workspace.css', false)->assertDontSee('owner-data.js', false)->assertDontSee('ui-reference/', false)->getContent();
+        $dom = new DOMDocument;
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//body[contains(concat(" ", normalize-space(@class), " "), " vuexy-workspace ") and contains(concat(" ", normalize-space(@class), " "), " owner-overview-page ")]')->length);
         // An authenticated Owner cannot switch roles through either the canonical form or a legacy alias.
         foreach (['/login', '/staff/login'] as $path) {
             $this->httpRequest($path, $this->credentials())->assertRedirect(route('owner.home', ['lang' => 'ar']));

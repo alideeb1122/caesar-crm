@@ -64,6 +64,9 @@ jobs:
       - name: Create identity tables on isolated MariaDB
         run: php artisan migrate --force --no-interaction
 
+      - name: Verify Owner redesign compatibility before schema round trips
+        run: php vendor/bin/phpunit --filter='ExecutiveDashboard(View|Home)Test|ExecutiveSummaryTest|OwnerChartSeriesTest|OwnerNotificationMenuTest|NotificationCenterHttpTest|Calendar(Inbox|Notifications)Test|NotificationPresentationTest|FirstOwnerOnboardingHttpTest|Owner(AccountsPresentation|LoginHttp|RecoveryCodesHttp|Preview|DepartmentsPresentation|InteractiveOverview|HttpGuard|ShellPresentation|Workspace)Test|PasswordRecoveryHttpTest|ReferencePresentationTest|Staff(EmailHttp|FirstLoginHttp|Http)Test|UnifiedLoginHttpTest|VisaCatalogHttpTest|VuexyWorkspacePresentationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify S11 changes early on the complete schema
         run: php vendor/bin/phpunit --filter='VisaAdministrativeCorrectionTest|FinanceAlertsTest|UnifiedLoginHttpTest|VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
