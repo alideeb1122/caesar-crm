@@ -13,8 +13,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 /**
  * Live operational executive summaries for the Owner and the VISA/RESERVATIONS department heads (D-042, D-091..D-095,
@@ -52,6 +55,7 @@ final class ExecutiveSummary
         private readonly FinanceMessage $message,
         private readonly AttendanceTotals $attendance,
         private readonly AttendanceMissingRegistrations $missing,
+        private readonly OwnerChartSeries $charts,
     ) {}
 
     /**
@@ -77,8 +81,19 @@ final class ExecutiveSummary
                 ? DB::connection('mariadb')->table('departments')->orderBy('id')->sharedLock()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()
                 : [(int) $department->id];
 
-            return $this->summary(['reader' => 'owner', 'department' => $department?->code, 'ids' => $ids,
+            $summary = $this->summary(['reader' => 'owner', 'department' => $department?->code, 'ids' => $ids,
                 'sections' => ['visa', 'tickets', 'ground', 'finance']], $query);
+
+            // Owner-only daily counts on the same validated period and departments; a head's summary never carries them.
+            try {
+                $chartSeries = $this->charts->read($summary['period'], $ids);
+            } catch (QueryException|LogicException $error) {
+                // A refused optional chart must not turn already-read financial and attendance figures into an outage.
+                Log::warning('owner_chart_series_unavailable', ['exception' => $error::class]);
+                $chartSeries = null;
+            }
+
+            return $summary + ['charts' => $chartSeries];
         });
     }
 

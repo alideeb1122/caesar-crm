@@ -3,8 +3,11 @@
     existing lists the reader is allowed to open, unfiltered, because those lists have no matching period filter.
     Vuexy CRM composition: a filter header, statistic cards, chart cards, then one card per module whose full figures sit
     in a native disclosure. Every figure below is read from the summary as is; nothing is summed across modules or currencies.
+    $detailsOnly (ready state only) keeps just the module cards and the counting notes, for a home that draws its own
+    filters, statistics and charts above them: no form, statistic cards, charts or chart scripts are repeated.
 --}}
 @php
+    $detailsOnly = ($detailsOnly ?? false) && $dashboard['state'] === 'ready';
     $summary = $dashboard['summary'];
     $filters = $dashboard['filters'];
     $range = fn (array $period): string => __('executive_dashboard.range', ['days' => $period['days']]);
@@ -16,14 +19,19 @@
         fn ($value): bool => $value !== null && $value !== '');
     $moreOpen = $extra !== [] || ($filters['period'] ?? null) === 'custom' || array_intersect(['from', 'to', 'department'], $dashboard['invalid'] ?? []) !== [];
 @endphp
-@if($dashboard['state'] === 'ready')
+@if($dashboard['state'] === 'ready' && ! $detailsOnly)
     {{-- The purchased Vuexy ApexCharts bundle, unchanged, only where charts can draw; it runs before the dashboard script. --}}
     <link rel="stylesheet" href="{{ asset('ui/vuexy/charts/apex-charts.css').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/charts/apex-charts.css')), 0, 12) }}">
     <script defer src="{{ asset('ui/vuexy/charts/apexcharts.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/charts/apexcharts.js')), 0, 12) }}"></script>
 @endif
 <link rel="stylesheet" href="{{ asset('css/executive-dashboard.css').'?v='.substr(hash_file('sha256', public_path('css/executive-dashboard.css')), 0, 12) }}">
+@unless($detailsOnly)
 <script defer src="{{ asset('js/executive-dashboard.js').'?v='.substr(hash_file('sha256', public_path('js/executive-dashboard.js')), 0, 12) }}"></script>
-<section class="executive-dashboard mb-6" aria-labelledby="executive-dashboard-title" data-executive-dashboard="{{ $dashboard['state'] }}">
+@endunless
+<section class="executive-dashboard mb-6" aria-labelledby="executive-dashboard-title" data-executive-dashboard="{{ $dashboard['state'] }}"@if($detailsOnly) data-executive-details-only @endif>
+    @if($detailsOnly)
+        <h2 id="executive-dashboard-title" class="visually-hidden">{{ __('executive_dashboard.title') }}</h2>
+    @else
         <div class="executive-dashboard-head mb-4">
             <div class="executive-dashboard-heading">
                 <h2 id="executive-dashboard-title" class="visually-hidden">{{ __('executive_dashboard.title') }}</h2>
@@ -75,6 +83,7 @@
                 </details>
             </form>
         </div>
+    @endif
 
     @if($dashboard['state'] === 'invalid')
         <div class="alert alert-danger mb-0" role="alert" data-dashboard-invalid>
@@ -89,6 +98,7 @@
         </div>
     @else
         @php
+            $period = $summary['period'];
             $attendance = $summary['attendance'];
             $attendanceConnected = ($attendance['status'] ?? null) === 'connected';
             $financeModules = $summary['finance'] === null ? [] : array_values(array_filter(['visa', 'tickets', 'ground'], fn (string $module): bool => $summary[$module] !== null));
@@ -101,6 +111,7 @@
                 }
             }
         @endphp
+        @unless($detailsOnly)
         <h3 class="visually-hidden">{{ __('executive_dashboard.key_figures') }}</h3>
         <div class="row g-6 mb-6 executive-dashboard-kpis">
             @foreach($kpis as $module => [$icon, $label, $current, $comparison])
@@ -132,6 +143,7 @@
         </div>
 
         @include('dashboards._charts')
+        @endunless
 
         <div class="row g-6 executive-dashboard-sections">
         @if($summary['visa'] !== null)

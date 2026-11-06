@@ -16,6 +16,7 @@ const imports = [
   ['assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css', 'perfect-scrollbar.css'],
   ['assets/img/illustrations/auth-login-illustration-light.png', 'auth-login.png'],
   ['assets/img/illustrations/bg-shape-image-light.png', 'auth-background.png'],
+  ['assets/img/illustrations/boy-with-laptop-light.png', 'dashboard-welcome.png'],
 ];
 const hashes = {};
 function copyAsset(source, destination) {
@@ -29,7 +30,7 @@ for (const name of ['logo.webp', 'IBMPlexSansArabic-Regular.ttf', 'IBMPlexSansAr
   copyAsset(path.join(brandRoot, name), `brand/${name}`);
 }
 const iconSource = fs.readFileSync(path.join(vendorRoot, 'assets/vendor/fonts/iconify-icons.css'), 'utf8');
-const names = ['eye', 'eye-off', 'arrow-left', 'arrow-right', 'user', 'lock', 'mail', 'circle-check', 'alert-circle', 'logout', 'language', 'smart-home', 'e-passport', 'plane', 'bus', 'clock', 'sitemap', 'users', 'chart-bar', 'list-check', 'speakerphone', 'folder', 'messages', 'history', 'devices', 'settings', 'menu-2', 'chevron-down', 'chevron-left', 'plug-connected', 'bell', 'plus', 'device-floppy', 'x', 'search', 'calendar', 'calendar-stats', 'table', 'refresh', 'ban', 'trash', 'adjustments-horizontal', 'chart-donut'];
+const names = ['eye', 'eye-off', 'arrow-left', 'arrow-right', 'user', 'lock', 'mail', 'circle-check', 'alert-circle', 'logout', 'language', 'smart-home', 'e-passport', 'plane', 'bus', 'clock', 'sitemap', 'users', 'chart-bar', 'list-check', 'speakerphone', 'folder', 'messages', 'history', 'devices', 'settings', 'menu-2', 'chevron-down', 'chevron-left', 'plug-connected', 'bell', 'plus', 'device-floppy', 'x', 'search', 'calendar', 'calendar-stats', 'table', 'refresh', 'ban', 'trash', 'adjustments-horizontal', 'chart-donut', 'trending-up', 'alert-triangle'];
 const iconRules = [iconSource.match(/\.ti\s*\{[^}]+\}/)[0]];
 for (const name of names) {
   const rule = iconSource.match(new RegExp(`\\.tabler-${name}\\s*\\{[^}]+\\}`));

@@ -15,9 +15,12 @@
     @foreach(['owner-session.js', 'form-feedback.js', 'calendar-notification-badge.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
+    @stack('workspace_styles')
+    @stack('workspace_scripts')
 </head>
-<body class="vuexy-workspace">
+<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}">
 <a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
+@if(($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview')@include('owner.partials.loading')@endif
 <div class="layout-wrapper layout-content-navbar">
     <div class="layout-container">
         <aside id="layout-menu" class="layout-menu menu-vertical menu" role="navigation" aria-label="{{ __('owner_preview.navigation') }}">

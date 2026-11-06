@@ -20,5 +20,18 @@
     @include('owner.partials.workspace-menu')
 @endsection
 @section('workspace_tools')
-    <a class="btn btn-icon btn-text-secondary rounded-pill calendar-notification-bell position-relative" href="{{ route('owner.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('owner_preview.notifications') }}" @if($current === 'notifications') aria-current="page" @endif data-calendar-unread-url="{{ route('owner.notifications.summary', ['lang' => $locale]) }}" data-calendar-unread-label="{{ __('calendar_inbox.unread_help', ['count' => ':count']) }}" data-calendar-unread-error="{{ __('calendar_inbox.unread_unavailable') }}"><i class="ti tabler-bell" aria-hidden="true"></i><span class="badge bg-danger" data-calendar-unread hidden></span></a>
+    @include('owner.partials.notification-menu')
 @endsection
+@push('workspace_styles')
+    <link rel="stylesheet" href="{{ asset('css/owner-notification-menu.css').'?v='.substr(hash_file('sha256', public_path('css/owner-notification-menu.css')), 0, 12) }}">
+    @if($current === 'overview')
+        <link rel="stylesheet" href="{{ asset('css/owner-loading.css').'?v='.substr(hash_file('sha256', public_path('css/owner-loading.css')), 0, 12) }}">
+        <link rel="stylesheet" href="{{ asset('css/owner-overview-shell.css').'?v='.substr(hash_file('sha256', public_path('css/owner-overview-shell.css')), 0, 12) }}">
+    @endif
+@endpush
+@push('workspace_scripts')
+    @if($current === 'overview' && ($dashboard['state'] ?? null) === 'ready')
+        <script src="{{ asset('js/owner-overview-prepare.js').'?v='.substr(hash_file('sha256', public_path('js/owner-overview-prepare.js')), 0, 12) }}"></script>
+    @endif
+    <script defer src="{{ asset('js/owner-notification-menu.js').'?v='.substr(hash_file('sha256', public_path('js/owner-notification-menu.js')), 0, 12) }}"></script>
+@endpush

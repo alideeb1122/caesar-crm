@@ -1,0 +1,23 @@
+.owner-notification-control{position:relative}
+.owner-notification-panel{position:absolute;inset-block-start:calc(100% + 14px);inset-inline-end:-45px;width:385px;max-width:calc(100vw - 32px);background:var(--bs-paper-bg);border:1px solid var(--bs-border-color);border-radius:8px;box-shadow:0 8px 35px #243a5025;z-index:1100;animation:owner-notice-in .2s cubic-bezier(.25,1,.5,1)}
+.owner-notification-heading{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--bs-border-color)}
+.owner-notification-heading h2{font-size:1rem;margin:0}
+.owner-notification-items{max-height:min(430px,60vh);overflow-y:auto;overscroll-behavior:contain}
+.owner-notification-row{display:flex;align-items:flex-start;gap:13px;padding:16px 18px;border-bottom:1px solid var(--bs-border-color);color:var(--bs-heading-color);text-decoration:none}
+.owner-notification-row:hover,.owner-notification-row:focus-visible{background:#f4f0e7}
+.owner-notification-symbol{display:grid;place-items:center;flex-shrink:0;width:39px;height:39px;background:#f3ecde;color:#ac8549;border-radius:50%}
+.owner-notification-symbol i{font-size:21px}
+.owner-notification-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.owner-notification-copy strong{display:block;font-size:.8125rem;font-weight:500}
+.owner-notification-copy p{margin:6px 0;color:var(--bs-body-color);font-size:.75rem;line-height:1.7}
+.owner-notification-copy time{display:block;color:#777781;font-size:.6875rem;direction:ltr;text-align:start}
+.owner-notification-unread{flex-shrink:0;width:7px;height:7px;background:#ac8549;border-radius:50%;margin-block-start:8px}
+.owner-notification-panel footer{padding:15px 18px 11px}
+.owner-notification-panel footer .btn{font-size:.8125rem}
+.owner-notification-panel footer small{display:block;margin-block-start:8px;text-align:center;font-size:.625rem;color:var(--bs-body-color)}
+.owner-notification-status{font-size:.8125rem;margin:0;padding:16px 18px;line-height:1.8}
+.owner-notification-status:empty{display:none}
+.owner-notification-panel>[data-owner-menu-retry]{margin:0 18px 10px}
+@keyframes owner-notice-in{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.owner-notification-panel{position:fixed;inset-inline:14px;inset-block-start:82px;width:auto;max-width:none}.owner-notification-items{max-height:calc(100dvh - 270px)}}
+@media(prefers-reduced-motion:reduce){.owner-notification-panel{animation:none}}

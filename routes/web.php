@@ -197,6 +197,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     Route::prefix('owner')->name('owner.')->middleware(EnsureOwnerSession::class)->group(function (): void {
         Route::get('notifications', [NotificationController::class, 'ownerIndex'])->name('notifications.index');
         Route::get('notifications/summary', [NotificationController::class, 'ownerSummary'])->middleware('throttle:visa-options')->name('notifications.summary');
+        Route::get('notifications/menu', [NotificationController::class, 'ownerMenu'])->middleware('throttle:visa-options')->name('notifications.menu');
+        Route::post('notifications/read-all', [NotificationController::class, 'ownerReadAll'])->middleware('throttle:visa-options')->name('notifications.read-all');
         Route::post('notifications/{id}/read', [NotificationController::class, 'ownerRead'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.read');
         Route::get('/', [OwnerController::class, 'home'])->name('home');
         Route::get('sessions', [OwnerController::class, 'sessions'])->name('sessions');

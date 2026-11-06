@@ -6,6 +6,7 @@ use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use App\Notifications\CalendarInbox;
 use App\Notifications\NotificationCenter;
+use App\Reservations\GroundReminders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,47 @@ final class NotificationController extends Controller
     public function ownerSummary(Request $request): JsonResponse
     {
         return $this->summary($request, 'owner');
+    }
+
+    public function ownerMenu(Request $request): JsonResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        try {
+            $page = $this->calendar->pageForOwner($request->session(), ['type' => 'calendar', 'status' => null, 'page' => 1]);
+            $notices = $page->take(5)->map(fn (object $notice): array => [
+                'title' => __($notice->title_key),
+                'text' => $notice->details === null ? $notice->summary : $notice->details['title'],
+                'time' => GroundReminders::local($notice->created_at),
+                'unread' => $notice->read_at === null,
+                'url' => $notice->open === null ? null : route($notice->open[0], $notice->open[1] + ['lang' => $locale]),
+                'inbox_url' => route('owner.notifications.index', ['lang' => $locale]).'#notification-'.$notice->id,
+            ])->values();
+
+            return response()->json(['items' => $notices], 200, self::HEADERS);
+        } catch (ValidationException) {
+            return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
+        } catch (Throwable $error) {
+            Log::warning('owner_notification_menu_unavailable', ['exception' => $error::class]);
+
+            return response()->json(['message' => __('notifications.unavailable_plain')], 503, self::HEADERS);
+        }
+    }
+
+    public function ownerReadAll(Request $request): JsonResponse
+    {
+        app()->setLocale($this->locale($request));
+        try {
+            $changed = $this->calendar->readAllForOwner($request->session());
+
+            return response()->json(['marked' => $changed], 200, self::HEADERS);
+        } catch (ValidationException) {
+            return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
+        } catch (Throwable $error) {
+            Log::warning('owner_notification_read_all_unavailable', ['exception' => $error::class]);
+
+            return response()->json(['message' => __('calendar_inbox.read_failed')], 503, self::HEADERS);
+        }
     }
 
     private function summary(Request $request, string $scope): JsonResponse

@@ -33,6 +33,10 @@
     {
       "source": "assets/img/illustrations/bg-shape-image-light.png",
       "destination": "auth-background.png"
+    },
+    {
+      "source": "assets/img/illustrations/boy-with-laptop-light.png",
+      "destination": "dashboard-welcome.png"
     }
   ],
   "icons": [
@@ -78,7 +82,9 @@
     "ban",
     "trash",
     "adjustments-horizontal",
-    "chart-donut"
+    "chart-donut",
+    "trending-up",
+    "alert-triangle"
   ],
   "files": {
     "core.css": {
@@ -113,6 +119,10 @@
       "sha256": "dc481ddbaf981ef54f72384b3b89615fb434a6a81e355e2dc372afddb99ca610",
       "bytes": 3666
     },
+    "dashboard-welcome.png": {
+      "sha256": "3fd58dd16ba9c40c7bb20aacc0dfb03ba1cb1c8390087f297afc8f06cd5d59fa",
+      "bytes": 36429
+    },
     "brand/logo.webp": {
       "sha256": "6aa75e96a3370c01a6c7efe6f8f5e4cc7fce68aaa32bf4b4d2b6156ccf8cd6c7",
       "bytes": 52116
@@ -138,8 +148,8 @@
       "bytes": 4456
     },
     "icons.css": {
-      "sha256": "c9a80fe6ea95c99ef474102b60ad3370e2d3974b5635a5a9b74d90646c6b3d42",
-      "bytes": 16568
+      "sha256": "f96f2021ec10735bc743ddec54a7633144c3d4181975da1e68b07fc1f8c924a0",
+      "bytes": 17307
     }
   }
 }

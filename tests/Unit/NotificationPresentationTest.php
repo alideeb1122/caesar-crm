@@ -74,7 +74,12 @@ class NotificationPresentationTest extends TestCase
         // D-268 adds a calendar-only Owner inbox, not finance/ground follow authority.
         $found = array_values(array_filter(array_keys(Route::getRoutes()->getRoutesByName()), fn (string $name): bool => str_contains($name, 'notification') && ! str_contains($name, 'finance')));
         sort($found);
-        $this->assertSame(['owner.notifications.index', 'owner.notifications.read', 'owner.notifications.summary', 'staff.notifications.follow', 'staff.notifications.index', 'staff.notifications.read', 'staff.notifications.summary'], $found);
+        $this->assertSame(['owner.notifications.index', 'owner.notifications.menu', 'owner.notifications.read', 'owner.notifications.read-all', 'owner.notifications.summary', 'staff.notifications.follow', 'staff.notifications.index', 'staff.notifications.read', 'staff.notifications.summary'], $found);
+        foreach (['menu' => ['GET', 'HEAD'], 'read-all' => ['POST']] as $action => $methods) {
+            $route = Route::getRoutes()->getByName('owner.notifications.'.$action);
+            $this->assertSame(['owner/notifications/'.$action, $methods], [$route->uri(), $route->methods()]);
+            $this->assertContains(EnsureOwnerSession::class, $route->gatherMiddleware());
+        }
         foreach (['owner', 'staff'] as $scope) {
             $read = Route::getRoutes()->getByName($scope.'.notifications.read');
             $this->assertSame([$scope.'/notifications/{id}/read', ['POST']], [$read->uri(), $read->methods()]);

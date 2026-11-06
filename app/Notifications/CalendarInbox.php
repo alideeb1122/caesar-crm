@@ -62,6 +62,14 @@ final class CalendarInbox
         return $this->owners->transactionAsCurrent($session, fn (object $user): string => $this->read($user, $id));
     }
 
+    public function readAllForOwner(Session $session): int
+    {
+        return $this->owners->transactionAsCurrent($session, function (object $user): int {
+            return $this->own($user)->whereNull('n.read_at')
+                ->update(['n.read_at' => DB::raw('GREATEST(n.created_at, UTC_TIMESTAMP(6))')]);
+        });
+    }
+
     /** Caller supplies only rows of this viewer's own inbox, already read under its current authenticated session. */
     public function present(Collection $rows, object $user): Collection
     {

@@ -96,7 +96,14 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $this->assertSame(['calendar-notification-badge.js', 'form-feedback.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'], $scripts);
+        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'];
+        if ($role === 'owner') {
+            $expectedScripts[] = 'owner-notification-menu.js';
+            sort($expectedScripts);
+        }
+        $this->assertSame($expectedScripts, $scripts);
+        $this->assertSame($role === 'owner' ? 1 : 0, $xpath->query('//*[@data-owner-notification-menu]')->length);
+        $this->assertSame($role === 'owner' ? 1 : 0, $xpath->query('//*[@data-owner-menu-panel][@hidden]')->length);
         $this->assertLessThan(strpos($html, 'js/vuexy-workspace-menu.js?v='), strpos($html, 'ui/vuexy/perfect-scrollbar.js?v='));
         $this->assertSame(1, $xpath->query('//script[@type="module"][contains(@src,"vuexy-workspace-menu.js?v=")]')->length);
         $this->assertSame(2, $xpath->query('//button[@aria-controls="layout-menu"][@aria-label][@aria-expanded]')->length);

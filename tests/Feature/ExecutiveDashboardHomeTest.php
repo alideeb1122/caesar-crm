@@ -29,8 +29,8 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
             ->assertSeeInOrder(['Last 7 days', 'Compared with the previous 7 days'])
             ->assertSee('data-dashboard-attendance="connected"', false)->assertSee('data-dashboard-count="attendance.now.pending_review_sessions">0</bdi>', false)->assertSee('data-dashboard-attendance-unknown', false)->assertSee('data-dashboard-count="finance.held.count"', false)
             ->assertSee('data-dashboard-section="tickets"', false)->assertSee(e(route('owner.finance-delivery', ['lang' => 'en'])), false)
-            ->assertSee('data-executive-charts hidden', false)->assertSee('data-executive-chart="operations"', false)->assertSee('ui/vuexy/charts/apexcharts.js', false)
-            ->assertSee('"label":"Visa requests"', false);
+            ->assertSee('data-owner-overview', false)->assertSee('data-owner-series', false)->assertSee('data-owner-activity', false)->assertSee('ui/vuexy/charts/apexcharts.js', false)
+            ->assertSee('data-owner-count=', false)->assertSee('data-executive-details-only', false)->assertDontSee('data-executive-chart="operations"', false);
         // Empty form fields mean "not chosen"; the month is the month to date.
         $this->httpRequest('/owner?lang=en&period=month&from=&to=&department=')->assertOk()
             ->assertSee('data-dashboard-period="month"', false)->assertSee('Month to date');
