@@ -1,5 +1,19 @@
 # نقطة الاستئناف الحالية
 
+## 2026-11-06: backup حديث ناجح، أمر تفعيل87a جاهز للمستخدم
+
+آخر دليل مستخدم: `BACKUP_OK` للملف `/home/caesar/.caesar-owner-vuexy-db.8Qb5xSs4/before.sql`،373634bytes/SHA256`e4e9665bd00923646960e4c706c7456c4d09340ac13c29ede669e751b9529abc`. لاDDLأوتفعيل حسبالناتج. احفظه وكلالأرشيفاتالسابقة.
+
+الأمر النهائي خارجGit: `outputs/owner-vuexy-live-release-87a0655-20261106/02-activate-reviewed-release.txt`،SHA256`7f2ce63e1853420576ef892a218dfc2a2eb457bfdbd25a681cc0e18d56aafe16`،مولدcanonicalupgradeبـmanifestCIالمقبول ثمguardنسخة385السابقة مع تغييرالهوياتالمثبتةفقط. Codexتحققبايتياًمنفئاتالنشرالأربعالمضمّنةومطابقةmanifestومجموعة71migration،gitdiff385..87لهذهالفئاتفارغ،bash-n وTOKEN_PARSEناجحان،دونتنفيذالـPHP. wrapperيربطbackupالمحدد/current385/Composer e492/71و68/وقتتفعيلالأهليةالثابت،ويفصلDBقبلupgrade. لاDDLأوترحيلاتأوإعادةأهليةأوتعديلإعداداتمقصود.
+
+Claude bb1 قرأtailالجديدوالسابقوقبله،1turn/readOnlyViolation=false؛ لميراجعالفئاتالمطابقةفيهذهالجولةولميتصلبالاستضافة. التاليالمستخدمينسخالأمركاملاًمرةواحدةفيcPanelويرسلreceiptكاملاً،ثمتحققfreshCLIوعرضالموبايل/الكمبيوتربالحسابالحي. إنحصلخطأتوقفواجردوالاتعيدالتفعيلأوتحذفcandidate/incomplete. المنتظرreceiptsource87a0655/previous38543e2؛ لاتفترضنشرمنوجودالأمرأوCI.
+
+## 2026-11-06: البكج مرفوع ومتحقق، بانتظار نسخة DB حديثة
+
+المستخدم أكد upload87a0655: bytes16645884/SHA256badebbab27cae93851c20ac9b25026b7613adc763fb8830c9e143723ff2219c0/mode600، غير مفعّل. الحالي38543e2 وrollback068 مثبتان بالجرد بعد التنظيف؛ لا تكرر حذف أي شيء. الأرشيف `/home/caesar/.caesar-owner-vuexy-archive.dDLl29em/retired-deployments.tar` مثبتSHA256`3a82791ae7f7894d8fc613421b4c90100e023db5c73873fbb79b8cb039e05a5d`/267520000bytes/mode600. cPanel كان متأخراً في عداد الملفات، ليس دليلاً لإعادة الحذف.
+
+أمرbackupفقط خارجGit `outputs/owner-vuexy-live-release-87a0655-20261106/01-private-db-backup.sh`،SHA256`f053bdda0ccaef9a1e4c7e286b9f765a3a0eaeb8d6b5191df2c006e1b016b288`؛ القالب السابق مع baseline385/71/68 وlocke492/bundle87a. Bash-n وembeddedPHP-lint ناجحان؛ Claudebb1 راجع scriptالمقدم كاملاً مقابل السابق وقبل بلاmustfix،1turn/readOnlyViolation=false،لم يشغله أو يثبتالهويةعندالاستضافة. التنفيذ للمستخدمحصراً، كلمةمرورmigrationDBبالمطالبةالأصليةالمخفية،لاsecretsبالدردشة. انتظرBACKUP_OK/hash/size/path؛ أيخطأيفرضجرداًولاretryعمياء. لاتفعّلولاDDLولاتُعدالأهليةأوHR.
+
 ## 2026-11-06: قبول المصدر والبكج، لا نشر بعد
 
 المصدر المعتمد للرفع `87a0655b5eb1ce69a9f811c64f9eb057dc8b1c2f`. نجح CI `42277389010` (جودة/أسرار/بكج) وMariaDB `42277389021`/job`128097149589` بكل106 مراحل، بما فيها بوابة توافق مبكرة تجمع اختبارات الأونر والدخول والإشعارات وإعادتها بعد الرجوع الكامل. عولجت ثلاث توقعات اختبار قديمة/غير صحيحة، لا خطأ صلاحيات إنتاجي: قائمة الروابط، سيناريو استبعاد الأونر بفعله، وكلاس body الحرفي. Claude قبل آخر delta قرائياً، Codex راجع الفرق والفحوص؛ لا تغيير قواعد أو إنتاج في إصلاحات CI2/CI3.
