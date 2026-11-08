@@ -1,6 +1,23 @@
 'use strict';
 
 (function () {
+    function displayNavigation(document, payload) {
+        const fields = { calendar: 'unread_calendar', finance: 'finance_attention', visa_returned: 'visa_returned' };
+        const badges = document.querySelectorAll('[data-nav-attention]');
+        // Validate all fields before rendering any of them: a broken response must not leave mixed stale counts.
+        for (const badge of badges) {
+            const count = payload[fields[badge.dataset.navAttention]];
+            if (count !== undefined && count !== null && (!Number.isSafeInteger(count) || count < 0)) throw new Error('Invalid attention count');
+        }
+        for (const badge of badges) {
+            const count = payload[fields[badge.dataset.navAttention]];
+            badge.hidden = count === undefined || count === null || count === 0;
+            badge.textContent = badge.hidden ? '' : badge.dataset.attentionShort.replace(':count', count > 99 ? '99+' : String(count));
+            badge.setAttribute('aria-label', badge.hidden ? '' : badge.dataset.attentionLabel.replace(':count', String(count)));
+            badge.title = badge.hidden ? '' : badge.dataset.attentionLabel.replace(':count', String(count));
+        }
+    }
+
     function displayCount(link, count) {
         if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid calendar notification count');
         const badge = link.querySelector('[data-calendar-unread]');
@@ -22,9 +39,11 @@
     function start(link, environment) {
         let active = null;
         let stopped = false;
+        let revision = 0;
         async function refresh() {
             if (stopped || active !== null || environment.document.visibilityState === 'hidden') return;
             active = new AbortController();
+            const requestedRevision = revision;
             const timeout = environment.setTimeout(() => active?.abort(), 8000);
             try {
                 const response = await environment.fetch(link.dataset.calendarUnreadUrl, {
@@ -33,17 +52,26 @@
                 });
                 if (!response.ok) throw new Error('Calendar count unavailable');
                 const payload = await response.json();
-                if (!stopped) displayCount(link, Object.hasOwn(payload, 'unread_total') ? payload.unread_total : payload.unread_calendar);
+                if (!stopped && requestedRevision === revision) {
+                    displayNavigation(environment.document, payload);
+                    displayCount(link, Object.hasOwn(payload, 'unread_total') ? payload.unread_total : payload.unread_calendar);
+                }
             } catch (error) {
-                if (!stopped) displayFailure(link);
+                if (!stopped && requestedRevision === revision) {
+                    displayNavigation(environment.document, {});
+                    displayFailure(link);
+                }
             } finally {
                 environment.clearTimeout(timeout);
                 active = null;
+                if (!stopped && requestedRevision !== revision) refresh();
             }
         }
         const timer = environment.setInterval(refresh, 60000);
         const visible = () => { if (environment.document.visibilityState !== 'hidden') refresh(); };
+        const read = () => { revision++; active?.abort(); refresh(); };
         environment.document.addEventListener('visibilitychange', visible);
+        environment.document.addEventListener('notification-updates-read', read);
         refresh();
 
         return () => {
@@ -51,10 +79,11 @@
             active?.abort();
             environment.clearInterval(timer);
             environment.document.removeEventListener('visibilitychange', visible);
+            environment.document.removeEventListener('notification-updates-read', read);
         };
     }
 
-    if (typeof module !== 'undefined' && module.exports) module.exports = { displayCount, displayFailure, start };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { displayNavigation, displayCount, displayFailure, start };
     if (typeof document === 'undefined') return;
     const link = document.querySelector('[data-calendar-unread-url]');
     if (!link) return;

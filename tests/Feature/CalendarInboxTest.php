@@ -11,6 +11,26 @@ use Tests\Support\CalendarTestCase;
 
 class CalendarInboxTest extends CalendarTestCase
 {
+    public function test_staff_menu_is_bounded_and_read_all_is_personal_without_resolving_events(): void
+    {
+        $this->publisher();
+        for ($number = 1; $number <= 6; $number++) {
+            app(CalendarEvents::class)->createForOwner($this->session, str_repeat((string) $number, 32), $this->draft([
+                'title' => 'Menu '.$number, 'audience' => 'users', 'department_ids' => [], 'user_ids' => [$this->staff['id']],
+            ]));
+        }
+        $this->staffHttp();
+        $this->withHeaders(['Accept' => 'application/json']);
+        $items = $this->httpRequest('/staff/notifications/menu?lang=en')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('items');
+        $this->assertCount(5, $items);
+        $this->assertSame(['Menu 6', 'Menu 5', 'Menu 4', 'Menu 3', 'Menu 2'], array_column($items, 'text'));
+        $this->assertSame([true], array_values(array_unique(array_column($items, 'unread'))));
+        $this->httpRequest('/staff/notifications/read-all', [])->assertOk()->assertExactJson(['marked' => 6]);
+        $this->httpRequest('/staff/notifications/read-all', [])->assertOk()->assertExactJson(['marked' => 0]);
+        $this->assertSame(0, $this->database->table('notification_events')->where('state', '<>', 'open')->count());
+        $this->assertSame(0, $this->database->table('user_notifications')->whereNotNull('acknowledged_at')->count());
+    }
+
     public function test_reading_is_personal_idempotent_and_does_not_resolve_the_shared_calendar_event(): void
     {
         $this->publisher();
@@ -45,6 +65,12 @@ class CalendarInboxTest extends CalendarTestCase
             $this->assertNull($notice->open);
             $this->assertNull($notice->details);
             $this->assertStringNotContainsString('سرّي', $notice->summary);
+        }
+        $this->staffHttp();
+        $this->withHeaders(['Accept' => 'application/json']);
+        foreach ($this->httpRequest('/staff/notifications/menu?lang=en')->assertOk()->json('items') as $notice) {
+            $this->assertNull($notice['url']);
+            $this->assertStringNotContainsString('سرّي', $notice['text']);
         }
         $removedId = $page->firstWhere('action', 'removed')->id;
         $this->retarget($event['id'], [$this->staff['id']], 2, '3');

@@ -98,6 +98,34 @@ final class NotificationCenter
         return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance];
     }
 
+    /** Reuse the inbox's current permission-derived links; opening this list never marks or follows anything. */
+    public function menu(Session $session): Collection
+    {
+        return $this->page($session, ['type' => null, 'status' => null, 'page' => 1])->getCollection()->take(5);
+    }
+
+    /** Only personal read marks; finance state and trip acknowledgement deliberately remain independent. */
+    public function readAll(Session $session): int
+    {
+        return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->own($user)
+            ->whereIn('e.kind', [...CalendarInbox::KINDS, ...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS])
+            ->whereNull('n.read_at')->update(['n.read_at' => DB::raw('GREATEST(n.created_at, UTC_TIMESTAMP(6))')]));
+    }
+
+    /** No action badge after a department/role change, even though the personal inbox history remains. */
+    public function financeAttentionForHead(Session $session): ?int
+    {
+        return $this->sessions->transactionAsCurrent($session, function (object $user): ?int {
+            $viewer = GroundReminders::viewer($user);
+            if (! $viewer->role_is_system || $viewer->role !== 'department_head' || ! $viewer->department_active
+                || ! in_array($viewer->department_code, ['VISA', 'RESERVATIONS'], true)) {
+                return null;
+            }
+
+            return $this->financeAttention($user)->where('f.department_id', $viewer->current_department_id)->count();
+        });
+    }
+
     public function read(Session $session, int $id): string
     {
         $status = $this->attendance->read($session, $id);
@@ -112,10 +140,15 @@ final class NotificationCenter
     public function pendingFinanceAttention(Session $session): int
     {
         // This financial count also runs in the finance-only schema rollback gate, before ground reminder columns exist.
-        return $this->sessions->transactionAsCurrent($session, fn (object $user): int => DB::connection('mariadb')
+        return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->financeAttention($user)->count());
+    }
+
+    private function financeAttention(object $user): Builder
+    {
+        return DB::connection('mariadb')
             ->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
             ->join('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')->where('n.recipient_user_id', $user->id)
-            ->where('e.kind', self::TYPES['finance_failure'])->where('e.state', 'open')->where('f.status', '<>', 'superseded_by_correction')->count());
+            ->where('e.kind', self::TYPES['finance_failure'])->where('e.state', 'open')->where('f.status', '<>', 'superseded_by_correction');
     }
 
     /**

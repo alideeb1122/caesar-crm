@@ -1,23 +1,27 @@
 (function () {
     'use strict';
 
-    function safeOwnerUrl(raw, origin) {
+    function safeUrl(raw, origin, scope) {
         if (typeof raw !== 'string') return null;
         try {
             const url = new URL(raw, origin);
-            return url.origin === origin && url.pathname.startsWith('/owner/') ? url.href : null;
+            return ['owner', 'staff'].includes(scope) && url.origin === origin && url.pathname.startsWith('/' + scope + '/') ? url.href : null;
         } catch (error) { return null; }
     }
+
+    function safeOwnerUrl(raw, origin) { return safeUrl(raw, origin, 'owner'); }
 
     function noticeRow(notice, context) {
         const link = context.document.createElement('a');
         link.className = 'owner-notification-row';
-        link.href = safeOwnerUrl(notice.url, context.origin) || safeOwnerUrl(notice.inbox_url, context.origin) || context.inbox;
+        link.href = safeUrl(notice.url, context.origin, context.scope || 'owner') || safeUrl(notice.inbox_url, context.origin, context.scope || 'owner') || context.inbox;
         const symbol = context.document.createElement('span');
         symbol.className = 'owner-notification-symbol';
         symbol.setAttribute('aria-hidden', 'true');
         const icon = context.document.createElement('i');
-        icon.className = 'ti tabler-calendar';
+        const icons = { calendar: 'calendar', attendance: 'clock', finance_failure: 'alert-circle', ground_trip: 'bus' };
+        const kind = notice.type || 'calendar';
+        icon.className = 'ti tabler-' + (Object.hasOwn(icons, kind) ? icons[kind] : 'bell');
         symbol.append(icon);
         const copy = context.document.createElement('span');
         copy.className = 'owner-notification-copy';
@@ -29,12 +33,23 @@
         const time = context.document.createElement('time');
         time.textContent = notice.time;
         copy.append(title, text, time);
+        if (notice.state && context.states) {
+            const state = context.document.createElement('span');
+            state.className = 'notification-state';
+            state.dataset.noticeState = notice.state;
+            state.textContent = context.states[notice.state];
+            copy.append(state);
+        }
         link.append(symbol, copy);
         if (notice.unread) {
             const dot = context.document.createElement('span');
             dot.className = 'owner-notification-unread';
-            dot.setAttribute('role', 'img');
-            dot.setAttribute('aria-label', context.unread);
+            if (notice.state) {
+                dot.setAttribute('aria-hidden', 'true');
+            } else {
+                dot.setAttribute('role', 'img');
+                dot.setAttribute('aria-label', context.unread);
+            }
             link.append(dot);
         }
         return link;
@@ -43,7 +58,9 @@
     function validNotices(notices) {
         return Array.isArray(notices) && notices.length <= 5 && notices.every(notice => notice && typeof notice.title === 'string'
             && typeof notice.text === 'string' && typeof notice.time === 'string' && typeof notice.unread === 'boolean'
-            && (notice.url === null || typeof notice.url === 'string') && typeof notice.inbox_url === 'string');
+            && (notice.url === null || typeof notice.url === 'string') && typeof notice.inbox_url === 'string'
+            && (notice.type === undefined || typeof notice.type === 'string')
+            && (notice.state === undefined || ['unread', 'read', 'attention', 'reminder', 'done'].includes(notice.state)));
     }
 
     function mount(container, environment) {
@@ -53,11 +70,13 @@
         const items = container.querySelector('[data-owner-menu-items]');
         const retry = container.querySelector('[data-owner-menu-retry]');
         const readAll = container.querySelector('[data-owner-read-all]');
-        const context = { document: environment.document, origin: environment.location.origin, inbox: toggle.href, unread: container.dataset.menuUnread };
+        const context = { document: environment.document, origin: environment.location.origin, inbox: toggle.href, unread: container.dataset.menuUnread,
+            scope: container.dataset.menuScope || 'owner', states: { unread: container.dataset.stateUnread, read: container.dataset.stateRead,
+                attention: container.dataset.stateAttention, reminder: container.dataset.stateReminder, done: container.dataset.stateDone } };
         let request = null;
         let marking = false;
         toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-controls', 'owner-notifications-panel');
+        toggle.setAttribute('aria-controls', panel.id || 'owner-notifications-panel');
 
         async function load() {
             if (request || marking) return;
@@ -118,6 +137,11 @@
                 const payload = await response.json();
                 if (!Number.isSafeInteger(payload.marked) || payload.marked < 0) throw new Error('Read status invalid');
                 items.querySelectorAll('.owner-notification-unread').forEach(dot => dot.remove());
+                items.querySelectorAll('[data-notice-state="unread"]').forEach(label => {
+                    label.dataset.noticeState = 'read';
+                    label.textContent = context.states.read;
+                });
+                if (context.scope === 'staff') environment.document.dispatchEvent(new environment.CustomEvent('notification-updates-read'));
                 status.textContent = container.dataset.menuReadDone;
                 const badge = toggle.querySelector('[data-calendar-unread]');
                 badge.hidden = true;
@@ -136,7 +160,7 @@
         environment.addEventListener('pagehide', () => request?.abort(), { once: true });
     }
 
-    if (typeof module !== 'undefined' && module.exports) module.exports = { safeOwnerUrl, validNotices, noticeRow, mount };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { safeUrl, safeOwnerUrl, validNotices, noticeRow, mount };
     if (typeof document !== 'undefined') {
         const container = document.querySelector('[data-owner-notification-menu]');
         if (container) mount(container, window);

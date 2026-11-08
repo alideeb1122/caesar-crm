@@ -215,6 +215,7 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         app(VisaEntryCorrection::class)->accept($this->staffSession, $closed, $this->key(), ['expected_round' => 1, 'expected_version' => 1]);
 
         $this->signIn($this->employee['account_code']);
+        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertJsonPath('visa_returned', 1)->assertJsonPath('finance_attention', null);
         $home = $this->httpRequest('/staff?lang=ar')->assertOk();
         $this->assertStringContainsString('no-store', (string) $home->headers->get('Cache-Control'));
         $html = $home->getContent();

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { displayCount, displayFailure, start } = require('../../public/js/calendar-notification-badge.js');
+const { displayNavigation, displayCount, displayFailure, start } = require('../../public/js/calendar-notification-badge.js');
 
 function link() {
     const badge = { hidden: true, textContent: '' };
@@ -29,6 +29,7 @@ test('poller uses the authenticated JSON boundary and stops timers and late writ
     let request;
     let timerCleared = false;
     const document = new EventTarget();
+    document.querySelectorAll = () => [];
     document.visibilityState = 'visible';
     const environment = { document,
         fetch: (url, options) => { request = { url, options }; return new Promise(resolve => { complete = resolve; }); },
@@ -49,6 +50,7 @@ test('hidden pages do not poll until visible and real JSON updates the badge', a
     const node = link();
     let calls = 0;
     const document = new EventTarget();
+    document.querySelectorAll = () => [];
     document.visibilityState = 'hidden';
     const environment = { document, fetch: async () => { calls++; return { ok: true, json: async () => ({ unread_calendar: 3 }) }; },
         setTimeout: () => 10, clearTimeout: () => {}, setInterval: () => 20, clearInterval: () => {} };
@@ -66,6 +68,7 @@ test('the staff badge uses the combined total and never hides an invalid total b
     for (const [total, expected] of [[5, '5'], [null, '!'], ['5', '!'], [-1, '!']]) {
         const node = link();
         const document = new EventTarget();
+        document.querySelectorAll = () => [];
         document.visibilityState = 'visible';
         const environment = { document, fetch: async () => ({ ok: true, json: async () => ({ unread_calendar: 2, unread_total: total }) }),
             setTimeout: () => 10, clearTimeout: () => {}, setInterval: () => 20, clearInterval: () => {} };
@@ -74,4 +77,41 @@ test('the staff badge uses the combined total and never hides an invalid total b
         assert.equal(node.badge.textContent, expected);
         stop();
     }
+});
+
+test('navigation updates both menu copies with contextual text and keeps action counts independent', () => {
+    const badges = ['calendar', 'finance', 'visa_returned', 'calendar', 'finance', 'visa_returned'].map(key => ({
+        dataset: { navAttention: key, attentionShort: key === 'visa_returned' ? 'Returned :count' : ':count', attentionLabel: key + ': :count' },
+        setAttribute(key, value) { this[key] = value; }
+    }));
+    const document = { querySelectorAll: () => badges };
+    displayNavigation(document, { unread_calendar: 3, finance_attention: 2, visa_returned: 120 });
+    assert.deepEqual(badges.map(node => node.textContent), ['3', '2', 'Returned 99+', '3', '2', 'Returned 99+']);
+    assert.equal(badges[2]['aria-label'], 'visa_returned: 120');
+    displayNavigation(document, { unread_calendar: 0, finance_attention: 2, visa_returned: null });
+    assert.deepEqual(badges.map(node => node.hidden), [true, false, true, true, false, true]);
+    assert.throws(() => displayNavigation(document, { unread_calendar: 1, finance_attention: '2' }));
+    displayNavigation(document, {});
+    assert.ok(badges.every(node => node.hidden));
+});
+
+test('a count response started before read-all cannot restore stale unread badges', async () => {
+    const node = link();
+    const document = new EventTarget();
+    document.visibilityState = 'visible';
+    document.querySelectorAll = () => [];
+    const responses = [];
+    const environment = { document, fetch: () => new Promise(resolve => responses.push(resolve)),
+        setTimeout: () => 10, clearTimeout() {}, setInterval: () => 20, clearInterval() {} };
+    const stop = start(node, environment);
+    document.dispatchEvent(new Event('notification-updates-read'));
+    responses[0]({ ok: true, json: async () => ({ unread_calendar: 5, unread_total: 5 }) });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(node.badge.hidden, true);
+    assert.equal(responses.length, 2);
+    responses[1]({ ok: true, json: async () => ({ unread_calendar: 0, unread_total: 0 }) });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(node.badge.hidden, true);
+    assert.equal(node.badge.textContent, '0');
+    stop();
 });

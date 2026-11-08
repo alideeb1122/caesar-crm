@@ -30,11 +30,15 @@
 @endphp
 @section('workspace_tools')
     {{-- Personal unread counts are fetched separately; the shell never marks an inbox row read. --}}
-    <a class="btn btn-icon btn-text-secondary workspace-notifications calendar-notification-bell position-relative" href="{{ route('staff.notifications.index', ['lang' => $locale]) }}" aria-label="{{ __('notifications.bell') }}" title="{{ __('notifications.bell') }}" data-calendar-unread-url="{{ route('staff.notifications.summary', ['lang' => $locale]) }}" data-calendar-unread-label="{{ __('notifications.unread_help', ['count' => ':count']) }}" data-calendar-unread-error="{{ __('notifications.unread_unavailable') }}"><i class="ti tabler-bell" aria-hidden="true"></i><span class="badge bg-danger" data-calendar-unread hidden></span></a>
+    @include('owner.partials.notification-menu', ['menuScope' => 'staff'])
 @endsection
+@push('workspace_styles')
+    <link rel="stylesheet" href="{{ asset('css/owner-notification-menu.css').'?v='.substr(hash_file('sha256', public_path('css/owner-notification-menu.css')), 0, 12) }}">
+    <script defer src="{{ asset('js/owner-notification-menu.js').'?v='.substr(hash_file('sha256', public_path('js/owner-notification-menu.js')), 0, 12) }}"></script>
+@endpush
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
-        <li class="menu-item {{ request()->routeIs('staff.calendar.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.calendar.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.calendar.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-calendar" aria-hidden="true"></i><div>{{ __('calendar_inbox.menu') }}</div></a></li>
+        <li class="menu-item {{ request()->routeIs('staff.calendar.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.calendar.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.calendar.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-calendar" aria-hidden="true"></i><div>{{ __('calendar_inbox.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'calendar'])</a></li>
         @if(in_array($role ?? null, ['employee', 'department_head', 'hr'], true) && ($department->status ?? null) === 'active')
             <li class="menu-item {{ request()->routeIs('staff.attendance.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.attendance.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.attendance.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-clock" aria-hidden="true"></i><div>{{ __('attendance_ui.title') }}</div></a></li>
         @endif
@@ -55,7 +59,7 @@
             {{-- Presentation only: FinanceRouteAccess independently rejects every role except the active head. --}}
             <li class="menu-item {{ request()->routeIs('staff.finance-recipients.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}" title="{{ __('finance_recipients.menu') }}" @if(request()->routeIs('staff.finance-recipients.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-mail" aria-hidden="true"></i><div>{{ __('finance_recipients.menu') }}</div></a></li>
             {{-- Presentation only: FinanceDeliveryReads independently rejects every role except the active head. --}}
-            <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}" title="{{ __('finance_delivery.menu') }}" @if(request()->routeIs('staff.finance-delivery.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div></a></li>
+            <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}" title="{{ __('finance_delivery.menu') }}" @if(request()->routeIs('staff.finance-delivery.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'finance'])</a></li>
         @endif
         @if($ticketLink)
             <li class="menu-item {{ request()->routeIs('staff.reservation-tickets.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-tickets.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.menu') }}" @if(request()->routeIs('staff.reservation-tickets.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-plane" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.menu') }}</div></a></li>
@@ -63,12 +67,12 @@
             <li class="menu-item {{ request()->routeIs('staff.reservation-ground.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-ground.index', ['lang' => $locale]) }}" title="{{ __('reservation_ground_ui.menu') }}" @if(request()->routeIs('staff.reservation-ground.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-bus" aria-hidden="true"></i><div>{{ __('reservation_ground_ui.menu') }}</div></a></li>
             @if($role === 'department_head')
                 <li class="menu-item {{ request()->routeIs('staff.finance-recipients.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-recipients.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-mail" aria-hidden="true"></i><div>{{ __('finance_recipients.menu') }}</div></a></li>
-                <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div></a></li>
+                <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'finance'])</a></li>
                 <li class="menu-item {{ request()->routeIs('staff.reservation-suppliers.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.suppliers_menu') }}" @if(request()->routeIs('staff.reservation-suppliers.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-sitemap" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.suppliers_menu') }}</div></a></li>
             @endif
         @endif
         @if($visaRequestsLink)
-            <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div></a></li>
+            <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'visa_returned'])</a></li>
         @endif
     </ul>
 @endsection

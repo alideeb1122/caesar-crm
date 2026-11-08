@@ -7,6 +7,7 @@ use App\Identity\StaffSessions;
 use App\Notifications\CalendarInbox;
 use App\Notifications\NotificationCenter;
 use App\Reservations\GroundReminders;
+use App\Visa\VisaRequestSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ final class NotificationController extends Controller
         private readonly NotificationCenter $center,
         private readonly OwnerSessions $owners,
         private readonly CalendarInbox $calendar,
+        private readonly VisaRequestSearch $visa,
     ) {}
 
     public function index(Request $request): Response|RedirectResponse
@@ -91,6 +93,52 @@ final class NotificationController extends Controller
         return $this->summary($request, 'owner');
     }
 
+    public function staffMenu(Request $request): JsonResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        try {
+            $notices = $this->center->menu($request->session())->map(function (object $notice) use ($locale): array {
+                $state = match ($notice->type) {
+                    'finance_failure' => $notice->state === 'open' ? 'attention' : 'done',
+                    'ground_trip' => $notice->followable ? 'reminder' : 'done',
+                    default => $notice->state,
+                };
+
+                return [
+                    'title' => __($notice->title_key),
+                    'text' => $notice->type === 'calendar' && $notice->details !== null ? $notice->details['title'] : $notice->summary,
+                    'time' => GroundReminders::local($notice->created_at), 'type' => $notice->type, 'state' => $state,
+                    'unread' => $state === 'unread',
+                    'url' => $notice->open === null ? null : route($notice->open[0], $notice->open[1] + ['lang' => $locale]),
+                    'inbox_url' => route('staff.notifications.index', ['lang' => $locale]).'#notification-'.$notice->id,
+                ];
+            })->values();
+
+            return response()->json(['items' => $notices], 200, self::HEADERS);
+        } catch (ValidationException) {
+            return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
+        } catch (Throwable $error) {
+            Log::warning('staff_notification_menu_unavailable', ['exception' => $error::class]);
+
+            return response()->json(['message' => __('notifications.unavailable_plain')], 503, self::HEADERS);
+        }
+    }
+
+    public function staffReadAll(Request $request): JsonResponse
+    {
+        app()->setLocale($this->locale($request));
+        try {
+            return response()->json(['marked' => $this->center->readAll($request->session())], 200, self::HEADERS);
+        } catch (ValidationException) {
+            return response()->json(['message' => __('login.reauthenticate')], 401, self::HEADERS);
+        } catch (Throwable $error) {
+            Log::warning('staff_notification_read_all_unavailable', ['exception' => $error::class]);
+
+            return response()->json(['message' => __('calendar_inbox.read_failed')], 503, self::HEADERS);
+        }
+    }
+
     public function ownerMenu(Request $request): JsonResponse
     {
         $locale = $this->locale($request);
@@ -135,7 +183,9 @@ final class NotificationController extends Controller
     private function summary(Request $request, string $scope): JsonResponse
     {
         try {
-            $counts = $scope === 'owner' ? ['unread_calendar' => $this->calendar->unreadForOwner($request->session())] : $this->center->summary($request->session());
+            $counts = $scope === 'owner' ? ['unread_calendar' => $this->calendar->unreadForOwner($request->session())]
+                : $this->center->summary($request->session()) + ['finance_attention' => $this->center->financeAttentionForHead($request->session()),
+                    'visa_returned' => $this->visa->returnedCount($request->session())];
 
             return response()->json($counts, 200, self::HEADERS);
         } catch (ValidationException) {

@@ -109,7 +109,7 @@ class EmployeeVisaRequestsTest extends StaffSetupTestCase
         }
         foreach ($detail->attachments as $file) {
             // Scoped download IDs and explicit file-state hints are public metadata; storage identities stay private.
-            $this->assertSame(['id', 'original_name', 'mime_type', 'size_bytes', 'scan_status', 'removed_at', 'context', 'released', 'usable', 'downloadable'], array_keys((array) $file));
+            $this->assertSame(['id', 'original_name', 'mime_type', 'size_bytes', 'scan_status', 'removed_at', 'context', 'usable', 'downloadable'], array_keys((array) $file));
             foreach (['storage_key', 'sha256', 'released_sha256', 'uploaded_by_user_id'] as $hidden) {
                 $this->assertObjectNotHasProperty($hidden, $file);
             }

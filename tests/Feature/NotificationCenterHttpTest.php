@@ -213,7 +213,19 @@ class NotificationCenterHttpTest extends GroundTestCase
             'safe_summary' => trans('finance_alerts.delivery_failed_summary', ['request' => $order->public_id], 'ar'), 'target_path' => '/x', 'priority' => 'critical',
             'read_at' => null, 'acknowledged_at' => null, 'created_at' => DB::raw('UTC_TIMESTAMP(6)'),
         ]);
+        $this->emit();
         $before = $this->untouchable();
+        $inboxBefore = $this->database->table('user_notifications')->orderBy('id')->get()->toJson();
+        $this->withHeaders(['Accept' => 'application/json']);
+        $menu = $this->httpRequest('/staff/notifications/menu?lang=ar')->assertOk()->json('items');
+        $this->assertCount(2, $menu);
+        $states = array_column($menu, 'state');
+        sort($states);
+        $this->assertSame(['attention', 'reminder'], $states);
+        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertJsonPath('finance_attention', 1)->assertJsonPath('visa_returned', null);
+        $this->httpRequest('/staff/notifications/read-all', ['_token' => 'invalid'])->assertStatus(419);
+        $this->httpRequest('/staff/notifications/read-all', [])->assertOk()->assertExactJson(['marked' => 0]);
+        $this->assertSame($inboxBefore, $this->database->table('user_notifications')->orderBy('id')->get()->toJson());
 
         $html = $this->httpRequest('/staff/notifications?lang=ar&type=finance_failure')->assertOk()->getContent();
         $this->assertStringContainsString('data-notification-state="open"', $html);
@@ -224,6 +236,13 @@ class NotificationCenterHttpTest extends GroundTestCase
         $this->httpRequest('/staff/notifications/'.$row.'/follow?lang=ar', [])->assertNotFound();
         $this->assertNull($this->database->table('user_notifications')->where('id', $row)->value('acknowledged_at'));
         $this->assertSame($before, $this->untouchable(), 'The finance failure stays open and the notice unchanged.');
+        $elsewhere = $this->database->table('departments')->insertGetId([
+            'code' => 'OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other', 'status' => 'active', 'display_order' => 3,
+            'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'updated_at' => DB::raw('UTC_TIMESTAMP(6)'),
+        ]);
+        $this->database->table('users')->where('id', $this->staff['id'])->update(['current_department_id' => $elsewhere]);
+        $this->staffLogin();
+        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertJsonPath('finance_attention', null);
     }
 
     public function test_a_transferred_former_head_keeps_the_row_but_not_the_order_details(): void

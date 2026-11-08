@@ -74,7 +74,7 @@ class NotificationPresentationTest extends TestCase
         // D-268 adds a calendar-only Owner inbox, not finance/ground follow authority.
         $found = array_values(array_filter(array_keys(Route::getRoutes()->getRoutesByName()), fn (string $name): bool => str_contains($name, 'notification') && ! str_contains($name, 'finance')));
         sort($found);
-        $this->assertSame(['owner.notifications.index', 'owner.notifications.menu', 'owner.notifications.read', 'owner.notifications.read-all', 'owner.notifications.summary', 'staff.notifications.follow', 'staff.notifications.index', 'staff.notifications.read', 'staff.notifications.summary'], $found);
+        $this->assertSame(['owner.notifications.index', 'owner.notifications.menu', 'owner.notifications.read', 'owner.notifications.read-all', 'owner.notifications.summary', 'staff.notifications.follow', 'staff.notifications.index', 'staff.notifications.menu', 'staff.notifications.read', 'staff.notifications.read-all', 'staff.notifications.summary'], $found);
         foreach (['menu' => ['GET', 'HEAD'], 'read-all' => ['POST']] as $action => $methods) {
             $route = Route::getRoutes()->getByName('owner.notifications.'.$action);
             $this->assertSame(['owner/notifications/'.$action, $methods], [$route->uri(), $route->methods()]);
@@ -107,6 +107,10 @@ class NotificationPresentationTest extends TestCase
         $this->assertStringContainsString(e('تعذر الإرسال <i>x</i>'), $html);
         $this->assertStringContainsString(self::LONG, $html);
         $this->assertSame(5, substr_count($html, 'class="notification-item"'));
+        $this->assertSame(2, substr_count($html, 'data-nav-attention="calendar"'), 'Both navigation copies carry the same indicator.');
+        $this->assertStringContainsString('data-menu-scope="staff"', $html);
+        $this->assertStringContainsString('id="staff-notifications-panel"', $html);
+        $this->assertStringContainsString('data-owner-menu-panel>', $html);
         $this->assertSame(1, substr_count($html, 'data-busy-form>'), 'Only the current upcoming reminder can be followed.');
         foreach ([11] as $id) {
             $this->assertStringContainsString('action="'.route('staff.notifications.follow', ['id' => $id, 'lang' => $locale]).'"', $html);

@@ -3,6 +3,7 @@
 namespace App\Visa;
 
 use App\Identity\OwnerSessions;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -182,6 +183,18 @@ final class VisaRequestSearch
                 'awaiting_head' => $this->recent($scope, 'awaiting_head', 'e.resubmitted_at', (int) $user->id),
             ];
         });
+    }
+
+    /** Not a VISA employee is inapplicable, not a failed session. A stale session still requires reauthentication. */
+    public function returnedCount(Session $session): ?int
+    {
+        try {
+            return $this->employees->asEmployee($session, fn (object $user): int => $this->base()
+                ->where('r.creator_user_id', $user->id)->where('r.department_id', $user->current_department_id)
+                ->whereRaw('('.self::STAGE.') = ?', ['awaiting_employee'])->count());
+        } catch (AuthorizationException) {
+            return null;
+        }
     }
 
     /**

@@ -132,6 +132,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         // S-07-R1: the one shared staff notification center; following is a personal POST. The Owner has no inbox route.
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifications/summary', [NotificationController::class, 'staffSummary'])->middleware('throttle:visa-options')->name('notifications.summary');
+        Route::get('notifications/menu', [NotificationController::class, 'staffMenu'])->middleware('throttle:visa-options')->name('notifications.menu');
+        Route::post('notifications/read-all', [NotificationController::class, 'staffReadAll'])->middleware('throttle:visa-options')->name('notifications.read-all');
         Route::post('notifications/{id}/read', [NotificationController::class, 'staffRead'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.read');
         Route::post('notifications/{id}/follow', [NotificationController::class, 'follow'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.follow');
         Route::prefix('reservations/suppliers')->name('reservation-suppliers.')->group(function (): void {
