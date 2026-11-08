@@ -188,24 +188,18 @@ class VisaReviewViewsTest extends TestCase
         $this->assertStringNotContainsString('visa-request-form.js', $html);
     }
 
-    /** V-BASIC2: the real named routes of the scoped download and the D-254 release render; no storage key or path does. */
-    public function test_file_rows_link_the_scoped_download_and_the_release_form_posts_exact_ids_with_csrf(): void
+    /** S13 keeps scoped download links, honest scan labels and escaped names without a manual release form. */
+    public function test_file_rows_link_the_scoped_download_and_label_unscanned_files(): void
     {
         app()->setLocale('ar');
-        $item = (object) ['public_id' => 'VIS-000042'];
         $file = (object) ['id' => 11, 'original_name' => self::XSS.'.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048, 'scan_status' => 'pending_scan',
-            'removed_at' => null, 'context' => 'proposed', 'released' => true, 'usable' => true, 'downloadable' => true];
+            'removed_at' => null, 'context' => 'proposed', 'usable' => true, 'downloadable' => true];
         $rows = view('visa.requests._file_items', ['files' => [$file], 'publicId' => 'VIS-000042', 'keep' => ['11']])->render();
         $this->assertStringContainsString('href="'.route('staff.visa-requests.file', ['publicId' => 'VIS-000042', 'id' => 11]).'"', $rows);
         $this->assertStringContainsString(e(__('visa_files.unscanned')), $rows);
         $this->assertMatchesRegularExpression('/name="keep_files\[\]" value="11"[^>]*checked/', $rows);
         $this->assertStringNotContainsString(self::XSS, $rows);
 
-        $form = view('visa.reviews._release', ['item' => $item, 'releaseIds' => [11, 12], 'back' => 'change', 'locale' => 'ar',
-            'errors' => (new ViewErrorBag)->put('default', new MessageBag(['release' => ['x']]))])->render();
-        $this->assertStringContainsString('action="'.e(route('staff.visa-requests.files-release', ['publicId' => 'VIS-000042', 'lang' => 'ar'])).'"', $form);
-        $this->assertStringContainsString('name="_token"', $form);
-        $this->assertSame(2, preg_match_all('/name="attachment_ids\[\]" value="1[12]"/', $form));
-        $this->assertStringContainsString('name="back" value="change"', $form);
+        $this->assertStringNotContainsString('name="attachment_ids[]"', $rows);
     }
 }

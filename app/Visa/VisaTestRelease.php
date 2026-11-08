@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * D-254: a current VISA head of the request's department explicitly releases listed unscanned test files of one request on
  * Staging. Each file must be pending_scan, not removed, and its private bytes must still hash to the recorded SHA-256; the
- * release binds that hash, so silently changed bytes stop counting. Nothing is marked scanned or available. Every post re-checks
+ * release records that hash. S13 keeps this endpoint and historical rows for compatibility only: readiness no longer depends
+ * on a release and no screen offers the action. Nothing is marked scanned or available. Every post re-checks
  * the bytes; an already released file with intact bytes changes nothing, so a repeated post is safe without a command key.
  */
 final class VisaTestRelease

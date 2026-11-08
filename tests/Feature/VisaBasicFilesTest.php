@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Tests\Support\StaffSetupTestCase;
@@ -34,8 +35,8 @@ use Throwable;
 require_once __DIR__.'/FinanceDeliveryTest.php';
 
 /**
- * V-BASIC2 over real MariaDB: a pending request created by the real service, the head's explicit D-254 Staging release (never a
- * scan result), file replacement through entry correction and through a documented change after the D-255 initial approval,
+ * V-BASIC2/S13 over real MariaDB: pending files usable automatically on Staging (never a scan result), the legacy release
+ * endpoint, file replacement through entry correction and through a documented change after the D-255 initial approval,
  * finance snapshots marked unscanned and sent by the real worker to the scripted SMTP stream, scoped private reads, and
  * Production refusing every test-released file. No scanner, mailer or service of ours is mocked.
  */
@@ -121,7 +122,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         parent::tearDown();
     }
 
-    public function test_pending_files_released_on_staging_flow_through_correction_initial_approval_change_and_finance(): void
+    public function test_pending_files_without_manual_release_flow_through_correction_initial_approval_change_and_finance(): void
     {
         // Denied staff-only operations deliberately clear an Owner session; provision the other actor before exercising them.
         $otherEmployee = $this->member('employee', 'second-employee@example.test');
@@ -129,18 +130,17 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $base = $this->ids($publicId, 1);
         $this->assertSame(['pending_scan', 'pending_scan'], $this->scan($base));
 
-        // Not usable before an explicit release; employees and the Owner cannot release.
-        $this->refused(fn () => $this->approve($publicId), 'attachments');
+        // S13 removes the manual step, not its compatibility endpoint's role restrictions.
+        $record = $this->database->table('visa_requests')->where('public_id', $publicId)->first();
+        $this->assertTrue(app(VisaFileReadiness::class)->ready($record, $base, false));
         $this->assertThrowsAny(fn () => app(VisaTestRelease::class)->release($this->employee['session'], $publicId, $base));
         $this->assertThrowsAny(fn () => app(VisaTestRelease::class)->release($this->session, $publicId, $base));
         $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());
 
-        $this->assertSame($base, $this->release($publicId, $base));
-        $this->assertSame([], $this->release($publicId, $base), 'releasing again changes nothing');
-        // A release is not a scan result.
+        // Automatic eligibility is not a scan result and does not fabricate an audit action.
         $this->assertSame(['pending_scan', 'pending_scan'], $this->scan($base));
         $this->assertSame(0, $this->database->table('visa_attachments')->whereNotNull('scanned_at')->orWhereNotNull('available_at')->count());
-        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'visa_attachment.test_released')->count());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'visa_attachment.test_released')->count());
 
         // The head returns the file set; the creator keeps the form and replaces the passport scan.
         $entry = app(VisaEntryCorrection::class);
@@ -161,14 +161,12 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertSame('pending_scan', $proposed->scan_status);
 
         $entry->claim($this->staffSession, $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1]);
-        $this->refused(fn () => $entry->accept($this->staffSession, $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1]), 'attachments');
-        $this->release($publicId, [(int) $proposed->id]);
         $entry->accept($this->staffSession, $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1]);
         $this->assertSame($base, $this->ids($publicId, 1), 'version 1 keeps its files');
         $this->assertSame([$base[1], (int) $proposed->id], $this->ids($publicId, 2));
         $this->assertSame('approved', $this->database->table('visa_attachments')->where('id', $proposed->id)->value('attachment_context'));
 
-        // D-255: no change before the initial approval; the approval snapshots the released files as unscanned.
+        // D-255: no change before initial approval; automatic test eligibility is frozen honestly as unscanned.
         $this->refused(fn () => $this->propose($publicId, 2, [(int) $proposed->id], [$this->upload('pdf')]), 'review');
         $approval = $this->approve($publicId, 2);
         $notice = $this->database->table('finance_notifications')->where('id', $approval['finance_notification_id'])->first();
@@ -189,8 +187,6 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $changes = app(VisaChangeRequests::class);
         $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
         $replacement = (int) $this->database->table('visa_attachments')->where('attachment_context', 'proposed')->value('id');
-        $this->refused(fn () => $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]), 'attachments');
-        $this->release($publicId, [$replacement]);
         $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
         $this->assertSame([(int) $proposed->id, $replacement], $this->ids($publicId, 3));
         $this->assertSame([$base[1], (int) $proposed->id], $this->ids($publicId, 2), 'the approved version is immutable');
@@ -208,6 +204,11 @@ class VisaBasicFilesTest extends StaffSetupTestCase
             ->where('finance_notification_id', $change->id)->orderBy('id')->pluck('visa_attachment_id')->map(fn ($id): int => (int) $id)->all());
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
         $this->assertCount(2, $this->smtp->accepted);
+        $snapshots = $this->database->table('finance_notifications')->orderBy('id')->get()->toJson();
+        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
+        $this->assertSame($snapshots, $this->database->table('finance_notifications')->orderBy('id')->get()->toJson());
+        $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());
+        $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'visa_attachment.test_released')->count());
 
         // Scoped private reads: the head and the creator get the exact bytes; another employee and the Owner are refused.
         $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($otherEmployee['session'], $publicId, $replacement));
@@ -240,6 +241,38 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertSame([], $this->smtp->accepted);
         $this->assertSame('attachment_unavailable', $this->database->table('finance_delivery_attempts')->value('safe_error_code'));
         $this->assertSame((int) $approval['finance_notification_id'], (int) $this->database->table('finance_notifications')->value('id'));
+    }
+
+    public static function damagedCopies(): array
+    {
+        return ['changed bytes' => [false], 'missing copy' => [true]];
+    }
+
+    #[DataProvider('damagedCopies')]
+    public function test_automatic_test_files_with_damaged_private_bytes_are_not_downloaded_or_sent(bool $missing): void
+    {
+        $publicId = $this->request('on_account', 'regular_customer');
+        $ids = $this->ids($publicId, 1);
+        $approval = $this->approve($publicId);
+        $notificationId = $approval['finance_notification_id'];
+        $frozen = $this->database->table('finance_notifications')->where('id', $notificationId)->value('payload_snapshot');
+        $file = $this->database->table('visa_attachments')->where('id', $ids[0])->first();
+        $disk = Storage::disk(VisaPendingUploads::DISK);
+        if ($missing) {
+            $disk->delete($file->storage_key);
+        } else {
+            $bytes = $disk->get($file->storage_key);
+            $bytes[0] = $bytes[0] === 'X' ? 'Y' : 'X';
+            $disk->put($file->storage_key, $bytes);
+        }
+
+        $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($this->employee['session'], $publicId, $ids[0]));
+        $this->assertSame(['delivered' => 0, 'failed' => 1, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
+        $this->assertSame([], $this->smtp->accepted);
+        $this->assertSame($missing ? 'attachment_missing' : 'attachment_mismatch', $this->database->table('finance_delivery_attempts')->value('safe_error_code'));
+        $this->assertSame($frozen, $this->database->table('finance_notifications')->where('id', $notificationId)->value('payload_snapshot'));
+        $this->assertSame(['pending_scan', 'pending_scan'], $this->scan($ids));
+        $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());
     }
 
     public function test_quarantined_or_changed_bytes_cannot_be_released_or_kept(): void
@@ -277,7 +310,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->artisan('visa:legacy-open-changes')->expectsOutputToContain($publicId)->assertExitCode(1);
     }
 
-    public function test_php_and_sql_readiness_agree_on_preparation_release_and_duplicates(): void
+    public function test_php_and_sql_readiness_agree_on_preparation_automatic_test_files_and_duplicates(): void
     {
         $readiness = app(VisaFileReadiness::class);
         $check = function (string $publicId, bool $expected) use ($readiness): void {
@@ -294,12 +327,15 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $available = $this->request('on_account', 'regular_customer');
         array_map($scanned, $this->ids($available, 1));
         $check($available, false);
-        // Scanned and released pending files together: ready only through the actual release proof in this set.
+        // Scanned and pending files together need no historical release in this Staging exception.
         $mixed = $this->request('cash_customer', 'agency', true);
         [$first, $second] = $this->ids($mixed, 1);
         $scanned($first);
+        $check($mixed, true);
+        $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());
+        $this->database->table('visa_attachments')->where('id', $second)->update(['scan_status' => 'quarantined']);
         $check($mixed, false);
-        $this->release($mixed, [$second]);
+        $this->database->table('visa_attachments')->where('id', $second)->update(['scan_status' => 'pending_scan']);
         $check($mixed, true);
         $this->staging(false);
         $check($mixed, false);
@@ -323,8 +359,10 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $ids = $this->ids($publicId, 1);
         $this->http($this->staff['account_code']);
         $this->httpRequest('/staff/visa/reviews/'.$publicId.'?lang=ar')->assertOk()
-            ->assertSee(route('staff.visa-requests.files-release', ['publicId' => $publicId, 'lang' => 'ar']), false)
-            ->assertSee('name="attachment_ids[]" value="'.$ids[0].'"', false);
+            ->assertDontSee(route('staff.visa-requests.files-release', ['publicId' => $publicId, 'lang' => 'ar']), false)
+            ->assertDontSee('name="attachment_ids[]"', false);
+        $this->httpRequest('/staff/visa/requests/'.$publicId.'/files/'.$ids[1])->assertOk()
+            ->assertHeader('X-Caesar-File-Scan', 'unscanned');
 
         $this->post('/staff/visa/requests/'.$publicId.'/files/release?lang=ar', ['attachment_ids' => $ids, 'back' => 'review'])->assertStatus(419);
         $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());

@@ -452,7 +452,7 @@ final class FinanceNotifications
     {
         $database = DB::connection('mariadb');
         [$event, $version, $now] = [$payload['event_type'], $payload['record_version'], $payload['approved_at']];
-        // D-254: the frozen notice names every attached file that was released for testing without a scan.
+        // Freeze the honest warning independently of later environment/flag changes.
         $unscanned = array_values(array_map(fn (object $file): string => $file->safe_name, array_filter($files, fn (object $file): bool => $file->unscanned)));
         if ($unscanned !== []) {
             $payload['unscanned_files'] = $unscanned;
@@ -486,7 +486,7 @@ final class FinanceNotifications
 
     /**
      * D-163/D-254 through the shared VisaFileReadiness rule: the version's own approved files, each usable, in snapshot order.
-     * A file usable only through the Staging test release is flagged unscanned for the frozen payload.
+     * A file usable only through the Staging exception is flagged unscanned for the frozen payload.
      */
     private function files(object $record, array $ids): array
     {

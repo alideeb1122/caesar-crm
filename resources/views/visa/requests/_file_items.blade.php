@@ -1,6 +1,6 @@
 {{--
-    File rows from HeadVisaReviews::files(): name, type, size and an honest scan badge. A usable file (scanned, or released for
-    testing on Staging, D-254) gets the scoped private download; an unscanned one says so. With $keep (list of checked IDs) each
+    File rows from HeadVisaReviews::files(): name, type, size and an honest scan badge. A usable file (scanned, or pending on
+    Staging with the S13 exception) gets the scoped private download; an unscanned one says so. With $keep (list of checked IDs) each
     row is a keep checkbox for a file-set correction. Storage keys and paths never reach the page.
 --}}
 @php($keep ??= null)

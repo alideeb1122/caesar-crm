@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Scoped private download of one visa file: a current VISA head of the request's department, or the employee who created the
- * request. Only a usable file under the shared VisaFileReadiness rule is served (scanned available, or released for testing on
- * Staging with the D-254 exception active); its bytes are read from the private disk and must still match size and SHA-256.
+ * request. Only a usable file under VisaFileReadiness is served (scanned available, or pending_scan with the S13 Staging
+ * exception active); its private bytes must still match size and SHA-256, without claiming a scan result.
  */
 final class VisaAttachmentDownloads
 {

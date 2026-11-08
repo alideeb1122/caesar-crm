@@ -107,12 +107,6 @@ final class VisaChangeReviews
             $request->anchor_names = $this->names($latest->snapshot);
             $request->anchor_files = $this->reviews->files($id, $latest->attachments);
         }
-        // D-254: the explicit test release covers the shown pending files: the current version and the open proposal's file set.
-        $shown = $request->files;
-        if ($request->active !== null && $request->active->proposals !== []) {
-            $shown = [...$shown, ...$this->reviews->files($id, end($request->active->proposals)->attachments)];
-        }
-        $request->release_ids = $this->reviews->releaseOffered() ? $this->reviews->releasable($shown) : [];
         foreach ($request->changes as $change) {
             foreach ($change->proposals as $proposal) {
                 unset($proposal->snapshot, $proposal->passports, $proposal->attachments);

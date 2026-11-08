@@ -48,7 +48,7 @@
 
 <section class="card mb-6" aria-labelledby="review-actions-title">
     <div class="card-header"><h2 id="review-actions-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('visa_review_ui.menu') }}</h2></div>
-    <div class="card-body">        @if(($item->release_ids ?? []) !== [])@include('visa.reviews._release', ['releaseIds' => $item->release_ids, 'back' => 'review'])@endif
+    <div class="card-body">
 
         @if($blocked !== null)
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.'.$blocked) }}</div>

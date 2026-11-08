@@ -161,9 +161,8 @@ final class FinanceMessage
      * The notification's own snapshotted files (1-10), copied by bounded streaming into private temporary spools and checked
      * there: size, SHA-256 and detected MIME must match the stored row and snapshot. A logically removed file keeps its
      * historical bytes (D-194) unless a scan after it became available (scanned_at later than available_at) marks a later
-     * finding; quarantined files are never sent. A pending_scan file is sent only through the shared VisaFileReadiness rule:
-     * released for testing with these bytes while the D-254 Staging exception is active, never in Production whatever the
-     * frozen payload or a flag says. No scan state is written.
+     * finding; quarantined files are never sent. A pending_scan file is sent only while the shared VisaFileReadiness S13
+     * Staging exception is active, never in Production whatever the frozen payload or a flag says. No scan state is written.
      *
      * @param  list<resource>  $spools  every opened spool, closed by the caller on all exits
      * @return list<array{0: resource, 1: string, 2: string}>|string spools with filename and MIME, or a safe failure code
@@ -177,10 +176,9 @@ final class FinanceMessage
             return $this->groundFiles($notification, $spools);
         }
         $rows = DB::connection('mariadb')->table('finance_notification_attachments as s')->join('visa_attachments as a', 'a.id', '=', 's.visa_attachment_id')
-            ->leftJoin('visa_attachment_test_releases as t', fn ($join) => $join->on('t.visa_attachment_id', '=', 'a.id')->on('t.visa_request_id', '=', 'a.visa_request_id'))
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
             ->get(['s.filename_snapshot', 's.sha256_snapshot', 'a.visa_request_id', 'a.attachment_context', 'a.scan_status', 'a.scanned_at', 'a.available_at',
-                'a.removed_at', 'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 't.sha256_snapshot as released_sha256']);
+                'a.removed_at', 'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256']);
         if ($rows->isEmpty() || $rows->count() > self::MAX_FILES) {
             return 'attachment_unavailable';
         }

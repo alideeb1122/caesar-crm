@@ -34,8 +34,7 @@ final class HeadVisaReviews
             ->leftJoin('visa_entry_correction_rounds as e', 'e.id', '=', 'g.entry_round_id')
             ->leftJoin('users as c', 'c.id', '=', 'r.creator_user_id')
             ->where('r.department_id', $user->current_department_id)->where('r.status', 'submitted')
-            // With the D-254 exception active, requests whose files still wait for a test release are listed too, so the head can
-            // open them and release; every command still judges readiness itself.
+            // Staging keeps the broad test queue; every command still rechecks the shared readiness rule.
             ->when(! $this->readiness->exceptionActive(), fn (Builder $ready) => $ready->tap($this->whereReady(...)))
             ->orderByDesc('r.created_at')->orderByDesc('r.id')
             ->select(['r.public_id', 'r.request_mode', 'r.country_name_ar_snapshot', 'r.country_name_en_snapshot', 'r.visa_type_name_ar_snapshot',
@@ -87,13 +86,6 @@ final class HeadVisaReviews
                     $request->active_round = $round;
                 }
             }
-            // D-254: the explicit test release covers exactly the shown pending files: the current version and the open round's
-            // proposed file set. The change screen offers the same for an open change proposal.
-            $shown = $request->attachments;
-            foreach ($request->active_round?->fields ?? [] as $field) {
-                $shown = [...$shown, ...($field->proposed_files ?? [])];
-            }
-            $request->release_ids = $this->releaseOffered() ? $this->releasable($shown) : [];
             unset($request->id);
 
             return $request;
@@ -194,9 +186,8 @@ final class HeadVisaReviews
     }
 
     /**
-     * Display rows of listed files in list order, for an already scoped and authorized read: ID (for the scoped download and
-     * the test release only), names, type, size, scan state, whether a test release counts now (usable) and whether the file
-     * is unscanned. Storage keys and paths never leave the server.
+     * Display rows in list order for an already scoped read: private download ID, names, type, size, scan state and metadata
+     * usability. Download rechecks bytes independently; storage keys and paths never leave the server.
      *
      * @return list<object>
      */
@@ -209,35 +200,11 @@ final class HeadVisaReviews
             if ($row !== null) {
                 $files[] = (object) ['id' => (int) $row->id, 'original_name' => $row->original_name, 'mime_type' => $row->mime_type,
                     'size_bytes' => (int) $row->size_bytes, 'scan_status' => $row->scan_status, 'removed_at' => $row->removed_at,
-                    'context' => $row->attachment_context, 'released' => $this->readiness->released($row), 'usable' => $this->readiness->usable($row),
+                    'context' => $row->attachment_context, 'usable' => $this->readiness->usable($row),
                     'downloadable' => $this->readiness->usable($row)];
             }
         }
 
         return $files;
-    }
-
-    /**
-     * IDs of shown files a head may still release for testing: pending_scan, not removed, not yet released.
-     *
-     * @param  list<object>  $files  rows from files()
-     * @return list<int>
-     */
-    public function releasable(array $files): array
-    {
-        $ids = [];
-        foreach ($files as $file) {
-            if ($file->scan_status === 'pending_scan' && $file->removed_at === null && ! $file->released && ! in_array($file->id, $ids, true)) {
-                $ids[] = $file->id;
-            }
-        }
-
-        return $ids;
-    }
-
-    /** Whether the D-254 test release is offered at all (Staging with the exception enabled). */
-    public function releaseOffered(): bool
-    {
-        return $this->readiness->exceptionActive();
     }
 }
