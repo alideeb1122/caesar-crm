@@ -235,7 +235,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $this->assertSame(0, $this->requestCount());
         $this->assertSame('1', (string) $this->database->table('visa_request_sequences')->value('next_value'));
 
-        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => '', 'customer_type' => 'agency']))->assertStatus(303);
+        $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => '', 'customer_type' => 'agency']))->assertStatus(303);
         $this->assertSame([1, null], [$this->requestCount(), $this->database->table('visa_requests')->value('cash_location')]);
         $detail = $this->httpRequest('/staff/visa/requests/VIS-000001?lang=en')->assertOk()->getContent();
         $this->assertStringContainsString('On account', $detail);

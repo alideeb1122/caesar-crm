@@ -234,7 +234,7 @@ class VisaRequestCreationTest extends StaffSetupTestCase
             ValidationException::class, 'cash_location');
 
         $result = $this->creation->create($this->staffSession, $this->key('1'),
-            $this->input(['payment_status' => 'on_account', 'cash_location' => '', 'customer_type' => 'agency', 'customer_name' => 'وكالة السفر']), $this->uploads());
+            $this->input(['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => '', 'customer_type' => 'agency', 'customer_name' => 'وكالة السفر']), $this->uploads());
         $this->assertSame(['public_id' => 'VIS-000001', 'replayed' => false], $result);
         $request = $this->database->table('visa_requests')->sole();
         $this->assertSame(['on_account', null, 'agency', 'وكالة السفر'], [$request->payment_status, $request->cash_location, $request->customer_type, $request->customer_name]);

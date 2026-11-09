@@ -99,8 +99,8 @@ class EmployeeVisaRequestsTest extends StaffSetupTestCase
         $detail = $this->requests->detail($this->staffSession, $publicId);
         $this->assertSame(['N1234567'], $detail->travelers);
         $this->assertSame(['cash_customer', 'syria', 'regular_customer'], [$detail->payment_status, $detail->cash_location, $detail->customer_type]);
-        // A historical row keeps its legacy values and an unknown (NULL) location; the read side returns them unchanged.
-        $this->database->table('visa_requests')->update(['payment_status' => 'installment', 'cash_location' => null, 'customer_type' => 'agent_representative']);
+        // A historical row keeps its legacy values and an unknown (NULL) location and cash detail; the read side returns them unchanged.
+        $this->database->table('visa_requests')->update(['payment_status' => 'installment', 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null, 'customer_type' => 'agent_representative']);
         $legacy = $this->requests->detail($this->staffSession, $publicId);
         $this->assertSame(['installment', null, 'agent_representative'], [$legacy->payment_status, $legacy->cash_location, $legacy->customer_type]);
         $this->assertSame([['form.pdf', 'application/pdf', 'pending_scan']], array_map(fn (object $file): array => [$file->original_name, $file->mime_type, $file->scan_status], $detail->attachments));

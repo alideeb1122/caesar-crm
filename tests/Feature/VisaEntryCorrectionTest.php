@@ -638,9 +638,10 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
             ->update(['approved_snapshot' => DB::raw("JSON_REMOVE(approved_snapshot, '$.cash_location')")]);
         $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, $missing, $this->key(), $this->returnPayload()), ValidationException::class, 'request');
 
+        // An installment snapshot predates S14-B, so it also has no cash method or channel keys.
         $legacy = $this->request();
         $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($legacy))
-            ->update(['approved_snapshot' => DB::raw("JSON_SET(approved_snapshot, '$.payment_status', 'installment', '$.cash_location', NULL)")]);
+            ->update(['approved_snapshot' => DB::raw("JSON_REMOVE(JSON_SET(approved_snapshot, '$.payment_status', 'installment', '$.cash_location', NULL), '$.cash_method', '$.cash_channel')")]);
         $this->entry->returnForCorrection($this->staffSession, $legacy, $this->key(), $this->returnPayload());
         $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $legacy, $this->key(), $this->expected(1) + ['values' => ['customer_name' => 'عميل مصحح']]),
             ValidationException::class, 'payment_status');
