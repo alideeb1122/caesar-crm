@@ -721,8 +721,11 @@ class FinanceSmtpStream extends AbstractStream
     /** @var array<string, string|Closure|null> reply override per command; null leaves the command unanswered */
     public array $replies = [];
 
-    /** @var list<array{0: string, 1: string}> recipient and raw message the server accepted */
+    /** @var list<array{0: string, 1: string}> recipient and message the server accepted, after SMTP dot unstuffing */
     public array $accepted = [];
+
+    /** @var list<string> DATA bytes exactly as written on the wire, still dot-stuffed, one per terminated DATA */
+    public array $wire = [];
 
     public int $connections = 0;
 
@@ -766,8 +769,12 @@ class FinanceSmtpStream extends AbstractStream
         if ($verb === 'EHLO' && $this->onHandshake !== null) {
             ($this->onHandshake)($this);
         }
-        $data = $this->data;
+        // RFC 5321 4.5.2: the client doubles a leading dot on every DATA line (Symfony's SmtpTransport, across chunk splits too)
+        // and the receiving server removes it. A quoted-printable soft break can put a dot at a wire line start, so the
+        // accepted message is the unstuffed one a real server stores; the raw bytes stay in $wire for transport assertions.
+        $data = preg_replace('/(?:\A|(?<=\r\n))\./', '', $this->data);
         if ($verb === '.') {
+            $this->wire[] = $this->data;
             $this->data = '';
             $this->dataCount++;
             $recipient = $this->recipient;

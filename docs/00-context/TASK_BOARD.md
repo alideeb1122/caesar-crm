@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+S14-A5 تسليم ومراجعة 2026-11-09: Claude توقف بعد20turns، Codex قبل الإصلاح المحصور بالمحاكي واختباريه بعد مراجعة مستقلة؛ Unit Finance51/51 و980 تأكيداً، Feature20 تخطي، Pint/diff-check ناجحة. المتابعة Codex لإعادةCI؛ لاB/Cقبل البوابة ولا نشر.
+
+2026-11-09 — S14-A5/CI: العام52876bc نجح42691648277؛ MariaDB42691648695/job129412619689 فشل TicketAutomaticTestFilesTest عند تنبيه ticket..pdf بدلاً من ticket.pdf. Claude يملك تشخيص وإصلاح الاختبار/محاكي SMTP فقط: tests/Feature/FinanceDeliveryTest.php وTicketAutomaticTestFilesTest.php واختبار وحدة محصور عند الحاجة ووثائق الحالة/التحقق. لا تعديل إنتاجي أو كاشB قبل مراجعة السبب؛ Codex يراجع مستقلاً. لا تخفيف assertions أو skips أو تغييرات استضافة/قاعدة حية أو tools/ops.
+
 2026-11-09 — S14-A: Claude سلّم A4 وتوقف؛ Codex أغلق المراجعة المحلية:1224 نجاحاً/8163 تأكيداً و2518 تخطي DB، ZIP منفصل1/7 وNode/Pint/diff-check ناجحة. مالك المتابعة Codex لتثبيت المصدر ومراجعة CI/MariaDB؛ لا قبول DB بعد ولا بدء B/C أو نشر. التفاصيل CURRENT_HANDOFF وVERIFICATION.
 
 S14-A4 نتيجة Claude 2026-11-09: أُصلح تجهيز حالات الإرسال ليطابق قيود 000036، وحُلت F6 (صياغة إشعار في قائمة الانتظار) وF7 (Pint على اختبارات A المسماة). Unit 13/13؛ VisaWorkspaceHttpTest 7 تخطٍ (ليس نجاحاً). توقف Claude؛ لا B/C ولا commit. التفاصيل CLAUDE_S14_A_REVIEW.md §6-ب.
