@@ -8,8 +8,8 @@ use App\Identity\StaffFirstLogin;
 use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
+use App\Visa\VisaChangeRequests;
 use App\Visa\VisaEntryCorrection;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Filesystem\Filesystem;
@@ -17,18 +17,21 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
 /**
  * V-UX3b over real MariaDB and HTTP: role workspaces, request search and filters for the VISA employee, the VISA head and the
- * Owner. Requests, returns, resubmissions, decisions and the initial approval come from the real services; ready() stands in
+ * Owner. Requests, returns, resubmissions, decisions come from the real services and a historical initial approval from the legacy fixture; ready() stands in
  * for the scanner, one direct row stands for another department, and one supersession pair for a later correction notice.
  */
 #[RequiresPhpExtension('intl')]
 #[RequiresPhpExtension('fileinfo')]
 class VisaWorkspaceHttpTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const TABLES = [
         'user_notifications', 'notification_events', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_recipients',
         'finance_notification_attachments', 'finance_notifications', 'finance_routes', 'visa_active_review_guards', 'visa_review_fields',
@@ -244,6 +247,65 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         $this->httpRequest('/staff/visa/reviews?lang=ar&view=all')->assertForbidden();
     }
 
+    /** The creator's update accepted by the head through the real change service; returns the approved_change notice ID. */
+    private function approvedChange(string $publicId, string $status, int $version = 1): int
+    {
+        $changes = app(VisaChangeRequests::class);
+        $changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => $version, 'values' => ['status' => $status]]);
+        $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => $version]);
+        $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => $version]);
+
+        return (int) $this->database->table('finance_notifications')->where('visa_request_id', $this->database->table('visa_requests')
+            ->where('public_id', $publicId)->value('id'))->where('event_type', 'approved_change')->value('id');
+    }
+
+    public function test_head_notice_summary_counts_each_request_once_by_its_latest_delivery_state_not_its_business_status(): void
+    {
+        app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'request', 'email' => 'finance@example.test']);
+        app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'approved_change', 'email' => 'finance@example.test']);
+        // Read-side fixture: each outcome is written as the schema requires it (000036: delivered iff delivered_at, retry_wait with a
+        // due time, delivered without one), at or after the notice's created_at. No SMTP or worker runs; payloads, recipients and
+        // files are left as frozen, since the summary reads only the notice status.
+        $deliver = fn (int $id, string $status) => $this->database->table('finance_notifications')->where('id', $id)->update(match ($status) {
+            'delivered' => ['status' => 'delivered', 'delivered_at' => DB::raw('UTC_TIMESTAMP(6)'), 'next_attempt_at' => null],
+            'retry_wait' => ['status' => 'retry_wait', 'delivered_at' => null, 'next_attempt_at' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL 2 MINUTE')],
+            'failed_attention' => ['status' => 'failed_attention', 'delivered_at' => null, 'next_attempt_at' => null],
+        });
+        $first = fn (string $publicId) => (int) $this->database->table('finance_notifications')
+            ->where('visa_request_id', $this->database->table('visa_requests')->where('public_id', $publicId)->value('id'))->orderBy('id')->value('id');
+
+        // Different business statuses, the same latest delivery state.
+        $issued = $this->request($this->employee);
+        $deliver($this->approvedChange($issued, 'issued'), 'delivered');
+        $cancelled = $this->request($this->employee);
+        $deliver($this->approvedChange($cancelled, 'cancelled'), 'delivered');
+        // The same business status (submitted, historical initial approvals), different latest delivery states.
+        $failed = $this->request($this->employee);
+        $this->legacyInitialApproval($this->staffSession, $failed, $this->key());
+        $deliver($first($failed), 'failed_attention');
+        $queued = $this->request($this->employee);
+        $this->legacyInitialApproval($this->staffSession, $queued, $this->key());
+        // A delivered earlier notice followed by a retrying later one: the request counts once, under its latest state only.
+        $history = $this->request($this->employee);
+        $this->legacyInitialApproval($this->staffSession, $history, $this->key());
+        $deliver($first($history), 'delivered');
+        $deliver($this->approvedChange($history, 'issued'), 'retry_wait');
+        $this->assertSame(['issued', 'cancelled', 'submitted', 'submitted', 'issued'], array_map(fn (string $publicId): string => (string) $this->database
+            ->table('visa_requests')->where('public_id', $publicId)->value('status'), [$issued, $cancelled, $failed, $queued, $history]));
+        $this->assertSame(6, $this->database->table('finance_notifications')->count());
+        $this->request($this->employee);
+        $this->otherDepartmentRequest();
+
+        $this->signIn($this->staff['account_code']);
+        $before = $this->finance();
+        $home = $this->httpRequest('/staff?lang=ar')->assertOk()->getContent();
+        foreach (['delivered' => 2, 'pending' => 2, 'attention' => 1, 'superseded' => 0] as $group => $count) {
+            $this->assertStringContainsString('data-notice-count="'.$group.'">'.$count.'<', $home, $group);
+        }
+        $this->assertStringContainsString('data-stage-count="approved">5<', $home);
+        $this->assertSame($before, $this->finance(), 'Reading the summary never writes finance rows.');
+    }
+
     public function test_head_workspace_views_stages_notices_and_department_scope_without_finance_writes(): void
     {
         $waiting = $this->request($this->employee);
@@ -253,7 +315,7 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         $ready = $this->request($this->employee);
         $approved = $this->request($this->other);
         app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'request', 'email' => 'finance@example.test']);
-        app(VisaInitialApproval::class)->approve($this->staffSession, $approved, $this->key(), ['expected_version' => 1]);
+        $this->legacyInitialApproval($this->staffSession, $approved, $this->key(), 1);
         // Supersession by a later correction notice: replaced, never confirmed sent, so it must not count as delivered.
         $notice = (array) $this->database->table('finance_notifications')->first();
         $replacement = $notice;
@@ -273,7 +335,9 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
             $this->assertStringContainsString('data-stage-count="'.$stage.'">'.$count.'<', $home, $stage);
         }
         $this->assertStringContainsString(e(trans('visa_workspace.new_ready', ['count' => 1], 'ar')), $home);
-        foreach (['superseded' => 1, 'delivered' => 0, 'pending' => 0, 'attention' => 0] as $group => $count) {
+        // S14 counts each approved request's latest notice: here the queued correction that replaced the request notice.
+        // The superseded notice is history, never counted as delivered.
+        foreach (['superseded' => 0, 'delivered' => 0, 'pending' => 1, 'attention' => 0] as $group => $count) {
             $this->assertStringContainsString('data-notice-count="'.$group.'">'.$count.'<', $home, $group);
         }
         $this->assertStringContainsString('/staff/visa/reviews/'.$waiting.'?lang=ar', $home);

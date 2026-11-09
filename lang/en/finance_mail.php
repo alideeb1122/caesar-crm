@@ -42,7 +42,7 @@ return [
     'yes' => 'Yes',
     'no' => 'No',
     'automatic' => 'Automatic message from Caesar Road to the department\'s approved finance list. Please do not reply.',
-    'unscanned' => 'Warning: the following are unscanned test files released by the department head on Staging only: :files',
+    'unscanned' => 'Warning: the following are unscanned test files made usable automatically on Staging only: :files',
     'approval' => [
         'department' => 'Department', 'creator' => 'Request creator', 'approver' => 'Approved by', 'approved_at' => 'Approved at',
         'versions' => 'Version', 'proposal' => 'Change proposal number', 'note' => 'Employee note',

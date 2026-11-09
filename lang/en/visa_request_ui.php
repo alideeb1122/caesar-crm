@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'staff_ready_help' => 'You can create visa requests and follow your own requests, details and status history. Unscanned attachments cannot be opened, except files the department head explicitly released for testing on Staging.',
+    'staff_ready_help' => 'You can create visa requests and follow your own requests, details and status history. Unscanned attachments cannot be opened, except on Staging where they are usable automatically for testing.',
     'session_login' => 'Sign in in another tab',
     'session_renew' => 'Check session after signing in',
     'session_renewed' => 'Your session is verified. The draft and files remain in this tab; you can retry with the same data.',
@@ -31,8 +31,8 @@ return [
         'other' => 'Any other request; the country is optional.',
     ],
     'statuses' => [
-        'submitted' => 'Submitted', 'under_review' => 'Under review', 'issued' => 'Issued', 'rejected' => 'Rejected',
-        'rejected_non_refundable' => 'Rejected (non-refundable)', 'cancelled' => 'Cancelled',
+        'submitted' => 'Submitted', 'under_review' => 'Re-order', 'issued' => 'Issued', 'rejected' => 'Rejected — refundable',
+        'rejected_non_refundable' => 'Rejected — non-refundable', 'cancelled' => 'Cancelled',
     ],
     'preparation' => ['preparing' => 'Preparing', 'ready' => 'Ready'],
     'kinds' => ['country' => 'Country', 'type' => 'Visa type', 'service' => 'Service', 'supplier' => 'Supplier'],
@@ -102,7 +102,7 @@ return [
     'amount_help' => 'Digits with up to 3 decimals, for example 150.500.',
     'passport_help' => 'One passport number per line, 1 to 20 travelers. Latin letters and digits; spaces are ignored.',
     'attachments_help' => 'Select 1 to 10 files: JPG, PNG, WEBP or PDF. The application accepts at most 10 MB per file; the hosting server’s own upload limit is not yet confirmed and may be lower.',
-    'pending_help' => 'Files are stored privately. No security scanner is connected yet, so an unscanned file cannot be opened, downloaded or sent to finance. On Staging only, the department head may explicitly release specific files for testing; they stay labelled unscanned. Production keeps blocking unscanned files.',
+    'pending_help' => 'Files are stored privately. No security scanner is connected yet, so an unscanned file cannot be opened, downloaded or sent to finance. On Staging only, when the test exception is enabled, files are usable automatically and stay labelled unscanned. Production keeps blocking unscanned files.',
     'submit' => 'Save request',
     'submitting' => 'Saving…',
 

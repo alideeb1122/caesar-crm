@@ -2,7 +2,6 @@
 
 namespace App\Visa;
 
-use App\Finance\FinanceNotifications;
 use App\Identity\UserSessionRows;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
@@ -11,15 +10,13 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
- * The head's first administrative approval of a new visa request (D-255): "اعتماد الطلب وإرساله للمالية". Before it the
- * request can still be returned for entry correction; the approval locks the current version as approved by the head now,
- * so later changes go only through change requests, and queues the request finance notice. The operational status stays
- * submitted, so no transition row is written. This is neither an entry-correction decision nor a visa issuance.
+ * The head's former first administrative approval of a new visa request (D-255), retired for new work by the S14 decision:
+ * the creator now proposes the first update directly and finance is notified when the head approves it (VisaChangeRequests).
+ * Historical approvals stay exactly as recorded: their version lock, request notice, recipients, files and delivery outcome.
  *
- * One transaction under HeadVisaAccess (users and department locks) -> request row lock and scope -> command ledger (same
- * key and payload replays the original result, a different payload is refused) -> state -> guard -> version -> files ->
- * version lock -> finance intent with recipient and file snapshots -> audit. Any failure rolls all of it back; SMTP never
- * runs here, the existing worker sends later.
+ * The command keeps its historical replay meaning only. Under HeadVisaAccess -> request row lock and scope -> command ledger,
+ * the same key and payload of a completed approval still report its original result, and a different payload is refused;
+ * any new approval is refused with nothing written.
  */
 final class VisaInitialApproval
 {
@@ -29,13 +26,12 @@ final class VisaInitialApproval
 
     public function __construct(
         private readonly HeadVisaAccess $heads,
-        private readonly FinanceNotifications $finance,
         private readonly UserSessionRows $digests,
-        private readonly VisaFileReadiness $readiness,
     ) {}
 
     /**
-     * Head: {expected_version}. Returns public_id, the approved version, the request notice ID and whether it was a replay.
+     * Head: {expected_version}. Returns the original public_id, approved version and request notice ID of a completed
+     * approval with replayed=true; refuses everything else.
      *
      * @return array{public_id: string, version: int, finance_notification_id: int, replayed: bool}
      */
@@ -55,58 +51,18 @@ final class VisaInitialApproval
             if ($request === null || (int) $request->department_id !== (int) $user->current_department_id) {
                 throw new AuthorizationException(__('visa_entry.not_found'));
             }
-            $scope = 'visa_request:'.$request->id;
             $hash = $this->digests->digest('caesar:command:'.self::TYPE.':v1', json_encode(
                 ['public_id' => $request->public_id, 'payload' => ['expected_version' => $expected]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
             $attempt = $database->table('command_attempts')->where('actor_user_id', $user->id)->where('command_type', self::TYPE)
-                ->where('scope_key', $scope)->where('idempotency_key', $key)->lockForUpdate()->first();
-            if ($attempt !== null) {
-                if (! hash_equals($attempt->payload_hash, $hash)) {
-                    throw ValidationException::withMessages(['idempotency_key' => [__('visa_initial_approval.idempotency_conflict')]]);
-                }
-
-                return $this->replay($request, $attempt);
+                ->where('scope_key', 'visa_request:'.$request->id)->where('idempotency_key', $key)->lockForUpdate()->first();
+            if ($attempt === null) {
+                throw ValidationException::withMessages(['review' => [__('visa_initial_approval.retired')]]);
+            }
+            if (! hash_equals($attempt->payload_hash, $hash)) {
+                throw ValidationException::withMessages(['idempotency_key' => [__('visa_initial_approval.idempotency_conflict')]]);
             }
 
-            $version = (int) $request->current_version;
-            if ($expected !== $version) {
-                throw ValidationException::withMessages(['expected_version' => [__('visa_initial_approval.stale')]]);
-            }
-            $row = $database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', $version)
-                ->lockForUpdate()->first(['attachment_ids_snapshot', 'locked_at']);
-            if ($row === null) {
-                throw new RuntimeException('Visa request version is missing.');
-            }
-            if ($request->status !== 'submitted' || $row->locked_at !== null) {
-                throw ValidationException::withMessages(['review' => [__('visa_initial_approval.not_approvable')]]);
-            }
-            if ($database->table('visa_active_review_guards')->where('visa_request_id', $request->id)->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['review' => [__('visa_initial_approval.review_active')]]);
-            }
-            $this->assertReady($request, json_decode($row->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR));
-
-            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
-            $commandId = (int) $database->table('command_attempts')->insertGetId([
-                'actor_user_id' => $user->id, 'command_type' => self::TYPE, 'scope_key' => $scope, 'idempotency_key' => $key,
-                'payload_hash' => $hash, 'state' => 'processing', 'created_at' => $now,
-            ]);
-            // Snapshot, travelers, files and source stay exactly as stored; only the approval and lock metadata are set.
-            $database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', $version)
-                ->update(['approved_by_user_id' => $user->id, 'approved_at' => $now, 'locked_at' => $now]);
-            $notification = $this->finance->request($request, $version, $user, $now);
-            $database->table('audit_events')->insert([
-                'event_type' => 'visa_request.initially_approved', 'actor_user_id' => $user->id, 'actor_role_id' => $user->current_role_id,
-                'actor_department_id' => $user->current_department_id, 'subject_type' => 'visa_request', 'subject_id' => $request->id,
-                'department_id' => $request->department_id,
-                'after_json' => json_encode(['public_id' => $request->public_id, 'version' => $version, 'locked' => true,
-                    'finance_notification_id' => $notification], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-                'result' => 'success', 'occurred_at' => $now,
-            ]);
-            $database->table('command_attempts')->where('id', $commandId)->update([
-                'state' => 'completed', 'result_kind' => self::RESULT, 'result_id' => $notification, 'completed_at' => $now,
-            ]);
-
-            return ['public_id' => $request->public_id, 'version' => $version, 'finance_notification_id' => $notification, 'replayed' => false];
+            return $this->replay($request, $attempt);
         });
     }
 
@@ -122,14 +78,6 @@ final class VisaInitialApproval
 
         return ['public_id' => $request->public_id, 'version' => (int) $notification->record_version,
             'finance_notification_id' => (int) $notification->id, 'replayed' => true];
-    }
-
-    /** D-163/D-254 through the shared VisaFileReadiness rule, the same one every other visa command uses. */
-    private function assertReady(object $request, array $ids): void
-    {
-        if (! $this->readiness->ready($request, $ids)) {
-            throw ValidationException::withMessages(['attachments' => [__('visa_initial_approval.not_ready')]]);
-        }
     }
 
     /** Exactly {expected_version}: a positive version number as an integer or canonical decimal string. */

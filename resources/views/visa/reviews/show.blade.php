@@ -53,7 +53,7 @@
         @if($blocked !== null)
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.'.$blocked) }}</div>
             @if($blocked === 'locked' && $item->request_notice !== null)
-                {{-- Server state only: queued is not sent, and accepted by the mail server is not read by finance. --}}
+                {{-- A historical D-255 approval, shown as recorded. Server state only: queued is not sent, and accepted by the mail server is not read by finance. --}}
                 <div class="mt-4" id="review-approved">
                     <h3 class="h6 mb-1"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('visa_initial_approval.approved') }}</h3>
                     <p class="mb-1">{{ __('visa_initial_approval.approved_at', ['version' => $item->request_notice->record_version, 'time' => $time($item->request_notice->created_at)]) }}</p>
@@ -72,15 +72,8 @@
                 <p class="mb-0">{{ __('visa_review_ui.not_ready') }}</p>
             </div>
         @elseif($stage === 'return')
-            {{-- D-255: an explicit approval that locks the version; the same key and expected version are kept after a failed post. --}}
-            <h3 class="h6 mb-1">{{ __('visa_initial_approval.title') }}</h3>
-            <p class="text-body-secondary small" id="review-approve-help">{{ __('visa_initial_approval.help') }}</p>
-            <form method="post" data-busy-form class="mb-6" action="{{ route('staff.visa-reviews.command', ['publicId' => $item->public_id, 'command' => 'approve', 'lang' => $locale]) }}">
-                @csrf
-                {!! $hidden('approve') !!}
-                <input type="hidden" name="expected_version" value="{{ $expected('approve', 'expected_version', $item->current_version) }}">
-                <div class="visa-request-actions"><x-vuexy-submit :label="__('visa_initial_approval.action')" :busy-label="__('visa_review_ui.working')" icon="circle-check" aria-describedby="review-approve-help" /></div>
-            </form>
+            {{-- S14: no initial approval. The creator proposes the first update and the head decides it on the change page. --}}
+            <p class="mb-4" id="review-flow-help"><i class="ti tabler-info-circle" aria-hidden="true"></i> {{ __('visa_review_ui.flow_help') }}</p>
             <h3 class="h6 mb-1">{{ __('visa_review_ui.return_title') }}</h3>
             <p class="text-body-secondary small">{{ __('visa_review_ui.return_help') }}</p>
             <form method="post" data-busy-form action="{{ route('staff.visa-reviews.command', ['publicId' => $item->public_id, 'command' => 'return', 'lang' => $locale]) }}">

@@ -74,12 +74,15 @@ class VisaReviewViewsTest extends TestCase
     }
 
     #[DataProvider('locales')]
-    public function test_ready_request_without_round_offers_initial_approval_and_return_but_not_correction_decisions_or_attachments(string $locale): void
+    public function test_ready_request_without_round_explains_the_update_flow_and_offers_only_return_not_initial_approval_or_decisions(string $locale): void
     {
         $html = $this->headPage($locale, $this->item());
         $this->assertStringContainsString('/staff/visa/reviews/VIS-000001/return', $html);
-        $this->assertStringContainsString('/staff/visa/reviews/VIS-000001/approve', $html);
-        $this->assertStringContainsString('name="idempotency_key" value="'.str_repeat('e', 32).'"', $html);
+        // S14 contract change: the retired initial approval has no form, so its key is never rendered; the flow is explained instead.
+        $this->assertStringNotContainsString('/approve', $html);
+        $this->assertStringNotContainsString('name="idempotency_key" value="'.str_repeat('e', 32).'"', $html);
+        $this->assertStringContainsString(e(trans('visa_review_ui.flow_help', [], $locale)), $html);
+        $this->assertMatchesRegularExpression('~/return\?lang='.$locale.'">\s*<input type="hidden" name="_token"~', $html, 'the return form keeps its CSRF field');
         $this->assertStringNotContainsString('/claim', $html);
         $this->assertStringNotContainsString('/accept', $html);
         $this->assertStringContainsString('name="expected_version" value="1"', $html);

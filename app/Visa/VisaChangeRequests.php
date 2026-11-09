@@ -14,8 +14,8 @@ use RuntimeException;
 
 /**
  * Operational change requests (VISA_WORKFLOW_SPEC ب/ج/د/هـ; D-143/D-152/D-153/D-157/D-160/D-162/D-165/D-167).
- * The creator proposes a change of status, entry fields and/or the file set on the current version locked only by the head's
- * first administrative approval (VisaChangeEligibility, D-255): never before it, never after an approved change; a head claims it,
+ * The creator proposes a change of status, entry fields and/or the file set on a version still open to changes (VisaChangeEligibility):
+ * a new request directly after creation, or a historical D-255 initial lock; never after an approved change. A head claims it,
  * rejects it with a reason and flagged fields (the creator resubmits exactly those, anchored to the previous proposal),
  * or accepts it: the next version is applied and locked at once, with its transition, audit and the approved_change
  * finance notification snapshot in the same transaction.
@@ -295,14 +295,11 @@ final class VisaChangeRequests
                 return $this->result($command, $request, $this->resultProposal($request, $attempt, self::RESULTS[$command][0]), true);
             }
 
-            // Replays report a previous outcome. A new command needs the lock of the head's first administrative approval (D-255):
-            // before it the request is corrected through entry correction and has no request notice yet, and a version locked
-            // by an approved change stays closed (D-152). Accepted history is never rewritten by this check.
+            // Replays report a previous outcome. A new command needs a version still open to changes (S14): a new request never
+            // locked, or a historical D-255 initial lock; a version locked by an approved change or a correction stays closed
+            // (D-152). Accepted history is never rewritten by this check.
             $locked = $this->version($request, (int) $request->current_version)['locked_at'];
-            if ($locked === null) {
-                throw ValidationException::withMessages(['review' => [__('visa_change.initial_approval_required')]]);
-            }
-            if (! $this->eligibility->initiallyLocked((int) $request->id, (int) $request->current_version, $locked)) {
+            if (! $this->eligibility->open((int) $request->id, (int) $request->current_version, $locked)) {
                 throw ValidationException::withMessages(['review' => [__('visa_change.not_editable')]]);
             }
             $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;

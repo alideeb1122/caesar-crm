@@ -30,20 +30,29 @@ Schedule::command('attendance:missing-checkin --limit=25')->everyMinute()->envir
 // Manual attendance exports: request leases already prevent a double attempt; the mutex only skips an overlapping run.
 Schedule::command('attendance:exports --limit=5')->everyMinute()->environments(['staging'])->withoutOverlapping(20);
 
-// D-255 pre-deploy check, read-only: open change requests on a version the head never initially approved can no longer be
-// decided; they need a human decision, never a silent bypass. Lists public IDs only and fails when any exist.
+// Pre-deploy check, read-only, same name as under D-255. S14 lets an open change on a never-locked version be decided again, so
+// only open change requests that VisaChangeEligibility still refuses are stranded: an unlocked current version after a lock,
+// or a locked one without the historical initial-approval notice. They need a human decision, never a silent bypass.
+// Lists public IDs only and fails when any exist.
 Artisan::command('visa:legacy-open-changes', function (): int {
     $rows = DB::connection('mariadb')->table('visa_active_review_guards as g')->join('visa_change_requests as c', 'c.id', '=', 'g.change_request_id')
         ->join('visa_requests as r', 'r.id', '=', 'g.visa_request_id')
         ->join('visa_request_versions as v', fn ($join) => $join->on('v.visa_request_id', '=', 'r.id')->on('v.version_number', '=', 'r.current_version'))
-        ->whereNull('v.locked_at')->orderBy('r.public_id')->get(['r.public_id', 'c.state', 'c.base_version']);
+        ->where(fn ($stranded) => $stranded
+            ->where(fn ($unlocked) => $unlocked->whereNull('v.locked_at')->whereExists(fn ($lock) => $lock->from('visa_request_versions as l')
+                ->whereColumn('l.visa_request_id', 'r.id')->whereNotNull('l.locked_at')))
+            ->orWhere(fn ($locked) => $locked->whereNotNull('v.locked_at')->whereNotExists(fn ($notice) => $notice->from('finance_notifications as n')
+                ->whereColumn('n.visa_request_id', 'r.id')->where('n.event_type', 'request')->whereColumn('n.record_version', 'v.version_number')
+                ->whereColumn('n.created_at', 'v.locked_at'))))
+        ->orderBy('r.public_id')->get(['r.public_id', 'c.state', 'c.base_version']);
     foreach ($rows as $row) {
         $this->line($row->public_id.' '.$row->state.' v'.$row->base_version);
     }
+    // The count line stays verbatim for existing read-only verifiers; it now counts only the stranded requests above.
     $this->info('open legacy change requests before initial approval: '.$rows->count());
 
     return $rows->isEmpty() ? 0 : 1;
-})->purpose('Read-only: list open change requests on versions never initially approved (D-255)');
+})->purpose('Read-only: list open change requests VisaChangeEligibility can no longer decide (S14)');
 
 // Bounded, idempotent: never scans, marks files clean, opens an attempt or sends mail.
 Artisan::command('finance:prepare-ticket-notices {--limit=10}', function (TicketFinancePreparation $preparation): int {

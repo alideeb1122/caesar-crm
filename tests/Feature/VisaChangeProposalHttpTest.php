@@ -9,7 +9,6 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 
 /**
@@ -28,6 +28,8 @@ use Tests\Support\StaffSetupTestCase;
 #[RequiresPhpExtension('fileinfo')]
 class VisaChangeProposalHttpTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const TABLES = [
         'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals', 'visa_change_requests',
@@ -62,7 +64,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->catalog['otherCountry'] = $this->item('visa_countries', 'مصر');
         $this->catalog['type'] = $this->item('visa_types', 'سياحية', ['country_id' => $this->catalog['country']]);
         $this->catalog['supplier'] = $this->item('visa_suppliers', 'مورد');
-        // D-255 (V-BASIC2): a real request route, so ready requests pass the real initial approval before any proposal.
+        // D-255 (V-BASIC2): a real request route, so ready requests pass the historical initial approval (legacy fixture) before any proposal.
         app(FinanceRoutes::class)->add($this->head['session'], $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
@@ -118,7 +120,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         return 'change-http-'.str_pad((string) ++$this->keys, 8, '0', STR_PAD_LEFT);
     }
 
-    /** Creates an own request over HTTP; ready by the scanner fixture, then the real initial approval of head A (D-255). */
+    /** Creates an own request over HTTP; ready by the scanner fixture, then the historical D-255 initial lock of head A (legacy fixture). */
     private function created(bool $ready = true): string
     {
         $html = $this->httpRequest('/staff/visa/requests/create?lang=ar')->assertOk()->getContent();
@@ -137,7 +139,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
             $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
             $this->database->table('visa_attachments')->where('visa_request_id', $id)
                 ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-            app(VisaInitialApproval::class)->approve($this->head['session'], $publicId, $this->key(), ['expected_version' => 1]);
+            $this->legacyInitialApproval($this->head['session'], $publicId, $this->key(), 1);
         }
 
         return $publicId;
@@ -326,12 +328,13 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
 
     public function test_uncertain_503_keeps_key_and_values_retry_replays_and_other_scopes_are_refused(): void
     {
-        // D-255 (V-BASIC2): before the initial approval the change form is closed and a posted proposal is refused, writing nothing.
+        // S14: a new request takes its first update straight after creation, even with files still pending; nothing is locked.
         $pending = $this->created(false);
-        $before = $this->rows();
-        $this->send($pending, 'propose', ['idempotency_key' => $this->key(), 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم']])
-            ->assertStatus(422)->assertSee(e(trans('visa_change.initial_approval_required', [], 'ar')), false);
-        $this->assertSame($before, $this->rows());
+        [$html] = $this->page($pending);
+        $this->assertStringContainsString('name="change[]" value="status"', $html, 'The update form is open on a new request.');
+        $this->send($pending, 'propose', ['idempotency_key' => $this->key(), 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم']])->assertStatus(303);
+        $this->assertNull($this->database->table('visa_request_versions')->where('visa_request_id', $this->database->table('visa_requests')
+            ->where('public_id', $pending)->value('id'))->value('locked_at'));
 
         $publicId = $this->created();
         [, $key] = $this->page($publicId);
@@ -352,7 +355,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->assertStringNotContainsString('Injected', $html);
         $this->send($publicId, 'propose', $data)->assertStatus(303);
         $this->httpRequest('/staff/visa/requests/'.$publicId.'/change?lang=ar')->assertSee(trans('visa_change_ui.done.replayed', ['id' => $publicId], 'ar'));
-        $this->assertSame(1, $this->database->table('visa_change_proposals')->count());
+        $this->assertSame(2, $this->database->table('visa_change_proposals')->count(), 'one for the new request above, one replayed here');
         $this->assertSessionsFreeOf('اسم غير مؤكد', 'ملاحظة خاصة');
 
         // The employee role cannot open head screens; another creator's request is invisible and unchanged.

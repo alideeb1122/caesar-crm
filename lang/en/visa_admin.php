@@ -53,7 +53,7 @@ return [
 
     'blocked' => [
         'unsupported' => 'This request\'s stored version cannot be corrected here.',
-        'not_locked' => 'This version is not locked yet. Before the head\'s first approval, the request is corrected through the entry review.',
+        'not_locked' => 'This version is not locked yet: no update of it was approved by a head. The employee sends the update, or the request is returned for entry correction.',
         'review_active' => 'A review or change request is open on this request. It must be decided first.',
         'not_ready' => 'The approved files are not ready (scanning has not finished or a file is unusable). The correction keeps these files, so they must be ready first.',
     ],
@@ -68,7 +68,7 @@ return [
     'not_found' => 'The request was not found.',
     'forbidden' => 'Only the head of the visa department can correct its requests.',
     'stale' => 'The request or its finance notice changed after this page was opened.',
-    'not_locked' => 'This version is not locked yet; use the entry review instead.',
+    'not_locked' => 'This version is not locked yet; the employee sends the update, or use the entry review.',
     'review_active' => 'A review or change request is open on this request.',
     'not_ready' => 'The approved files are not ready.',
     'reason_required' => 'Enter the reason for the correction.',

@@ -25,7 +25,10 @@ use Throwable;
  */
 final class VisaReviewController extends Controller
 {
-    /** Command route segment => VisaEntryCorrection method; approve is the separate VisaInitialApproval command (D-255). */
+    /**
+     * Command route segment => VisaEntryCorrection method. approve is the retired VisaInitialApproval command (D-255, S14): no
+     * page offers it, and its route only lets a historical form post replay its original result; a new approval is refused.
+     */
     public const COMMANDS = ['return' => 'returnForCorrection', 'claim' => 'claim', 'accept' => 'accept', 'reject' => 'reject', 'approve' => 'approve'];
 
     private const NO_STORE = ['Cache-Control' => 'no-store, private'];
@@ -105,8 +108,9 @@ final class VisaReviewController extends Controller
         }
 
         // A queued finance notice is reported as queued only; delivery shows in finance tracking, never here.
+        // The retired approval only ever returns the replay of a historical command.
         $request->session()->flash('status', $command === 'approve'
-            ? __('visa_initial_approval.'.($result['replayed'] ? 'replayed' : 'done'), ['id' => $result['public_id'], 'version' => $result['version']])
+            ? __('visa_initial_approval.replayed', ['id' => $result['public_id'], 'version' => $result['version']])
             : __('visa_review_ui.done.'.($result['replayed'] ? 'replayed' : $command), [
                 'id' => $result['public_id'], 'round' => $result['round_number'], 'version' => $result['version'],
             ]));

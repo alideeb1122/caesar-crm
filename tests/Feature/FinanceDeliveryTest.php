@@ -10,7 +10,6 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Closure;
@@ -28,6 +27,7 @@ use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Process\Process;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
@@ -39,6 +39,8 @@ use Tests\Unit\VisaRequestInputTest;
 #[RequiresPhpExtension('fileinfo')]
 class FinanceDeliveryTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const CHILDREN = [
         'finance_delivery_attempts', 'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals', 'visa_change_requests',
@@ -168,13 +170,13 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('id', $requestId)->update(['preparation_status' => 'ready']);
         $this->database->table('visa_attachments')->where('visa_request_id', $requestId)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-        // D-255 (V-BASIC2): the real initial approval with a real request route comes first. Its request notice is delivered
+        // D-255 (V-BASIC2): the historical initial approval (legacy fixture) with a real request route comes first. Its request notice is delivered
         // by the real worker through the same SMTP boundary as an explicit baseline; the network double is then re-zeroed and
         // the connection closed, so every assertion below concerns only the approved_change notice under test.
         if (! $this->database->table('finance_routes')->where('event_type', 'request')->exists()) {
             app(FinanceRoutes::class)->add($this->staffSession, $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         }
-        app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 1]);
+        $this->legacyInitialApproval($this->staffSession, $publicId, $this->key(), 1);
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10), 'only the request notice baseline is sent');
         Mail::mailer('smtp')->getSymfonyTransport()->stop();
         [$this->smtp->accepted, $this->smtp->connections, $this->smtp->dataCount] = [[], 0, 0];

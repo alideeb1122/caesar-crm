@@ -9,7 +9,6 @@ use App\Identity\StaffLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use App\Visa\VisaChangeRequests;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Filesystem\Filesystem;
@@ -18,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
@@ -29,6 +29,8 @@ use Tests\Unit\VisaRequestInputTest;
 #[RequiresPhpExtension('fileinfo')]
 class VisaChangeReviewHttpTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const TABLES = [
         'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals', 'visa_change_requests',
@@ -68,7 +70,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->catalog['type'] = $this->database->table('visa_types')->insertGetId($item('سياحية', ['country_id' => $this->catalog['country']]));
         $this->catalog['supplier'] = $this->database->table('visa_suppliers')->insertGetId($item('مورد معتمد'));
         $this->changes = app(VisaChangeRequests::class);
-        // D-255 (V-BASIC2): a real request route, so every request passes the real initial approval before its proposal.
+        // D-255 (V-BASIC2): a real request route, so every request passes the historical initial approval (legacy fixture) before its proposal.
         app(FinanceRoutes::class)->add($this->headB['session'], $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
@@ -134,7 +136,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('id', $id)->update(['preparation_status' => 'ready']);
         $this->database->table('visa_attachments')->where('visa_request_id', $id)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-        app(VisaInitialApproval::class)->approve($this->headB['session'], $publicId, $this->key(), ['expected_version' => 1]);
+        $this->legacyInitialApproval($this->headB['session'], $publicId, $this->key(), 1);
         $this->changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => $values, 'employee_note' => 'ملاحظة <i>موظف</i>']);
         if (! $ready) {
             $this->database->table('visa_attachments')->where('visa_request_id', $id)->update(['scan_status' => 'pending_scan', 'scanned_at' => null, 'available_at' => null]);

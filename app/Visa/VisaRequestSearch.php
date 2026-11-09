@@ -14,15 +14,18 @@ use Illuminate\Support\Facades\DB;
  * employee sees only their own requests of the current department (EmployeeVisaAccess), the active VISA head every request
  * of the current department (HeadVisaAccess) and the Owner every department read-only (OwnerSessions). Each read authorizes
  * freshly; no route, role or department value from the request is trusted. The review stage comes only from the active
- * review guard, so closed rounds never count, and "approved" only from the recorded initial-approval notice (D-255); the
- * business status is shown as stored. HeadVisaReviews::queue() and EmployeeVisaRequests::own() keep their contracts.
+ * review guard, so closed rounds never count, and "approved" only from a recorded finance notice (S14); the business status
+ * is shown as stored. HeadVisaReviews::queue() and EmployeeVisaRequests::own() keep their contracts.
  * Nothing here writes; storage keys, hashes, recipients and audit payloads are never read.
  */
 final class VisaRequestSearch
 {
     public const STATUSES = VisaChangeRequests::STATUSES;
 
-    /** new = submitted and waiting for the initial approval; approved = initially approved by the head (status unchanged). */
+    /**
+     * new = submitted with no head-approved version yet (the creator may propose the first update); approved = the head approved
+     * a version sent to finance: a historical initial approval, an approved change or an administrative correction (S14).
+     */
     public const STAGES = ['new', 'awaiting_employee', 'awaiting_head', 'change_request', 'approved'];
 
     /** Head list views: queue keeps the existing ready-for-review list (the default), all lists every department request. */
@@ -39,11 +42,14 @@ final class VisaRequestSearch
 
     private const DATE = '/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/';
 
-    /** Fixed SQL, no input: the current stage from the active guard and the recorded request notice. */
+    /** Fixed SQL, no input: the current stage from the active guard and the recorded finance notices (every approval writes one). */
     public const STAGE = "CASE WHEN g.change_request_id IS NOT NULL THEN 'change_request'
         WHEN e.state = 'awaiting_employee' THEN 'awaiting_employee' WHEN e.state = 'awaiting_head' THEN 'awaiting_head'
-        WHEN EXISTS (SELECT 1 FROM finance_notifications AS n WHERE n.visa_request_id = r.id AND n.event_type = 'request') THEN 'approved'
+        WHEN EXISTS (SELECT 1 FROM finance_notifications AS n WHERE n.visa_request_id = r.id) THEN 'approved'
         WHEN r.status = 'submitted' THEN 'new' ELSE 'none' END";
+
+    /** Fixed SQL: the request's latest finance notice, the one finance acts on now (highest version, newest first). */
+    private const LATEST_NOTICE = 'SELECT n.status FROM finance_notifications AS n WHERE n.visa_request_id = r.id ORDER BY n.record_version DESC, n.id DESC LIMIT 1';
 
     public function __construct(
         private readonly EmployeeVisaAccess $employees,
@@ -198,8 +204,8 @@ final class VisaRequestSearch
     }
 
     /**
-     * The head workspace: counts per current stage, new requests split by file readiness, resubmitted rows to decide and the
-     * request notices of initially approved requests by delivery status (sender records, never inbox confirmation).
+     * The head workspace: counts per current stage, new requests split by file readiness, resubmitted rows to decide and each
+     * approved request's latest finance notice by delivery status (sender records, never inbox confirmation).
      *
      * @return array{counts: array<string, int>, new_ready: int, awaiting_head: list<object>, notices: array<string, int>}
      */
@@ -210,11 +216,16 @@ final class VisaRequestSearch
             // A superseded notice was replaced by a correction notice and may never have been sent, so it is never counted as delivered.
             $notices = ['delivered' => 0, 'pending' => 0, 'attention' => 0, 'superseded' => 0];
             $groups = ['delivered' => 'delivered', 'superseded_by_correction' => 'superseded', 'failed_attention' => 'attention', 'unknown' => 'attention'];
-            $rows = DB::connection('mariadb')->table('finance_notifications as n')->join('visa_requests as r', 'r.id', '=', 'n.visa_request_id')
-                ->where('r.department_id', $user->current_department_id)->where('n.event_type', 'request')
-                ->groupBy('n.status')->selectRaw('n.status, COUNT(*) AS total')->get();
+            // Exactly one row per request: its latest notice, whatever approval wrote it (S14: approved changes notify finance for
+            // new requests). Earlier notices stay in finance tracking; a superseded one is never latest here, never counted as
+            // delivered. The derived delivery_status is grouped outside, so the request's own r.status never takes part.
+            $latest = DB::connection('mariadb')->table('visa_requests as r')->where('r.department_id', $user->current_department_id)
+                ->whereExists(fn (Builder $notice) => $notice->from('finance_notifications as n')->whereColumn('n.visa_request_id', 'r.id'))
+                ->selectRaw('('.self::LATEST_NOTICE.') AS delivery_status');
+            $rows = DB::connection('mariadb')->query()->fromSub($latest, 'latest')
+                ->groupBy('latest.delivery_status')->selectRaw('latest.delivery_status, COUNT(*) AS total')->get();
             foreach ($rows as $row) {
-                $notices[$groups[$row->status] ?? 'pending'] += (int) $row->total;
+                $notices[$groups[$row->delivery_status] ?? 'pending'] += (int) $row->total;
             }
 
             return [
@@ -255,7 +266,7 @@ final class VisaRequestSearch
                 'e.round_number', 'e.return_reason', 'e.returned_at', 'e.resubmitted_at', 'e.claimed_at'])
             ->selectRaw('('.self::STAGE.') AS stage')
             ->selectRaw('(e.claimed_by_user_id IS NOT NULL AND e.claimed_by_user_id = ?) AS claimed_by_me', [$viewerId])
-            ->selectRaw("(SELECT n.status FROM finance_notifications AS n WHERE n.visa_request_id = r.id AND n.event_type = 'request' ORDER BY n.id LIMIT 1) AS notice_status")
+            ->selectRaw('('.self::LATEST_NOTICE.') AS notice_status')
             // Display only, the same SQL rule the queue uses; every command re-checks readiness itself.
             ->selectSub(fn (Builder $ready) => $ready->fromRaw('(SELECT 1 AS one) AS one')->selectRaw('1')->tap($this->readiness->whereReady(...)), 'files_ready');
     }

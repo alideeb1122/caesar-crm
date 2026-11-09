@@ -151,9 +151,11 @@ final class FinanceNotifications
     }
 
     /**
-     * The first finance notice of a new request (D-255), called by the head's initial approval after it locked the current
-     * version as approved by the actor now; same lock assumptions as approvedChange. It is the request's first notice, so
-     * nothing is linked before it; a later approved_change links back to it through its own lookup.
+     * The first finance notice of a new request (D-255), written by the head's former initial approval after it locked the
+     * current version as approved by the actor now; same lock assumptions as approvedChange. It is the request's first notice,
+     * so nothing is linked before it; a later approved_change links back to it through its own lookup. S14 retired that
+     * approval, so no live command calls this any more: historical request notices keep their rendering, delivery and retry,
+     * and this producer stays the single definition of their shape (the legacy test fixtures reproduce them with it).
      */
     public function request(object $request, int $version, object $actor, string $now): int
     {

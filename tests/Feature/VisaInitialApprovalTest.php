@@ -18,7 +18,6 @@ use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Session\Store;
@@ -29,21 +28,24 @@ use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
-use Symfony\Component\Process\Process;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
 require_once __DIR__.'/FinanceDeliveryTest.php';
 
 /**
- * D-255 initial approval over real MariaDB: requests come from the real create service, readiness is the only fixture
- * standing in for the scanner, the finance notice goes through the real worker, retry and alerts, and only the SMTP server
- * is replaced by the scripted stream under the installed Symfony transport.
+ * The D-255 initial approval after S14 retired it, over real MariaDB: a new approval is refused with nothing written, while the
+ * historical rows (legacy fixture through the unchanged producer) keep their lock, replay, change eligibility, rendering,
+ * delivery, retry and alerts. Requests come from the real create service, readiness is the only scanner stand-in, and only
+ * the SMTP server is replaced by the scripted stream under the installed Symfony transport.
  */
 #[RequiresPhpExtension('intl')]
 #[RequiresPhpExtension('fileinfo')]
 class VisaInitialApprovalTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const CHILDREN = [
         'finance_manual_retries', 'finance_delivery_attempts', 'finance_recipients', 'finance_notification_attachments', 'finance_notifications',
         'finance_routes', 'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals',
@@ -51,8 +53,6 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
     ];
 
     private const CATALOG = ['visa_services', 'visa_types', 'visa_suppliers', 'visa_countries'];
-
-    private const TRIGGER = 'crm_test_initial_approval_audit_failure';
 
     private string $files;
 
@@ -103,7 +103,6 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
             if (isset($this->smtp)) {
                 Mail::mailer('smtp')->getSymfonyTransport()->stop();
             }
-            $this->database->unprepared('DROP TRIGGER IF EXISTS '.self::TRIGGER);
             $this->database->statement('SET timestamp = DEFAULT');
             // Alert children first: the event references both the notification and its resolving attempt.
             $this->database->table('user_notifications')->delete();
@@ -231,7 +230,7 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         return app(FinanceDelivery::class)->deliverDue(10);
     }
 
-    public function test_head_approval_locks_the_exact_version_and_queues_one_request_notice_once(): void
+    public function test_a_historical_approval_keeps_its_rows_and_replays_while_a_new_approval_is_refused(): void
     {
         $this->routes(['finance-b@example.test', 'finance-a@example.test']);
         $this->routes(['change-only@example.test'], 'approved_change');
@@ -240,14 +239,16 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $versionBefore = $this->version($publicId, 1);
         $travelers = $this->database->table('visa_travelers')->orderBy('id')->get()->all();
         $transitions = $this->database->table('visa_state_transitions')->count();
-        $key = $this->key();
 
-        $result = $this->approve($publicId, $key);
+        // S14 retired the command: a new approval on a ready, unlocked request is refused and writes nothing.
+        $this->refused(fn () => $this->approve($publicId, $this->key()), ValidationException::class, 'review');
+
+        // The rows a pre-S14 approval left behind, through the unchanged request-notice producer.
+        $key = $this->key();
+        $result = $this->legacyInitialApproval($this->staffSession, $publicId, $key);
         $notification = $this->database->table('finance_notifications')->first();
         $this->assertSame(['public_id' => $publicId, 'version' => 1, 'finance_notification_id' => (int) $notification->id, 'replayed' => false], $result);
         $now = $notification->created_at;
-
-        // Only approval and lock metadata change; the record, travelers, files, source and status stay exactly as stored.
         $this->assertEquals($requestBefore, (array) $this->database->table('visa_requests')->where('public_id', $publicId)->first());
         $this->assertEquals($travelers, $this->database->table('visa_travelers')->orderBy('id')->get()->all());
         $this->assertSame($transitions, $this->database->table('visa_state_transitions')->count(), 'submitted stays submitted');
@@ -260,7 +261,6 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
             $this->database->table('finance_recipients')->orderBy('email_snapshot')->pluck('delivery_status', 'email_snapshot')->all());
         $this->assertSame(json_decode($versionBefore['attachment_ids_snapshot'], true),
             $this->database->table('finance_notification_attachments')->orderBy('id')->pluck('visa_attachment_id')->map(fn ($id): int => (int) $id)->all());
-
         $payload = json_decode($notification->payload_snapshot, true);
         $record = $payload['record'];
         $this->assertMatchesRegularExpression('/\A-?[0-9]+\.[0-9]{3}\z/', $record['profit_amount']);
@@ -268,21 +268,19 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->assertSame(json_decode($versionBefore['approved_snapshot'], true) + ['passports' => json_decode($versionBefore['traveler_passports_snapshot'], true)], $record);
         $this->assertSame(['request', 1, $this->staff['id'], $now, 'ar', false], [$payload['event_type'], $payload['record_version'], $payload['approved_by_user_id'],
             $payload['approved_at'], $payload['locale'], array_key_exists('changes', $payload)]);
-        $audit = $this->database->table('audit_events')->where('event_type', 'visa_request.initially_approved')->get();
-        $this->assertCount(1, $audit);
-        $this->assertSame(['public_id' => $publicId, 'version' => 1, 'locked' => true, 'finance_notification_id' => (int) $notification->id],
-            json_decode($audit[0]->after_json, true));
-        $this->assertSame(['completed', 'finance_notification', (int) $notification->id], array_values(array_map(fn ($v) => is_numeric($v) ? (int) $v : $v,
-            (array) $this->database->table('command_attempts')->where('command_type', 'visa_request.initial_approval')->first(['state', 'result_kind', 'result_id']))));
 
-        // Same key and payload replays the original result after the lock; anything else is refused without writes.
+        // The completed historical command still replays as itself; a different payload conflicts; a new key is refused.
+        $before = $this->rows();
         $this->assertSame(array_replace($result, ['replayed' => true]), $this->approve($publicId, $key));
+        $this->assertSame($before, $this->rows(), 'a replay writes nothing');
         $this->refused(fn () => $this->approve($publicId, $key, 2), ValidationException::class, 'idempotency_key');
         $this->refused(fn () => $this->approve($publicId, $this->key()), ValidationException::class, 'review');
         $this->refused(fn () => app(VisaEntryCorrection::class)->returnForCorrection($this->staffSession, $publicId, $this->key(),
             ['expected_version' => 1, 'reason' => 'سبب', 'fields' => ['phone' => null]]), ValidationException::class, 'review');
+        // Replay authorization stays fresh: an employee session is refused before the ledger is read.
+        $this->refused(fn () => $this->approve($publicId, $key, 1, $this->employee['session']), AuthorizationException::class);
 
-        // The frozen payload renders as a new request in both languages, a later attempt as a resend of the same event.
+        // The frozen historical payload still renders as a new request in both languages, a later attempt as a resend.
         $message = app(FinanceMessage::class);
         $first = $message->render($payload, 1);
         $this->assertSame(trans('finance_mail.modules.visa.tag', [], 'ar').' '.trans('finance_mail.request.subject', ['id' => $publicId], 'ar'), $first['subject']);
@@ -302,9 +300,10 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         }
     }
 
-    public function test_approval_after_an_accepted_entry_correction_freezes_the_accepted_version_and_open_reviews_block(): void
+    public function test_entry_correction_stays_before_any_lock_and_a_new_request_proposes_its_first_update_directly(): void
     {
         $this->routes(['finance-a@example.test']);
+        $this->routes(['change@example.test'], 'approved_change');
         $publicId = $this->request();
         $entry = app(VisaEntryCorrection::class);
         $entry->returnForCorrection($this->staffSession, $publicId, $this->key(), ['expected_version' => 1, 'reason' => 'سبب', 'fields' => ['customer_name' => null]]);
@@ -312,24 +311,23 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $entry->resubmit($this->employee['session'], $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1, 'values' => ['customer_name' => 'اسم صحيح']]);
         $entry->claim($this->staffSession, $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1]);
         $entry->accept($this->staffSession, $publicId, $this->key(), ['expected_round' => 1, 'expected_version' => 1]);
-        $first = $this->version($publicId, 1);
-        $this->refused(fn () => $this->approve($publicId, $this->key(), 1), ValidationException::class, 'expected_version');
+        $this->assertNull($this->version($publicId, 2)['locked_at'], 'an accepted entry correction is not a financial approval');
+        $this->refused(fn () => $this->approve($publicId, $this->key(), '2'), ValidationException::class, 'review');
 
-        $this->assertSame(2, $this->approve($publicId, $this->key(), '2')['version']);
-        $this->assertSame($first, $this->version($publicId, 1), 'the earlier version is untouched');
-        $payload = json_decode($this->database->table('finance_notifications')->value('payload_snapshot'), true);
-        $this->assertSame([2, 'اسم صحيح'], [$payload['record_version'], $payload['record']['customer_name']]);
-        $this->assertNotNull($this->version($publicId, 2)['locked_at']);
-
-        // D-255 contract (V-BASIC2): a change request can no longer be opened before the initial approval, so it can neither
-        // block nor bypass it; the request stays approvable.
-        $changing = $this->request();
-        $this->refused(fn () => app(VisaChangeRequests::class)->propose($this->employee['session'], $changing, $this->key(),
-            ['expected_version' => 1, 'values' => ['status' => 'issued']]), ValidationException::class, 'review');
-        $this->assertSame(1, $this->approve($changing, $this->key())['version']);
+        // The corrected, never-locked version takes the creator's first update; its approval is the first finance notice.
+        $changes = app(VisaChangeRequests::class);
+        $changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 2, 'values' => ['status' => 'issued']]);
+        $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
+        $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
+        $notice = $this->database->table('finance_notifications')->sole();
+        $payload = json_decode($notice->payload_snapshot, true);
+        $this->assertSame(['approved_change', 3, 2, null, 'اسم صحيح'], [$notice->event_type, (int) $notice->record_version, $payload['previous_version'],
+            $notice->previous_notification_id, $payload['record']['customer_name']]);
+        $this->assertNull($this->version($publicId, 2)['locked_at']);
+        $this->assertNotNull($this->version($publicId, 3)['locked_at']);
     }
 
-    public function test_the_initial_lock_opens_one_operational_change_whose_approval_links_the_request_notice_and_then_locks(): void
+    public function test_the_historical_initial_lock_opens_one_operational_change_whose_approval_links_the_request_notice_and_then_locks(): void
     {
         $this->routes(['finance-a@example.test']);
         $this->routes(['change@example.test'], 'approved_change');
@@ -343,11 +341,12 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
             ValidationException::class, 'review');
 
         $publicId = $this->request();
+        $this->assertFalse($reviews->forEmployee($this->employee['session'], $publicId)->locked, 'a never-locked new request is open');
         $key = $this->key();
-        $initial = $this->approve($publicId, $key);
+        $initial = $this->legacyInitialApproval($this->staffSession, $publicId, $key);
         $first = $this->version($publicId, 1);
         $notice = $this->database->table('finance_notifications')->where('id', $initial['finance_notification_id'])->first();
-        $this->assertFalse($reviews->forEmployee($this->employee['session'], $publicId)->locked, 'the change form is offered after the initial lock');
+        $this->assertFalse($reviews->forEmployee($this->employee['session'], $publicId)->locked, 'the change form is offered after the historical lock');
 
         $changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => ['status' => 'issued']]);
         $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
@@ -369,30 +368,18 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
             ValidationException::class, 'review');
     }
 
-    public function test_unready_invalid_unrouted_and_out_of_scope_approvals_write_nothing(): void
+    public function test_the_retired_command_refuses_every_new_approval_and_keeps_its_input_and_scope_checks(): void
     {
         $this->routes(['change-only@example.test'], 'approved_change');
         $ready = $this->request();
-        // No route for new requests: refused as a whole, nothing locked.
-        $this->refused(fn () => $this->approve($ready, $this->key()), ValidationException::class, 'finance_recipients');
-        $this->routes(['finance-a@example.test']);
-
         $pending = $this->request(false);
-        $this->refused(fn () => $this->approve($pending, $this->key()), ValidationException::class, 'attachments');
-        $files = fn (string $publicId) => $this->database->table('visa_attachments')->where('visa_request_id', $this->requestId($publicId));
         $quarantined = $this->request();
-        $files($quarantined)->limit(1)->update(['scan_status' => 'quarantined']);
-        $removed = $this->request();
-        $files($removed)->limit(1)->update(['scan_status' => 'removed', 'removed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'removed_by_user_id' => $this->staff['id']]);
-        $foreign = $this->request();
-        $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($foreign))
-            ->update(['attachment_ids_snapshot' => json_encode([(int) $files($ready)->value('id')])]);
-        foreach ([$quarantined, $removed, $foreign] as $publicId) {
-            $this->refused(fn () => $this->approve($publicId, $this->key()), ValidationException::class, 'attachments');
+        $this->database->table('visa_attachments')->where('visa_request_id', $this->requestId($quarantined))->limit(1)->update(['scan_status' => 'quarantined']);
+        // Whatever the readiness or recipients, there is no new approval any more.
+        foreach ([$ready, $pending, $quarantined] as $publicId) {
+            $this->refused(fn () => $this->approve($publicId, $this->key()), ValidationException::class, 'review');
         }
-        $this->assertSame(0, $files($this->request(false))->where('scan_status', 'available')->count(), 'nothing here makes pending files ready');
-
-        foreach ([['expected_version' => 2], ['expected_version' => '01'], ['expected_version' => 1, 'note' => 'x']] as $payload) {
+        foreach ([['expected_version' => '01'], ['expected_version' => 1, 'note' => 'x']] as $payload) {
             $this->refused(fn () => app(VisaInitialApproval::class)->approve($this->staffSession, $ready, $this->key(), $payload), ValidationException::class);
         }
         $this->refused(fn () => $this->approve($ready, 'short'), ValidationException::class, 'idempotency_key');
@@ -408,82 +395,13 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->refused(fn () => $this->approve($ready, $this->key()), null);
         $this->assertSame(0, $this->database->table('finance_notifications')->count());
         $this->assertSame(0, $this->database->table('visa_request_versions')->whereNotNull('locked_at')->count());
+        $this->assertSame(0, $this->database->table('command_attempts')->where('command_type', 'visa_request.initial_approval')->count());
     }
 
-    public function test_a_real_audit_failure_rolls_back_the_lock_notice_and_ledger_and_the_same_key_then_succeeds(): void
+    public function test_historical_request_notice_unknown_is_never_resent_and_exhausted_failures_alert_then_manual_retry_resolves(): void
     {
         $this->routes(['finance-a@example.test']);
-        $publicId = $this->request();
-        $key = $this->key();
-        $this->database->unprepared('CREATE TRIGGER '.self::TRIGGER." BEFORE INSERT ON audit_events FOR EACH ROW BEGIN IF NEW.event_type = 'visa_request.initially_approved'"
-            ." THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test audit failure'; END IF; END");
-        $before = $this->rows();
-        try {
-            $this->approve($publicId, $key);
-            $this->fail('An audit failure is reported, not hidden.');
-        } catch (QueryException $error) {
-            $this->assertStringContainsString('test audit failure', $error->getMessage());
-        }
-        $this->assertSame($before, $this->rows());
-        $this->database->unprepared('DROP TRIGGER '.self::TRIGGER);
-        $this->assertFalse($this->approve($publicId, $key)['replayed']);
-        $this->assertSame(1, $this->database->table('finance_notifications')->count());
-    }
-
-    public function test_two_heads_racing_with_different_keys_produce_one_approval_and_one_notice(): void
-    {
-        $this->routes(['finance-a@example.test', 'finance-b@example.test']);
-        $publicId = $this->request();
-        $second = $this->member('department_head', 'head-two@example.test');
-
-        $workers = [];
-        $results = [];
-        $this->database->beginTransaction();
-        try {
-            $this->database->table('visa_requests')->where('public_id', $publicId)->lockForUpdate()->first();
-            $workers = [$this->worker($this->staffSession, $publicId), $this->worker($second['session'], $publicId)];
-            foreach ($workers as $process) {
-                $this->waitUntilReady($process);
-            }
-            // Evidence instead of a fixed sleep: both workers' transactions are waiting on the held request row lock.
-            $deadline = microtime(true) + 20;
-            while ((int) $this->database->selectOne("SELECT COUNT(*) AS waiting FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = 'crm_ci_test' AND INFO LIKE '%from `visa_requests`%for update%'")->waiting < 2) {
-                foreach ($workers as $process) {
-                    $this->assertTrue($process->isRunning() && microtime(true) < $deadline,
-                        'Both approvals wait for the request lock: '.$process->getErrorOutput().$process->getOutput());
-                }
-                usleep(10000);
-            }
-            $this->database->rollBack();
-            foreach ($workers as $process) {
-                $process->wait();
-                $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
-                $results[] = json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
-            }
-        } finally {
-            while ($this->database->transactionLevel() > 0) {
-                $this->database->rollBack();
-            }
-            foreach ($workers as $process) {
-                if ($process->isRunning()) {
-                    $process->stop(0);
-                }
-            }
-        }
-        $won = array_values(array_filter($results, fn (array $result): bool => isset($result['finance_notification_id'])));
-        $lost = array_values(array_filter($results, fn (array $result): bool => isset($result['errors'])));
-        $this->assertCount(1, $won);
-        $this->assertSame([['review']], array_map(fn (array $result): array => array_keys($result['errors']), $lost));
-        $this->assertSame([1, 2, 1], [$this->database->table('finance_notifications')->count(), $this->database->table('finance_recipients')->count(),
-            $this->database->table('audit_events')->where('event_type', 'visa_request.initially_approved')->count()]);
-        $this->assertSame(1, $this->database->table('command_attempts')->where('command_type', 'visa_request.initial_approval')->count());
-        $this->assertContains((int) $this->version($publicId, 1)['approved_by_user_id'], [(int) $this->staff['id'], $second['id']]);
-    }
-
-    public function test_request_notice_unknown_is_never_resent_and_exhausted_failures_alert_then_manual_retry_resolves(): void
-    {
-        $this->routes(['finance-a@example.test']);
-        $failing = $this->approve($this->request(), $this->key())['finance_notification_id'];
+        $failing = $this->legacyInitialApproval($this->staffSession, $this->request(), $this->key())['finance_notification_id'];
         $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
         $this->smtp->replies['RCPT'] = "550 5.1.1 mailbox unavailable\r\n";
         foreach ([0, 121, 722] as $seconds) {
@@ -504,7 +422,7 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->assertStringContainsString('form.pdf', $data);
 
         // Advance a day only after the authenticated actions; expired sessions must not be revived for this fixture.
-        $unknown = $this->approve($this->request(), $this->key())['finance_notification_id'];
+        $unknown = $this->legacyInitialApproval($this->staffSession, $this->request(), $this->key())['finance_notification_id'];
         $this->clock = (float) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS t')->t;
         $dataBeforeUnknown = $this->smtp->dataCount;
         $this->smtp->replies['.'] = null;
@@ -521,7 +439,7 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->assertSame('resolved', $event()->state);
     }
 
-    public function test_http_approval_keeps_key_and_expected_version_on_failure_and_shows_server_state_only(): void
+    public function test_http_review_page_offers_no_approval_a_historical_post_replays_and_a_new_post_is_refused(): void
     {
         $this->routes(['finance-a@example.test']);
         $publicId = $this->request();
@@ -532,34 +450,20 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $submit = fn (array $data) => $this->httpRequest('/staff/visa/reviews/'.$publicId.'/approve?lang=ar', $data);
 
         $html = $page();
-        $this->assertStringContainsString(e(trans('visa_initial_approval.action', [], 'ar')), $html);
-        $this->assertSame(1, preg_match('~/approve\?lang=ar"[^>]*>.*?name="idempotency_key" value="([0-9a-f]{32})"~s', $html, $match));
-        $key = $match[1];
-        $this->assertStringNotContainsString('/approve?', $this->httpRequest('/staff/visa/reviews/'.$this->request(false).'?lang=ar')->getContent(), 'no action before readiness');
-
+        $this->assertStringNotContainsString('/approve?', $html, 'no initial approval is offered');
+        $this->assertStringContainsString(e(trans('visa_review_ui.flow_help', [], 'ar')), $html);
         $before = $this->rows();
-        $submit(['idempotency_key' => $key, 'expected_version' => '1', '_token' => 'forged'])->assertStatus(419);
-        $html = $submit(['idempotency_key' => $key, 'expected_version' => '2'])->assertStatus(422)->assertHeader('Cache-Control', 'no-store, private')->getContent();
+        $submit(['idempotency_key' => str_repeat('a', 32), 'expected_version' => '1', '_token' => 'forged'])->assertStatus(419);
+        $html = $submit(['idempotency_key' => str_repeat('a', 32), 'expected_version' => '1'])->assertStatus(422)->assertHeader('Cache-Control', 'no-store, private')->getContent();
+        $this->assertStringContainsString(e(trans('visa_initial_approval.retired', [], 'ar')), $html);
         $this->assertSame($before, $this->rows());
-        $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html);
-        $this->assertStringContainsString('name="expected_version" value="2"', $html, 'the stale value is not silently refreshed');
-        $this->assertStringContainsString(e(trans('visa_initial_approval.stale', [], 'ar')), $html);
 
-        $armed = true;
-        $this->database->beforeExecuting(function (string $query) use (&$armed): void {
-            if ($armed && str_starts_with($query, 'insert into `audit_events`')) {
-                $armed = false;
-                $this->database->afterCommit(fn () => throw new RuntimeException('Injected acknowledgement failure.'));
-            }
-        });
-        $html = $submit(['idempotency_key' => $key, 'expected_version' => '1'])->assertStatus(503)->getContent();
-        $this->assertStringContainsString(e(trans('visa_review_ui.uncertain', [], 'ar')), $html);
-        $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html, 'the uncertain post repeats the same command');
-        $this->assertStringNotContainsString('Injected', $html);
+        // A form posted before S14 whose response was lost: the same key and payload replay the historical result.
+        $key = str_repeat('b', 32);
+        $this->legacyInitialApproval($this->staffSession, $publicId, $key);
         $submit(['idempotency_key' => $key, 'expected_version' => '1'])->assertStatus(303)
             ->assertRedirect(route('staff.visa-reviews.show', ['publicId' => $publicId, 'lang' => 'ar']));
         $this->assertSame(1, $this->database->table('finance_notifications')->count());
-
         $html = $page();
         $this->assertStringContainsString(e(trans('visa_initial_approval.replayed', ['id' => $publicId, 'version' => 1], 'ar')), $html);
         $this->assertStringContainsString(e(trans('visa_initial_approval.notice', ['status' => trans('visa_initial_approval.notice_statuses.queued', [], 'ar')], 'ar')), $html);
@@ -587,55 +491,5 @@ class VisaInitialApprovalTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('public_id', $moved)->update(['department_id' => $other]);
         $this->httpRequest('/staff/visa/reviews/'.$moved.'/approve?lang=ar', ['idempotency_key' => $key, 'expected_version' => '1'])->assertNotFound();
         $this->assertSame(1, $this->database->table('finance_notifications')->count());
-    }
-
-    /** A real PHP worker approving with the given saved head session and its own key on its own connection. */
-    private function worker(Store $session, string $publicId): Process
-    {
-        $session->save();
-        $script = <<<'PHP'
-            require getcwd().'/vendor/autoload.php';
-            $app = require getcwd().'/bootstrap/app.php';
-            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            [, $sessionId, $directory, $timestamp, $publicId, $key] = $argv;
-            config()->set('database.connections.mariadb', array_merge(config('database.connections.mariadb'), [
-                'url' => null, 'host' => '127.0.0.1', 'port' => 3306, 'database' => 'crm_ci_test',
-                'username' => getenv('CRM_MARIADB_USERNAME'), 'password' => getenv('CRM_MARIADB_PASSWORD'),
-                'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci',
-            ]));
-            config()->set('session.driver', 'file');
-            config()->set('finance.mail_locale', 'ar');
-            if (preg_match('/\A[0-9]{1,12}\.[0-9]{6}\z/', $timestamp) !== 1) {
-                exit(2);
-            }
-            Illuminate\Support\Facades\DB::connection('mariadb')->statement('SET timestamp = '.$timestamp);
-            $session = new Illuminate\Session\Store('owner', new Illuminate\Session\FileSessionHandler(new Illuminate\Filesystem\Filesystem, $directory, 120));
-            $session->setId($sessionId);
-            $session->start();
-            fwrite(STDERR, "READY\n");
-            try {
-                echo json_encode(app(App\Visa\VisaInitialApproval::class)->approve($session, $publicId, $key, ['expected_version' => 1]));
-            } catch (Illuminate\Validation\ValidationException $error) {
-                echo json_encode(['errors' => $error->errors()]);
-            }
-            PHP;
-        // The parent's exact database clock, microseconds included.
-        $timestamp = (string) $this->database->selectOne('SELECT UNIX_TIMESTAMP(NOW(6)) AS now')->now;
-        $process = new Process([PHP_BINARY, '-r', $script, $session->getId(), $this->sessionDirectory, $timestamp, $publicId, $this->key()],
-            base_path(), ['APP_KEY' => config('app.key')], null, 60);
-        $process->start();
-
-        return $process;
-    }
-
-    private function waitUntilReady(Process $process): void
-    {
-        $deadline = microtime(true) + 20;
-        while (! str_contains($process->getErrorOutput(), 'READY')) {
-            if (! $process->isRunning() || microtime(true) >= $deadline) {
-                $this->fail('Approval worker did not become ready: '.$process->getErrorOutput().$process->getOutput());
-            }
-            usleep(10000);
-        }
     }
 }

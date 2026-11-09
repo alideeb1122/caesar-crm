@@ -14,7 +14,6 @@ use App\Visa\VisaAttachmentDownloads;
 use App\Visa\VisaChangeRequests;
 use App\Visa\VisaEntryCorrection;
 use App\Visa\VisaFileReadiness;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use App\Visa\VisaTestRelease;
@@ -28,6 +27,7 @@ use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 use Throwable;
@@ -44,6 +44,8 @@ require_once __DIR__.'/FinanceDeliveryTest.php';
 #[RequiresPhpExtension('fileinfo')]
 class VisaBasicFilesTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const CHILDREN = [
         'finance_delivery_attempts', 'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_attachment_test_releases', 'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals',
@@ -166,8 +168,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertSame([$base[1], (int) $proposed->id], $this->ids($publicId, 2));
         $this->assertSame('approved', $this->database->table('visa_attachments')->where('id', $proposed->id)->value('attachment_context'));
 
-        // D-255: no change before initial approval; automatic test eligibility is frozen honestly as unscanned.
-        $this->refused(fn () => $this->propose($publicId, 2, [(int) $proposed->id], [$this->upload('pdf')]), 'review');
+        // A historical D-255 approval of the corrected version (legacy fixture); automatic test eligibility is frozen honestly as unscanned.
         $approval = $this->approve($publicId, 2);
         $notice = $this->database->table('finance_notifications')->where('id', $approval['finance_notification_id'])->first();
         $payload = json_decode($notice->payload_snapshot, true);
@@ -297,16 +298,19 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->refused(fn () => $this->release($again, $againIds), 'release');
     }
 
-    public function test_predeploy_check_reports_a_historical_open_change_before_initial_approval(): void
+    public function test_predeploy_check_reports_only_open_changes_that_can_no_longer_be_decided(): void
     {
         $publicId = $this->request('on_account', 'agency');
         $this->artisan('visa:legacy-open-changes')->assertExitCode(0);
-        // Stands in for a change opened by the old unlocked path before D-255; no current command can create it.
+        // An open change on a never-locked version, as the old unlocked path left it: S14 lets it be decided, so it passes.
         $requestId = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
         $changeId = $this->database->table('visa_change_requests')->insertGetId(['visa_request_id' => $requestId, 'requested_by_user_id' => $this->employee['id'],
             'state' => 'awaiting_head', 'created_at' => DB::raw('UTC_TIMESTAMP(6)'), 'submitted_at' => DB::raw('UTC_TIMESTAMP(6)'), 'base_version' => 1]);
         $this->database->table('visa_active_review_guards')->insert(['visa_request_id' => $requestId, 'entry_round_id' => null, 'change_request_id' => $changeId,
             'created_by_user_id' => $this->employee['id'], 'created_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->artisan('visa:legacy-open-changes')->doesntExpectOutputToContain($publicId)->assertExitCode(0);
+        // The same change on a version locked without the historical request notice is stranded and reported.
+        $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->update(['locked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
         $this->artisan('visa:legacy-open-changes')->expectsOutputToContain($publicId)->assertExitCode(1);
     }
 
@@ -521,7 +525,7 @@ class VisaBasicFilesTest extends StaffSetupTestCase
 
     private function approve(string $publicId, int $version = 1): array
     {
-        return app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => $version]);
+        return $this->legacyInitialApproval($this->staffSession, $publicId, $this->key(), $version);
     }
 
     private function resubmit(string $publicId, string $key, array $keep, array $uploads): array

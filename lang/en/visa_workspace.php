@@ -15,11 +15,11 @@ return [
     'active_filters' => ':count active',
     'views' => ['queue' => 'Review queue (submitted requests)', 'all' => 'All department requests'],
     'stage_options' => [
-        'new' => 'Waiting for initial approval', 'awaiting_employee' => 'Returned to the employee', 'awaiting_head' => 'Corrected, waiting for the head',
-        'change_request' => 'Change request open', 'approved' => 'Initially approved',
+        'new' => 'New — no update approved yet', 'awaiting_employee' => 'Returned to the employee', 'awaiting_head' => 'Corrected, waiting for the head',
+        'change_request' => 'Update waiting for a decision', 'approved' => 'Approved — finance notice recorded',
     ],
     // The other stage labels are visa_review_ui.stages.
-    'stages' => ['new' => 'Waiting for initial approval', 'approved' => 'Initially approved'],
+    'stages' => ['new' => 'New — no update approved yet', 'approved' => 'Approved — finance notice recorded'],
     'files_pending' => 'Files not ready',
     'unavailable_choice' => 'Selected choice (not among your requests)',
     'apply' => 'Apply',
@@ -28,7 +28,7 @@ return [
     'invalid' => 'These filters were invalid and were ignored: :fields',
     'empty_filtered' => 'No request matches these filters.',
     'head_empty' => 'Your department has no visa requests yet.',
-    'head_all_help' => 'All department requests with their status, review stage and file readiness. Search and filters grant no extra permissions; review requires scanned files, except those explicitly released for testing on Staging.',
+    'head_all_help' => 'All department requests with their status, review stage and file readiness. Search and filters grant no extra permissions; review requires scanned files, except on Staging where they are usable automatically for testing.',
     'owner_empty' => 'No visa request has been recorded yet.',
     'columns' => [
         'public_id' => 'Request number', 'item' => 'Country / item', 'customer' => 'Customer', 'creator' => 'Created by',
@@ -54,7 +54,7 @@ return [
     'employee_waiting_empty' => 'None of your corrections is waiting for the head.',
     'head_waiting_title' => 'Corrected requests waiting for a decision',
     'head_waiting_empty' => 'No corrected request is waiting for a decision.',
-    'notices_title' => 'Initial approval notices to finance',
+    'notices_title' => 'Latest finance notice of approved requests',
     'notices' => ['delivered' => 'Accepted by the mail server', 'pending' => 'Queued or retrying', 'attention' => 'Needs attention', 'superseded' => 'Replaced by a correction notice'],
     'notices_help' => 'Sender records only: acceptance by the mail server does not confirm arrival in an inbox.',
     'unavailable' => 'The request summary is unavailable right now. This does not mean there are no requests.',

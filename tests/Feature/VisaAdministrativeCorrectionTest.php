@@ -14,7 +14,6 @@ use App\Organization\StaffAccountCreation;
 use App\Visa\VisaAdministrativeCorrection;
 use App\Visa\VisaAdministrativeCorrectionReads;
 use App\Visa\VisaChangeRequests;
-use App\Visa\VisaInitialApproval;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -27,6 +26,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
@@ -40,6 +40,8 @@ use Tests\Unit\VisaRequestInputTest;
 #[RequiresPhpExtension('fileinfo')]
 class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const TABLES = [
         'user_notifications', 'notification_events', 'finance_manual_retries', 'finance_delivery_attempts', 'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals', 'visa_change_requests',
@@ -157,7 +159,7 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
         $this->database->table('visa_attachments')->where('visa_request_id', $id)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
         if ($approve) {
-            app(VisaInitialApproval::class)->approve($this->headB['session'], $publicId, $this->key(), ['expected_version' => 1]);
+            $this->legacyInitialApproval($this->headB['session'], $publicId, $this->key(), 1);
         }
 
         return $publicId;

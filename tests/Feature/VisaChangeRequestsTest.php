@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
@@ -33,13 +34,15 @@ use Tests\Unit\VisaRequestInputTest;
  * Real MariaDB operational change commands and the approved_change finance snapshot written by acceptance. Requests are
  * created by the real create service and made ready by fixture only (no application path marks files available); finance
  * recipients are configured through the real settings service. Head A is the staff fixture; the others join VISA.
- * D-255 (V-BASIC2): a ready request then passes the real initial approval with a real request route before any proposal,
+ * D-255 (V-BASIC2): a ready request then passes the historical initial approval (legacy fixture) with a real request route before any proposal,
  * so its queued request notice is the baseline; finance assertions are scoped to the approved_change notice under test.
  */
 #[RequiresPhpExtension('intl')]
 #[RequiresPhpExtension('fileinfo')]
 class VisaChangeRequestsTest extends StaffSetupTestCase
 {
+    use LegacyVisaInitialApproval;
+
     private const CHILDREN = [
         'finance_recipients', 'finance_notification_attachments', 'finance_notifications', 'finance_routes',
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_proposals', 'visa_change_requests',
@@ -167,11 +170,11 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         return $publicId;
     }
 
-    /** Scanner stand-in, then the real D-255 initial approval that opens the change workflow. */
+    /** Scanner stand-in, then the historical D-255 initial lock (legacy fixture) that these change tests start from. */
     private function ready(string $publicId): void
     {
         $this->available($publicId);
-        $this->initial[$publicId] = app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 1])['finance_notification_id'];
+        $this->initial[$publicId] = $this->legacyInitialApproval($this->staffSession, $publicId, $this->key(), 1)['finance_notification_id'];
     }
 
     private function available(string $publicId): void
@@ -462,15 +465,78 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
             ValidationException::class, 'attachments');
     }
 
-    public function test_no_proposal_before_the_initial_approval_and_a_request_without_files_cannot_propose(): void
+    public function test_a_new_request_takes_its_first_update_directly_and_its_approval_notifies_finance_and_locks(): void
     {
-        // D-255 (V-BASIC2): a pending, never approved request is corrected through entry correction, not a change request.
-        $pending = $this->request(false);
-        $this->refused(fn () => $this->propose($pending, ['status' => 'issued']), ValidationException::class, 'review');
-        $this->available($pending);
-        $this->refused(fn () => $this->propose($pending, ['status' => 'issued']), ValidationException::class, 'review');
+        // S14 replaces the D-255 prerequisite: create -> the creator's update -> the head's decision -> finance.
+        $this->recipient('finance@example.test');
+        $publicId = $this->request(false);
+        $requestId = $this->requestId($publicId);
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->propose($publicId, ['status' => 'issued', 'supplier_id' => (string) $this->catalog['otherSupplier']]));
+        $this->assertNull($this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->value('locked_at'), 'proposing locks nothing');
+        // Pending files keep the head from deciding until they are usable, as for every decision.
+        $this->refused(fn () => $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1)), ValidationException::class, 'attachments');
+        $this->available($publicId);
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
 
-        $empty = $this->request();
+        $request = $this->database->table('visa_requests')->where('id', $requestId)->first();
+        $this->assertSame(['issued', (int) $this->catalog['otherSupplier'], 2], [$request->status, (int) $request->supplier_id, (int) $request->current_version]);
+        $versions = $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->orderBy('version_number')->get();
+        $this->assertNull($versions[0]->locked_at, 'the created version stays as recorded');
+        $this->assertNotNull($versions[1]->locked_at);
+        $notice = $this->changeNotice();
+        $this->assertSame([2, null], [(int) $notice->record_version, $notice->previous_notification_id]);
+        $this->assertSame(0, $this->database->table('finance_notifications')->where('event_type', 'request')->count(), 'no initial request notice exists');
+        $this->assertSame(['status', 'supplier_id'], array_values(array_intersect(['status', 'supplier_id'], array_keys(json_decode($notice->payload_snapshot, true)['changes']))));
+
+        // Locked after the approved change, as in the old flow; the retired initial approval cannot reopen or notify anything.
+        $this->refused(fn () => $this->changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 2, 'values' => ['status' => 'cancelled']]),
+            ValidationException::class, 'review');
+        $this->refused(fn () => app(VisaInitialApproval::class)->approve($this->staffSession, $publicId, $this->key(), ['expected_version' => 2]), ValidationException::class, 'review');
+        $fresh = $this->request(false);
+        $this->available($fresh);
+        $this->refused(fn () => app(VisaInitialApproval::class)->approve($this->staffSession, $fresh, $this->key(), ['expected_version' => 1]), ValidationException::class, 'review');
+    }
+
+    public function test_a_rejected_first_update_returns_to_the_creator_and_the_corrected_one_is_approved_once(): void
+    {
+        $this->recipient('finance@example.test');
+        $publicId = $this->request(false);
+        $this->available($publicId);
+        $requestId = $this->requestId($publicId);
+        $this->awaitingDecision($publicId, ['status' => 'issued', 'supplier_id' => (string) $this->catalog['otherSupplier']]);
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_employee'), $this->changes->reject($this->staffSession, $publicId, $this->key(),
+            $this->expected(1) + ['reason' => 'المورد غير صحيح', 'fields' => ['supplier_id' => 'اختر المورد المعتمد']]));
+        // Rejection writes no lock or finance notice; only the flagged field may be corrected, against the previous proposal.
+        $this->assertNull($this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->value('locked_at'));
+        $this->assertSame(0, $this->database->table('finance_notifications')->count());
+        $resubmit = fn (array $values) => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => $values]);
+        $this->refused(fn () => $resubmit(['supplier_id' => (string) $this->catalog['supplier'], 'status' => 'cancelled']), ValidationException::class, 'status');
+        $this->assertSame($this->outcome($publicId, 2, 'awaiting_head'), $resubmit(['supplier_id' => (string) $this->catalog['supplier']]));
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
+        $this->assertSame($this->outcome($publicId, 2, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2)));
+
+        $request = $this->database->table('visa_requests')->where('id', $requestId)->first();
+        $this->assertSame(['issued', (int) $this->catalog['supplier'], 2], [$request->status, (int) $request->supplier_id, (int) $request->current_version]);
+        $notice = $this->changeNotice();
+        $this->assertSame(['status'], array_keys(json_decode($notice->payload_snapshot, true)['changes']), 'the corrected supplier equals the approved one');
+        $this->refused(fn () => $this->changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 2, 'values' => ['status' => 'cancelled']]),
+            ValidationException::class, 'review');
+    }
+
+    public function test_only_a_never_locked_version_or_the_historical_initial_lock_opens_a_change(): void
+    {
+        // A lock without the historical request notice (here written directly) stays closed instead of being reopened.
+        $stranded = $this->request(false);
+        $this->available($stranded);
+        $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($stranded))->update(['locked_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->refused(fn () => $this->propose($stranded, ['status' => 'issued']), ValidationException::class, 'review');
+
+        // The historical D-255 initial lock keeps the one change it opened (request() writes it through the legacy fixture).
+        $legacy = $this->request();
+        $this->assertSame($this->outcome($legacy, 1, 'awaiting_head'), $this->propose($legacy, ['status' => 'issued']));
+
+        $empty = $this->request(false);
         $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($empty))->update(['attachment_ids_snapshot' => '[]']);
         $this->refused(fn () => $this->propose($empty, ['status' => 'issued']), ValidationException::class, 'attachments');
     }
@@ -596,7 +662,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'سبب', 'fields' => []]), ValidationException::class, 'fields');
         $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'سبب', 'fields' => ['attachment_ids' => null]]), ValidationException::class, 'fields.attachment_ids');
 
-        // An entry correction round on another request (before its initial approval, D-255) leaves no change path there.
+        // An entry correction round on another request (still never locked) leaves no change path there.
         $other = $this->request(false);
         $this->available($other);
         app(VisaEntryCorrection::class)->returnForCorrection($this->staffSession, $other, $this->key(), ['expected_version' => 1, 'reason' => 'تصحيح', 'fields' => ['phone' => null]]);

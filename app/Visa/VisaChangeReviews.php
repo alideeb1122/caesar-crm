@@ -79,11 +79,9 @@ final class VisaChangeReviews
         // A missing version reads as locked with nothing to change; a present record must decode exactly.
         $snapshot = $version === null ? [] : json_decode($version->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
         $ids = $version === null ? [] : json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
-        // Closed for changes unless the current version carries the lock of the first administrative approval (D-255), as the
-        // command judges: before that approval the request is corrected through entry correction instead.
-        $request->awaiting_initial_approval = $version !== null && $version->locked_at === null;
-        $request->locked = $version === null || $version->locked_at === null
-            || ! $this->eligibility->initiallyLocked($id, (int) $request->current_version, $version->locked_at);
+        // Closed for changes unless the current version is still open as the command judges (VisaChangeEligibility): a new
+        // request never locked, or a historical initial lock. A version locked by an approved change or a correction stays closed.
+        $request->locked = $version === null || ! $this->eligibility->open($id, (int) $request->current_version, $version->locked_at);
         $request->ready = $version !== null && $this->reviews->ready($request, $ids);
         $request->files = $this->reviews->files($id, $ids);
         $request->base = $this->values($snapshot, $database->table('visa_travelers')->where('visa_request_id', $id)->orderBy('display_order')->pluck('passport_number')->all());

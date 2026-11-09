@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * the current active VISA department head reads anything, and only requests of the current department.
  * The queue lists submitted requests whose files are all available (pending files never enter it); a direct detail
  * read is allowed for any request of the department and reports readiness exactly as VisaEntryCorrection judges it.
- * Commands stay in VisaEntryCorrection and VisaInitialApproval. Storage keys, hashes and audit payloads are never read.
+ * Commands stay in VisaEntryCorrection; operational updates in VisaChangeRequests. Storage keys, hashes and audit payloads are never read.
  */
 final class HeadVisaReviews
 {
@@ -71,8 +71,8 @@ final class HeadVisaReviews
             $ids = $version === null ? [] : json_decode($version->attachment_ids_snapshot, true, 512, JSON_THROW_ON_ERROR);
             $request->locked = $version === null || $version->locked_at !== null;
             $request->ready = $version !== null && $this->ready($request, $ids);
-            // The initial approval's request notice (D-255): its own version, time and status only, never recipients, payload or
-            // errors. Its time is the approval time, independent of any later version.
+            // A historical initial approval's request notice (D-255, retired by S14): its own version, time and status only, never
+            // recipients, payload or errors. Its time is the approval time, independent of any later version.
             $request->request_notice = $database->table('finance_notifications')->where('visa_request_id', $id)->where('event_type', 'request')
                 ->first(['record_version', 'status', 'created_at']);
             $request->travelers = $database->table('visa_travelers')->where('visa_request_id', $id)->orderBy('display_order')->pluck('passport_number')->all();
