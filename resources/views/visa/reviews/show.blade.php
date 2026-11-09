@@ -60,6 +60,13 @@
                     <p class="mb-0">{{ __('visa_initial_approval.notice', ['status' => __('visa_initial_approval.notice_statuses.'.$item->request_notice->status)]) }}</p>
                 </div>
             @endif
+            @if($item->locked && ! $item->change_request_open)
+                {{-- S14-U1: navigation only, for any locked status (issued too); the correction page states whether a correction is possible now and its command re-checks everything. --}}
+                <div class="mt-4" data-review-correction-link>
+                    <a class="btn btn-outline-primary" href="{{ route('staff.visa-admin-corrections.edit', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-edit" aria-hidden="true"></i>{{ __('visa_admin.open_link') }}</a>
+                    <p class="form-text mb-0 mt-2">{{ __('visa_admin.open_help') }}</p>
+                </div>
+            @endif
             @if($blocked === 'change_request_open')<a class="btn btn-outline-primary mt-4" href="{{ route('staff.visa-changes.show', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-history" aria-hidden="true"></i>{{ __('visa_change_ui.change_link') }}</a>@endif
         @elseif($stage === 'waiting')
             <div class="alert alert-info mb-0" role="status">{{ __('visa_review_ui.awaiting_employee', ['round' => $round->round_number, 'time' => $time($round->returned_at)]) }}</div>

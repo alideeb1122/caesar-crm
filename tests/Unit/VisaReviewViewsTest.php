@@ -112,6 +112,28 @@ class VisaReviewViewsTest extends TestCase
         $this->assertStringContainsString($locale === 'ar' ? 'آخر' : 'Other', $html);
     }
 
+    /** S14-U1: a locked request offers the head an obvious full-page link to the existing correction page; other states do not. */
+    #[DataProvider('locales')]
+    public function test_locked_request_links_the_head_to_the_correction_page_only_when_locked(string $locale): void
+    {
+        $url = route('staff.visa-admin-corrections.edit', ['publicId' => 'VIS-000001', 'lang' => $locale]);
+        // Submitted locked, and issued locked with no historical D-255 notice (an S14 approved change): both are navigable.
+        foreach ([['locked' => true], ['locked' => true, 'status' => 'issued', 'request_notice' => null]] as $state) {
+            $html = $this->headPage($locale, $this->item($state));
+            $this->assertMatchesRegularExpression('~<a class="btn btn-outline-primary" href="'.preg_quote(e($url), '~').'"><i class="ti tabler-edit" aria-hidden="true"></i>'
+                .preg_quote(e(__('visa_admin.open_link')), '~').'</a>~u', $html, json_encode($state));
+            $this->assertStringContainsString(e(__('visa_admin.open_help')), $html);
+            $this->assertStringNotContainsString('target="_blank"', $html);
+            $this->assertStringNotContainsString('tabler-settings', $html);
+            $this->assertStringNotContainsString('owner/visa/admin-corrections', $html);
+            $this->assertStringNotContainsString('/staff/visa/reviews/VIS-000001/', $html, 'no review POST such as approve');
+        }
+        $this->assertSame($locale === 'ar' ? 'تصحيح بيانات الطلب' : 'Correct request details', __('visa_admin.open_link'));
+        foreach ([['locked' => false], ['locked' => false, 'status' => 'issued'], ['locked' => true, 'change_request_open' => true]] as $state) {
+            $this->assertStringNotContainsString('data-review-correction-link', $this->headPage($locale, $this->item($state)), json_encode($state));
+        }
+    }
+
     #[DataProvider('locales')]
     public function test_claimed_round_offers_explicit_accept_correction_and_reject_and_escaped_history(string $locale): void
     {

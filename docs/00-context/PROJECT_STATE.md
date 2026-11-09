@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2026-11-09 — S14-U1 مراجعة محلية مستقلة: Claude وضّح رابط «تصحيح بيانات الطلب» بأيقونة edit في مراجعة الرئيس والتعديل، وصفحة كاملة لا modal. Codex كشف اختفاء الرابط على issued بسبب أولوية not_submitted؛ Claude عالجه إلى locked دون change_request_open واختبر issued بلا request_notice تاريخي. Codex راجع الفرق وشغّل45اختبار Views ناجحة/472تأكيداً؛14اختبار تصحيح MariaDB متخطية،Pint/diff-check ناجحة. لا تغيير app/routes/schema أو قواعد الحفظ،ولا preview جديد. الكاشBوالواجهةCالكاملة لم ينفذا. فحص54c1b24 العام ناجح وMariaDBكان جارياً عند آخر قراءة؛ U1 محفوظ محلياً ولا نشر. فحص متصفح RTL/LTR/موبايل وحساب حي باقٍ،فلا قبول بصري من فحوص Blade.
+
 2026-11-09 — Codex راجع S14-A5 مستقلاً: إصلاح محاكي SMTP وإبقاء wire الخام، لا تعديل كود الإرسال أو توقع تنبيه الملفات. فحوص Finance Unit51/51 و980 تأكيداً وPint/diff-check ناجحة؛ Feature20 تخطي DB. السبب الحتمي مثبت باختباري النقل، لا نجاح MariaDB بعد. التالي مصدر A5 وإعادة CI قبلB/C؛ لا نشر أو بيانات حية.
 
 2026-11-09، S14-A5: إخفاق MariaDB في TicketAutomaticTestFilesTest سببه خادم SMTP الوهمي الذي لم يزل حشو النقاط (RFC 5321)، لا التشغيل. أُصلح FinanceSmtpStream وأضيف FinanceSmtpStreamTest (2/2). اختبارات DB تخطت محلياً؛ CI MariaDB مطلوب. لا B/C. التفاصيل VERIFICATION.

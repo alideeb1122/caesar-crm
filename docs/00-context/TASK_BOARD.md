@@ -1,5 +1,11 @@
 # لوحة مهام التعاون
 
+S14-U1 تسليم نهائي محلي: deltaClaude6turns،Codex قبل بعد إعادة Views45/45 و472تأكيداً،DB14تخطي،Pint/diff-check ناجحة. لاapp/routes/schemaمتغيرة. أهلية التصحيح المالية باقية،ولاPreviewجديد. لا قبول متصفح/موبايل حي بعد. Codex يحفظ checkpoint محلياً،لاpushيقطعCI54c1b24الجاري،ولاB/Cكاملةأونشر.
+
+S14-U1 مراجعة Codex: مانع ظهور على الطلبات الصادرة، لأن blocked يختار not_submitted قبل locked. إعادة محددة إلى Claude ضمن المسارات نفسها: إظهار رابط التنقل للنسخة المقفلة بلا طلب تغيير مفتوح أياً كانت حالتها التشغيلية، مع اختبار issued فعلي؛ لا تغيير أهلية الحفظ أو app. لا قبول قبل المعالجة.
+
+2026-11-09 — S14-U1: المستخدم طلب توضيح زر التصحيح الإداري. Claude منفذ لعرض الإجراء «تصحيح بيانات الطلب» بأيقونة تعديل واضحة ضمن صفحات رئيس الفيزا الحالية، ومسار كامل لا modal؛ Codex مراجع. مساراته resources/views/visa/changes/show.blade.php وreviews/show.blade.php وworkspace/_table.blade.php إن وُجدت وlang/ar|en/visa_admin.php وvisa_workspace.php واختبارات Visa*Views المعنية ووثائق الحالة/التحقق. لا app/routes/schema/CSS مشترك أو توسعة صلاحيات/إخفاء منع مالي؛ صفحة التصحيح الحالية سببها وضوابطها باقية. ليس إعادة تصميم C كاملة ولا كاشB. CI54c1b24 العام ناجح،MariaDB جارٍ؛ لا نشر.
+
 S14-A5 تسليم ومراجعة 2026-11-09: Claude توقف بعد20turns، Codex قبل الإصلاح المحصور بالمحاكي واختباريه بعد مراجعة مستقلة؛ Unit Finance51/51 و980 تأكيداً، Feature20 تخطي، Pint/diff-check ناجحة. المتابعة Codex لإعادةCI؛ لاB/Cقبل البوابة ولا نشر.
 
 2026-11-09 — S14-A5/CI: العام52876bc نجح42691648277؛ MariaDB42691648695/job129412619689 فشل TicketAutomaticTestFilesTest عند تنبيه ticket..pdf بدلاً من ticket.pdf. Claude يملك تشخيص وإصلاح الاختبار/محاكي SMTP فقط: tests/Feature/FinanceDeliveryTest.php وTicketAutomaticTestFilesTest.php واختبار وحدة محصور عند الحاجة ووثائق الحالة/التحقق. لا تعديل إنتاجي أو كاشB قبل مراجعة السبب؛ Codex يراجع مستقلاً. لا تخفيف assertions أو skips أو تغييرات استضافة/قاعدة حية أو tools/ops.

@@ -33,7 +33,7 @@
     </div>
     <div class="visa-request-actions">
         {{-- S-11-V: the correction page states honestly whether a correction is possible now; its command re-checks everything. --}}
-        <a class="btn btn-outline-primary" href="{{ route('staff.visa-admin-corrections.edit', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_admin.open_link') }}</a>
+        <a class="btn btn-outline-primary" href="{{ route('staff.visa-admin-corrections.edit', ['publicId' => $item->public_id, 'lang' => $locale]) }}"><i class="ti tabler-edit" aria-hidden="true"></i>{{ __('visa_admin.open_link') }}</a>
         <a class="btn btn-text-secondary" href="{{ route('staff.visa-changes.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('visa_change_ui.back_queue') }}</a>
     </div>
 </div>
