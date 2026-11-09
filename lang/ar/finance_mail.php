@@ -49,7 +49,7 @@ return [
     ],
     'fields' => [
         'request_mode' => 'نوع الطلب', 'country' => 'الدولة', 'visa_type' => 'نوع الفيزا', 'service' => 'الخدمة', 'supplier' => 'المورد',
-        'custom_supplier_name' => 'مورد غير مدرج', 'payment_status' => 'طريقة الدفع', 'cash_location' => 'مكان استلام النقد',
+        'custom_supplier_name' => 'مورد غير مدرج', 'payment_status' => 'طريقة الدفع', 'cash_location' => 'مكان استلام النقد', 'cash_method' => 'طريقة استلام النقد', 'cash_channel' => 'قناة التحويل',
         'customer_type' => 'نوع العميل', 'customer_name' => 'اسم العميل أو الوكالة', 'phone' => 'الهاتف', 'passports' => 'أرقام الجوازات',
         'attachments' => 'المرفقات',
         'submission_date' => 'تاريخ التقديم', 'status' => 'الحالة', 'currency_code' => 'العملة', 'sale_amount' => 'سعر البيع', 'cost_amount' => 'التكلفة',

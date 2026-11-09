@@ -33,6 +33,22 @@ final class VisaRequestSearch
 
     public const SUMMARY_ROWS = 5;
 
+    /**
+     * S14-B payment filter: a payment kind, an exact cash location.method[.channel] from VisaRequestInput::CASH_DETAILS,
+     * or cash.unrecorded for cash saved without a method. Currencies stay separate; this only narrows the list.
+     */
+    public static function paymentFilters(): array
+    {
+        $values = [...VisaRequestInput::PAYMENT_STATUSES, ...VisaRequestInput::LEGACY_PAYMENT_STATUSES];
+        foreach (VisaRequestInput::CASH_DETAILS as $location => $methods) {
+            foreach ($methods as $method => $channels) {
+                array_push($values, ...($channels === [] ? ["$location.$method"] : array_map(fn (string $channel): string => "$location.$method.$channel", $channels)));
+            }
+        }
+
+        return [...$values, 'cash.unrecorded'];
+    }
+
     private const OPTION_LIMIT = 200;
 
     /** At most 18 digits, so every accepted ID fits a signed 64-bit integer. */
@@ -81,7 +97,7 @@ final class VisaRequestSearch
 
             return $value;
         };
-        $filters = ['q' => null, 'status' => null, 'stage' => null, 'from' => null, 'to' => null, 'country' => null, 'supplier' => null];
+        $filters = ['q' => null, 'status' => null, 'stage' => null, 'payment' => null, 'from' => null, 'to' => null, 'country' => null, 'supplier' => null];
         if ($reader !== 'employee') {
             $filters['employee'] = null;
         }
@@ -96,7 +112,7 @@ final class VisaRequestSearch
                 $filters['q'] = $this->names->display($q) ?: null;
             }
         }
-        foreach (['status' => self::STATUSES, 'stage' => self::STAGES, ...($reader === 'head' ? ['view' => self::VIEWS] : [])] as $key => $allowed) {
+        foreach (['status' => self::STATUSES, 'stage' => self::STAGES, 'payment' => self::paymentFilters(), ...($reader === 'head' ? ['view' => self::VIEWS] : [])] as $key => $allowed) {
             $value = $text($key);
             if ($value !== null) {
                 in_array($value, $allowed, true) ? $filters[$key] = $value : $invalid[] = $key;
@@ -303,6 +319,17 @@ final class VisaRequestSearch
         foreach (['status' => 'r.status', 'employee' => 'r.creator_user_id', 'country' => 'r.country_id', 'supplier' => 'r.supplier_id'] as $key => $column) {
             if (($filters[$key] ?? null) !== null) {
                 $query->where($column, $filters[$key]);
+            }
+        }
+        if (($filters['payment'] ?? null) !== null) {
+            $parts = explode('.', $filters['payment']);
+            if (count($parts) === 1) {
+                $query->where('r.payment_status', $parts[0]);
+            } elseif ($parts === ['cash', 'unrecorded']) {
+                $query->where('r.payment_status', 'cash_customer')->whereNull('r.cash_method');
+            } else {
+                $query->where('r.payment_status', 'cash_customer')->where('r.cash_location', $parts[0])->where('r.cash_method', $parts[1]);
+                isset($parts[2]) ? $query->where('r.cash_channel', $parts[2]) : $query->whereNull('r.cash_channel');
             }
         }
         if ($filters['stage'] !== null) {

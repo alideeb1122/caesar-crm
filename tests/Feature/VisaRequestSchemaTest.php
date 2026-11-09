@@ -87,7 +87,8 @@ class VisaRequestSchemaTest extends TestCase
             'service_name_ar_snapshot' => null, 'service_name_en_snapshot' => null,
             'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null,
             'requires_transport_route_snapshot' => 0, 'transport_from' => null, 'transport_to' => null,
-            'payment_status' => 'cash_customer', 'cash_location' => null, 'customer_type' => 'regular_customer', 'customer_name' => 'عميل', 'phone' => null,
+            'payment_status' => 'cash_customer', 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null,
+            'customer_type' => 'regular_customer', 'customer_name' => 'عميل', 'phone' => null,
             'submission_date' => '2026-10-17', 'status' => 'submitted', 'currency_code' => 'USD',
             'sale_amount' => '100.000', 'cost_amount' => '40.000', 'initial_notes' => 'ملاحظة', 'current_version' => 1, 'preparation_status' => 'preparing',
             'created_at' => self::CREATED, 'updated_at' => self::CREATED,
@@ -178,7 +179,8 @@ class VisaRequestSchemaTest extends TestCase
                 'visa_type_name_ar_snapshot' => $name, 'visa_type_name_en_snapshot' => $name, 'service_name_ar_snapshot' => $name,
                 'service_name_en_snapshot' => $name, 'supplier_name_ar_snapshot' => $name, 'supplier_name_en_snapshot' => $name,
                 'requires_transport_route_snapshot' => ['tinyint(1)', 'NO', null], 'transport_from' => $name, 'transport_to' => $name,
-                'payment_status' => ['varchar(20)', 'NO', 'ascii_bin'], 'cash_location' => ['varchar(10)', 'YES', 'ascii_bin'], 'customer_type' => ['varchar(30)', 'NO', 'ascii_bin'],
+                'payment_status' => ['varchar(20)', 'NO', 'ascii_bin'], 'cash_location' => ['varchar(10)', 'YES', 'ascii_bin'],
+                'cash_method' => ['varchar(10)', 'YES', 'ascii_bin'], 'cash_channel' => ['varchar(10)', 'YES', 'ascii_bin'], 'customer_type' => ['varchar(30)', 'NO', 'ascii_bin'],
                 'customer_name' => ['varchar(200)', 'NO', 'utf8mb4_unicode_ci'], 'phone' => ['varchar(40)', 'YES', 'utf8mb4_unicode_ci'],
                 'submission_date' => ['date', 'NO', null], 'status' => ['varchar(32)', 'NO', 'ascii_bin'], 'currency_code' => ['varchar(8)', 'NO', 'ascii_bin'],
                 'sale_amount' => ['decimal(18,3)', 'NO', null], 'cost_amount' => ['decimal(18,3)', 'NO', null],
@@ -281,7 +283,7 @@ class VisaRequestSchemaTest extends TestCase
         $this->assertSame([
             'visa_request_versions' => $prefixed('visa_request_versions', ['approved_snapshot', 'attachments_snapshot', 'number', 'source_id', 'source_kind', 'travelers_snapshot']),
             'visa_requests' => $prefixed('visa_requests', [
-                'amounts', 'cash_location', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
+                'amounts', 'cash_detail', 'cash_location', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
                 'mode', 'payment_status', 'phone', 'preparation_status', 'public_id', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
             ]),
             'visa_state_transitions' => $prefixed('visa_state_transitions', ['actor_role', 'event_type', 'path', 'reason', 'source', 'to_status']),
@@ -306,6 +308,16 @@ class VisaRequestSchemaTest extends TestCase
             'new on account agency without location' => ['visa', ['payment_status' => 'on_account', 'customer_type' => 'agency']],
             'new on account customer without location' => ['other', ['payment_status' => 'on_account']],
             'historical cash with unknown location' => ['visa', ['cash_location' => null]],
+            'historical cash with location and unrecorded method' => ['visa', ['cash_location' => 'erbil']],
+            'syria cash' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'cash']],
+            'syria sham cash transfer' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'transfer', 'cash_channel' => 'sham_cash']],
+            'syria hawala transfer' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'transfer', 'cash_channel' => 'hawala']],
+            'erbil cash' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'cash']],
+            'erbil fib transfer' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib']],
+            'erbil super qi transfer' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'super_qi']],
+            'erbil hawala transfer' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'hawala']],
+            'uae cash' => ['visa', ['cash_location' => 'uae', 'cash_method' => 'cash']],
+            'uae bank' => ['visa', ['cash_location' => 'uae', 'cash_method' => 'bank']],
             'historical installment customer' => ['visa', ['payment_status' => 'installment', 'customer_type' => 'regular_customer']],
             'cash agent representative' => ['visa', ['customer_type' => 'agent_representative']],
         ];
@@ -317,7 +329,7 @@ class VisaRequestSchemaTest extends TestCase
         $row = $this->request($shape, $overrides);
         $id = $this->database->table('visa_requests')->insertGetId($row);
         $stored = (array) $this->database->table('visa_requests')->find($id);
-        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code', 'preparation_status', 'payment_status', 'cash_location', 'customer_type'] as $column) {
+        foreach (['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to', 'status', 'currency_code', 'preparation_status', 'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type'] as $column) {
             $this->assertSame($row[$column] === null ? null : (string) $row[$column], $stored[$column] === null ? null : (string) $stored[$column], $column);
         }
     }
@@ -379,6 +391,30 @@ class VisaRequestSchemaTest extends TestCase
             'cash location case' => ['visa', ['cash_location' => 'Syria'], 4025],
             'cash location over storage bound' => ['visa', ['cash_location' => 'syriasyrias'], 1406],
             'non ascii cash location' => ['visa', ['cash_location' => 'سوريا'], 1366],
+            'cash method without location' => ['visa', ['cash_method' => 'cash'], 4025],
+            'colon method faking a combination without location' => ['visa', ['cash_method' => 'syria:cash'], 4025],
+            'channel without method' => ['visa', ['cash_location' => 'syria', 'cash_channel' => 'hawala'], 4025],
+            // NULL truth table: a NULL method must never let a channel spell a recorded combination (CONCAT_WS-style bypass).
+            'null method with cash as channel in syria' => ['visa', ['cash_location' => 'syria', 'cash_channel' => 'cash'], 4025],
+            'null method with bank as channel in uae' => ['visa', ['cash_location' => 'uae', 'cash_channel' => 'bank'], 4025],
+            'null method with transfer as channel in erbil' => ['visa', ['cash_location' => 'erbil', 'cash_channel' => 'transfer'], 4025],
+            'null location and method with channel' => ['visa', ['cash_channel' => 'hawala'], 4025],
+            'null location with transfer and channel' => ['visa', ['cash_method' => 'transfer', 'cash_channel' => 'hawala'], 4025],
+            'empty channel on plain cash' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'cash', 'cash_channel' => ''], 4025],
+            'empty method' => ['visa', ['cash_location' => 'syria', 'cash_method' => ''], 4025],
+            'on account null location with channel only' => ['visa', ['payment_status' => 'on_account', 'customer_type' => 'agency', 'cash_channel' => 'hawala'], 4025],
+            'transfer without channel' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'transfer'], 4025],
+            'channel on plain cash' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'cash', 'cash_channel' => 'hawala'], 4025],
+            'erbil channel in syria' => ['visa', ['cash_location' => 'syria', 'cash_method' => 'transfer', 'cash_channel' => 'fib'], 4025],
+            'syria channel in erbil' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'sham_cash'], 4025],
+            'transfer in uae' => ['visa', ['cash_location' => 'uae', 'cash_method' => 'transfer', 'cash_channel' => 'hawala'], 4025],
+            'bank outside uae' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'bank'], 4025],
+            'channel on uae bank' => ['visa', ['cash_location' => 'uae', 'cash_method' => 'bank', 'cash_channel' => 'hawala'], 4025],
+            'cash method on account' => ['visa', ['payment_status' => 'on_account', 'customer_type' => 'agency', 'cash_method' => 'cash'], 4025],
+            'cash method on installment' => ['visa', ['payment_status' => 'installment', 'cash_method' => 'cash'], 4025],
+            'cash method case' => ['visa', ['cash_location' => 'uae', 'cash_method' => 'Bank'], 4025],
+            'padded cash channel' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib '], 4025],
+            'unknown cash channel' => ['visa', ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'paypal'], 4025],
             'legacy pending manager status' => ['visa', ['status' => 'pending_manager'], 4025],
             'legacy approved status' => ['visa', ['status' => 'approved'], 4025],
             'padded status' => ['visa', ['status' => 'submitted '], 4025],
@@ -432,6 +468,27 @@ class VisaRequestSchemaTest extends TestCase
             $this->assertSame(1, (int) $this->database->selectOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'visa_requests' AND COLUMN_NAME = 'cash_location'")->c);
             $this->database->table('visa_requests')->where('id', $id)->delete();
         }
+    }
+
+    public function test_cash_detail_rollback_refuses_to_lose_a_recorded_method_or_channel_before_any_schema_change(): void
+    {
+        $migration = require base_path('database/migrations/2026_11_09_000072_add_cash_detail_to_visa_requests.php');
+        foreach ([['cash_location' => 'uae', 'cash_method' => 'bank'], ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'super_qi']] as $overrides) {
+            $id = $this->insertRequest('visa', $overrides);
+            try {
+                $migration->down();
+                $this->fail('Rollback must refuse rows that record cash detail.');
+            } catch (RuntimeException $error) {
+                $this->assertStringContainsString('Refusing rollback of cash detail', $error->getMessage());
+            }
+            $this->assertSame(1, $this->database->transactionLevel());
+            $this->assertSame(2, (int) $this->database->selectOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'visa_requests' AND COLUMN_NAME IN ('cash_method', 'cash_channel')")->c);
+            $this->assertSame($overrides['cash_method'], $this->database->table('visa_requests')->where('id', $id)->value('cash_method'));
+            $this->database->table('visa_requests')->where('id', $id)->delete();
+        }
+        // Historical rows without detail are not backfilled by the migration: a NULL method stays NULL.
+        $legacy = $this->insertRequest('visa', ['cash_location' => 'syria']);
+        $this->assertNull($this->database->table('visa_requests')->where('id', $legacy)->value('cash_method'));
     }
 
     public function test_required_business_values_have_no_implicit_default(): void

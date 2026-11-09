@@ -203,4 +203,32 @@ class FinanceMailPresentationTest extends TestCase
         $this->expectException(RuntimeException::class);
         app(FinanceMessage::class)->render($this->payload(['event_type' => 'request']), 1);
     }
+
+    public function test_s14b_cash_detail_is_shown_only_when_frozen_and_old_payloads_render_as_before(): void
+    {
+        $mail = app(FinanceMessage::class);
+        // A payload frozen before S14-B has neither key: no new row, no inferred method.
+        $old = $mail->render($this->payload(), 1);
+        $this->assertStringNotContainsString('طريقة استلام النقد', $old['text']);
+        $this->assertStringNotContainsString('قناة التحويل', $old['text']);
+        $this->assertStringNotContainsString('غير مسجل', $old['text']);
+
+        $record = $this->payload()['record'];
+        $transfer = $mail->render($this->payload(['record' => ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib'] + $record,
+            'changes' => ['cash_method' => ['before' => 'cash', 'after' => 'transfer'], 'cash_channel' => ['before' => null, 'after' => 'fib']]]), 1);
+        $this->assertStringContainsString('طريقة استلام النقد: تحويل/حوالة', $transfer['text']);
+        $this->assertStringContainsString('قناة التحويل: FIB', $transfer['text']);
+        $this->assertStringContainsString('FIB', $transfer['html']);
+
+        $bank = $mail->render($this->payload(['locale' => 'en', 'record' => ['cash_location' => 'uae', 'cash_method' => 'bank', 'cash_channel' => null] + $record]), 1);
+        $this->assertStringContainsString('Cash received by: UAE bank', $bank['text']);
+        $this->assertStringNotContainsString('Transfer channel:', $bank['text']);
+
+        // Frozen after S14-B for a cash record saved earlier: the key exists with NULL and reads as not recorded.
+        $unrecorded = $mail->render($this->payload(['record' => ['cash_method' => null, 'cash_channel' => null] + $record]), 1);
+        $this->assertStringContainsString('طريقة استلام النقد: غير مسجل', $unrecorded['text']);
+        // On account never shows the rows.
+        $account = $mail->render($this->payload(['record' => ['payment_status' => 'on_account', 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null] + $record]), 1);
+        $this->assertStringNotContainsString('طريقة استلام النقد', $account['text']);
+    }
 }

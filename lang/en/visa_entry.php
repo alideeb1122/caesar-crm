@@ -10,6 +10,7 @@ return [
     'fields_required' => 'Select at least one field to correct.',
     'not_correctable' => 'This field cannot be returned for entry correction.',
     'not_selected' => 'This field was not selected for correction.',
+    'payment_group' => 'To correct the payment, select payment status, cash location, method and channel together so the employee can enter a complete, consistent combination.',
     'stale' => 'This request has changed since the page was loaded. Reload it and try again.',
     'not_editable' => 'Entry correction is available only for a submitted request whose current version is not locked.',
     'review_active' => 'This request already has an open review.',

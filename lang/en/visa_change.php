@@ -10,6 +10,7 @@ return [
     'attachments_unsupported' => 'Changing attachments is not available yet; the current approved files are kept as they are.',
     'profit_derived' => 'Profit is calculated from the sale and cost amounts and cannot be entered.',
     'not_selected' => 'This field was not marked for correction.',
+    'payment_group' => 'To flag the payment, mark payment status, cash location, method and channel together so the employee can enter a complete, consistent combination.',
     'no_difference' => 'The change request does not change anything.',
     'amounts_required' => 'A refundable rejection needs the new sale and cost amounts entered explicitly.',
     'currency_confirmation' => 'Confirm that the currency changes while the amounts stay as they are.',

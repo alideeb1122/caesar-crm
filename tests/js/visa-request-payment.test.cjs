@@ -86,3 +86,62 @@ test('browser-restored payment and customer values resynchronize on pageshow wit
     page.window.dispatchEvent(new Event('pageshow'));
     assert.deepEqual([page.cell.hidden, page.location.disabled, page.location.required, page.location.value], [false, false, true, 'erbil']);
 });
+
+function renderDetail({payment = '', location = '', method = '', channel = '', invalidMethod = false} = {}) {
+    const option = (value, locations) => Object.assign(new Element(), {value, dataset: {locations}});
+    const elements = {
+        'request-payment_status': Object.assign(new Element(), {value: payment}),
+        'request-cash_location': Object.assign(new Element(), {value: location}),
+        'request-cash_method': Object.assign(new Element({'aria-invalid': invalidMethod ? 'true' : 'false'}), {value: method,
+            options: [option('', ''), option('cash', 'syria erbil uae'), option('transfer', 'syria erbil'), option('bank', 'uae')]}),
+        'request-cash_channel': Object.assign(new Element(), {value: channel,
+            options: [option('', ''), option('sham_cash', 'syria'), option('hawala', 'syria erbil'), option('fib', 'erbil'), option('super_qi', 'erbil')]}),
+    };
+    const cells = {'[data-cash-location]': new Element(), '[data-cash-method]': new Element(), '[data-cash-channel]': new Element()};
+    const window = new EventTarget();
+    runInNewContext(readFileSync(join(__dirname, '../../public/js/visa-request-payment.js'), 'utf8'), {
+        document: {getElementById: id => elements[id] ?? null, querySelector: selector => cells[selector] ?? null}, window,
+    });
+    const usable = select => select.options.filter(item => item.value !== '' && !item.disabled).map(item => item.value);
+    return {payment: elements['request-payment_status'], location: elements['request-cash_location'], method: elements['request-cash_method'],
+        channel: elements['request-cash_channel'], methodCell: cells['[data-cash-method]'], channelCell: cells['[data-cash-channel]'], usable};
+}
+
+test('cash detail opens step by step and lists only the chosen location options', () => {
+    const page = renderDetail();
+    assert.deepEqual([page.methodCell.hidden, page.method.disabled, page.channelCell.hidden, page.channel.disabled], [true, true, true, true]);
+    page.payment.change('cash_customer');
+    assert.deepEqual([page.methodCell.hidden, page.channelCell.hidden], [true, true]);
+    page.location.change('syria');
+    assert.deepEqual([page.methodCell.hidden, page.method.required, page.channelCell.hidden], [false, true, true]);
+    assert.deepEqual(page.usable(page.method), ['cash', 'transfer']);
+    page.method.change('transfer');
+    assert.deepEqual([page.channelCell.hidden, page.channel.disabled, page.channel.required], [false, false, true]);
+    assert.deepEqual(page.usable(page.channel), ['sham_cash', 'hawala']);
+    page.channel.change('sham_cash');
+    page.location.change('erbil');
+    // Sham Cash is not an Erbil channel, so it is cleared; transfer still applies.
+    assert.deepEqual([page.method.value, page.channel.value], ['transfer', '']);
+    assert.deepEqual(page.usable(page.channel), ['hawala', 'fib', 'super_qi']);
+    page.location.change('uae');
+    assert.deepEqual(page.usable(page.method), ['cash', 'bank']);
+    assert.deepEqual([page.method.value, page.channelCell.hidden, page.channel.disabled], ['', true, true]);
+    page.method.change('bank');
+    assert.equal(page.channelCell.hidden, true);
+});
+
+test('on account never posts cash detail, and switching back to cash restores it', () => {
+    const page = renderDetail({payment: 'cash_customer', location: 'erbil', method: 'transfer', channel: 'fib'});
+    assert.deepEqual([page.methodCell.hidden, page.channelCell.hidden], [false, false]);
+    page.payment.change('on_account');
+    assert.deepEqual([page.method.disabled, page.channel.disabled, page.method.required, page.channel.required], [true, true, false, false]);
+    page.payment.change('cash_customer');
+    assert.deepEqual([page.method.value, page.channel.value, page.channel.disabled], ['transfer', 'fib', false]);
+});
+
+test('a server error keeps the method visible until the payment group is changed', () => {
+    const page = renderDetail({payment: 'on_account', method: 'cash', invalidMethod: true});
+    assert.deepEqual([page.methodCell.hidden, page.method.disabled], [false, false]);
+    page.payment.change('on_account');
+    assert.deepEqual([page.methodCell.hidden, page.method.disabled], [true, true]);
+});

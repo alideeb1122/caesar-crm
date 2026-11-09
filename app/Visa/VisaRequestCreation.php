@@ -39,7 +39,9 @@ final class VisaRequestCreation
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('visa_request.idempotency_key')]]);
         }
-        $values = $this->input->normalize($input);
+        // Unrecorded cash detail is accepted here only so a cash command completed before S14-B can still replay;
+        // a new command is refused below before any number, file or row (requireCashDetail).
+        $values = $this->input->normalize($input, true);
         $inspected = $this->uploads->inspect($files);
         $hash = $this->payloadHash($values, $inspected);
 
@@ -48,6 +50,7 @@ final class VisaRequestCreation
             if ($prior === null) {
                 $this->catalog->lock($values);
                 $this->requireSupplier($values);
+                $this->requireCashDetail($values);
             }
 
             return $prior;
@@ -96,9 +99,21 @@ final class VisaRequestCreation
         }
     }
 
+    /** S14-B: a NEW cash request records how the cash is received; the allowed branches are judged by VisaRequestInput. */
+    private function requireCashDetail(array $values): void
+    {
+        if ($values['payment_status'] === 'cash_customer' && $values['cash_method'] === null) {
+            throw ValidationException::withMessages(['cash_method' => [__('visa_request.required')]]);
+        }
+    }
+
     private function payloadHash(array $values, array $inspected): string
     {
         $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $inspected);
+        // Empty S14-B cash detail is left out, so any command completed before it existed (cash or on account) keeps its hash.
+        if ($values['cash_method'] === null && $values['cash_channel'] === null) {
+            unset($values['cash_method'], $values['cash_channel']);
+        }
         $canonical = json_encode(['request' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->digests->digest('caesar:command:'.self::COMMAND.':v1', $canonical);

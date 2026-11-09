@@ -16,7 +16,8 @@ class VisaRequestInputTest extends TestCase
         return array_replace([
             'request_mode' => 'visa', 'country_id' => '3', 'visa_type_id' => 5, 'service_id' => '', 'supplier_id' => null,
             'custom_supplier_name' => '', 'transport_from' => '', 'transport_to' => '', 'payment_status' => 'cash_customer',
-            'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => '  عميل   تجريبي ', 'phone' => '', 'submission_date' => '2026-10-18',
+            // S14-B: a new cash request names its method; 'cash' is valid at every location.
+            'cash_location' => 'syria', 'cash_method' => 'cash', 'cash_channel' => '', 'customer_type' => 'regular_customer', 'customer_name' => '  عميل   تجريبي ', 'phone' => '', 'submission_date' => '2026-10-18',
             'currency_code' => 'USD', 'sale_amount' => '100.5', 'cost_amount' => '0', 'initial_notes' => "سطر أول\r\n\r\n  سطر  ثانٍ\t", 'passports' => [' n12 34567 '],
         ], $overrides);
     }
@@ -92,6 +93,81 @@ class VisaRequestInputTest extends TestCase
         $this->rejected(self::valid(['initial_notes' => str_repeat('ب', 32768)]), 'initial_notes');
     }
 
+    public static function cashDetails(): array
+    {
+        return [
+            'syria cash' => ['syria', 'cash', ''], 'syria sham cash' => ['syria', 'transfer', 'sham_cash'], 'syria hawala' => ['syria', 'transfer', 'hawala'],
+            'erbil cash' => ['erbil', 'cash', ''], 'erbil fib' => ['erbil', 'transfer', 'fib'], 'erbil super qi' => ['erbil', 'transfer', 'super_qi'],
+            'erbil hawala' => ['erbil', 'transfer', 'hawala'], 'uae cash' => ['uae', 'cash', null], 'uae bank' => ['uae', 'bank', null],
+        ];
+    }
+
+    #[DataProvider('cashDetails')]
+    public function test_every_allowed_cash_detail_is_kept_exactly(string $location, string $method, ?string $channel): void
+    {
+        $values = $this->normalize(self::valid(['cash_location' => $location, 'cash_method' => $method, 'cash_channel' => $channel]));
+        $this->assertSame([$location, $method, $channel ?: null], [$values['cash_location'], $values['cash_method'], $values['cash_channel']]);
+        // The matrix and the constant are the same set: nothing outside it is accepted.
+        $this->assertArrayHasKey($method, VisaRequestInput::CASH_DETAILS[$location]);
+    }
+
+    public static function invalidCashDetails(): array
+    {
+        return [
+            'cash without method' => [['cash_method' => ''], 'cash_method'],
+            'cash with missing method key' => [['cash_method' => null], 'cash_method'],
+            'transfer without channel' => [['cash_method' => 'transfer'], 'cash_channel'],
+            'channel on plain cash' => [['cash_method' => 'cash', 'cash_channel' => 'hawala'], 'cash_channel'],
+            'erbil channel in syria' => [['cash_method' => 'transfer', 'cash_channel' => 'fib'], 'cash_channel'],
+            'syria channel in erbil' => [['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'sham_cash'], 'cash_channel'],
+            'transfer in uae' => [['cash_location' => 'uae', 'cash_method' => 'transfer', 'cash_channel' => 'hawala'], 'cash_method'],
+            'bank outside uae' => [['cash_location' => 'erbil', 'cash_method' => 'bank'], 'cash_method'],
+            'channel on uae bank' => [['cash_location' => 'uae', 'cash_method' => 'bank', 'cash_channel' => 'hawala'], 'cash_channel'],
+            'unknown method' => [['cash_method' => 'card'], 'cash_method'],
+            'method case' => [['cash_method' => 'Cash'], 'cash_method'],
+            'padded method' => [['cash_method' => 'cash '], 'cash_method'],
+            'array method' => [['cash_method' => ['cash']], 'cash_method'],
+            'integer channel' => [['cash_method' => 'transfer', 'cash_channel' => 1], 'cash_channel'],
+            'unknown channel' => [['cash_method' => 'transfer', 'cash_channel' => 'paypal'], 'cash_channel'],
+            'on account with method' => [['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => 'cash'], 'cash_method'],
+            'on account with channel' => [['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => '', 'cash_channel' => 'hawala'], 'cash_channel'],
+            'invalid payment with forged method' => [['payment_status' => 'paid', 'cash_method' => 'wire'], 'cash_method'],
+            'invalid location with forged channel' => [['cash_location' => 'amman', 'cash_channel' => 'wire'], 'cash_channel'],
+        ];
+    }
+
+    #[DataProvider('invalidCashDetails')]
+    public function test_invalid_cash_detail_is_rejected_with_its_own_field_error(array $overrides, string $field): void
+    {
+        $this->rejected(self::valid($overrides), $field);
+    }
+
+    public function test_unrecorded_cash_is_allowed_only_when_the_caller_keeps_the_payment_group_untouched(): void
+    {
+        $input = app(VisaRequestInput::class);
+        $legacy = self::valid(['cash_method' => null, 'cash_channel' => null]);
+        $values = $input->normalize($legacy, true);
+        $this->assertSame(['cash_customer', 'syria', null, null], [$values['payment_status'], $values['cash_location'], $values['cash_method'], $values['cash_channel']]);
+        // Without the allowance (new requests, payment edits) the same input needs a method.
+        $this->rejected($legacy, 'cash_method');
+        // A submitted method or channel is still judged in full under the allowance.
+        foreach ([[['cash_method' => 'transfer'], 'cash_channel'], [['cash_method' => 'bank'], 'cash_method'], [['cash_channel' => 'hawala'], 'cash_method']] as [$given, $field]) {
+            try {
+                $input->normalize(array_replace($legacy, $given), true);
+                $this->fail('A partial cash detail must be rejected.');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey($field, $error->errors());
+            }
+        }
+        // The allowance never permits a method on account.
+        try {
+            $input->normalize(self::valid(['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => 'cash']), true);
+            $this->fail('On account takes no cash detail.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('cash_method', $error->errors());
+        }
+    }
+
     public function test_payment_and_customer_type_are_independent_and_cash_location_follows_cash_only(): void
     {
         foreach (VisaRequestInput::CUSTOMER_TYPES as $type) {
@@ -100,11 +176,11 @@ class VisaRequestInputTest extends TestCase
                 $this->assertSame(['cash_customer', $location, $type], [$cash['payment_status'], $cash['cash_location'], $cash['customer_type']]);
             }
             foreach (['', null] as $absent) {
-                $account = $this->normalize(self::valid(['payment_status' => 'on_account', 'customer_type' => $type, 'cash_location' => $absent]));
+                $account = $this->normalize(self::valid(['payment_status' => 'on_account', 'customer_type' => $type, 'cash_location' => $absent, 'cash_method' => $absent]));
                 $this->assertSame(['on_account', null, $type], [$account['payment_status'], $account['cash_location'], $account['customer_type']]);
             }
             $missing = self::valid(['payment_status' => 'on_account', 'customer_type' => $type]);
-            unset($missing['cash_location']);
+            unset($missing['cash_location'], $missing['cash_method'], $missing['cash_channel']);
             $this->assertArrayHasKey('cash_location', $this->normalize($missing));
             $this->assertNull($this->normalize($missing)['cash_location']);
         }

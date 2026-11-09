@@ -113,7 +113,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
     {
         return array_replace([
             'idempotency_key' => $key, 'request_mode' => 'visa', 'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'],
-            'custom_supplier_name' => 'مورد خارجي', 'payment_status' => 'cash_customer', 'cash_location' => 'syria', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
+            'custom_supplier_name' => 'مورد خارجي', 'payment_status' => 'cash_customer', 'cash_location' => 'syria', 'cash_method' => 'cash', 'customer_type' => 'regular_customer', 'customer_name' => self::CUSTOMER,
             'phone' => '+963 11 000', 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '100.5', 'cost_amount' => '0',
             'initial_notes' => "ملاحظة سرية\nسطر", 'passport_lines' => "N1234567\nP 765 4321\n", 'attachments' => [$this->upload(), $this->upload('form.pdf', 'pdf')],
         ], $overrides);
@@ -221,7 +221,7 @@ class VisaRequestHttpTest extends StaffSetupTestCase
         $this->seedCatalog();
         $key = $this->formKey();
         // A no-JavaScript on-account submission that still carries a location is refused and redrawn as typed.
-        $html = $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => 'erbil', 'customer_type' => 'agency']))
+        $html = $this->httpRequest('/staff/visa/requests?lang=en', $this->fields($key, ['payment_status' => 'on_account', 'cash_location' => 'erbil', 'cash_method' => '', 'customer_type' => 'agency']))
             ->assertStatus(422)->getContent();
         $this->assertStringContainsString('<option value="erbil" selected', $html);
         $this->assertStringContainsString('<option value="on_account" selected', $html);

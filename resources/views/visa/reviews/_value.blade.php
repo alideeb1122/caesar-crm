@@ -1,6 +1,6 @@
 {{-- One recorded entry value, display only and escaped. Catalog IDs are shown by name ($names = [ar, en]), never as raw IDs. --}}
 @php
-    $labels = ['request_mode' => 'modes', 'payment_status' => 'payment_statuses', 'customer_type' => 'customer_types', 'cash_location' => 'cash_locations'];
+    $labels = ['request_mode' => 'modes', 'payment_status' => 'payment_statuses', 'customer_type' => 'customer_types', 'cash_location' => 'cash_locations', 'cash_method' => 'cash_method_options', 'cash_channel' => 'cash_channels'];
 @endphp
 @if(($files ?? null) !== null)
     {{-- A file set: its recorded file rows (names, scan state, scoped download), never raw IDs. --}}

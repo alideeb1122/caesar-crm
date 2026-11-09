@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\Support\LegacyVisaCashHistory;
 use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
@@ -41,6 +42,7 @@ use Tests\Unit\VisaRequestInputTest;
 #[RequiresPhpExtension('fileinfo')]
 class VisaChangeRequestsTest extends StaffSetupTestCase
 {
+    use LegacyVisaCashHistory;
     use LegacyVisaInitialApproval;
 
     private const CHILDREN = [
@@ -844,5 +846,75 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
             }
             usleep(10000);
         }
+    }
+
+    public function test_s14b_historical_cash_snapshot_changes_without_payment_edit_and_finance_sees_no_fabricated_cash_difference(): void
+    {
+        $publicId = $this->request();
+        $requestId = $this->requestId($publicId);
+        $this->recipient('finance-a@example.test');
+        // History before S14-B: the row has no cash detail and the frozen version 1 snapshot has neither key.
+        $this->database->table('visa_requests')->where('id', $requestId)->update(['cash_method' => null, 'cash_channel' => null]);
+        $snapshot = json_decode($this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->value('approved_snapshot'), true);
+        unset($snapshot['cash_method'], $snapshot['cash_channel']);
+        $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->update(['approved_snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE)]);
+        $this->assertSame('cash_customer', $snapshot['payment_status']);
+
+        // Touching the payment group needs the complete branch; nothing is inferred.
+        $this->refused(fn () => $this->propose($publicId, ['cash_location' => 'erbil']), ValidationException::class, 'cash_method');
+        $this->refused(fn () => $this->propose($publicId, ['cash_location' => 'erbil', 'cash_method' => 'transfer']), ValidationException::class, 'cash_channel');
+        $this->assertSame(0, $this->database->table('visa_change_requests')->where('visa_request_id', $requestId)->count());
+
+        // A status change that leaves the payment alone is still possible.
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->propose($publicId, ['status' => 'issued']));
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
+
+        $request = $this->database->table('visa_requests')->where('id', $requestId)->first();
+        $this->assertSame(['issued', 'cash_customer', null, null], [$request->status, $request->payment_status, $request->cash_method, $request->cash_channel]);
+        $payload = json_decode($this->changeNotice()->payload_snapshot, true);
+        $this->assertSame(['status'], array_keys($payload['changes']));
+        $this->assertSame([null, null], [$payload['record']['cash_method'], $payload['record']['cash_channel']]);
+        // The historical version 1 snapshot stays byte-for-byte as it was frozen.
+        $this->assertSame(json_encode($snapshot, JSON_UNESCAPED_UNICODE), $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->where('version_number', 1)->value('approved_snapshot'));
+    }
+
+    /**
+     * S14-B3: change requests opened before S14-B (first proposal stored without cash detail) finish their old payment edit with
+     * method and channel unrecorded and their flags unchanged; a new rejection flags the whole payment group before any write.
+     */
+    public function test_s14b3_pre_s14b_change_requests_finish_their_payment_edit_and_new_flags_take_the_whole_group(): void
+    {
+        $this->recipient('finance-a@example.test');
+        $awaiting = $this->request();
+        $this->propose($awaiting, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
+        $this->legacyCashShape($this->requestId($awaiting));
+        $this->assertSame(['cash_location'], array_keys($this->fields($this->proposal($awaiting, 1))));
+        $this->changes->claim($this->staffSession, $awaiting, $this->key(), $this->expected(1));
+        $this->assertSame($this->outcome($awaiting, 1, 'approved', 2), $this->changes->accept($this->staffSession, $awaiting, $this->key(), $this->expected(1)));
+        $request = $this->database->table('visa_requests')->where('public_id', $awaiting)->sole();
+        $this->assertSame(['cash_customer', 'erbil', null, null], [$request->payment_status, $request->cash_location, $request->cash_method, $request->cash_channel]);
+
+        $rejected = $this->request();
+        $this->propose($rejected, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
+        $this->legacyCashShape($this->requestId($rejected));
+        $this->changes->claim($this->staffSession, $rejected, $this->key(), $this->expected(1));
+        $this->refused(fn () => $this->changes->reject($this->staffSession, $rejected, $this->key(), $this->expected(1) + ['reason' => 'خطأ', 'fields' => ['cash_location' => null]]),
+            ValidationException::class, 'fields');
+        $this->legacyChangeRejection($this->staffSession, $rejected, 'مكان الاستلام خاطئ', ['cash_location' => 'راجع المكان']);
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae', 'cash_method' => 'bank']]),
+            ValidationException::class, 'cash_method');
+        $this->assertSame($this->outcome($rejected, 2, 'awaiting_head'),
+            $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]));
+        $this->assertSame([1, 'راجع المكان'], $this->fields($this->proposal($rejected, 1))['cash_location']);
+        $this->changes->claim($this->staffSession, $rejected, $this->key(), $this->expected(2));
+        $this->assertSame($this->outcome($rejected, 2, 'approved', 2), $this->changes->accept($this->staffSession, $rejected, $this->key(), $this->expected(2)));
+        $request = $this->database->table('visa_requests')->where('public_id', $rejected)->sole();
+        $this->assertSame(['uae', null, null, 2], [$request->cash_location, $request->cash_method, $request->cash_channel, (int) $request->current_version]);
+
+        // A new proposal on old history is judged in full: no allowance carries over to it.
+        $fresh = $this->request();
+        $this->legacyCashShape($this->requestId($fresh));
+        $this->refused(fn () => $this->propose($fresh, ['cash_location' => 'uae', 'cash_method' => '']), ValidationException::class, 'cash_method');
     }
 }

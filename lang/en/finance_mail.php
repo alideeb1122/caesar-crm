@@ -49,7 +49,7 @@ return [
     ],
     'fields' => [
         'request_mode' => 'Request type', 'country' => 'Country', 'visa_type' => 'Visa type', 'service' => 'Service', 'supplier' => 'Supplier',
-        'custom_supplier_name' => 'Unlisted supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location',
+        'custom_supplier_name' => 'Unlisted supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location', 'cash_method' => 'Cash received by', 'cash_channel' => 'Transfer channel',
         'customer_type' => 'Customer type', 'customer_name' => 'Customer or agency name', 'phone' => 'Phone', 'passports' => 'Passport numbers',
         'attachments' => 'Attachments',
         'submission_date' => 'Submission date', 'status' => 'Status', 'currency_code' => 'Currency', 'sale_amount' => 'Sale price', 'cost_amount' => 'Cost',

@@ -7,7 +7,7 @@ return [
     'filters_title' => 'Search and filters',
     'search_help' => 'Searches the request number, customer name, passport numbers and the recorded country, visa type or service names. Search and filters cover all requests you may view, not just the current page.',
     'filter' => [
-        'q' => 'Search', 'status' => 'Status', 'stage' => 'Review stage', 'from' => 'Submission date from', 'to' => 'Submission date to',
+        'q' => 'Search', 'status' => 'Status', 'stage' => 'Review stage', 'payment' => 'Payment', 'from' => 'Submission date from', 'to' => 'Submission date to',
         'employee' => 'Created by', 'country' => 'Country', 'supplier' => 'Supplier', 'view' => 'Show', 'per_page' => 'Per page', 'page' => 'Page',
     ],
     'any' => 'All',

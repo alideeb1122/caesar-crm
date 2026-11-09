@@ -7,13 +7,20 @@
 @php
     $id = fn (string $field): string => 'requests-filter-'.$field;
     $label = fn (object $row): string => isset($row->unavailable) ? __('visa_workspace.unavailable_choice') : ((($locale === 'ar' ? $row->name_ar : $row->name_en) ?: ($row->name_ar ?: $row->name_en)) ?? '');
-    $shown = ['stage', 'from', 'to'];
+    $shown = ['stage', 'payment', 'from', 'to'];
     if (array_key_exists('employee', $filters) && $options['employees'] !== []) $shown[] = 'employee';
     foreach (['country' => 'countries', 'supplier' => 'suppliers'] as $field => $list) {
         if ($options[$list] !== []) $shown[] = $field;
     }
     $active = array_filter($shown, fn (string $field): bool => ($filters[$field] ?? null) !== null && $filters[$field] !== '');
     $moreOpen = $active !== [] || array_intersect($shown, $invalid) !== [];
+    // S14-B: payment kind, or the exact cash location -> method -> channel; currencies stay separate.
+    $paymentLabel = function (string $value): string {
+        $parts = explode('.', $value);
+        if (count($parts) === 1) return __('visa_request_ui.payment_statuses.'.$value);
+        if ($parts === ['cash', 'unrecorded']) return __('visa_request_ui.payment_statuses.cash_customer').' — '.__('visa_request_ui.fields.cash_method').': '.__('visa_request_ui.cash_detail_unknown');
+        return implode(' — ', array_filter([__('visa_request_ui.cash_locations.'.$parts[0]), __('visa_request_ui.cash_methods.'.$parts[0].'.'.$parts[1]), isset($parts[2]) ? __('visa_request_ui.cash_channels.'.$parts[2]) : null]));
+    };
 @endphp
 <form method="get" action="{{ $action }}" class="visa-request-search mb-3" id="requests-filters" role="search" aria-labelledby="requests-filters-title">
     <h3 id="requests-filters-title" class="visually-hidden">{{ __('visa_workspace.filters_title') }}</h3>
@@ -56,6 +63,12 @@
                 <select class="form-select" id="{{ $id('stage') }}" name="stage">
                     <option value="">{{ __('visa_workspace.any') }}</option>
                     @foreach(\App\Visa\VisaRequestSearch::STAGES as $value)<option value="{{ $value }}" @selected($filters['stage'] === $value)>{{ __('visa_workspace.stage_options.'.$value) }}</option>@endforeach
+                </select>
+            </div>            <div>
+                <label class="form-label" for="{{ $id('payment') }}">{{ __('visa_workspace.filter.payment') }}</label>
+                <select class="form-select @if(in_array('payment', $invalid, true)) is-invalid @endif" id="{{ $id('payment') }}" name="payment">
+                    <option value="">{{ __('visa_workspace.any') }}</option>
+                    @foreach(\App\Visa\VisaRequestSearch::paymentFilters() as $value)<option value="{{ $value }}" @selected(($filters['payment'] ?? null) === $value)>{{ $paymentLabel($value) }}</option>@endforeach
                 </select>
             </div>
             @foreach(['from', 'to'] as $field)

@@ -18,13 +18,14 @@ final class VisaVersionChange
 
     /**
      * The anchor (approved version or previous proposal) with the submitted status and entry values applied, compared with the
-     * approved version. $values never carries the file set.
+     * approved version. $values never carries the file set. $legacyPayment is the caller's stored-row proof of a pre-S14-B review
+     * (VisaEntryCorrectionCandidate::normalize); other callers leave it false.
      *
      * @param  list<string>  $passports  the anchor's traveler passport numbers
      * @param  array{snapshot: array, travelers: list<string>}  $version  the approved version compared against
      * @return array{snapshot: array, passports: list<string>, changed: array<string, array{0: mixed, 1: mixed}>}
      */
-    public function apply(array $anchor, array $passports, array $version, array $values): array
+    public function apply(array $anchor, array $passports, array $version, array $values, bool $legacyPayment = false): array
     {
         $status = array_key_exists('status', $values) ? $values['status'] : $anchor['status'];
         if (! is_string($status) || ! in_array($status, VisaChangeRequests::STATUSES, true)) {
@@ -37,7 +38,7 @@ final class VisaVersionChange
                 throw ValidationException::withMessages(array_fill_keys($missing, [__('visa_change.amounts_required')]));
             }
         }
-        $candidate = $this->candidate->complete($anchor, $this->candidate->base($anchor, $passports), array_diff_key($values, ['status' => true]));
+        $candidate = $this->candidate->complete($anchor, $this->candidate->base($anchor, $passports), array_diff_key($values, ['status' => true]), $legacyPayment);
         $snapshot = $candidate['fields'] + ['status' => $status];
         $normalized = array_column($candidate['passports'], 'normalized_passport_number');
 

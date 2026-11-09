@@ -37,7 +37,7 @@ final class FinanceMessage
     /** Record rows in display order; catalog rows read the stored name snapshots. */
     private const FIELDS = [
         'request_mode', 'country', 'visa_type', 'service', 'supplier', 'custom_supplier_name', 'transport_from', 'transport_to', 'payment_status',
-        'cash_location', 'customer_type', 'customer_name', 'phone', 'passports', 'submission_date', 'status', 'currency_code', 'sale_amount',
+        'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'customer_name', 'phone', 'passports', 'submission_date', 'status', 'currency_code', 'sale_amount',
         'cost_amount', 'profit_amount', 'initial_notes',
     ];
 
@@ -45,6 +45,7 @@ final class FinanceMessage
     private const CODES = [
         'request_mode' => 'visa_request_ui.modes', 'status' => 'visa_request_ui.statuses', 'payment_status' => 'visa_request_ui.payment_statuses',
         'customer_type' => 'visa_request_ui.customer_types', 'cash_location' => 'visa_request_ui.cash_locations',
+        'cash_method' => 'visa_request_ui.cash_method_options', 'cash_channel' => 'visa_request_ui.cash_channels',
     ];
 
     private const FLAGS = ['requires_transport_route_snapshot'];
@@ -820,6 +821,12 @@ final class FinanceMessage
             'cash_location' => ($record['cash_location'] ?? null) === null
                 ? (($record['payment_status'] ?? null) === 'cash_customer' ? trans('visa_request_ui.cash_location_unknown', [], $locale) : null)
                 : $this->plain($field, $record['cash_location'], $locale),
+            // S14-B: a payload frozen before the cash detail existed has no key and renders as it always did.
+            'cash_method' => ! array_key_exists('cash_method', $record) ? null : ($record['cash_method'] === null
+                ? (($record['payment_status'] ?? null) === 'cash_customer' ? trans('visa_request_ui.cash_detail_unknown', [], $locale) : null)
+                : (Lang::has('visa_request_ui.cash_methods.'.($record['cash_location'] ?? '').'.'.$record['cash_method'], $locale, false)
+                    ? trans('visa_request_ui.cash_methods.'.$record['cash_location'].'.'.$record['cash_method'], [], $locale)
+                    : $this->plain($field, $record['cash_method'], $locale))),
             default => array_key_exists($field, $record) && $record[$field] !== null ? $this->plain($field, $record[$field], $locale) : null,
         };
     }

@@ -59,6 +59,7 @@ final class VisaEntryCorrection
             if ($this->guard($request) !== null) {
                 throw ValidationException::withMessages(['review' => [__('visa_entry.review_active')]]);
             }
+            $this->assertWholePayment($payload['fields']);
             $this->assertReady($request, (int) $request->current_version);
             $roundId = $this->openRound($user, $request, $payload, $now);
             $this->audit($user, $request, 'visa_entry.returned', $roundId, ['field_keys' => array_keys($payload['fields'])], $now);
@@ -106,7 +107,7 @@ final class VisaEntryCorrection
             }
             $version = $this->version($request, (int) $round->base_version);
             $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)),
-                array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]));
+                array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]), $this->legacyPayment($version['snapshot'], array_keys($fields)));
             $proposedFiles = $fileInput === null ? null : $this->files->store($user, $request, $version['attachments'], $staged);
             foreach ($fields as $field => $row) {
                 $value = match ($field) {
@@ -168,7 +169,8 @@ final class VisaEntryCorrection
             $version = $this->version($request, $base);
             $attachments = $proposed[VisaFileCandidate::FIELD] ?? $version['attachments'];
             unset($proposed[VisaFileCandidate::FIELD]);
-            $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)), $proposed);
+            $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)), $proposed,
+                $this->legacyPayment($version['snapshot'], array_keys($this->roundFields($round))));
             // The accepted file set must be usable now: kept approved files and the round's proposed uploads alike.
             if (! $this->readiness->ready($request, $attachments, true, ['approved', 'proposed'])) {
                 throw ValidationException::withMessages(['attachments' => [__('visa_entry.not_ready')]]);
@@ -211,6 +213,7 @@ final class VisaEntryCorrection
             $round = $this->activeRound($request, $payload, 'awaiting_head');
             $this->assertClaimedBy($round, $user);
             $this->assertReady($request, (int) $round->base_version);
+            $this->assertWholePayment($payload['fields']);
             $database = DB::connection('mariadb');
             $database->table('visa_entry_correction_rounds')->where('id', $round->id)->update([
                 'state' => 'rejected', 'decided_by_user_id' => $user->id, 'decided_at' => $now, 'decision_reason' => $payload['reason'],
@@ -316,7 +319,8 @@ final class VisaEntryCorrection
     private function selectedValues(object $request, object $round, array $submitted): array
     {
         $version = $this->version($request, (int) $round->base_version);
-        $values = $this->candidate->normalize($this->candidate->base($version['snapshot'], $version['travelers']), $submitted);
+        $values = $this->candidate->normalize($this->candidate->base($version['snapshot'], $version['travelers']), $submitted,
+            $this->legacyPayment($version['snapshot'], array_keys($this->roundFields($round))));
         $selected = [];
         foreach (VisaRequestInput::FIELDS as $field) {
             if (array_key_exists($field, $submitted)) {
@@ -366,6 +370,26 @@ final class VisaEntryCorrection
     {
         return DB::connection('mariadb')->table('visa_review_fields')->where('entry_round_id', $round->id)->orderBy('display_order')
             ->lockForUpdate()->get()->keyBy('field_key')->all();
+    }
+
+    /**
+     * S14-B3: a payment edit selects the whole group, so the creator can always enter a complete, consistent combination.
+     * Checked inside the command, after completed replays, so a historical return or rejection still reports its result.
+     */
+    private function assertWholePayment(array $fields): void
+    {
+        if ($this->candidate->partialPayment(array_keys($fields))) {
+            throw ValidationException::withMessages(['fields' => [__('visa_entry.payment_group')]]);
+        }
+    }
+
+    /**
+     * A round opened before S14-B, proven by stored rows only: its base snapshot has no cash detail key and its selection holds part
+     * of the payment group, which no later return or rejection accepts. It finishes as it was opened, method and channel unrecorded.
+     */
+    private function legacyPayment(array $snapshot, array $fieldKeys): bool
+    {
+        return ! $this->candidate->recordsCashDetail($snapshot) && $this->candidate->partialPayment($fieldKeys);
     }
 
     /** New awaiting_employee round on the current version, its selected fields with approved values, and the guard. */

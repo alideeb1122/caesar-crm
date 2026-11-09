@@ -126,7 +126,8 @@ final class VisaChangeRequests
             $anchor = $this->decode($previous->attachment_ids_snapshot);
             $attachments = array_key_exists(VisaFileCandidate::FIELD, $payload['values'])
                 ? $this->files->store($user, $request, $anchor, $staged) : $anchor;
-            $proposal = $this->proposal($this->decode($previous->proposed_snapshot), $this->decode($previous->traveler_passports_snapshot), $version, $payload, $attachments);
+            $proposal = $this->proposal($this->decode($previous->proposed_snapshot), $this->decode($previous->traveler_passports_snapshot), $version, $payload, $attachments,
+                $this->legacyPayment($change));
 
             $number = (int) $previous->proposal_number + 1;
             $proposalId = $this->insertProposal($user, (int) $change->id, $number, $proposal, $version, $payload['employee_note'], $now);
@@ -170,6 +171,10 @@ final class VisaChangeRequests
             $this->assertClaimedBy($change, $user);
             $version = $this->version($request, (int) $change->base_version);
             $this->assertReady($request, $version);
+            // S14-B3: flagging a payment field flags the whole group, so the creator can enter a complete combination.
+            if ($this->candidate->partialPayment(array_keys($payload['fields']))) {
+                throw ValidationException::withMessages(['fields' => [__('visa_change.payment_group')]]);
+            }
 
             $database = DB::connection('mariadb');
             $rows = $database->table('visa_review_fields')->where('proposal_id', $proposal->id)->lockForUpdate()->get()->keyBy('field_key');
@@ -223,7 +228,7 @@ final class VisaChangeRequests
             $proposed = $this->comparable($this->decode($proposal->proposed_snapshot), $this->decode($proposal->traveler_passports_snapshot));
             $differs = array_filter($proposed, fn (mixed $value, string $field): bool => $value !== $approved[$field], ARRAY_FILTER_USE_BOTH);
             $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)),
-                array_diff_key($differs, ['status' => true]));
+                array_diff_key($differs, ['status' => true]), $this->legacyPayment($change));
             $passports = array_column($candidate['passports'], 'normalized_passport_number');
             $status = $proposed['status'];
             if ($this->comparable($candidate['fields'] + ['status' => $status], $passports) !== $proposed) {
@@ -401,9 +406,9 @@ final class VisaChangeRequests
      * @param  list<string>  $passports  the anchor's traveler passport numbers
      * @return array{snapshot: array, passports: list<string>, changed: array<string, array{0: mixed, 1: mixed}>}
      */
-    private function proposal(array $anchor, array $passports, array $version, array $payload, array $attachments): array
+    private function proposal(array $anchor, array $passports, array $version, array $payload, array $attachments, bool $legacyPayment = false): array
     {
-        $proposal = $this->next->apply($anchor, $passports, $version, array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]));
+        $proposal = $this->next->apply($anchor, $passports, $version, array_diff_key($payload['values'], [VisaFileCandidate::FIELD => true]), $legacyPayment);
         if ($attachments !== $version['attachments']) {
             $proposal['changed'][VisaFileCandidate::FIELD] = [$version['attachments'], $attachments];
         }
@@ -437,6 +442,18 @@ final class VisaChangeRequests
     private function comparable(array $snapshot, array $passports): array
     {
         return $this->next->comparable($snapshot, $passports);
+    }
+
+    /**
+     * S14-B3: a change request opened before S14-B, proven by its stored first proposal, whose snapshot has no cash detail key
+     * (every later proposal records it). Its old payment edit finishes with method and channel unrecorded; a submitted one is judged in full.
+     */
+    private function legacyPayment(object $change): bool
+    {
+        $first = DB::connection('mariadb')->table('visa_change_proposals')->where('change_request_id', $change->id)->where('proposal_number', 1)
+            ->value('proposed_snapshot');
+
+        return $first !== null && ! $this->candidate->recordsCashDetail($this->decode($first));
     }
 
     /** The pending proposal with the retained file snapshot, its note and one review row per changed field. */

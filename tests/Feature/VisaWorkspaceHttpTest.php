@@ -12,6 +12,7 @@ use App\Visa\VisaChangeRequests;
 use App\Visa\VisaEntryCorrection;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
+use Closure;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -419,6 +420,43 @@ class VisaWorkspaceHttpTest extends StaffSetupTestCase
         foreach (['from=2026-10-02' => 10, 'to=2026-10-01' => 1, 'from=2026-10-01&to=2026-10-01' => 1, 'from=2026-10-18&to=2026-10-01' => 10] as $query => $total) {
             $this->assertStringContainsString($this->results($total), $this->httpRequest('/staff/visa/requests?lang=ar&'.$query)->getContent(), $query);
         }
+    }
+
+    /** S14-B payment filter on real rows: exact cash detail, unrecorded history and account, each within the reader's own scope, without writes. */
+    public function test_payment_filter_matches_exact_cash_detail_and_unrecorded_history_within_each_reader_scope(): void
+    {
+        foreach ([[], ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib'], ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'hawala'],
+            ['cash_location' => 'uae', 'cash_method' => 'bank'], ['payment_status' => 'on_account', 'cash_location' => '', 'cash_method' => '']] as $input) {
+            $this->request($this->employee, false, $input);
+        }
+        $legacy = $this->request($this->employee, false);
+        $this->database->table('visa_requests')->where('public_id', $legacy)->update(['cash_method' => null, 'cash_channel' => null]);
+        $this->request($this->other, false, ['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib']);
+        $this->otherDepartmentRequest();
+        $rows = fn (): array => [$this->database->table('visa_requests')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all(),
+            $this->database->table('command_attempts')->count(), $this->database->table('audit_events')->count(), $this->finance()];
+        // Sign-in and sign-out write their own audit rows; each reader's filter reads are measured only after that reader is signed in.
+        $totals = function (string $path, array $expected, ?Closure $more = null) use ($rows): void {
+            $before = $rows();
+            foreach ($expected as $payment => $total) {
+                $this->assertStringContainsString($this->results($total), $this->httpRequest($path.'&payment='.$payment)->assertOk()->getContent(), $path.' '.$payment);
+            }
+            $more?->__invoke();
+            $this->assertSame($before, $rows(), $path);
+        };
+
+        $this->signInHttp();
+        $this->signedIn = 'owner';
+        $totals('/owner/workspace/visa?lang=ar', ['erbil.transfer.fib' => 2, 'cash.unrecorded' => 2, 'cash_customer' => 7, 'on_account' => 1]);
+        $this->signIn($this->staff['account_code']);
+        $totals('/staff/visa/reviews?lang=ar&view=all', ['erbil.transfer.fib' => 2, 'cash.unrecorded' => 1, 'syria.cash' => 1]);
+        $this->signIn($this->employee['account_code']);
+        $totals('/staff/visa/requests?lang=ar', ['syria.cash' => 1, 'erbil.transfer.fib' => 1, 'erbil.transfer.hawala' => 1, 'uae.bank' => 1, 'uae.cash' => 0,
+            'on_account' => 1, 'cash_customer' => 5, 'cash.unrecorded' => 1], function () use ($legacy): void {
+                $this->assertStringContainsString($legacy, $this->httpRequest('/staff/visa/requests?lang=ar&payment=cash.unrecorded')->getContent());
+                $this->assertStringContainsString(e(trans('visa_workspace.invalid', ['fields' => trans('visa_workspace.filter.payment', [], 'ar')], 'ar')),
+                    $this->httpRequest('/staff/visa/requests?lang=ar&payment=erbil.transfer')->getContent());
+            });
     }
 
     public function test_owner_reads_every_department_read_only_and_marks_unknown_choices(): void

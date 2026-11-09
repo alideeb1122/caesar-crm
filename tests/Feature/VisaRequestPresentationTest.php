@@ -180,7 +180,7 @@ class VisaRequestPresentationTest extends TestCase
             'public_id' => 'VIS-000001', 'request_mode' => 'service', 'country_name_ar_snapshot' => 'الأردن', 'country_name_en_snapshot' => null,
             'visa_type_name_ar_snapshot' => null, 'visa_type_name_en_snapshot' => null, 'service_name_ar_snapshot' => 'نقل', 'service_name_en_snapshot' => 'Transport',
             'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null, 'custom_supplier_name' => self::XSS, 'requires_transport_route_snapshot' => 1,
-            'transport_from' => 'عمان', 'transport_to' => 'دمشق', 'payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'customer_type' => 'regular_customer',
+            'transport_from' => 'عمان', 'transport_to' => 'دمشق', 'payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib', 'customer_type' => 'regular_customer',
             'customer_name' => self::XSS, 'phone' => null, 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '10.000',
             'cost_amount' => '0.000', 'initial_notes' => "a\nb", 'status' => 'submitted', 'preparation_status' => 'preparing', 'created_at' => '2026-10-18 08:00:00',
             'travelers' => ['N1234567'],
@@ -240,25 +240,50 @@ class VisaRequestPresentationTest extends TestCase
         $this->assertStringContainsString('id="request-cash_location-error"', $html);
     }
 
+    #[DataProvider('locales')]
+    public function test_s14b_failed_form_keeps_native_labelled_cash_detail_and_links_its_error(string $locale): void
+    {
+        $html = $this->form($locale, [
+            'old' => ['payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'sham_cash'],
+            'errors' => ['cash_channel' => [__('visa_request.invalid')]], 'failed' => true,
+        ]);
+        // Native selects with visible labels and help; without JavaScript every option is present and the server judges the branch.
+        foreach (['cash_method', 'cash_channel'] as $field) {
+            $this->assertStringContainsString('<label class="form-label" for="request-'.$field.'">'.e(__('visa_request_ui.fields.'.$field)).'</label>', $html);
+            $this->assertStringContainsString('id="request-'.$field.'" name="'.$field.'"', $html);
+            $this->assertStringContainsString('id="request-'.$field.'-help"', $html);
+        }
+        $this->assertStringContainsString('<option value="transfer" data-locations="syria erbil" selected', $html);
+        $this->assertStringContainsString('<option value="sham_cash" data-locations="syria" selected', $html);
+        $this->assertStringContainsString('<option value="bank" data-locations="uae"', $html);
+        $this->assertStringContainsString('<option value="super_qi" data-locations="erbil"', $html);
+        $this->assertStringContainsString('aria-invalid="true" aria-describedby="request-cash_channel-help request-cash_channel-error"', $html);
+        $this->assertStringContainsString('href="#request-cash_channel">'.e(__('visa_request_ui.fields.cash_channel')), $html);
+        $this->assertStringContainsString('id="request-cash_channel-error"', $html);
+    }
+
     public static function paymentDetails(): array
     {
         return [
-            'new cash with location' => ['ar', 'cash_customer', 'syria', 'regular_customer', ['سوريا', 'نقدي (كاش)', '<dt>اسم العميل</dt>'], ['قيمة سابقة']],
+            'new cash with location' => ['ar', 'cash_customer', 'syria', 'regular_customer', ['سوريا', 'نقدي (كاش)', '<dt>اسم العميل</dt>', '<dt>طريقة الاستلام</dt><dd>نقدي</dd>'], ['قيمة سابقة', 'قناة التحويل'], 'cash'],
+            'new erbil transfer by fib' => ['en', 'cash_customer', 'erbil', 'regular_customer', ['<dd>Erbil</dd>', '<dt>Cash received by</dt><dd>Transfer/hawala</dd>', '<dt>Transfer channel</dt><dd>FIB</dd>'], ['Not recorded'], 'transfer', 'fib'],
+            'new uae bank' => ['ar', 'cash_customer', 'uae', 'agency', ['<dt>طريقة الاستلام</dt><dd>بنك الإمارات</dd>'], ['قناة التحويل', 'غير مسجل'], 'bank'],
+            'historical cash with location and no method' => ['en', 'cash_customer', 'syria', 'regular_customer', ['<dt>Cash received by</dt><dd>Not recorded</dd>'], ['Transfer channel'], null],
             'historical cash without location' => ['en', 'cash_customer', null, 'regular_customer', ['Not recorded (request predates cash location)'], ['earlier value']],
-            'new on account agency' => ['en', 'on_account', null, 'agency', ['On account', '<dt>Agency name</dt>', '>Agency<'], ['Cash location', 'earlier value']],
+            'new on account agency' => ['en', 'on_account', null, 'agency', ['On account', '<dt>Agency name</dt>', '>Agency<'], ['Cash location', 'earlier value', 'Cash received by', 'Transfer channel']],
             'legacy installment agent' => ['ar', 'installment', null, 'agent_representative', ['تقسيط (قيمة سابقة)', 'وكيل / مندوب (قيمة سابقة)'], ['مكان الدفع النقدي']],
             'legacy installment agent english' => ['en', 'installment', null, 'agent_representative', ['Installment (earlier value)', 'Agent / representative (earlier value)'], ['Cash location']],
         ];
     }
 
     #[DataProvider('paymentDetails')]
-    public function test_detail_labels_new_and_historical_payment_values_honestly(string $locale, string $payment, ?string $location, string $type, array $present, array $absent): void
+    public function test_detail_labels_new_and_historical_payment_values_honestly(string $locale, string $payment, ?string $location, string $type, array $present, array $absent, ?string $method = null, ?string $channel = null): void
     {
         $item = (object) [
             'public_id' => 'VIS-000002', 'request_mode' => 'other', 'country_name_ar_snapshot' => null, 'country_name_en_snapshot' => null,
             'visa_type_name_ar_snapshot' => null, 'visa_type_name_en_snapshot' => null, 'service_name_ar_snapshot' => null, 'service_name_en_snapshot' => null,
             'supplier_name_ar_snapshot' => null, 'supplier_name_en_snapshot' => null, 'custom_supplier_name' => null, 'requires_transport_route_snapshot' => 0,
-            'transport_from' => null, 'transport_to' => null, 'payment_status' => $payment, 'cash_location' => $location, 'customer_type' => $type,
+            'transport_from' => null, 'transport_to' => null, 'payment_status' => $payment, 'cash_location' => $location, 'cash_method' => $method, 'cash_channel' => $channel, 'customer_type' => $type,
             'customer_name' => 'اسم', 'phone' => null, 'submission_date' => '2026-10-18', 'currency_code' => 'USD', 'sale_amount' => '10.000',
             'cost_amount' => '0.000', 'initial_notes' => 'n', 'status' => 'submitted', 'preparation_status' => 'preparing', 'created_at' => '2026-10-18 08:00:00',
             'travelers' => ['N1'], 'attachments' => [], 'transitions' => [],

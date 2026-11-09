@@ -22,6 +22,7 @@
     ];
     $enums = [
         'payment_status' => [\App\Visa\VisaRequestInput::PAYMENT_STATUSES, 'payment_statuses'], 'cash_location' => [\App\Visa\VisaRequestInput::CASH_LOCATIONS, 'cash_locations'],
+        'cash_method' => [\App\Visa\VisaRequestInput::CASH_METHODS, 'cash_method_options'], 'cash_channel' => [\App\Visa\VisaRequestInput::CASH_CHANNELS, 'cash_channel_options'],
         'customer_type' => [\App\Visa\VisaRequestInput::CUSTOMER_TYPES, 'customer_types'], 'currency_code' => [\App\Visa\VisaRequestInput::CURRENCIES, null],
     ];
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];

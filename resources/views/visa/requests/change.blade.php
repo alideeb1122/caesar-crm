@@ -27,6 +27,7 @@
     $enums = [
         'status' => [\App\Visa\VisaChangeRequests::STATUSES, 'statuses'],
         'payment_status' => [\App\Visa\VisaRequestInput::PAYMENT_STATUSES, 'payment_statuses'], 'cash_location' => [\App\Visa\VisaRequestInput::CASH_LOCATIONS, 'cash_locations'],
+        'cash_method' => [\App\Visa\VisaRequestInput::CASH_METHODS, 'cash_method_options'], 'cash_channel' => [\App\Visa\VisaRequestInput::CASH_CHANNELS, 'cash_channel_options'],
         'customer_type' => [\App\Visa\VisaRequestInput::CUSTOMER_TYPES, 'customer_types'], 'currency_code' => [\App\Visa\VisaRequestInput::CURRENCIES, null],
     ];
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];
@@ -34,7 +35,7 @@
     $chosenName = fn (string $kind): ?object => $chosen[$kind] ?? null;
     // Editable entry fields by subject; catalog choices are drawn above them. Every changeable field appears in exactly one group.
     $groups = [
-        'status_notes' => ['status', 'initial_notes'], 'financial' => ['payment_status', 'cash_location', 'currency_code', 'sale_amount', 'cost_amount'],
+        'status_notes' => ['status', 'initial_notes'], 'financial' => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
         'customer' => ['customer_type', 'customer_name', 'phone', 'submission_date'], 'travelers' => ['passports'],
         'transport' => ['custom_supplier_name', 'transport_from', 'transport_to'],
     ];

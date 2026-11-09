@@ -184,6 +184,25 @@
                         <p id="request-cash_location-help" class="form-text">{{ __('visa_request_ui.cash_location_help') }}</p>
                         @include('visa.requests._error', ['field' => 'cash_location'])
                     </div>
+                    {{-- S14-B: method, then the channel of a transfer. Without JavaScript every option stays visible and the server judges the combination. --}}
+                    <div class="col-sm-6" data-cash-method>
+                        <label class="form-label" for="request-cash_method">{{ __('visa_request_ui.fields.cash_method') }}</label>
+                        <select class="form-select @error('cash_method') is-invalid @enderror" id="request-cash_method" name="cash_method" aria-invalid="{{ $invalid('cash_method') }}" aria-describedby="{{ $describe('cash_method', true) }}">
+                            <option value="">{{ __('visa_request_ui.choose_option') }}</option>
+                            @foreach(\App\Visa\VisaRequestInput::CASH_METHODS as $option)<option value="{{ $option }}" data-locations="{{ implode(' ', array_keys(array_filter(\App\Visa\VisaRequestInput::CASH_DETAILS, fn (array $methods): bool => isset($methods[$option])))) }}" @selected($value('cash_method') === $option)>{{ __('visa_request_ui.cash_method_options.'.$option) }}</option>@endforeach
+                        </select>
+                        <p id="request-cash_method-help" class="form-text">{{ __('visa_request_ui.cash_method_help') }}</p>
+                        @include('visa.requests._error', ['field' => 'cash_method'])
+                    </div>
+                    <div class="col-sm-6" data-cash-channel>
+                        <label class="form-label" for="request-cash_channel">{{ __('visa_request_ui.fields.cash_channel') }}</label>
+                        <select class="form-select @error('cash_channel') is-invalid @enderror" id="request-cash_channel" name="cash_channel" aria-invalid="{{ $invalid('cash_channel') }}" aria-describedby="{{ $describe('cash_channel', true) }}">
+                            <option value="">{{ __('visa_request_ui.choose_option') }}</option>
+                            @foreach(\App\Visa\VisaRequestInput::CASH_CHANNELS as $option)<option value="{{ $option }}" data-locations="{{ implode(' ', array_keys(array_filter(\App\Visa\VisaRequestInput::CASH_DETAILS, fn (array $methods): bool => in_array($option, $methods['transfer'] ?? [], true)))) }}" @selected($value('cash_channel') === $option)>{{ __('visa_request_ui.cash_channel_options.'.$option) }}</option>@endforeach
+                        </select>
+                        <p id="request-cash_channel-help" class="form-text">{{ __('visa_request_ui.cash_channel_help') }}</p>
+                        @include('visa.requests._error', ['field' => 'cash_channel'])
+                    </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="request-currency_code">{{ __('visa_request_ui.fields.currency_code') }}</label>
                         <select class="form-select @error('currency_code') is-invalid @enderror" id="request-currency_code" name="currency_code" required dir="ltr" aria-invalid="{{ $invalid('currency_code') }}" aria-describedby="{{ $describe('currency_code') }}">

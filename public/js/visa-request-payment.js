@@ -20,6 +20,48 @@
         window.addEventListener('pageshow', sync);
         sync();
     }
+    // S14-B: the method opens after a cash location, the channel after a transfer; each lists only its location's options.
+    const method = document.getElementById('request-cash_method');
+    const channel = document.getElementById('request-cash_channel');
+    const methodCell = document.querySelector('[data-cash-method]');
+    const channelCell = document.querySelector('[data-cash-channel]');
+    if (payment && location && method && channel && methodCell && channelCell) {
+        let keepMethod = method.getAttribute('aria-invalid') === 'true';
+        let keepChannel = channel.getAttribute('aria-invalid') === 'true';
+        const narrow = (select, place) => {
+            for (const option of Array.from(select.options || [])) {
+                const fits = option.value === '' || (option.dataset.locations || '').split(' ').includes(place);
+                option.hidden = !fits;
+                option.disabled = !fits;
+            }
+            // A value from another location is not kept selected where it does not apply.
+            if (select.value !== '' && Array.from(select.options || []).some(option => option.value === select.value && option.disabled)) {
+                select.value = '';
+            }
+        };
+        const detail = () => {
+            const place = payment.value === 'cash_customer' && !location.disabled ? location.value : '';
+            if (place !== '') {
+                narrow(method, place);
+                narrow(channel, place);
+            }
+            const methodShown = place !== '' || keepMethod;
+            methodCell.hidden = !methodShown;
+            method.disabled = !methodShown;
+            method.required = place !== '';
+            const transfer = place !== '' && method.value === 'transfer';
+            const channelShown = transfer || keepChannel;
+            channelCell.hidden = !channelShown;
+            channel.disabled = !channelShown;
+            channel.required = transfer;
+        };
+        const reset = () => { keepMethod = false; keepChannel = false; detail(); };
+        payment.addEventListener('change', reset);
+        location.addEventListener('change', reset);
+        method.addEventListener('change', () => { keepChannel = false; detail(); });
+        window.addEventListener('pageshow', detail);
+        detail();
+    }
     if (customer && label) {
         const named = () => {
             const key = 'label' + customer.value.replace(/(?:^|_)([a-z])/g, (_, letter) => letter.toUpperCase());

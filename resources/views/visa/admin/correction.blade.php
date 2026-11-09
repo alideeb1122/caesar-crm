@@ -14,6 +14,7 @@
     $enums = [
         'status' => [\App\Visa\VisaChangeRequests::STATUSES, 'statuses'], 'request_mode' => [\App\Visa\VisaRequestInput::MODES, 'modes'],
         'payment_status' => [\App\Visa\VisaRequestInput::PAYMENT_STATUSES, 'payment_statuses'], 'cash_location' => [\App\Visa\VisaRequestInput::CASH_LOCATIONS, 'cash_locations'],
+        'cash_method' => [\App\Visa\VisaRequestInput::CASH_METHODS, 'cash_method_options'], 'cash_channel' => [\App\Visa\VisaRequestInput::CASH_CHANNELS, 'cash_channel_options'],
         'customer_type' => [\App\Visa\VisaRequestInput::CUSTOMER_TYPES, 'customer_types'], 'currency_code' => [\App\Visa\VisaRequestInput::CURRENCIES, null],
     ];
     $catalog = ['country_id' => 'country', 'visa_type_id' => 'type', 'service_id' => 'service', 'supplier_id' => 'supplier'];
@@ -22,7 +23,7 @@
     $groups = [
         __('visa_change_ui.groups.status_notes') => ['status', 'initial_notes'],
         __('visa_admin.choices') => ['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id'],
-        __('visa_change_ui.groups.financial') => ['payment_status', 'cash_location', 'currency_code', 'sale_amount', 'cost_amount'],
+        __('visa_change_ui.groups.financial') => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
         __('visa_change_ui.groups.customer') => ['customer_type', 'customer_name', 'phone', 'submission_date'],
         __('visa_change_ui.groups.travelers') => ['passports'],
         __('visa_change_ui.groups.transport') => ['custom_supplier_name', 'transport_from', 'transport_to'],

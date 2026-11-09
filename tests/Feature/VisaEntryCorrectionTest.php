@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Process\Process;
+use Tests\Support\LegacyVisaCashHistory;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
 
@@ -32,6 +33,8 @@ use Tests\Unit\VisaRequestInputTest;
 #[RequiresPhpExtension('fileinfo')]
 class VisaEntryCorrectionTest extends StaffSetupTestCase
 {
+    use LegacyVisaCashHistory;
+
     private const CHILDREN = [
         'visa_active_review_guards', 'visa_review_fields', 'visa_entry_correction_rounds', 'visa_change_requests',
         'visa_state_transitions', 'command_attempts', 'visa_request_versions', 'visa_attachments', 'visa_travelers', 'visa_requests',
@@ -257,20 +260,19 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
         $this->database->table('visa_countries')->where('id', $this->catalog['country'])->update(['name_ar' => 'اسم جديد', 'status' => 'inactive']);
 
         $this->assertSame($this->outcome($publicId, 1, 'awaiting_employee'), $this->entry->returnForCorrection($this->staffSession, $publicId, $this->key(),
-            $this->returnPayload(['fields' => ['sale_amount' => null, 'customer_name' => '  الاسم   ناقص ', 'payment_status' => null]])));
+            $this->returnPayload(['fields' => ['sale_amount' => null, 'customer_name' => '  الاسم   ناقص ']])));
         $first = $this->round($publicId, 1);
         $this->assertSame(['awaiting_employee', (int) $this->staff['id'], 'يرجى تصحيح الحقول', 1], [$first->state, (int) $first->returned_by_user_id, $first->return_reason, (int) $first->base_version]);
         $this->assertSame([
-            'payment_status' => ['before' => 'cash_customer', 'proposed' => 'SQL NULL', 'note' => null],
             'customer_name' => ['before' => 'عميل تجريبي', 'proposed' => 'SQL NULL', 'note' => 'الاسم ناقص'],
             'sale_amount' => ['before' => '100.500', 'proposed' => 'SQL NULL', 'note' => null],
         ], $this->fields($first));
         $this->assertSame((int) $first->id, (int) $this->database->table('visa_active_review_guards')->where('visa_request_id', $requestId)->value('entry_round_id'));
 
         $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->entry->resubmit($this->employee['session'], $publicId, $this->key(),
-            $this->expected(1) + ['values' => ['customer_name' => 'عميل  مصحح', 'sale_amount' => '250', 'payment_status' => 'cash_customer']]));
-        $this->assertSame(['عميل مصحح', '250.000', 'cash_customer'],
-            [$this->fields($this->round($publicId, 1))['customer_name']['proposed'], $this->fields($this->round($publicId, 1))['sale_amount']['proposed'], $this->fields($this->round($publicId, 1))['payment_status']['proposed']]);
+            $this->expected(1) + ['values' => ['customer_name' => 'عميل  مصحح', 'sale_amount' => '250']]));
+        $this->assertSame(['عميل مصحح', '250.000'],
+            [$this->fields($this->round($publicId, 1))['customer_name']['proposed'], $this->fields($this->round($publicId, 1))['sale_amount']['proposed']]);
         $this->assertSame(['عميل تجريبي', '100.500', 1], [
             $this->database->table('visa_requests')->where('id', $requestId)->value('customer_name'),
             $this->database->table('visa_requests')->where('id', $requestId)->value('sale_amount'),
@@ -327,21 +329,79 @@ class VisaEntryCorrectionTest extends StaffSetupTestCase
         $this->assertSame(['version' => 2, 'field_keys' => ['sale_amount', 'passports']], array_intersect_key(json_decode($events->last()->after_json, true), ['version' => 0, 'field_keys' => 0]));
     }
 
-    public function test_cash_location_dependency_is_reported_without_granting_an_unselected_field_and_both_selected_switch_to_account(): void
+    public function test_a_payment_return_or_rejection_selects_the_whole_group_before_any_write_and_the_whole_group_switches_to_account(): void
     {
         $publicId = $this->request();
-        $this->entry->returnForCorrection($this->staffSession, $publicId, $this->key(), $this->returnPayload(['fields' => ['payment_status' => null]]));
-        $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['payment_status' => 'on_account']]),
-            ValidationException::class, 'cash_location');
-        $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['payment_status' => 'on_account', 'cash_location' => null]]),
-            ValidationException::class, 'cash_location');
+        $group = ['payment_status' => null, 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null];
+        foreach ([['payment_status' => null], ['payment_status' => null, 'cash_location' => null], ['cash_method' => null, 'customer_name' => null]] as $partial) {
+            $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, $publicId, $this->key(), $this->returnPayload(['fields' => $partial])),
+                ValidationException::class, 'fields');
+        }
 
+        $this->entry->returnForCorrection($this->staffSession, $publicId, $this->key(), $this->returnPayload(['fields' => $group]));
+        $this->assertSame(array_keys($group), array_keys($this->fields($this->round($publicId, 1))));
+        $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1)
+            + ['values' => ['payment_status' => 'on_account', 'cash_location' => 'syria', 'cash_method' => null, 'cash_channel' => null]]), ValidationException::class, 'cash_location');
+        $this->entry->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1)
+            + ['values' => ['payment_status' => 'on_account', 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null]]);
+        $this->entry->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->refused(fn () => $this->entry->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'خطأ', 'fields' => ['cash_location' => null]]),
+            ValidationException::class, 'fields');
+        $this->entry->accept($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $request = $this->database->table('visa_requests')->where('public_id', $publicId)->sole();
+        $this->assertSame(['on_account', null, null, null], [$request->payment_status, $request->cash_location, $request->cash_method, $request->cash_channel]);
+        $this->assertSame(['on_account', null, null], array_values(array_intersect_key($this->snapshot($publicId, 2)['snapshot'], ['payment_status' => 0, 'cash_location' => 0, 'cash_method' => 0])));
+    }
+
+    /**
+     * S14-B3: a round opened before S14-B with part of the payment group (stored rows only) finishes with exactly its selection,
+     * method and channel unrecorded; its completed commands still replay. A new round on an old version gets no such allowance.
+     */
+    public function test_a_pre_s14b_partial_payment_round_finishes_as_opened_and_a_new_round_on_old_history_needs_the_whole_payment(): void
+    {
+        $publicId = $this->request();
+        $requestId = $this->requestId($publicId);
+        $this->legacyCashShape($requestId);
+        $returnKey = $this->key();
+        $this->legacyEntryReturn($this->staffSession, $publicId, $returnKey, 'يرجى تصحيح الحقول', ['cash_location' => 'مكان الاستلام خاطئ']);
+        $versionOne = $this->snapshot($publicId, 1)['row'];
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_employee', 1, true), $this->entry->returnForCorrection($this->staffSession, $publicId, $returnKey,
+            $this->returnPayload(['fields' => ['cash_location' => 'مكان الاستلام خاطئ']])));
+
+        // The selection is not widened: the method stays unselectable in this round.
+        $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'erbil', 'cash_method' => 'cash']]),
+            ValidationException::class, 'cash_method');
+        $resubmit = ['values' => ['cash_location' => 'erbil']];
+        $resubmitKey = $this->key();
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->entry->resubmit($this->employee['session'], $publicId, $resubmitKey, $this->expected(1) + $resubmit));
+        $this->entry->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->assertSame($this->outcome($publicId, 1, 'accepted', 2), $this->entry->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
+
+        $this->assertSame(['cash_location' => ['before' => 'syria', 'proposed' => 'erbil', 'note' => 'مكان الاستلام خاطئ']], $this->fields($this->round($publicId, 1)));
+        $request = $this->database->table('visa_requests')->where('id', $requestId)->sole();
+        $this->assertSame(['cash_customer', 'erbil', null, null, 2], [$request->payment_status, $request->cash_location, $request->cash_method, $request->cash_channel, (int) $request->current_version]);
+        $snapshot = $this->snapshot($publicId, 2)['snapshot'];
+        $this->assertSame(['erbil', null, null], [$snapshot['cash_location'], $snapshot['cash_method'], $snapshot['cash_channel']]);
+        $this->assertSame((array) $versionOne, (array) $this->snapshot($publicId, 1)['row'], 'The historical version stays as it was stored.');
+        $attempts = $this->database->table('command_attempts')->count();
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_head', 1, true), $this->entry->resubmit($this->employee['session'], $publicId, $resubmitKey, $this->expected(1) + $resubmit));
+        $this->assertSame($this->outcome($publicId, 1, 'awaiting_employee', 1, true), $this->entry->returnForCorrection($this->staffSession, $publicId, $returnKey,
+            $this->returnPayload(['fields' => ['cash_location' => 'مكان الاستلام خاطئ']])));
+        $this->assertSame([$attempts, 1], [$this->database->table('command_attempts')->count(), $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->where('version_number', 2)->count()]);
+
+        // A new round on another pre-S14-B version: partial refused, the whole group must name the method.
         $other = $this->request();
-        $this->awaitingDecision($other, ['payment_status' => 'on_account', 'cash_location' => null]);
-        $this->entry->accept($this->staffSession, $other, $this->key(), $this->expected(1));
-        $request = $this->database->table('visa_requests')->where('public_id', $other)->sole();
-        $this->assertSame(['on_account', null], [$request->payment_status, $request->cash_location]);
-        $this->assertSame(['on_account', null], [$this->snapshot($other, 2)['snapshot']['payment_status'], $this->snapshot($other, 2)['snapshot']['cash_location']]);
+        $this->legacyCashShape($this->requestId($other));
+        $this->refused(fn () => $this->entry->returnForCorrection($this->staffSession, $other, $this->key(), $this->returnPayload(['fields' => ['cash_location' => null]])),
+            ValidationException::class, 'fields');
+        $this->entry->returnForCorrection($this->staffSession, $other, $this->key(),
+            $this->returnPayload(['fields' => ['payment_status' => null, 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null]]));
+        $this->refused(fn () => $this->entry->resubmit($this->employee['session'], $other, $this->key(), $this->expected(1)
+            + ['values' => ['payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'cash_method' => '', 'cash_channel' => null]]), ValidationException::class, 'cash_method');
+        $this->entry->resubmit($this->employee['session'], $other, $this->key(), $this->expected(1)
+            + ['values' => ['payment_status' => 'cash_customer', 'cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'fib']]);
+        $this->assertSame(['erbil', 'transfer', 'fib'], array_values(array_intersect_key(
+            array_map(fn (array $field): mixed => $field['proposed'], $this->fields($this->round($other, 1))), ['cash_location' => 0, 'cash_method' => 0, 'cash_channel' => 0])));
     }
 
     public static function invalidCandidates(): array

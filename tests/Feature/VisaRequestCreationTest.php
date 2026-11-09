@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Identity\StaffLogin;
 use App\Identity\StaffSessions;
+use App\Identity\UserSessionRows;
 use App\Organization\Departments;
 use App\Visa\VisaPendingUploads;
 use App\Visa\VisaRequestCreation;
@@ -592,6 +593,59 @@ class VisaRequestCreationTest extends StaffSetupTestCase
         $this->database->table('command_attempts')->where('idempotency_key', $this->key('3'))->update(['payload_hash' => $hash]);
         $counts = $this->counts();
         $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->creation->create($this->staffSession, $this->key('3'), $old, $this->uploads()));
+        $this->assertSame($counts, $this->counts());
+    }
+
+    public function test_s14b_completed_historical_cash_command_replays_while_new_cash_without_detail_is_refused(): void
+    {
+        $this->employee();
+        // A cash form submitted before S14-B carries no method or channel keys at all.
+        $legacy = $this->input();
+        unset($legacy['cash_method'], $legacy['cash_channel']);
+
+        // A new command with that old form is refused before any number, file or row.
+        $counts = $this->counts();
+        $number = $this->nextNumber();
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('5'), $legacy, $this->uploads()), ValidationException::class, 'cash_method');
+        $this->assertSame([$counts, $number], [$this->counts(), $this->nextNumber()]);
+
+        // A command that completed before S14-B: its row has no cash detail, and its recorded hash is the pre-S14-B digest,
+        // computed here from the old canonical shape (the request values without the two keys), not through payloadHash.
+        $first = $this->creation->create($this->staffSession, $this->key('6'), $this->input(), $this->uploads());
+        $this->database->table('visa_requests')->where('public_id', $first['public_id'])->update(['cash_method' => null, 'cash_channel' => null]);
+        $values = app(VisaRequestInput::class)->normalize($legacy, true);
+        unset($values['cash_method'], $values['cash_channel']);
+        $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']],
+            app(VisaPendingUploads::class)->inspect($this->uploads()));
+        $canonical = json_encode(['request' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString('cash_method', $canonical);
+        $historical = app(UserSessionRows::class)->digest('caesar:command:'.VisaRequestCreation::COMMAND.':v1', $canonical);
+        $this->database->table('command_attempts')->where('idempotency_key', $this->key('6'))->update(['payload_hash' => $historical]);
+
+        $counts = $this->counts();
+        $number = $this->nextNumber();
+        $this->assertSame(['public_id' => $first['public_id'], 'replayed' => true], $this->creation->create($this->staffSession, $this->key('6'), $legacy, $this->uploads()));
+        $this->assertSame([$counts, $number], [$this->counts(), $this->nextNumber()]);
+        $this->assertNull($this->database->table('visa_requests')->where('public_id', $first['public_id'])->value('cash_method'));
+
+        // The same key with a method now added is different data: refused, never a second request.
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('6'), $this->input(), $this->uploads()), ValidationException::class, 'idempotency_key');
+        $this->assertSame($counts, $this->counts());
+    }
+
+    public function test_s14b_new_cash_records_its_exact_detail_in_row_and_version_snapshot(): void
+    {
+        $this->employee();
+        $result = $this->creation->create($this->staffSession, $this->key('7'),
+            $this->input(['cash_location' => 'erbil', 'cash_method' => 'transfer', 'cash_channel' => 'super_qi']), $this->uploads());
+        $row = $this->database->table('visa_requests')->where('public_id', $result['public_id'])->first();
+        $this->assertSame(['erbil', 'transfer', 'super_qi'], [$row->cash_location, $row->cash_method, $row->cash_channel]);
+        $snapshot = json_decode($this->database->table('visa_request_versions')->where('visa_request_id', $row->id)->value('approved_snapshot'), true);
+        $this->assertSame(['erbil', 'transfer', 'super_qi'], [$snapshot['cash_location'], $snapshot['cash_method'], $snapshot['cash_channel']]);
+        // A mismatched combination sent directly is refused before any number or row.
+        $counts = $this->counts();
+        $this->refused(fn () => $this->creation->create($this->staffSession, $this->key('8'),
+            $this->input(['cash_location' => 'uae', 'cash_method' => 'transfer', 'cash_channel' => 'hawala']), $this->uploads()), ValidationException::class, 'cash_method');
         $this->assertSame($counts, $this->counts());
     }
 }

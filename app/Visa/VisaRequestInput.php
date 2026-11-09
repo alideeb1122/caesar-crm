@@ -25,12 +25,29 @@ final class VisaRequestInput
     /** Where a cash payment is received; required for a new cash request, refused otherwise. */
     public const CASH_LOCATIONS = ['syria', 'erbil', 'uae'];
 
+    /**
+     * S14-B: how cash is received at each location, then the channel of a transfer. A method without channels takes none.
+     * Syria: cash, or transfer by Sham Cash or hawala; Erbil: cash, or transfer by FIB, Super Qi or hawala; UAE: cash or bank.
+     */
+    public const CASH_DETAILS = [
+        'syria' => ['cash' => [], 'transfer' => ['sham_cash', 'hawala']],
+        'erbil' => ['cash' => [], 'transfer' => ['fib', 'super_qi', 'hawala']],
+        'uae' => ['cash' => [], 'bank' => []],
+    ];
+
+    public const CASH_METHODS = ['cash', 'transfer', 'bank'];
+
+    public const CASH_CHANNELS = ['sham_cash', 'hawala', 'fib', 'super_qi'];
+
+    /** Editing any of these is a payment edit and needs a complete, consistent combination. */
+    public const PAYMENT_GROUP = ['payment_status', 'cash_location', 'cash_method', 'cash_channel'];
+
     public const CURRENCIES = ['USD', 'AED', 'JOD', 'SYP', 'IQD'];
 
     /** Employee-entered fields; entry correction selects only from these (D-142/D-162). */
     public const FIELDS = [
         'request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id', 'custom_supplier_name', 'transport_from', 'transport_to',
-        'payment_status', 'cash_location', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
+        'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'customer_name', 'phone', 'submission_date', 'currency_code', 'sale_amount', 'cost_amount',
         'initial_notes', 'passports',
     ];
 
@@ -41,8 +58,13 @@ final class VisaRequestInput
 
     public function __construct(private readonly CatalogNames $names) {}
 
-    /** @return array<string, mixed> canonical values; passports as [{passport_number, normalized_passport_number}] */
-    public function normalize(array $input): array
+    /**
+     * $unrecordedCash lets a cash request keep a NULL method and channel (a record saved before S14-B) when the caller
+     * established that the payment group itself is not being edited; a submitted method or channel is still judged in full.
+     *
+     * @return array<string, mixed> canonical values; passports as [{passport_number, normalized_passport_number}]
+     */
+    public function normalize(array $input, bool $unrecordedCash = false): array
     {
         $this->errors = [];
         foreach (array_keys($input) as $key) {
@@ -64,7 +86,8 @@ final class VisaRequestInput
             'transport_from' => $this->line($input, 'transport_from', 120, false),
             'transport_to' => $this->line($input, 'transport_to', 120, false),
             'payment_status' => $payment = $this->choice($input, 'payment_status', self::PAYMENT_STATUSES),
-            'cash_location' => $this->cashLocation($input, $payment),
+            'cash_location' => $location = $this->cashLocation($input, $payment),
+            ...$this->cashDetail($input, $payment, $location, $unrecordedCash),
             'customer_type' => $this->choice($input, 'customer_type', self::CUSTOMER_TYPES),
             'customer_name' => $this->line($input, 'customer_name', 200, true),
             'phone' => $this->line($input, 'phone', 40, false),
@@ -138,6 +161,40 @@ final class VisaRequestInput
         }
 
         return null;
+    }
+
+    /**
+     * Method then channel from the location's own branch, required for cash and refused otherwise. While the payment or the
+     * location is itself invalid only the shape of each value is judged, so one mistake is reported once.
+     *
+     * @return array{cash_method: ?string, cash_channel: ?string}
+     */
+    private function cashDetail(array $input, ?string $payment, ?string $location, bool $unrecordedCash): array
+    {
+        $none = ['cash_method' => null, 'cash_channel' => null];
+        $given = array_filter(['cash_method' => $input['cash_method'] ?? null, 'cash_channel' => $input['cash_channel'] ?? null], fn (mixed $value): bool => ! $this->absent($value));
+        if ($payment === 'cash_customer' && $location !== null && ! ($unrecordedCash && $given === [])) {
+            $branches = self::CASH_DETAILS[$location];
+            $method = $this->choice($input, 'cash_method', array_keys($branches));
+            if ($method !== null && $branches[$method] !== []) {
+                return ['cash_method' => $method, 'cash_channel' => $this->choice($input, 'cash_channel', $branches[$method])];
+            }
+            if ($method !== null && isset($given['cash_channel'])) {
+                $this->errors['cash_channel'][] = __('visa_request.not_allowed');
+            }
+
+            return ['cash_method' => $method, 'cash_channel' => null];
+        }
+        $known = ['cash_method' => self::CASH_METHODS, 'cash_channel' => self::CASH_CHANNELS];
+        foreach ($given as $field => $value) {
+            if ($payment !== null && $payment !== 'cash_customer') {
+                $this->errors[$field][] = __('visa_request.not_allowed');
+            } elseif (! is_string($value) || ! in_array($value, $known[$field], true)) {
+                $this->errors[$field][] = __('visa_request.invalid');
+            }
+        }
+
+        return $none;
     }
 
     private function id(array $input, string $field): ?int

@@ -521,7 +521,9 @@ final class FinanceNotifications
         }, $versions);
         $changes = [];
         foreach ($new as $field => $value) {
-            if (! array_key_exists($field, $old) || $old[$field] !== $value) {
+            // The S14-B cash detail is absent from every older snapshot; absent there and NULL here is no financial change.
+            $unrecorded = $value === null && in_array($field, ['cash_method', 'cash_channel'], true);
+            if (array_key_exists($field, $old) ? $old[$field] !== $value : ! $unrecorded) {
                 $changes[$field] = ['before' => $old[$field] ?? null, 'after' => $value];
             }
         }

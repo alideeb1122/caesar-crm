@@ -47,7 +47,11 @@
             <div><dt>{{ __('visa_request_ui.fields.payment_status') }}</dt><dd>{{ $legacy(__('visa_request_ui.payment_statuses.'.$item->payment_status), in_array($item->payment_status, \App\Visa\VisaRequestInput::LEGACY_PAYMENT_STATUSES, true)) }}</dd></div>
             {{-- Cash requests saved before the location existed show an explicit unknown instead of a guess. --}}
             @if($item->payment_status === 'cash_customer')
-                <div><dt>{{ __('visa_request_ui.fields.cash_location') }}</dt><dd>{{ $item->cash_location === null ? __('visa_request_ui.cash_location_unknown') : __('visa_request_ui.cash_locations.'.$item->cash_location) }}</dd></div>
+                <div><dt>{{ __('visa_request_ui.fields.cash_location') }}</dt><dd>{{ $item->cash_location === null ? __('visa_request_ui.cash_location_unknown') : __('visa_request_ui.cash_locations.'.$item->cash_location) }}</dd></div>                {{-- S14-B: a method saved before it existed is shown as not recorded, never inferred. --}}
+                <div><dt>{{ __('visa_request_ui.fields.cash_method') }}</dt><dd>{{ $item->cash_method === null ? __('visa_request_ui.cash_detail_unknown') : (\Illuminate\Support\Facades\Lang::has('visa_request_ui.cash_methods.'.$item->cash_location.'.'.$item->cash_method) ? __('visa_request_ui.cash_methods.'.$item->cash_location.'.'.$item->cash_method) : __('visa_request_ui.cash_method_options.'.$item->cash_method)) }}</dd></div>
+                @if($item->cash_channel !== null)
+                    <div><dt>{{ __('visa_request_ui.fields.cash_channel') }}</dt><dd>{{ __('visa_request_ui.cash_channels.'.$item->cash_channel) }}</dd></div>
+                @endif
             @endif
             <div><dt>{{ __('visa_request_ui.fields.sale_amount') }}</dt><dd><bdi dir="ltr">{{ $money($item->sale_amount) }}</bdi></dd></div>
             <div><dt>{{ __('visa_request_ui.fields.cost_amount') }}</dt><dd><bdi dir="ltr">{{ $money($item->cost_amount) }}</bdi></dd></div>
