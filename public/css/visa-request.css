@@ -384,3 +384,383 @@
     display: list-item;
     padding-block: .5rem;
 }
+
+/*
+ * S14-C1: request list (employee, head and owner callers of _filters/_list) and the employee request detail. Colors follow the
+ * accepted Owner overview (navy ink, gold accent, pearl lines); every rule is scoped to these blocks so forms and review pages
+ * that share this sheet keep their look. Text gold is darkened for contrast on light surfaces.
+ */
+.visa-request-search,
+.visa-request-chips,
+.visa-request-results,
+.visa-request-list,
+.visa-request-list-empty,
+.visa-request-detail {
+    --vr-ink: #243a50;
+    --vr-gold: #ac8549;
+    --vr-gold-text: #7f5f2f;
+    --vr-gold-soft: #f3ecde;
+    --vr-line: #eeeae3;
+    --vr-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+.visa-request-search a:focus-visible,
+.visa-request-search summary:focus-visible,
+.visa-request-chips a:focus-visible,
+.visa-request-list a:focus-visible,
+.visa-request-detail a:focus-visible,
+.visa-request-detail summary:focus-visible {
+    outline: 2px solid var(--vr-gold);
+    outline-offset: 3px;
+}
+
+/* One control height across search, selects, buttons and the page size. */
+.visa-request-search .form-control,
+.visa-request-search .form-select,
+.visa-request-search .input-group-text,
+.visa-request-page-size .form-select,
+.visa-request-page-size .btn {
+    min-height: 2.75rem;
+}
+
+.visa-request-page-size .btn {
+    display: inline-flex;
+    align-items: center;
+}
+
+.visa-request-search-help {
+    max-width: 80ch;
+    font-size: .8125rem;
+}
+
+.visa-request-search-more > summary {
+    padding-inline: .875rem;
+    border: 1px solid #e5dfd4;
+    border-radius: .375rem;
+    background: var(--bs-paper-bg);
+    color: var(--vr-ink);
+}
+
+.visa-request-search-more > summary > .ti:first-child {
+    color: var(--vr-gold-text);
+}
+
+.visa-request-search-chevron {
+    transition: transform .2s var(--vr-ease);
+}
+
+.visa-request-search-more[open] .visa-request-search-chevron {
+    transform: rotate(180deg);
+}
+
+.visa-request-search-more[open] > .visa-request-search-grid {
+    padding: 1rem;
+    border: 1px solid var(--vr-line);
+    border-radius: .5rem;
+}
+
+/* Filters in use: a short readable list; each item is a real link that drops only that condition. */
+.visa-request-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.visa-request-chips-title {
+    margin: 0;
+    font-size: .8125rem;
+    font-weight: 500;
+    color: var(--bs-body-color);
+}
+
+.visa-request-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.visa-request-chip-list > li {
+    max-width: 100%;
+}
+
+.visa-request-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    max-width: 100%;
+    min-height: 2.75rem;
+    padding: .25rem .75rem;
+    border-radius: .375rem;
+    background: var(--vr-gold-soft);
+    color: var(--vr-gold-text);
+    font-size: .8125rem;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.visa-request-chip:hover {
+    color: var(--vr-ink);
+}
+
+.visa-request-chip-label {
+    font-weight: 500;
+}
+
+.visa-request-chip > .ti {
+    flex-shrink: 0;
+    font-size: 1rem;
+}
+
+.visa-request-list-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    padding: 2rem 1rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: .5rem;
+    text-align: center;
+}
+
+.visa-request-list-empty > .ti {
+    font-size: 1.75rem;
+    color: var(--vr-gold-text);
+}
+
+.visa-request-list .visa-request-pid {
+    color: var(--vr-ink);
+}
+
+/* Below 992px each list row is a record card: ID and date first, then state, customer, item, creator and actions. */
+@media (max-width: 991.98px) {
+    .visa-request-list tbody {
+        display: grid;
+        gap: .75rem;
+    }
+
+    .visa-request-list tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .625rem 1rem;
+        padding: 1rem;
+        border: 1px solid var(--vr-line);
+        border-radius: .5rem;
+        background: var(--bs-paper-bg);
+    }
+
+    .visa-request-list td {
+        width: auto;
+        padding: 0;
+        min-width: 0;
+    }
+
+    .visa-request-list .visa-request-id { order: 1; }
+    .visa-request-list .visa-request-date { order: 2; text-align: end; }
+    .visa-request-list .visa-request-state { order: 3; grid-column: 1 / -1; }
+    .visa-request-list .visa-request-customer { order: 4; grid-column: 1 / -1; max-width: none; }
+    .visa-request-list .visa-request-item { order: 5; grid-column: 1 / -1; }
+    .visa-request-list .visa-request-creator { order: 6; grid-column: 1 / -1; }
+    .visa-request-list .visa-request-row-actions { order: 7; grid-column: 1 / -1; padding-top: .75rem; border-top: 1px solid var(--vr-line); }
+
+    /* The ID, badges and buttons name themselves; only the plain values keep their column label. */
+    .visa-request-list .visa-request-id::before,
+    .visa-request-list .visa-request-state::before,
+    .visa-request-list .visa-request-row-actions::before {
+        display: none !important;
+    }
+
+    .visa-request-list .visa-request-customer > span {
+        font-size: 1rem;
+        color: var(--bs-heading-color);
+    }
+
+    .visa-request-list .visa-request-row-actions .btn {
+        flex: 1 1 0;
+        justify-content: center;
+    }
+}
+
+/* Request detail: summary first, then the grouped record beside travelers and files, then the full-width history. */
+.visa-request-hero .card-body {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.visa-request-hero-head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.visa-request-hero-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: .5rem;
+    background: var(--vr-gold-soft);
+    color: var(--vr-gold-text);
+}
+
+.visa-request-hero-icon > .ti {
+    font-size: 1.5rem;
+}
+
+.visa-request-hero-title {
+    min-width: 0;
+}
+
+.visa-request-hero-title h2 {
+    color: var(--vr-ink);
+}
+
+.visa-request-hero-title p {
+    overflow-wrap: anywhere;
+}
+
+.visa-request-hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 2rem;
+    margin: 0;
+}
+
+.visa-request-hero-facts dt {
+    margin-bottom: .25rem;
+    font-size: .8125rem;
+    font-weight: 400;
+    color: var(--bs-body-color);
+}
+
+.visa-request-hero-facts dd {
+    margin: 0;
+}
+
+.visa-request-hero-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+.visa-request-hero-callout > span {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.visa-request-hero-callout .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.75rem;
+}
+
+.visa-request-hero-actions {
+    padding-top: 1rem;
+    border-top: 1px solid var(--vr-line);
+}
+
+@media (max-width: 575.98px) {
+    .visa-request-hero-actions .btn,
+    .visa-request-hero-callout .btn {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+}
+
+@media (min-width: 992px) {
+    .visa-request-hero .card-body {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "head actions" "facts facts";
+    }
+
+    .visa-request-hero-head { grid-area: head; }
+    .visa-request-hero-facts { grid-area: facts; }
+    .visa-request-hero-callout { grid-column: 1 / -1; }
+
+    .visa-request-hero-actions {
+        grid-area: actions;
+        align-self: start;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .visa-request-detail .visa-request-grid {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+}
+
+/* Record values as a calm label-over-value grid instead of a long two-column ledger; same markup as the head review. */
+.visa-request-detail .visa-request-group-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 1.75rem 0 .25rem;
+    padding-bottom: 0;
+    border-bottom: 0;
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--vr-ink);
+}
+
+.visa-request-detail .visa-request-group-title:first-child {
+    margin-top: 0;
+}
+
+.visa-request-detail .visa-request-group-title::before {
+    content: "";
+    flex-shrink: 0;
+    width: .25rem;
+    height: 1rem;
+    border-radius: 1rem;
+    background: var(--vr-gold);
+}
+
+.visa-request-detail .visa-request-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+    column-gap: 1.5rem;
+}
+
+.visa-request-detail .visa-request-facts > div,
+.visa-request-detail .visa-request-facts > div + div {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    padding: .625rem 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--vr-line);
+}
+
+.visa-request-detail .visa-request-facts dt {
+    font-size: .8125rem;
+}
+
+.visa-request-detail .visa-request-travelers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: .5rem 1.5rem;
+}
+
+.visa-request-help > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    cursor: pointer;
+    font-size: .8125rem;
+    color: var(--vr-gold-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .visa-request-search-chevron {
+        transition: none;
+    }
+}

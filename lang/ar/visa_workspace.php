@@ -11,8 +11,10 @@ return [
         'employee' => 'المُنشئ', 'country' => 'الدولة', 'supplier' => 'المورد', 'view' => 'العرض', 'per_page' => 'عدد العناصر في الصفحة', 'page' => 'الصفحة',
     ],
     'any' => 'الكل',
-    'more_filters' => 'فلاتر إضافية',
+    'advanced_filters' => 'تصفية متقدمة',
     'active_filters' => ':count مفعّل',
+    'current_filters' => 'التصفية الحالية',
+    'remove_filter' => 'إزالة هذا الشرط',
     'views' => ['queue' => 'قائمة المراجعة (الطلبات المقدَّمة)', 'all' => 'كل طلبات القسم'],
     'stage_options' => [
         'new' => 'جديد — لم يُعتمد تحديث بعد', 'awaiting_employee' => 'معاد إلى الموظف', 'awaiting_head' => 'مصحَّح وبانتظار الرئيس',

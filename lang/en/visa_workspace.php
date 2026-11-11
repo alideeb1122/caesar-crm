@@ -11,8 +11,10 @@ return [
         'employee' => 'Created by', 'country' => 'Country', 'supplier' => 'Supplier', 'view' => 'Show', 'per_page' => 'Per page', 'page' => 'Page',
     ],
     'any' => 'All',
-    'more_filters' => 'More filters',
+    'advanced_filters' => 'Advanced filters',
     'active_filters' => ':count active',
+    'current_filters' => 'Current filters',
+    'remove_filter' => 'remove this condition',
     'views' => ['queue' => 'Review queue (submitted requests)', 'all' => 'All department requests'],
     'stage_options' => [
         'new' => 'New — no update approved yet', 'awaiting_employee' => 'Returned to the employee', 'awaiting_head' => 'Corrected, waiting for the head',
