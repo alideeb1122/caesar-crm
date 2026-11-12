@@ -158,6 +158,124 @@ class VisaWorkspaceViewsTest extends TestCase
         $this->assertStringContainsString(e(__('visa_workspace.notices.superseded')), $html);
     }
 
+    private function xpath(string $html): \DOMXPath
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8">'.$html);
+
+        return new \DOMXPath($dom);
+    }
+
+    private function row(array $values): object
+    {
+        return (object) ($values + ['public_id' => 'VIS-000001', 'customer_name' => 'Customer', 'creator_name_ar' => 'موظف', 'creator_name_en' => 'Clerk',
+            'stage' => 'awaiting_head', 'claimed_at' => null, 'claimed_by_me' => 0, 'round_number' => 1, 'files_ready' => 1,
+            'return_reason' => null, 'returned_at' => '2026-11-01 09:00:00', 'resubmitted_at' => '2026-11-02 10:00:00']);
+    }
+
+    #[DataProvider('locales')]
+    public function test_employee_home_leads_with_the_next_step_and_keeps_every_stage_count_and_row_action(string $locale): void
+    {
+        $counts = ['new' => 3, 'awaiting_employee' => 7, 'awaiting_head' => 1, 'change_request' => 2, 'approved' => 4];
+        $returned = $this->row(['public_id' => 'VIS-000201', 'stage' => 'awaiting_employee', 'customer_name' => '<b>عميل</b>', 'return_reason' => '<i>أعد الجواز</i>']);
+        $waiting = $this->row(['public_id' => 'VIS-000202']);
+        $html = $this->home($locale, 'employee', ['counts' => $counts, 'returned' => [$returned], 'awaiting_head' => [$waiting]]);
+        $xpath = $this->xpath($html);
+        $url = fn (string $name, array $query = []): string => route($name, ['lang' => $locale] + $query);
+
+        // The next step is the real returned count, with a keyboard-reachable jump to the returned queue heading.
+        $this->assertSame(1, $xpath->query('//section[@data-visa-next="correct"][contains(@class,"is-attention")]//h2[@id="visa-next-title"][.="'.__('visa_workspace.next_correct_title').'"]')->length);
+        $this->assertStringContainsString(e(__('visa_workspace.next_correct_help', ['count' => 7])), $html);
+        $this->assertSame(1, $xpath->query('//section[@data-visa-next]//a[@href="#visa-queue-returned"]')->length);
+        $this->assertSame(1, $xpath->query('//h2[@id="visa-queue-returned"]')->length);
+
+        // Every stage keeps exactly one real count linked to its own list, in request order and grouped by who acts next.
+        $this->assertSame(['intake', 'employee', 'decision', 'finance'], array_map(fn (\DOMElement $step): string => $step->getAttribute('data-visa-step'),
+            iterator_to_array($xpath->query('//ol[contains(@class,"visa-home-flow")]/li'))));
+        foreach ($counts as $stage => $count) {
+            $this->assertSame(1, $xpath->query('//*[@data-stage-count="'.$stage.'"]')->length, $stage);
+            $this->assertSame(1, $xpath->query('//a[@href="'.$url('staff.visa-requests.index', ['stage' => $stage]).'"]/*[@data-stage-count="'.$stage.'"][.="'.$count.'"]')->length, $stage);
+            $this->assertStringContainsString(e(__('visa_workspace.stage_options.'.$stage)), $html);
+        }
+        $this->assertSame(1, $xpath->query('//li[@data-visa-step="employee"][contains(@class,"is-attention")]//*[.="'.__('visa_workspace.your_turn').'"]')->length);
+        $this->assertSame(1, $xpath->query('//*[contains(@class,"visa-home-turn")]')->length);
+        $this->assertSame(4, $xpath->query('//section[@aria-labelledby="visa-counts-title"]//h3')->length);
+
+        // The returned queue says it shows only the latest rows; both rows keep their actions, and only the returned one is correctable.
+        $this->assertStringContainsString(e(__('visa_workspace.shown_latest', ['shown' => 1, 'total' => 7])), $html);
+        $this->assertSame(1, substr_count($html, 'href="'.$url('staff.visa-requests.correction', ['publicId' => 'VIS-000201']).'"'));
+        $this->assertStringNotContainsString($url('staff.visa-requests.correction', ['publicId' => 'VIS-000202']), $html);
+        foreach (['VIS-000201', 'VIS-000202'] as $publicId) {
+            $this->assertSame(1, $xpath->query('//li[contains(@class,"visa-home-row")]//a[@href="'.$url('staff.visa-requests.show', ['publicId' => $publicId]).'"]')->length, $publicId);
+        }
+        $this->assertStringContainsString(e('<i>أعد الجواز</i>'), $html);
+        $this->assertStringNotContainsString('<i>أعد الجواز</i>', $html);
+        $this->assertStringNotContainsString('<b>عميل</b>', $html);
+
+        // Head-only parts never reach the employee.
+        $this->assertStringNotContainsString('data-visa-notices', $html);
+        $this->assertStringNotContainsString(e(__('visa_workspace.flow_finance_help')), $html);
+        $this->assertStringNotContainsString($url('staff.finance-delivery.index'), $html);
+        $this->assertSame(1, $xpath->query('//main[@id="content"]//section[@aria-labelledby="visa-counts-title"]')->length);
+        $this->assertSame(0, $xpath->query('//main//a[contains(@href,"/staff/visa/reviews")]')->length);
+
+        $clear = $this->home($locale, 'employee', ['counts' => array_fill_keys(VisaRequestSearch::STAGES, 0), 'returned' => [], 'awaiting_head' => []]);
+        $this->assertStringContainsString('data-visa-next="clear"', $clear);
+        $this->assertStringContainsString(e(__('visa_workspace.next_clear_title')), $clear);
+        $this->assertStringNotContainsString('href="#visa-queue-returned"', $clear);
+        $this->assertStringNotContainsString('visa-home-turn', $clear);
+        $this->assertStringNotContainsString(e(__('visa_workspace.shown_latest', ['shown' => 0, 'total' => 0])), $clear);
+        $this->assertStringContainsString(e(__('visa_workspace.employee_returned_empty')), $clear);
+    }
+
+    #[DataProvider('locales')]
+    public function test_head_home_follows_the_request_lifecycle_and_keeps_queued_apart_from_delivered(string $locale): void
+    {
+        $counts = ['new' => 4, 'awaiting_employee' => 2, 'awaiting_head' => 2, 'change_request' => 3, 'approved' => 6];
+        $mine = $this->row(['public_id' => 'VIS-000301', 'creator_name_ar' => '<b>موظف</b>', 'creator_name_en' => '<b>Clerk</b>']);
+        $other = $this->row(['public_id' => 'VIS-000302', 'claimed_at' => '2026-11-03 08:00:00', 'claimed_by_me' => 0]);
+        $html = $this->home($locale, 'department_head', ['counts' => $counts, 'new_ready' => 1, 'awaiting_head' => [$mine, $other],
+            'notices' => ['delivered' => 2, 'pending' => 3, 'attention' => 1, 'superseded' => 0]]);
+        $xpath = $this->xpath($html);
+        $url = fn (string $name, array $query = []): string => route($name, ['lang' => $locale] + $query);
+
+        // New submissions, returns with employees, the head's decisions (corrections and proposals) and approvals, in that order.
+        $this->assertStringNotContainsString('data-visa-next', $html);
+        foreach (['intake' => ['new'], 'employee' => ['awaiting_employee'], 'decision' => ['awaiting_head', 'change_request'], 'finance' => ['approved']] as $group => $stages) {
+            $this->assertSame(1, $xpath->query('//li[@data-visa-step="'.$group.'"]/div/h3[.="'.__('visa_workspace.flow.head.'.$group).'"]')->length, $group);
+            foreach ($stages as $stage) {
+                $href = $url('staff.visa-reviews.index', ['view' => 'all', 'stage' => $stage]);
+                $this->assertSame(1, $xpath->query('//li[@data-visa-step="'.$group.'"]//a[@href="'.$href.'"]/*[@data-stage-count="'.$stage.'"][.="'.$counts[$stage].'"]')->length, $stage);
+            }
+        }
+        $this->assertSame(1, $xpath->query('//li[@data-visa-step="intake"]//*[.="'.__('visa_workspace.new_ready', ['count' => 1]).'"]')->length);
+        $this->assertSame(1, $xpath->query('//li[@data-visa-step="decision"][contains(@class,"is-attention")]')->length);
+        $this->assertSame(1, $xpath->query('//*[contains(@class,"visa-home-turn")]')->length);
+        $this->assertSame(1, $xpath->query('//li[@data-visa-step="finance"]//p[.="'.__('visa_workspace.flow_finance_help').'"]')->length);
+
+        // Decision rows: decide only an unclaimed ready round, open one another head holds; names stay escaped.
+        $this->assertSame(1, $xpath->query('//a[@href="'.$url('staff.visa-reviews.show', ['publicId' => 'VIS-000301']).'"][contains(@class,"btn-primary")][starts-with(normalize-space(.),"'.__('visa_workspace.decide').'")]')->length);
+        $this->assertSame(1, $xpath->query('//a[@href="'.$url('staff.visa-reviews.show', ['publicId' => 'VIS-000302']).'"][contains(@class,"btn-outline-primary")][starts-with(normalize-space(.),"'.__('visa_workspace.open').'")]')->length);
+        $this->assertStringContainsString(e('<b>'.($locale === 'ar' ? 'موظف' : 'Clerk').'</b>'), $html);
+        $this->assertStringNotContainsString('<b>Clerk</b>', $html);
+        $this->assertStringNotContainsString(e(__('visa_workspace.shown_latest', ['shown' => 2, 'total' => 2])), $html);
+
+        // Latest notice states: needs attention first, each with its own word; queued is never shown as delivered.
+        $this->assertSame(['attention', 'pending', 'delivered', 'superseded'], array_map(fn (\DOMElement $count): string => $count->getAttribute('data-notice-count'),
+            iterator_to_array($xpath->query('//section[@data-visa-notices]//*[@data-notice-count]'))));
+        foreach (['attention' => 1, 'pending' => 3, 'delivered' => 2, 'superseded' => 0] as $group => $count) {
+            $this->assertSame(1, $xpath->query('//span[contains(@class,"visa-home-notice-'.$group.'")][span[@data-notice-count="'.$group.'"][.="'.$count.'"]][span[.="'.__('visa_workspace.notices.'.$group).'"]]')->length, $group);
+        }
+        $this->assertNotSame(__('visa_workspace.notices.pending'), __('visa_workspace.notices.delivered'));
+        $this->assertStringContainsString(e(__('visa_workspace.notices_help')), $html);
+        $this->assertSame(1, $xpath->query('//section[@data-visa-notices]//a[@href="'.$url('staff.finance-delivery.index').'"]')->length);
+
+        // Employee actions and Owner pages are not the head's.
+        $this->assertStringNotContainsString($url('staff.visa-requests.create'), $html);
+        $this->assertStringNotContainsString('/correction', $html);
+        $this->assertSame(0, $xpath->query('//main//a[contains(@href,"/owner")]')->length);
+    }
+
     #[DataProvider('locales')]
     public function test_all_requests_view_does_not_claim_to_show_only_ready_submitted_requests(string $locale): void
     {

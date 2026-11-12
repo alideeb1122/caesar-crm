@@ -118,15 +118,47 @@
     <div class="alert alert-warning" role="status">{{ __('visa_workspace.unavailable') }}</div>
 @elseif(is_array($visaSummary))
     <link rel="stylesheet" href="{{ asset('css/visa-request.css').'?v='.substr(hash_file('sha256', public_path('css/visa-request.css')), 0, 12) }}">
+    @php
+        // S14-C2: the five StaffController stages in request order, grouped by who acts next; every stage keeps its own count and list link.
+        $flow = ['intake' => ['new'], 'employee' => ['awaiting_employee'], 'decision' => ['awaiting_head', 'change_request'], 'finance' => ['approved']];
+        $turn = $role === 'employee' ? 'employee' : 'decision';
+        $toCorrect = $visaSummary['counts']['awaiting_employee'];
+    @endphp
+    <div class="visa-home">
+    @if($role === 'employee')
+        <section class="card mb-6 visa-home-next {{ $toCorrect > 0 ? 'is-attention' : '' }}" aria-labelledby="visa-next-title" data-visa-next="{{ $toCorrect > 0 ? 'correct' : 'clear' }}">
+            <div class="card-body">
+                <span class="visa-home-next-icon" aria-hidden="true"><i class="ti {{ $toCorrect > 0 ? 'tabler-edit' : 'tabler-circle-check' }}"></i></span>
+                <div class="visa-home-next-text">
+                    <p class="visa-home-eyebrow">{{ __('visa_workspace.next_title') }}</p>
+                    <h2 id="visa-next-title" class="h5 mb-1">{{ __($toCorrect > 0 ? 'visa_workspace.next_correct_title' : 'visa_workspace.next_clear_title') }}</h2>
+                    <p class="mb-0 text-body-secondary small">{{ $toCorrect > 0 ? __('visa_workspace.next_correct_help', ['count' => $toCorrect]) : __('visa_workspace.next_clear_help') }}</p>
+                </div>
+                @if($toCorrect > 0)<a class="btn btn-primary" href="#visa-queue-returned"><i class="ti tabler-arrow-down" aria-hidden="true"></i>{{ __('visa_workspace.next_correct_action') }}</a>@endif
+            </div>
+        </section>
+    @endif
     <section class="card mb-6" aria-labelledby="visa-counts-title">
         <div class="card-header"><h2 id="visa-counts-title" class="h5 mb-1">{{ __($role === 'employee' ? 'visa_workspace.counts_title' : 'visa_workspace.head_counts_title') }}</h2><p class="text-body-secondary small mb-0">{{ __('visa_workspace.counts_help') }}</p></div>
         <div class="card-body">
-            <ul class="visa-workspace-counts list-unstyled mb-0">
-                @foreach(\App\Visa\VisaRequestSearch::STAGES as $stage)
-                    <li><a class="visa-workspace-count" href="{{ $stageUrl($stage) }}"><span class="visa-workspace-number" data-stage-count="{{ $stage }}">{{ $visaSummary['counts'][$stage] }}</span><span>{{ __('visa_workspace.stage_options.'.$stage) }}</span>
-                        @if($stage === 'new' && isset($visaSummary['new_ready']))<span class="small text-body-secondary">{{ __('visa_workspace.new_ready', ['count' => $visaSummary['new_ready']]) }}</span>@endif</a></li>
+            <ol class="visa-home-flow">
+                @foreach($flow as $group => $stages)
+                    @php $active = $group === $turn && array_sum(array_map(fn (string $stage): int => $visaSummary['counts'][$stage], $stages)) > 0; @endphp
+                    <li class="visa-home-step {{ $active ? 'is-attention' : '' }}" data-visa-step="{{ $group }}">
+                        <div class="visa-home-step-head">
+                            <h3 id="visa-step-{{ $group }}" class="visa-home-step-title">{{ __('visa_workspace.flow.'.($role === 'employee' ? 'employee' : 'head').'.'.$group) }}</h3>
+                            @if($active)<span class="visa-home-turn">{{ __('visa_workspace.your_turn') }}</span>@endif
+                        </div>
+                        <ul class="visa-home-stages" aria-labelledby="visa-step-{{ $group }}">
+                            @foreach($stages as $stage)
+                                <li><a class="visa-home-stage {{ $visaSummary['counts'][$stage] === 0 ? 'is-empty' : '' }}" href="{{ $stageUrl($stage) }}"><span class="visa-workspace-number" data-stage-count="{{ $stage }}">{{ $visaSummary['counts'][$stage] }}</span><span class="visa-home-stage-label">{{ __('visa_workspace.stage_options.'.$stage) }}</span>
+                                    @if($stage === 'new' && isset($visaSummary['new_ready']))<span class="visa-home-stage-note">{{ __('visa_workspace.new_ready', ['count' => $visaSummary['new_ready']]) }}</span>@endif</a></li>
+                            @endforeach
+                        </ul>
+                        @if($group === 'finance' && $role !== 'employee')<p class="visa-home-step-help">{{ __('visa_workspace.flow_finance_help') }}</p>@endif
+                    </li>
                 @endforeach
-            </ul>
+            </ol>
         </div>
     </section>
     @php
@@ -134,10 +166,11 @@
             ? [['returned', 'employee_returned', 'awaiting_employee'], ['awaiting_head', 'employee_waiting', 'awaiting_head']]
             : [['awaiting_head', 'head_waiting', 'awaiting_head']];
     @endphp
-    <div class="visa-workspace-queues">
+    <div class="visa-workspace-queues visa-home-grid">
     @foreach($queues as [$key, $text, $stage])
-        <section class="card mb-6" aria-labelledby="visa-queue-{{ $key }}">
-            <div class="card-header visa-request-toolbar"><h2 id="visa-queue-{{ $key }}" class="h5 mb-0">{{ __('visa_workspace.'.$text.'_title') }} <span class="badge bg-label-primary">{{ $visaSummary['counts'][$stage] }}</span></h2>
+        <section class="card mb-6" aria-labelledby="visa-queue-{{ $key }}" data-visa-queue="{{ $key }}">
+            <div class="card-header visa-request-toolbar"><div><h2 id="visa-queue-{{ $key }}" class="h5 mb-0">{{ __('visa_workspace.'.$text.'_title') }} <span class="badge bg-label-primary">{{ $visaSummary['counts'][$stage] }}</span></h2>
+                @if($visaSummary['counts'][$stage] > count($visaSummary[$key]) && $visaSummary[$key] !== [])<p class="small text-body-secondary mb-0 mt-1">{{ __('visa_workspace.shown_latest', ['shown' => count($visaSummary[$key]), 'total' => $visaSummary['counts'][$stage]]) }}</p>@endif</div>
                 @if($visaSummary['counts'][$stage] > 0)<a class="btn btn-sm btn-outline-primary" href="{{ $stageUrl($stage) }}">{{ __('visa_workspace.show_list') }}</a>@endif</div>
             <div class="card-body">
                 @if($visaSummary[$key] === [])
@@ -145,17 +178,19 @@
                 @else
                     <ul class="list-unstyled mb-0 visa-workspace-rows">
                         @foreach($visaSummary[$key] as $row)
-                            <li>
-                                <div><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi> <span dir="auto">{{ $row->customer_name }}</span>
-                                    @if($role !== 'employee')<span class="small text-body-secondary" dir="auto">— {{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span>@endif</div>
-                                <div class="visa-request-badges">@include('visa.requests._stage', ['row' => $row, 'claims' => $role !== 'employee'])</div>
-                                @if($stage === 'awaiting_employee')
-                                    <p class="small mb-0"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>
-                                    <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.returned_at', ['date' => $date($row->returned_at)]) }}</p>
-                                @else
-                                    <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.resubmitted_at', ['date' => $date($row->resubmitted_at)]) }}</p>
-                                @endif
-                                <div class="visa-request-actions mt-1">
+                            <li class="visa-home-row">
+                                <div class="visa-home-row-main">
+                                    <div><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi> <span dir="auto">{{ $row->customer_name }}</span>
+                                        @if($role !== 'employee')<span class="small text-body-secondary" dir="auto">— {{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span>@endif</div>
+                                    <div class="visa-request-badges">@include('visa.requests._stage', ['row' => $row, 'claims' => $role !== 'employee'])</div>
+                                    @if($stage === 'awaiting_employee')
+                                        <p class="small mb-0"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>
+                                        <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.returned_at', ['date' => $date($row->returned_at)]) }}</p>
+                                    @else
+                                        <p class="small text-body-secondary mb-0" dir="auto">{{ __('visa_workspace.resubmitted_at', ['date' => $date($row->resubmitted_at)]) }}</p>
+                                    @endif
+                                </div>
+                                <div class="visa-request-actions visa-home-row-actions">
                                     @if($role === 'employee')
                                         @if($stage === 'awaiting_employee')<a class="btn btn-sm btn-primary" href="{{ route('staff.visa-requests.correction', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_workspace.correct') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>@endif
                                         <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-requests.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('visa_request_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>
@@ -174,16 +209,21 @@
         </section>
     @endforeach
     @if($role !== 'employee')
-        <section class="card mb-6" aria-labelledby="visa-notices-title">
+        @php
+            // Needs attention first, then queued, then accepted by the mail server; any other source group keeps its place at the end.
+            $notices = array_replace(array_intersect_key(['attention' => 0, 'pending' => 0, 'delivered' => 0, 'superseded' => 0], $visaSummary['notices']), $visaSummary['notices']);
+        @endphp
+        <section class="card mb-6" aria-labelledby="visa-notices-title" data-visa-notices>
             <div class="card-header"><h2 id="visa-notices-title" class="h5 mb-1">{{ __('visa_workspace.notices_title') }}</h2><p class="text-body-secondary small mb-0">{{ __('visa_workspace.notices_help') }}</p></div>
             <div class="card-body">
-                <ul class="visa-workspace-counts list-unstyled mb-3">
-                    @foreach($visaSummary['notices'] as $group => $count)<li><span class="visa-workspace-count"><span class="visa-workspace-number" data-notice-count="{{ $group }}">{{ $count }}</span><span>{{ __('visa_workspace.notices.'.$group) }}</span></span></li>@endforeach
+                <ul class="visa-workspace-counts visa-home-notices list-unstyled mb-3">
+                    @foreach($notices as $group => $count)<li><span class="visa-workspace-count visa-home-notice-{{ $group }} {{ $count === 0 ? 'is-empty' : '' }}"><span class="visa-workspace-number" data-notice-count="{{ $group }}">{{ $count }}</span><span>{{ __('visa_workspace.notices.'.$group) }}</span></span></li>@endforeach
                 </ul>
                 <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="ti tabler-list-check" aria-hidden="true"></i>{{ __('finance_delivery.menu') }}</a>
             </div>
         </section>
     @endif
+    </div>
     </div>
 @endif
 @if(($dashboard ?? null) !== null)
