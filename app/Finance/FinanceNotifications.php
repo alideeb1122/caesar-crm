@@ -516,13 +516,18 @@ final class FinanceNotifications
         [$old, $new] = array_map(function (object $version): array {
             $snapshot = json_decode($version->approved_snapshot, true, 512, JSON_THROW_ON_ERROR);
 
+            // S15-VISA-FIN: the refund result sits beside the original profit, from supplier minus to customer, only when both are recorded.
+            $refund = isset($snapshot['refund_to_customer'], $snapshot['refund_from_supplier'])
+                ? $this->profit($snapshot['refund_from_supplier'], $snapshot['refund_to_customer']) : null;
+
             return $snapshot + ['passports' => json_decode($version->traveler_passports_snapshot, true, 512, JSON_THROW_ON_ERROR),
-                'profit_amount' => $this->profit($snapshot['sale_amount'], $snapshot['cost_amount'])];
+                'profit_amount' => $this->profit($snapshot['sale_amount'], $snapshot['cost_amount']), 'refund_result_amount' => $refund];
         }, $versions);
         $changes = [];
         foreach ($new as $field => $value) {
-            // The S14-B cash detail is absent from every older snapshot; absent there and NULL here is no financial change.
-            $unrecorded = $value === null && in_array($field, ['cash_method', 'cash_channel'], true);
+            // The S14-B cash detail and the S15-VISA-FIN refund pair are absent from every older snapshot; absent there and NULL
+            // here is no financial change.
+            $unrecorded = $value === null && in_array($field, ['cash_method', 'cash_channel', 'refund_to_customer', 'refund_from_supplier', 'refund_result_amount'], true);
             if (array_key_exists($field, $old) ? $old[$field] !== $value : ! $unrecorded) {
                 $changes[$field] = ['before' => $old[$field] ?? null, 'after' => $value];
             }

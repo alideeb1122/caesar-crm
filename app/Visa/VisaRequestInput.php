@@ -308,12 +308,21 @@ final class VisaRequestInput
 
             return null;
         }
+        $amount = self::amount($value);
+        if ($amount === null) {
+            $this->errors[$field][] = __('visa_request.money');
+        }
+
+        return $amount;
+    }
+
+    /** A given value as canonical DECIMAL(18,3) text, or null when it is not an exact non-negative amount. */
+    public static function amount(mixed $value): ?string
+    {
         if (is_int($value) && $value >= 0) {
             $value = (string) $value;
         }
         if (! is_string($value) || preg_match('/\A(0|[1-9][0-9]{0,14})(?:\.([0-9]{1,3}))?\z/', $value, $parts) !== 1) {
-            $this->errors[$field][] = __('visa_request.money');
-
             return null;
         }
 

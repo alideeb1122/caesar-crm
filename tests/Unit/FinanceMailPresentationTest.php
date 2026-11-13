@@ -231,4 +231,29 @@ class FinanceMailPresentationTest extends TestCase
         $account = $mail->render($this->payload(['record' => ['payment_status' => 'on_account', 'cash_location' => null, 'cash_method' => null, 'cash_channel' => null] + $record]), 1);
         $this->assertStringNotContainsString('طريقة استلام النقد', $account['text']);
     }
+
+    public function test_s15_refund_pair_is_shown_beside_the_original_amounts_and_unrecorded_rejections_say_so(): void
+    {
+        $mail = app(FinanceMessage::class);
+        $record = $this->payload()['record'];
+        // A payload frozen before S15-VISA-FIN has no refund keys and renders as before.
+        $this->assertStringNotContainsString('الاسترداد', $mail->render($this->payload(['record' => ['status' => 'rejected'] + $record]), 1)['text']);
+
+        $refund = $mail->render($this->payload(['record' => ['status' => 'rejected', 'refund_to_customer' => '100.000', 'refund_from_supplier' => '60.250',
+            'refund_result_amount' => '-39.750'] + $record, 'changes' => ['refund_to_customer' => ['before' => null, 'after' => '100.000']]]), 1);
+        foreach (['سعر البيع: 100.500 USD', 'التكلفة: 116.000 USD', 'الربح: -15.500 USD', 'المسترد للعميل: 100.000 USD', 'المسترد من المورد: 60.250 USD', 'نتيجة الاسترداد (من المورد − للعميل): -39.750 USD'] as $line) {
+            $this->assertStringContainsString($line, $refund['text']);
+        }
+        $english = $mail->render($this->payload(['locale' => 'en', 'record' => ['status' => 'rejected', 'refund_to_customer' => '1.000', 'refund_from_supplier' => '2.000',
+            'refund_result_amount' => '1.000'] + $record]), 1);
+        $this->assertStringContainsString('Refund result (from supplier − to customer): 1.000 USD', $english['text']);
+        $this->assertStringContainsString('Refund from supplier', $english['html']);
+
+        // Frozen after S15-VISA-FIN for a rejection recorded earlier: the key exists with NULL and reads as not recorded, never as zero.
+        $unknown = $mail->render($this->payload(['record' => ['status' => 'rejected', 'refund_to_customer' => null, 'refund_from_supplier' => null, 'refund_result_amount' => null] + $record]), 1);
+        $this->assertStringContainsString('مبالغ الاسترداد غير مسجلة', $unknown['text']);
+        $this->assertStringNotContainsString('المسترد للعميل:', $unknown['text']);
+        $issued = $mail->render($this->payload(['record' => ['refund_to_customer' => null, 'refund_from_supplier' => null, 'refund_result_amount' => null] + $record]), 1);
+        $this->assertStringNotContainsString('الاسترداد', $issued['text']);
+    }
 }

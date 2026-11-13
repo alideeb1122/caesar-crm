@@ -28,8 +28,8 @@ final class VisaChangeRequests
 {
     public const STATUSES = ['submitted', 'under_review', 'issued', 'rejected', 'rejected_non_refundable', 'cancelled'];
 
-    /** Fields the creator may change and a head may flag: the entry fields plus the operational status. */
-    public const FIELDS = [...VisaRequestInput::FIELDS, 'status', VisaFileCandidate::FIELD];
+    /** Fields the creator may change and a head may flag: the entry fields, the operational status and its refund pair. */
+    public const FIELDS = [...VisaRequestInput::FIELDS, 'status', ...VisaVersionChange::REFUND, VisaFileCandidate::FIELD];
 
     /** Command => [stable result kind, state reported for that result]. */
     private const RESULTS = [
@@ -106,15 +106,17 @@ final class VisaChangeRequests
 
         return $this->files->staged($fileInput, fn (array $staged): array => $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload, $staged): int {
             [$change, $previous] = $this->active($request, $payload, 'rejected');
-            $flagged = DB::connection('mariadb')->table('visa_review_fields')->where('proposal_id', $previous->id)->where('is_flagged', 1)
-                ->pluck('field_key')->all();
+            // A status flagged before S15-VISA-FIN brings its refund pair too, so a new refundable rejection can be entered.
+            $flagged = self::withRefund(DB::connection('mariadb')->table('visa_review_fields')->where('proposal_id', $previous->id)->where('is_flagged', 1)
+                ->pluck('field_key')->all());
             $errors = [];
             foreach (array_keys($payload['values']) as $field) {
                 if (! in_array($field, $flagged, true)) {
                     $errors[$field] = [__('visa_change.not_selected')];
                 }
             }
-            foreach ($flagged as $field) {
+            // The refund pair may be left out; the next values still require it for a new refundable rejection.
+            foreach (array_diff($flagged, VisaVersionChange::REFUND) as $field) {
                 if (! array_key_exists($field, $payload['values'])) {
                     $errors[$field] = [__('visa_change.required')];
                 }
@@ -175,6 +177,8 @@ final class VisaChangeRequests
             if ($this->candidate->partialPayment(array_keys($payload['fields']))) {
                 throw ValidationException::withMessages(['fields' => [__('visa_change.payment_group')]]);
             }
+            // S15-VISA-FIN: a flagged status flags its refund pair, so the creator can enter the amounts the corrected status needs.
+            $payload['fields'] += array_fill_keys(array_diff(self::withRefund(array_keys($payload['fields'])), array_keys($payload['fields'])), null);
 
             $database = DB::connection('mariadb');
             $rows = $database->table('visa_review_fields')->where('proposal_id', $proposal->id)->lockForUpdate()->get()->keyBy('field_key');
@@ -231,19 +235,21 @@ final class VisaChangeRequests
                 array_diff_key($differs, ['status' => true]), $this->legacyPayment($change));
             $passports = array_column($candidate['passports'], 'normalized_passport_number');
             $status = $proposed['status'];
-            if ($this->comparable($candidate['fields'] + ['status' => $status], $passports) !== $proposed) {
+            // The refund pair was judged when proposed against the same anchor; the request's CHECK holds it to the status.
+            $refund = array_intersect_key($proposed, array_flip(VisaVersionChange::REFUND));
+            if ($this->comparable($candidate['fields'] + ['status' => $status] + $refund, $passports) !== $proposed) {
                 throw new RuntimeException('A visa change proposal no longer matches its validated candidate.');
             }
 
             $database = DB::connection('mariadb');
             $database->table('visa_requests')->where('id', $request->id)
-                ->update($candidate['fields'] + ['status' => $status, 'current_version' => $base + 1, 'updated_at' => $now]);
+                ->update($candidate['fields'] + ['status' => $status] + $refund + ['current_version' => $base + 1, 'updated_at' => $now]);
             if ($passports !== $version['travelers']) {
                 $this->next->replaceTravelers($request, $passports);
             }
             $database->table('visa_request_versions')->insert([
                 'visa_request_id' => $request->id, 'version_number' => $base + 1,
-                'approved_snapshot' => $this->json($candidate['fields'] + ['status' => $status]),
+                'approved_snapshot' => $this->json($candidate['fields'] + ['status' => $status] + $refund),
                 'traveler_passports_snapshot' => $this->json($passports), 'attachment_ids_snapshot' => $this->json($attachments),
                 'source_kind' => 'change_proposal', 'source_id' => $proposal->id, 'approved_by_user_id' => $user->id, 'approved_at' => $now, 'locked_at' => $now,
             ]);
@@ -436,6 +442,14 @@ final class VisaChangeRequests
         $payload['values'][VisaFileCandidate::FIELD] = $this->files->canonical($input);
 
         return [$payload, $input];
+    }
+
+    /** @return list<string> $fields in self::FIELDS order, with the refund pair added when the status is among them */
+    public static function withRefund(array $fields): array
+    {
+        $fields = in_array('status', $fields, true) ? [...$fields, ...VisaVersionChange::REFUND] : $fields;
+
+        return array_values(array_intersect(self::FIELDS, $fields));
     }
 
     /** @return array<string, mixed> the changeable values of a stored snapshot in self::FIELDS order; passports as given */

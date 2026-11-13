@@ -27,8 +27,8 @@ use RuntimeException;
  */
 final class VisaAdministrativeCorrection
 {
-    /** Correctable fields: the entry fields and the operational status. The file set and the derived profit are not. */
-    public const FIELDS = [...VisaRequestInput::FIELDS, 'status'];
+    /** Correctable fields: the entry fields, the operational status and its refund pair. The file set and the derived profit are not. */
+    public const FIELDS = [...VisaRequestInput::FIELDS, 'status', ...VisaVersionChange::REFUND];
 
     public const TYPE = 'visa_request.administrative_correction';
 

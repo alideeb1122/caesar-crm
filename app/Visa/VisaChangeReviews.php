@@ -115,11 +115,11 @@ final class VisaChangeReviews
         return $request;
     }
 
-    /** Changeable values of a stored snapshot (entry fields plus status); null for an older snapshot shape. */
+    /** Changeable values of a stored snapshot (entry fields, status and refund pair); null for an older snapshot shape. */
     private function values(array $snapshot, array $passports): ?array
     {
         try {
-            return $this->candidate->base($snapshot, $passports) + ['status' => $snapshot['status'] ?? null];
+            return $this->candidate->base($snapshot, $passports) + ['status' => $snapshot['status'] ?? null] + VisaVersionChange::refundOf($snapshot);
         } catch (ValidationException) {
             return null;
         }

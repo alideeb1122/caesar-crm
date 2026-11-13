@@ -71,6 +71,7 @@ return [
     'currency_only' => 'I confirm that only the currency changes and the amounts stay the same numbers.',
     'currency_help' => 'Required when the currency changes without changing the sale or cost amount; leave unticked otherwise.',
     'profit_help' => 'Profit is not entered: it is derived from the sale and cost amounts.',
+    'refund_help' => 'Only for a refundable rejection; leave empty for any other status. The original sale and cost stay as recorded.',
     'payment_help' => 'Cash location is required only for cash and must be empty for deferred payment. Customer or agency is independent of payment. Select any other field needed to keep the proposed values consistent.',
     'submit_propose' => 'Send change request',
     'submit_resubmit' => 'Send correction',

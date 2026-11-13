@@ -370,7 +370,9 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
             [['customer_name' => 'عميل'], ['note' => 'x'], 'note'],
             [['currency_code' => $current->currency_code === 'USD' ? 'AED' : 'USD'], [], 'currency_only_confirmed'],
             [['customer_name' => 'عميل'], ['currency_only_confirmed' => true], 'currency_only_confirmed'],
-            [['status' => 'rejected'], [], 'sale_amount'],
+            [['status' => 'rejected'], [], 'refund_to_customer'],
+            [['status' => 'rejected', 'refund_to_customer' => '1', 'refund_from_supplier' => 1.5], [], 'refund_from_supplier'],
+            [['status' => 'issued', 'refund_to_customer' => '1'], [], 'refund_to_customer'],
             [['supplier_id' => 999999], [], 'supplier_id'],
         ];
         foreach ($cases as [$values, $extra, $field]) {
@@ -382,6 +384,36 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
         $result = $this->correct($publicId, ['currency_code' => $current->currency_code === 'USD' ? 'AED' : 'USD'], ['currency_only_confirmed' => true]);
         $after = $this->database->table('visa_requests')->where('public_id', $publicId)->first();
         $this->assertSame([2, $current->sale_amount, $current->cost_amount], [$result['version'], $after->sale_amount, $after->cost_amount]);
+    }
+
+    public function test_correction_records_a_refundable_rejection_and_a_later_refund_correction_as_its_own_event(): void
+    {
+        $publicId = $this->approved();
+        $this->settle((int) $this->latest($publicId)->id, 'delivered');
+        $current = $this->database->table('visa_requests')->where('public_id', $publicId)->first();
+        $this->correct($publicId, ['status' => 'rejected', 'refund_to_customer' => '20', 'refund_from_supplier' => '25.125']);
+        $after = $this->database->table('visa_requests')->where('public_id', $publicId)->first();
+        $this->assertSame(['rejected', $current->sale_amount, $current->cost_amount, '20.000', '25.125'],
+            [$after->status, $after->sale_amount, $after->cost_amount, $after->refund_to_customer, $after->refund_from_supplier]);
+        $first = $this->latest($publicId);
+        $changes = json_decode($first->payload_snapshot, true)['changes'];
+        $this->assertSame(['before' => null, 'after' => '5.125'], $changes['refund_result_amount']);
+        $this->assertArrayNotHasKey('sale_amount', $changes);
+
+        // A later correction of one amount keeps the other, and records its own difference against the previous version.
+        $this->settle((int) $first->id, 'delivered');
+        $result = $this->correct($publicId, ['refund_to_customer' => '30']);
+        $second = $this->latest($publicId);
+        $this->assertNotSame((int) $first->id, (int) $second->id);
+        $this->assertSame(3, $result['version']);
+        $this->assertSame([
+            'refund_to_customer' => ['before' => '20.000', 'after' => '30.000'], 'refund_result_amount' => ['before' => '5.125', 'after' => '-4.875'],
+        ], json_decode($second->payload_snapshot, true)['changes']);
+        $audit = json_decode($this->database->table('audit_events')->where('event_type', VisaAdministrativeCorrection::TYPE)->orderByDesc('id')->value('after_json'), true);
+        $this->assertSame(['refund_to_customer'], $audit['field_keys']);
+        $snapshots = $this->database->table('visa_request_versions')->where('visa_request_id', $this->requestId($publicId))->orderBy('version_number')->pluck('approved_snapshot')
+            ->map(fn (string $json): ?string => json_decode($json, true)['refund_to_customer'] ?? null)->all();
+        $this->assertSame([null, '20.000', '30.000'], $snapshots);
     }
 
     public function test_unchanged_inactive_catalog_choice_keeps_its_recorded_names_and_a_changed_choice_must_be_active(): void

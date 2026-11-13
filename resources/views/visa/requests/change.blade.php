@@ -35,7 +35,7 @@
     $chosenName = fn (string $kind): ?object => $chosen[$kind] ?? null;
     // Editable entry fields by subject; catalog choices are drawn above them. Every changeable field appears in exactly one group.
     $groups = [
-        'status_notes' => ['status', 'initial_notes'], 'financial' => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
+        'status_notes' => ['status', ...\App\Visa\VisaVersionChange::REFUND, 'initial_notes'], 'financial' => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
         'customer' => ['customer_type', 'customer_name', 'phone', 'submission_date'], 'travelers' => ['passports'],
         'transport' => ['custom_supplier_name', 'transport_from', 'transport_to'],
     ];
@@ -97,7 +97,7 @@
         </div>
     @endif
 
-    <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form>
+    <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form data-visa-refund-form data-current-status="{{ $item->status }}">
         {{-- No data-busy-form: the shared handler would label every no-JavaScript picker post as saving; the key already makes a repeated save safe. --}}
         @csrf
         {{-- Without JavaScript, Enter in a field uses the first submit button; outside the picker that is the real save. --}}
@@ -157,7 +157,8 @@
                     <fieldset aria-describedby="change-select-help">
                         <legend class="visually-hidden">{{ __('visa_change_ui.select_title') }}</legend>
                         <div class="visa-request-choices mb-4">
-                            @foreach(\App\Visa\VisaChangeRequests::FIELDS as $field)
+                            {{-- The refund pair follows the status choice; it has no checkbox of its own. --}}
+                            @foreach(array_diff(\App\Visa\VisaChangeRequests::FIELDS, \App\Visa\VisaVersionChange::REFUND) as $field)
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="change[]" value="{{ $field }}" id="change-{{ $field }}" @checked($isSelected($field))>
                                     <label class="form-check-label" for="change-{{ $field }}">{{ $label($field) }}</label>
@@ -244,7 +245,7 @@
                             @if($group === 'financial')<p class="form-text mb-3">{{ __('visa_change_ui.payment_help') }}</p>@endif
                             <div class="row g-5">
                         @foreach($inGroup as $name)
-                            <div class="{{ in_array($name, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}">
+                            <div class="{{ in_array($name, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}" @if(in_array($name, \App\Visa\VisaVersionChange::REFUND, true)) data-visa-refund-field @endif>
                                 <label class="form-label" for="request-{{ $name }}">{{ $label($name) }}</label>
                                 @if(isset($enums[$name]))
                                     @php([$options, $labels] = $enums[$name])
@@ -259,6 +260,9 @@
                                 @elseif(in_array($name, ['sale_amount', 'cost_amount'], true))
                                     <input class="form-control @error($name) is-invalid @enderror" id="request-{{ $name }}" name="values[{{ $name }}]" value="{{ $current($name) }}" inputmode="decimal" maxlength="19" dir="ltr" autocomplete="off" aria-invalid="{{ $invalid($name) }}" aria-describedby="request-{{ $name }}-help request-{{ $name }}-note request-{{ $name }}-error">
                                     <p id="request-{{ $name }}-help" class="form-text mb-0">{{ __('visa_change_ui.profit_help') }}</p>
+                                @elseif(in_array($name, \App\Visa\VisaVersionChange::REFUND, true))
+                                    <input class="form-control @error($name) is-invalid @enderror" id="request-{{ $name }}" name="values[{{ $name }}]" value="{{ $current($name) }}" inputmode="decimal" maxlength="19" dir="ltr" autocomplete="off" aria-invalid="{{ $invalid($name) }}" aria-describedby="request-{{ $name }}-help request-{{ $name }}-note request-{{ $name }}-error">
+                                    <p id="request-{{ $name }}-help" class="form-text mb-0">{{ __('visa_change_ui.refund_help') }}</p>
                                 @elseif($name === 'initial_notes')
                                     <textarea class="form-control @error($name) is-invalid @enderror" id="request-{{ $name }}" name="values[{{ $name }}]" rows="5" dir="auto" aria-invalid="{{ $invalid($name) }}" aria-describedby="request-{{ $name }}-note request-{{ $name }}-error">{{ $current($name) }}</textarea>
                                 @elseif($name === 'passports')
@@ -311,7 +315,8 @@
                     {{-- Read-only context: no form control and no name, so nothing here can be submitted. --}}
                     <dl class="visa-request-choices mb-0">
                         @foreach(\App\Visa\VisaChangeRequests::FIELDS as $field)
-                            @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD || (! $hasRoute && in_array($field, ['transport_from', 'transport_to'], true)))
+                            @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD || (! $hasRoute && in_array($field, ['transport_from', 'transport_to'], true))
+                                || (in_array($field, \App\Visa\VisaVersionChange::REFUND, true) && ($context['status'] ?? null) !== 'rejected'))
                             <div class="visa-request-choice @if(in_array($field, ['initial_notes', 'passports'], true)) visa-request-wide @endif"><dt>{{ $label($field) }}</dt><dd>@include('visa.changes._value', ['field' => $field, 'value' => $context[$field] ?? null, 'names' => $contextNames[$field] ?? null])</dd></div>
                         @endforeach
                     </dl>
@@ -328,6 +333,7 @@
             </div>
         </div>
     </form>
+    <script src="{{ asset('js/visa-refund-fields.js').'?v='.substr(hash_file('sha256', public_path('js/visa-refund-fields.js')), 0, 12) }}" defer></script>
     @if($choices !== [])
         <script src="{{ asset('js/visa-request-choices.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-choices.js')), 0, 12) }}" defer></script>
     @endif

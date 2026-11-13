@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-11-13 — S15-VISA-FIN/VR1 محلي: فحص `VisaRequestListDetailViewsTest|FinanceMailPresentationTest|VisaChangeRequestsTest|VisaAdministrativeCorrectionTest|VisaRequestSchemaTest`: 24 نجاحاً و299 تأكيداً، 231 تخطياً لغياب MariaDB (اختبارات الدورة والمخطط الجديدة لم تُنفذ). فحوص العرض الإضافية32/387، Node حقول الاسترداد2/2، `view:cache` وPint وPHP lint و`git diff --check` ناجحة. قيد ترحيل073 وبوابات rollback وقواعد التزامن والبريد تحتاج MariaDB CI فعلية؛ لا قبول استضافة بهذه النتائج.
+
 2026-11-13 — S14-C2: 12 لقطة Chrome headless لعرض Blade ببيانات اصطناعية AR/EN 360/390/1280، قياس آلي بلا تجاوز أفقي. راجع Codex موظف AR 360 ورئيس EN 390 بالنظر، وليس بقية اللقطات. فرق الأيقونات والنص: 44/44 اختبار عرض و560 تأكيداً، Pint وdiff-check ناجحة. لا MariaDB محلية أو CI نهائية أو قبول Staging.
 
 2026-11-12 — S14-C2: راجع Codex الفرق. `VisaWorkspaceViewsTest|VisaReviewViewsTest|VisaRequestListDetailViewsTest`: 44/44، 560 تأكيداً. `VisaWorkspaceHttpTest`: 8/8 متخطاة لغياب MariaDB، صفر تنفيذ؛ ليست نجاحاً. Pint للفرق وPHP lint للغتين و`git diff --check` نجحت. لم تُجرَ معاينة متصفح AR/EN على 360/390 أو الكمبيوتر، ولم تُفحص CI لهذا المصدر بعد. لا قبول بصري أو نشر.

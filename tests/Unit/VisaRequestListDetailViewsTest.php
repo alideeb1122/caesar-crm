@@ -185,6 +185,29 @@ class VisaRequestListDetailViewsTest extends TestCase
     }
 
     #[DataProvider('locales')]
+    public function test_detail_shows_the_refund_pair_beside_the_original_amounts_only_for_a_refundable_rejection(string $locale): void
+    {
+        $dd = fn (string $html, string $label): array => array_map(fn (\DOMNode $node): string => trim($node->textContent),
+            iterator_to_array($this->xpath($html)->query('//dl[contains(@class,"visa-request-facts")]/div[dt[.="'.$label.'"]]/dd')));
+        $refund = $this->detail($locale, ['status' => 'rejected', 'refund_to_customer' => '12.500', 'refund_from_supplier' => '10.000']);
+        $this->assertSame(['10.000 USD'], $dd($refund, __('visa_request_ui.fields.sale_amount')));
+        $this->assertSame(['4.000 USD'], $dd($refund, __('visa_request_ui.fields.cost_amount')));
+        $this->assertSame(['12.500 USD'], $dd($refund, __('visa_request_ui.fields.refund_to_customer')));
+        $this->assertSame(['10.000 USD'], $dd($refund, __('visa_request_ui.fields.refund_from_supplier')));
+        $this->assertSame(['-2.500 USD'], $dd($refund, __('visa_request_ui.refund_result')));
+
+        // A rejection approved before the pair existed is shown as not recorded, never as zero.
+        $legacy = $this->detail($locale, ['status' => 'rejected']);
+        $this->assertSame([__('visa_request_ui.refund_unknown')], $dd($legacy, __('visa_request_ui.refund_title')));
+        $this->assertSame([], $dd($legacy, __('visa_request_ui.fields.refund_to_customer')));
+        foreach (['submitted', 'issued', 'rejected_non_refundable'] as $status) {
+            $other = $this->detail($locale, ['status' => $status]);
+            $this->assertSame([], $dd($other, __('visa_request_ui.refund_title')));
+            $this->assertSame([], $dd($other, __('visa_request_ui.refund_result')));
+        }
+    }
+
+    #[DataProvider('locales')]
     public function test_detail_shows_the_recorded_open_round_and_keeps_the_correction_link_only_when_returned(string $locale): void
     {
         $returned = $this->xpath($this->detail($locale, ['rounds' => [$this->round('accepted', 1), $this->round('awaiting_employee', 2)], 'correction_round' => 2]));

@@ -21,7 +21,7 @@
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];
     // Every correctable field appears in exactly one group.
     $groups = [
-        __('visa_change_ui.groups.status_notes') => ['status', 'initial_notes'],
+        __('visa_change_ui.groups.status_notes') => ['status', ...\App\Visa\VisaVersionChange::REFUND, 'initial_notes'],
         __('visa_admin.choices') => ['request_mode', 'country_id', 'visa_type_id', 'service_id', 'supplier_id'],
         __('visa_change_ui.groups.financial') => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
         __('visa_change_ui.groups.customer') => ['customer_type', 'customer_name', 'phone', 'submission_date'],
@@ -102,7 +102,7 @@
 </section>
 
 @if($item->open)
-    <form method="post" action="{{ $action }}" class="visa-request-form" data-busy-form>
+    <form method="post" action="{{ $action }}" class="visa-request-form" data-busy-form data-visa-refund-form data-current-status="{{ $item->status }}">
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ $key }}">
         <input type="hidden" name="expected_version" value="{{ $expected_version }}">
@@ -117,7 +117,7 @@
                         @if(in_array('country_id', $members, true))<p class="form-text mb-3">{{ __('visa_admin.choices_help') }}</p>@endif
                         <div class="row g-5">
                             @foreach($members as $field)
-                                <div class="{{ in_array($field, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}">
+                            <div class="{{ in_array($field, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}" @if(in_array($field, \App\Visa\VisaVersionChange::REFUND, true)) data-visa-refund-field @endif>
                                     <div class="form-check mb-1">
                                         <input class="form-check-input" type="checkbox" name="change[]" value="{{ $field }}" id="change-{{ $field }}" @checked($isTicked($field))>
                                         <label class="form-check-label fw-medium" for="change-{{ $field }}">{{ __('visa_admin.correct_field', ['field' => $label($field)]) }}</label>
@@ -141,8 +141,9 @@
                                         </select>
                                     @elseif($field === 'submission_date')
                                         <input class="form-control @error($field) is-invalid @enderror" id="request-{{ $field }}" name="values[{{ $field }}]" type="date" value="{{ $formValue($field) }}" dir="ltr" {!! $described !!}>
-                                    @elseif(in_array($field, ['sale_amount', 'cost_amount'], true))
+                                    @elseif(in_array($field, ['sale_amount', 'cost_amount', ...\App\Visa\VisaVersionChange::REFUND], true))
                                         <input class="form-control @error($field) is-invalid @enderror" id="request-{{ $field }}" name="values[{{ $field }}]" value="{{ $formValue($field) }}" inputmode="decimal" maxlength="19" dir="ltr" autocomplete="off" {!! $described !!}>
+                                        @if(in_array($field, \App\Visa\VisaVersionChange::REFUND, true))<p class="form-text mb-0">{{ __('visa_change_ui.refund_help') }}</p>@endif
                                     @elseif(in_array($field, ['initial_notes', 'passports'], true))
                                         <textarea class="form-control @error($field) is-invalid @enderror" id="request-{{ $field }}" name="values[{{ $field }}]" rows="4" dir="{{ $field === 'passports' ? 'ltr' : 'auto' }}" autocomplete="off" @if($field === 'passports') spellcheck="false" @endif {!! $described !!}>{{ $formValue($field) }}</textarea>
                                         @if($field === 'passports')<p class="form-text mb-0">{{ __('visa_request_ui.passport_help') }}</p>@endif
@@ -180,5 +181,6 @@
             </div>
         </div>
     </form>
+    <script src="{{ asset('js/visa-refund-fields.js').'?v='.substr(hash_file('sha256', public_path('js/visa-refund-fields.js')), 0, 12) }}" defer></script>
 @endif
 @endsection

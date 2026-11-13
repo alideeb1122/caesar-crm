@@ -7,6 +7,7 @@ use App\Visa\EmployeeVisaRequests;
 use App\Visa\VisaChangeRequests;
 use App\Visa\VisaChangeReviews;
 use App\Visa\VisaFileCandidate;
+use App\Visa\VisaVersionChange;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -116,7 +117,8 @@ final class EmployeeVisaChangeController extends Controller
             $values[VisaFileCandidate::FIELD] = $posted['keep'];
         }
         if ($command === 'propose') {
-            $missing = array_diff($selected, array_keys($values));
+            // The refund pair is drawn with the status; when it was not on the posted form the service asks for it.
+            $missing = array_diff($selected, VisaVersionChange::REFUND, array_keys($values));
             if ($missing !== []) {
                 return $this->form($request, $shell, $item, $command, $posted + ['errors' => ['form' => [__('visa_change_ui.select_first')]]], 422, $chosen);
             }
@@ -166,14 +168,15 @@ final class EmployeeVisaChangeController extends Controller
     private function selected(object $item, string $command, array $ticked): array
     {
         if ($command === 'propose') {
-            return array_values(array_intersect(VisaChangeRequests::FIELDS, $ticked));
+            return VisaChangeRequests::withRefund(array_diff($ticked, VisaVersionChange::REFUND));
         }
         if ($item->anchor === null) {
             return [];
         }
         $latest = end($item->active->proposals);
 
-        return array_values(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
+        // A status flagged before S15-VISA-FIN brings its refund pair, as the service accepts it.
+        return VisaChangeRequests::withRefund(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
     }
 
     /** $values with every selected field that has no posted value filled from $from as a form string. */

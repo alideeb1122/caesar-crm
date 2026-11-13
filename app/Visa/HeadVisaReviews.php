@@ -60,7 +60,7 @@ final class HeadVisaReviews
                     'r.visa_type_name_en_snapshot', 'r.service_name_ar_snapshot', 'r.service_name_en_snapshot', 'r.supplier_name_ar_snapshot',
                     'r.supplier_name_en_snapshot', 'r.custom_supplier_name', 'r.requires_transport_route_snapshot', 'r.transport_from', 'r.transport_to',
                     'r.payment_status', 'r.cash_location', 'r.cash_method', 'r.cash_channel', 'r.customer_type', 'r.customer_name', 'r.phone', 'r.submission_date', 'r.currency_code',
-                    'r.sale_amount', 'r.cost_amount', 'r.initial_notes', 'r.status', 'r.preparation_status', 'r.current_version', 'r.created_at',
+                    'r.sale_amount', 'r.cost_amount', 'r.refund_to_customer', 'r.refund_from_supplier', 'r.initial_notes', 'r.status', 'r.preparation_status', 'r.current_version', 'r.created_at',
                     'c.display_name_ar as creator_name_ar', 'c.display_name_en as creator_name_en']);
             if ($request === null) {
                 return null;

@@ -376,23 +376,113 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame((int) $notification->id, json_decode($audits->last()->after_json, true)['finance_notification_id']);
     }
 
-    public function test_refundable_rejection_needs_explicit_amounts_and_profit_is_derived_exactly(): void
+    public function test_refundable_rejection_needs_both_refund_amounts_and_keeps_the_original_sale_and_cost(): void
     {
         $publicId = $this->request();
         $this->recipient('finance@example.test');
-        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected']), ValidationException::class, 'sale_amount');
-        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'sale_amount' => '80']), ValidationException::class, 'cost_amount');
-        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'sale_amount' => 80.5, 'cost_amount' => '95.5']), ValidationException::class, 'sale_amount');
-        $this->awaitingDecision($publicId, ['status' => 'rejected', 'sale_amount' => '80', 'cost_amount' => '95.5']);
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected']), ValidationException::class, 'refund_to_customer');
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'refund_to_customer' => '80']), ValidationException::class, 'refund_from_supplier');
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'refund_to_customer' => '', 'refund_from_supplier' => '5']), ValidationException::class, 'refund_to_customer');
+        foreach ([80.5, '-1', '1.2345', '1e3', ' 5'] as $bad) {
+            $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'refund_to_customer' => $bad, 'refund_from_supplier' => '5']), ValidationException::class, 'refund_to_customer');
+        }
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'issued', 'refund_to_customer' => '1', 'refund_from_supplier' => '']), ValidationException::class, 'refund_to_customer');
+        $this->assertSame(0, $this->database->table('visa_change_requests')->count());
+
+        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '100', 'refund_from_supplier' => '60.25']);
+        $first = json_decode($this->proposal($publicId, 1)->proposed_snapshot, true);
+        $this->assertSame(['rejected', '100.500', '0.000', '100.000', '60.250'],
+            [$first['status'], $first['sale_amount'], $first['cost_amount'], $first['refund_to_customer'], $first['refund_from_supplier']]);
         $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1));
 
         $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
-        $this->assertSame(['rejected', '80.000', '95.500'], [$request->status, $request->sale_amount, $request->cost_amount]);
-        $changes = json_decode($this->changeNotice()->payload_snapshot, true)['changes'];
+        $this->assertSame(['rejected', '100.500', '0.000', '100.000', '60.250'],
+            [$request->status, $request->sale_amount, $request->cost_amount, $request->refund_to_customer, $request->refund_from_supplier]);
+        $version = json_decode($this->database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', 2)->value('approved_snapshot'), true);
+        $this->assertSame(['100.500', '0.000', '100.000', '60.250'], [$version['sale_amount'], $version['cost_amount'], $version['refund_to_customer'], $version['refund_from_supplier']]);
+        $this->assertArrayNotHasKey('refund_to_customer', json_decode($this->database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', 1)->value('approved_snapshot'), true));
+        $payload = json_decode($this->changeNotice()->payload_snapshot, true);
         $this->assertSame([
-            'sale_amount' => ['before' => '100.500', 'after' => '80.000'], 'cost_amount' => ['before' => '0.000', 'after' => '95.500'],
-            'status' => ['before' => 'submitted', 'after' => 'rejected'], 'profit_amount' => ['before' => '100.500', 'after' => '-15.500'],
-        ], $changes);
+            'status' => ['before' => 'submitted', 'after' => 'rejected'], 'refund_to_customer' => ['before' => null, 'after' => '100.000'],
+            'refund_from_supplier' => ['before' => null, 'after' => '60.250'], 'refund_result_amount' => ['before' => null, 'after' => '-39.750'],
+        ], $payload['changes']);
+        $this->assertSame(['100.500', '0.000', '100.500', '-39.750'],
+            [$payload['record']['sale_amount'], $payload['record']['cost_amount'], $payload['record']['profit_amount'], $payload['record']['refund_result_amount']]);
+    }
+
+    public function test_leaving_a_refundable_rejection_clears_the_pair_while_versions_keep_it(): void
+    {
+        $publicId = $this->request();
+        $this->recipient('finance@example.test');
+        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '10', 'refund_from_supplier' => '12']);
+        $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'الحالة خاطئة', 'fields' => ['status' => null]]);
+        // A flagged status flags its refund pair so the corrected status can carry or drop it.
+        $this->assertSame(['status' => [1, null], 'refund_to_customer' => [1, null], 'refund_from_supplier' => [1, null]], $this->fields($this->proposal($publicId, 1)));
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(),
+            $this->expected(1) + ['values' => ['status' => 'issued', 'refund_to_customer' => '10']]), ValidationException::class, 'refund_to_customer');
+        $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['status' => 'issued', 'refund_to_customer' => '', 'refund_from_supplier' => null]]);
+        $second = json_decode($this->proposal($publicId, 2)->proposed_snapshot, true);
+        $this->assertSame(['issued', null, null], [$second['status'], $second['refund_to_customer'], $second['refund_from_supplier']]);
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
+        $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2));
+        $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
+        $this->assertSame(['issued', null, null], [$request->status, $request->refund_to_customer, $request->refund_from_supplier]);
+        $this->assertArrayNotHasKey('refund_to_customer', json_decode($this->changeNotice()->payload_snapshot, true)['changes']);
+    }
+
+    public function test_status_only_flag_lets_the_creator_enter_a_new_refundable_rejection_and_replays_keep_the_outcome(): void
+    {
+        $publicId = $this->request();
+        $this->recipient('finance@example.test');
+        $this->awaitingDecision($publicId, ['status' => 'issued']);
+        // A review flagged before S15-VISA-FIN has only its status row; the refund pair follows it.
+        $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'مرفوض', 'fields' => ['status' => null]]);
+        $this->database->table('visa_review_fields')->where('proposal_id', $this->proposal($publicId, 1)->id)->whereIn('field_key', ['refund_to_customer', 'refund_from_supplier'])->delete();
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['status' => 'rejected']]),
+            ValidationException::class, 'refund_to_customer');
+        $key = $this->key();
+        $payload = $this->expected(1) + ['values' => ['status' => 'rejected', 'refund_to_customer' => '7.5', 'refund_from_supplier' => '9']];
+        $first = $this->changes->resubmit($this->employee['session'], $publicId, $key, $payload);
+        $this->assertTrue($this->changes->resubmit($this->employee['session'], $publicId, $key, $payload)['replayed']);
+        $this->assertSame($first['proposal_number'], 2);
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $publicId, $key,
+            ['values' => ['status' => 'rejected', 'refund_to_customer' => '7.5', 'refund_from_supplier' => '9.1']] + $payload), ValidationException::class, 'idempotency_key');
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
+        $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2));
+        $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
+        $this->assertSame(['rejected', '7.500', '9.000', '100.500'], [$request->status, $request->refund_to_customer, $request->refund_from_supplier, $request->sale_amount]);
+    }
+
+    public function test_a_rejection_approved_before_the_refund_pair_stays_unrecorded_and_the_schema_holds_the_pair_to_the_status(): void
+    {
+        $publicId = $this->request();
+        $this->recipient('finance@example.test');
+        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '1', 'refund_from_supplier' => '2']);
+        $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $id = $this->requestId($publicId);
+        // The shape of a rejection approved before S15-VISA-FIN: no refund keys in its snapshot, no stored pair.
+        $version = $this->database->table('visa_request_versions')->where('visa_request_id', $id)->where('version_number', 2);
+        $this->database->table('visa_request_versions')->where('visa_request_id', $id)->where('version_number', 2)
+            ->update(['approved_snapshot' => json_encode(array_diff_key(json_decode($version->value('approved_snapshot'), true), array_flip(['refund_to_customer', 'refund_from_supplier'])))]);
+        $this->database->table('visa_requests')->where('id', $id)->update(['refund_to_customer' => null, 'refund_from_supplier' => null]);
+        $before = $this->database->table('visa_requests')->where('id', $id)->first();
+        $this->assertSame('rejected', $before->status);
+
+        foreach ([['refund_to_customer' => '1.000', 'refund_from_supplier' => null], ['refund_to_customer' => '-1', 'refund_from_supplier' => '1']] as $bad) {
+            try {
+                $this->database->table('visa_requests')->where('id', $id)->update($bad);
+                $this->fail('The refund CHECK accepted an incoherent pair.');
+            } catch (QueryException) {
+            }
+        }
+        $this->database->table('visa_requests')->where('id', $id)->update(['status' => 'issued', 'refund_to_customer' => null, 'refund_from_supplier' => null]);
+        try {
+            $this->database->table('visa_requests')->where('id', $id)->update(['refund_to_customer' => '1', 'refund_from_supplier' => '1']);
+            $this->fail('The refund CHECK accepted a pair on another status.');
+        } catch (QueryException) {
+        }
+        $this->database->table('visa_requests')->where('id', $id)->update(['status' => 'rejected']);
+        $this->assertNull($this->database->table('visa_requests')->where('id', $id)->value('refund_to_customer'));
     }
 
     public function test_currency_only_change_needs_acknowledgement_and_acknowledgement_is_refused_otherwise(): void
@@ -672,28 +762,28 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
     }
 
-    public function test_resubmitting_only_a_flagged_phone_clears_it_and_keeps_the_proposed_refundable_rejection_and_prices(): void
+    public function test_resubmitting_only_a_flagged_phone_clears_it_and_keeps_the_proposed_refundable_rejection_and_its_refunds(): void
     {
         $publicId = $this->request();
         $this->recipient('finance@example.test');
-        $this->awaitingDecision($publicId, ['status' => 'rejected', 'sale_amount' => '80', 'cost_amount' => '95.5', 'phone' => '0999111222']);
+        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '80', 'refund_from_supplier' => '95.5', 'phone' => '0999111222']);
         $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'الهاتف غير صحيح', 'fields' => ['phone' => null]]);
-        $this->assertSame(['phone' => [1, null], 'sale_amount' => [0, null], 'cost_amount' => [0, null], 'status' => [0, null]], $this->fields($this->proposal($publicId, 1)));
+        $this->assertSame(['phone' => [1, null], 'status' => [0, null], 'refund_to_customer' => [0, null], 'refund_from_supplier' => [0, null]], $this->fields($this->proposal($publicId, 1)));
 
         $this->assertSame($this->outcome($publicId, 2, 'awaiting_head'), $this->changes->resubmit($this->employee['session'], $publicId, $this->key(),
             $this->expected(1) + ['values' => ['phone' => null]]));
         $second = $this->proposal($publicId, 2);
         $snapshot = json_decode($second->proposed_snapshot, true);
-        $this->assertSame(['rejected', '80.000', '95.500', null], [$snapshot['status'], $snapshot['sale_amount'], $snapshot['cost_amount'], $snapshot['phone']]);
-        $this->assertSame(['sale_amount' => [0, null], 'cost_amount' => [0, null], 'status' => [0, null]], $this->fields($second));
+        $this->assertSame(['rejected', '100.500', '80.000', '95.500', null], [$snapshot['status'], $snapshot['sale_amount'], $snapshot['refund_to_customer'], $snapshot['refund_from_supplier'], $snapshot['phone']]);
+        $this->assertSame(['status' => [0, null], 'refund_to_customer' => [0, null], 'refund_from_supplier' => [0, null]], $this->fields($second));
 
         $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
         $this->assertSame($this->outcome($publicId, 2, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2)));
         $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
-        $this->assertSame(['rejected', null, '80.000', '95.500'], [$request->status, $request->phone, $request->sale_amount, $request->cost_amount]);
+        $this->assertSame(['rejected', null, '100.500', '80.000', '95.500'], [$request->status, $request->phone, $request->sale_amount, $request->refund_to_customer, $request->refund_from_supplier]);
         $changes = json_decode($this->changeNotice()->payload_snapshot, true)['changes'];
-        $this->assertSame(['sale_amount', 'cost_amount', 'status', 'profit_amount'], array_keys($changes));
-        $this->assertSame(['before' => '100.500', 'after' => '-15.500'], $changes['profit_amount']);
+        $this->assertSame(['status', 'refund_to_customer', 'refund_from_supplier', 'refund_result_amount'], array_keys($changes));
+        $this->assertSame(['before' => null, 'after' => '15.500'], $changes['refund_result_amount']);
     }
 
     public function test_finance_snapshot_keeps_the_source_proposal_and_its_note_is_due_at_once_and_refuses_outside_a_transaction(): void

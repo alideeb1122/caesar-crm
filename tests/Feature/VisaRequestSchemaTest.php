@@ -184,6 +184,7 @@ class VisaRequestSchemaTest extends TestCase
                 'customer_name' => ['varchar(200)', 'NO', 'utf8mb4_unicode_ci'], 'phone' => ['varchar(40)', 'YES', 'utf8mb4_unicode_ci'],
                 'submission_date' => ['date', 'NO', null], 'status' => ['varchar(32)', 'NO', 'ascii_bin'], 'currency_code' => ['varchar(8)', 'NO', 'ascii_bin'],
                 'sale_amount' => ['decimal(18,3)', 'NO', null], 'cost_amount' => ['decimal(18,3)', 'NO', null],
+                'refund_to_customer' => ['decimal(18,3)', 'YES', null], 'refund_from_supplier' => ['decimal(18,3)', 'YES', null],
                 'initial_notes' => ['text', 'NO', 'utf8mb4_unicode_ci'], 'current_version' => ['int(10) unsigned', 'NO', null],
                 'preparation_status' => ['varchar(16)', 'NO', 'ascii_bin'], 'created_at' => $time, 'updated_at' => $time,
             ],
@@ -284,7 +285,7 @@ class VisaRequestSchemaTest extends TestCase
             'visa_request_versions' => $prefixed('visa_request_versions', ['approved_snapshot', 'attachments_snapshot', 'number', 'source_id', 'source_kind', 'travelers_snapshot']),
             'visa_requests' => $prefixed('visa_requests', [
                 'amounts', 'cash_detail', 'cash_location', 'country_snapshot', 'currency', 'current_version', 'custom_supplier', 'customer_name', 'customer_type', 'initial_notes',
-                'mode', 'payment_status', 'phone', 'preparation_status', 'public_id', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
+                'mode', 'payment_status', 'phone', 'preparation_status', 'public_id', 'refund', 'route', 'service_snapshot', 'status', 'supplier_choice', 'supplier_snapshot', 'visa_type_snapshot',
             ]),
             'visa_state_transitions' => $prefixed('visa_state_transitions', ['actor_role', 'event_type', 'path', 'reason', 'source', 'to_status']),
             'visa_travelers' => $prefixed('visa_travelers', ['display_order', 'normalized_passport', 'passport_number']),
@@ -489,6 +490,33 @@ class VisaRequestSchemaTest extends TestCase
         // Historical rows without detail are not backfilled by the migration: a NULL method stays NULL.
         $legacy = $this->insertRequest('visa', ['cash_location' => 'syria']);
         $this->assertNull($this->database->table('visa_requests')->where('id', $legacy)->value('cash_method'));
+    }
+
+    public function test_refund_pair_is_held_to_a_refundable_rejection_and_rollback_refuses_to_lose_it(): void
+    {
+        // Every existing row, including a rejection approved before the pair existed, stays without one.
+        $legacy = $this->insertRequest('visa', ['status' => 'rejected']);
+        $this->assertSame([null, null], array_values((array) $this->database->table('visa_requests')->where('id', $legacy)->first(['refund_to_customer', 'refund_from_supplier'])));
+        foreach ([
+            ['status' => 'rejected', 'refund_to_customer' => '1.000'], ['status' => 'rejected', 'refund_from_supplier' => '1.000'],
+            ['status' => 'rejected', 'refund_to_customer' => '-0.001', 'refund_from_supplier' => '1.000'],
+            ['status' => 'issued', 'refund_to_customer' => '1.000', 'refund_from_supplier' => '1.000'],
+            ['status' => 'rejected_non_refundable', 'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000'],
+        ] as $overrides) {
+            $this->assertRejected(fn () => $this->insertRequest('visa', $overrides), 4025);
+        }
+        $id = $this->insertRequest('visa', ['status' => 'rejected', 'refund_to_customer' => '0.000', 'refund_from_supplier' => '999999999999999.999']);
+        $this->assertSame('999999999999999.999', $this->database->table('visa_requests')->where('id', $id)->value('refund_from_supplier'));
+
+        $migration = require base_path('database/migrations/2026_11_13_000073_add_refund_amounts_to_visa_requests.php');
+        try {
+            $migration->down();
+            $this->fail('Rollback must refuse rows that record refund amounts.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('Refusing rollback of refund amounts', $error->getMessage());
+        }
+        $this->assertSame(1, $this->database->transactionLevel());
+        $this->assertSame(2, (int) $this->database->selectOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'visa_requests' AND COLUMN_NAME IN ('refund_to_customer', 'refund_from_supplier')")->c);
     }
 
     public function test_required_business_values_have_no_implicit_default(): void

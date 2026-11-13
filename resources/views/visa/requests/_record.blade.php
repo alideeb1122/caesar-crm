@@ -63,6 +63,19 @@
                     </dd>
                 </div>
             @endif
+            {{-- S15-VISA-FIN: a refundable rejection shows its refund pair beside the original sale and cost; one approved before the pair existed says so. --}}
+            @if(($item->status ?? null) === 'rejected')
+                @php($toCustomer = $thousandths($item->refund_to_customer ?? null))
+                @php($fromSupplier = $thousandths($item->refund_from_supplier ?? null))
+                @if($toCustomer === null || $fromSupplier === null)
+                    <div><dt>{{ __('visa_request_ui.refund_title') }}</dt><dd class="text-body-secondary">{{ __('visa_request_ui.refund_unknown') }}</dd></div>
+                @else
+                    <div><dt>{{ __('visa_request_ui.fields.refund_to_customer') }}</dt><dd><bdi dir="ltr">{{ $money($item->refund_to_customer) }}</bdi></dd></div>
+                    <div><dt>{{ __('visa_request_ui.fields.refund_from_supplier') }}</dt><dd><bdi dir="ltr">{{ $money($item->refund_from_supplier) }}</bdi></dd></div>
+                    @php($refundResult = $fromSupplier - $toCustomer)
+                    <div><dt>{{ __('visa_request_ui.refund_result') }}</dt><dd @if($refundResult < 0) class="text-danger" @endif data-record-refund-result><bdi dir="ltr">{{ $money(($refundResult < 0 ? '-' : '').$decimal(abs($refundResult))) }}</bdi></dd></div>
+                @endif
+            @endif
         </dl>
 
         <h3 class="visa-request-group-title" id="request-group-notes">{{ __('visa_request_ui.detail_groups.notes') }}</h3>

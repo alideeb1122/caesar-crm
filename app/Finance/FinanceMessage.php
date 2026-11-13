@@ -38,7 +38,7 @@ final class FinanceMessage
     private const FIELDS = [
         'request_mode', 'country', 'visa_type', 'service', 'supplier', 'custom_supplier_name', 'transport_from', 'transport_to', 'payment_status',
         'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'customer_name', 'phone', 'passports', 'submission_date', 'status', 'currency_code', 'sale_amount',
-        'cost_amount', 'profit_amount', 'initial_notes',
+        'cost_amount', 'profit_amount', 'refund_to_customer', 'refund_from_supplier', 'refund_result_amount', 'initial_notes',
     ];
 
     /** Stored codes shown through the request screen's own translations. */
@@ -816,7 +816,10 @@ final class FinanceMessage
 
         return match ($field) {
             'country', 'visa_type', 'service', 'supplier' => $record[$field.'_name_'.$locale.'_snapshot'] ?? $record[$field.'_name_'.$other.'_snapshot'] ?? null,
-            'sale_amount', 'cost_amount', 'profit_amount' => isset($record[$field]) ? $record[$field].' '.($record['currency_code'] ?? '') : null,
+            'sale_amount', 'cost_amount', 'profit_amount', 'refund_to_customer', 'refund_from_supplier' => isset($record[$field]) ? $record[$field].' '.($record['currency_code'] ?? '') : null,
+            // S15-VISA-FIN: a refundable rejection recorded before its refund pair existed says so; older payloads have no key.
+            'refund_result_amount' => isset($record[$field]) ? $record[$field].' '.($record['currency_code'] ?? '')
+                : (array_key_exists($field, $record) && ($record['status'] ?? null) === 'rejected' ? trans('visa_request_ui.refund_unknown', [], $locale) : null),
             // A cash request stored before cash location existed says so instead of showing nothing.
             'cash_location' => ($record['cash_location'] ?? null) === null
                 ? (($record['payment_status'] ?? null) === 'cash_customer' ? trans('visa_request_ui.cash_location_unknown', [], $locale) : null)
