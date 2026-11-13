@@ -128,13 +128,13 @@
     @if($role === 'employee')
         <section class="card mb-6 visa-home-next {{ $toCorrect > 0 ? 'is-attention' : '' }}" aria-labelledby="visa-next-title" data-visa-next="{{ $toCorrect > 0 ? 'correct' : 'clear' }}">
             <div class="card-body">
-                <span class="visa-home-next-icon" aria-hidden="true"><i class="ti {{ $toCorrect > 0 ? 'tabler-edit' : 'tabler-circle-check' }}"></i></span>
+                <span class="visa-home-next-icon" aria-hidden="true"><i class="ti {{ $toCorrect > 0 ? 'tabler-alert-circle' : 'tabler-circle-check' }}"></i></span>
                 <div class="visa-home-next-text">
                     <p class="visa-home-eyebrow">{{ __('visa_workspace.next_title') }}</p>
                     <h2 id="visa-next-title" class="h5 mb-1">{{ __($toCorrect > 0 ? 'visa_workspace.next_correct_title' : 'visa_workspace.next_clear_title') }}</h2>
                     <p class="mb-0 text-body-secondary small">{{ $toCorrect > 0 ? __('visa_workspace.next_correct_help', ['count' => $toCorrect]) : __('visa_workspace.next_clear_help') }}</p>
                 </div>
-                @if($toCorrect > 0)<a class="btn btn-primary" href="#visa-queue-returned"><i class="ti tabler-arrow-down" aria-hidden="true"></i>{{ __('visa_workspace.next_correct_action') }}</a>@endif
+                @if($toCorrect > 0)<a class="btn btn-primary" href="#visa-queue-returned"><i class="ti tabler-chevron-down" aria-hidden="true"></i>{{ __('visa_workspace.next_correct_action') }}</a>@endif
             </div>
         </section>
     @endif

@@ -70,7 +70,7 @@ return [
     'next_clear_help' => 'Create a new request, or follow your requests by stage below.',
     'flow' => [
         'employee' => ['intake' => 'Submitted', 'employee' => 'Back with you', 'decision' => 'With the head', 'finance' => 'Approved'],
-        'head' => ['intake' => 'Submitted requests', 'employee' => 'Returned to employees', 'decision' => 'Waiting for your decision', 'finance' => 'Approved, finance notice recorded'],
+        'head' => ['intake' => 'Submitted requests', 'employee' => 'Returned to employees', 'decision' => 'Waiting for your decision', 'finance' => 'Approved'],
     ],
     'your_turn' => 'Your turn',
     'flow_finance_help' => 'Every approval records a finance notice; whether it was sent is shown apart, under the latest finance notice.',
