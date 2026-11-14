@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-11-14 — فحصا dcdac3d فشلا: CI عند `composer audit --locked` بسبب GHSA-63hm-g96r-2m2q، وMariaDB في أربع حالات اعتماد رفض مع استرداد. بعد التصحيح المحلي: `composer audit --locked` بلا تنبيهات، `composer validate --strict` وPint وPHP lint وdiff-check ناجحة. الاختبارات المستهدفة: 12 نجاحاً/151 تأكيداً و38 تخطياً لغياب MariaDB. الفحص الشامل المحلي توقف عند عملية PDF على Windows؛ لا يُحسب نجاحاً. يلزم اجتياز بوابتَي GitHub للمصدر الجديد.
+
 2026-11-13 — S15-VISA-FIN/VR1 محلي: فحص `VisaRequestListDetailViewsTest|FinanceMailPresentationTest|VisaChangeRequestsTest|VisaAdministrativeCorrectionTest|VisaRequestSchemaTest`: 24 نجاحاً و299 تأكيداً، 231 تخطياً لغياب MariaDB (اختبارات الدورة والمخطط الجديدة لم تُنفذ). فحوص العرض الإضافية32/387، Node حقول الاسترداد2/2، `view:cache` وPint وPHP lint و`git diff --check` ناجحة. قيد ترحيل073 وبوابات rollback وقواعد التزامن والبريد تحتاج MariaDB CI فعلية؛ لا قبول استضافة بهذه النتائج.
 
 2026-11-13 — S14-C2: 12 لقطة Chrome headless لعرض Blade ببيانات اصطناعية AR/EN 360/390/1280، قياس آلي بلا تجاوز أفقي. راجع Codex موظف AR 360 ورئيس EN 390 بالنظر، وليس بقية اللقطات. فرق الأيقونات والنص: 44/44 اختبار عرض و560 تأكيداً، Pint وdiff-check ناجحة. لا MariaDB محلية أو CI نهائية أو قبول Staging.

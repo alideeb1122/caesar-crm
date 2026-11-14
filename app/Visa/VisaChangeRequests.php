@@ -232,7 +232,7 @@ final class VisaChangeRequests
             $proposed = $this->comparable($this->decode($proposal->proposed_snapshot), $this->decode($proposal->traveler_passports_snapshot));
             $differs = array_filter($proposed, fn (mixed $value, string $field): bool => $value !== $approved[$field], ARRAY_FILTER_USE_BOTH);
             $candidate = $this->candidate->complete($version['snapshot'], $this->candidate->base($version['snapshot'], $this->travelers($request)),
-                array_diff_key($differs, ['status' => true]), $this->legacyPayment($change));
+                array_diff_key($differs, ['status' => true] + array_flip(VisaVersionChange::REFUND)), $this->legacyPayment($change));
             $passports = array_column($candidate['passports'], 'normalized_passport_number');
             $status = $proposed['status'];
             // The refund pair was judged when proposed against the same anchor; the request's CHECK holds it to the status.
