@@ -1763,3 +1763,5 @@ Exact executable runtime `5e4f1df491ec5ecb377801b4875fb818ff1dcc00`: General4057
 - القبول الباقي: CI/MariaDB للمصدر النهائي، بما فيه SQL timezoneCASE وdecimalSUM وUPDATEJOIN وحماية الجلسة/CSRF، ثم بكج ونشر مستخدم مستقل. لا رفع أو DDL أو تفعيل في هذه الجولة.
 
 2026-11-14 — CI للمصدر cd56788 ناجح؛ MariaDB توقف في فحص إعادة إنشاء تصدير الدوام بعد نجاح التراجع والإعادة، والعدد المرصود 73 ترحيلاً و67 جدولاً. عُدلت خمس توقعات قديمة من 72 إلى 73. مراجعة الفرق وgit diff --check ناجحتان؛ إعادة تشغيل MariaDB لم تثبت بعد.
+
+2026-11-14 — VR2-A: php artisan test على VisaFinanceReportLedgerTest وVisaFinanceReportTest: 11 اختباراً، 7 ناجحة، 60 تأكيداً، 4 متخطاة لغياب MariaDB. فحص صياغة PHP للملفات الجديدة ناجح، وgit diff --check ناجح. مسارا التقرير ظهرا في route:list عند APP_ENV=testing. أضيف VisaFinanceReportTest إلى بوابة MariaDB؛ النتيجة الحقيقية قيد الانتظار.
