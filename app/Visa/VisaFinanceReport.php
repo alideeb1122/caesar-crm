@@ -10,6 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use LengthException;
 
 /**
  * Read-only S15-VISA-FIN financial report. The source is the frozen payload of every visa finance notice (request, approved
@@ -33,6 +34,9 @@ final class VisaFinanceReport
     public const MAX_DAYS = 366;
 
     public const SEARCH_MAX = 24;
+
+    /** The most lines one direct export renders in the request; a larger selection is refused and must be narrowed. */
+    public const EXPORT_MAX_LINES = 5000;
 
     /** Frozen record fields read from each notice payload; amounts stay DECIMAL text. */
     private const RECORD = [
@@ -149,16 +153,57 @@ final class VisaFinanceReport
             + ['departments' => $this->departments()]);
     }
 
+    /**
+     * VR2-B: every matching line of the same read as the page (no pagination), its totals and the reader's scope name, for a
+     * direct PDF/XLSX download. Above EXPORT_MAX_LINES the export is refused (LengthException) rather than rendered unbounded.
+     */
+    public function exportForHead(Session $session, array $filters): array
+    {
+        return $this->heads->asHead($session, function (object $user) use ($filters): array {
+            $department = DB::connection('mariadb')->table('departments')->where('id', $user->current_department_id)->first(['id', 'name_ar', 'name_en']);
+
+            return $this->export($filters, (int) $user->current_department_id) + ['departments' => collect(), 'scope' => $department];
+        });
+    }
+
+    public function exportForOwner(Session $session, array $filters): array
+    {
+        return $this->owners->transactionAsCurrent($session, function () use ($filters): array {
+            $departments = $this->departments();
+            $scope = $filters['department'] === '' ? null : $departments->firstWhere('id', (int) $filters['department']);
+
+            return $this->export($filters, $filters['department'] === '' ? null : (int) $filters['department']) + ['departments' => $departments, 'scope' => $scope];
+        });
+    }
+
     /** @return array{lines: LengthAwarePaginator, totals: array, period: array} */
     private function read(array $filters, ?int $departmentId): array
+    {
+        ['lines' => $lines, 'period' => $period] = $this->lines($filters, $departmentId);
+        $page = new LengthAwarePaginator(array_slice($lines, ($filters['page'] - 1) * $filters['per_page'], $filters['per_page']), count($lines), $filters['per_page'], $filters['page']);
+
+        return ['lines' => $page, 'totals' => VisaFinanceReportLedger::totals($lines), 'period' => $period];
+    }
+
+    /** @return array{lines: list<array>, totals: array, period: array} */
+    private function export(array $filters, ?int $departmentId): array
+    {
+        ['lines' => $lines, 'period' => $period] = $this->lines($filters, $departmentId);
+        if (count($lines) > self::EXPORT_MAX_LINES) {
+            throw new LengthException('visa_finance_export_too_large');
+        }
+
+        return ['lines' => $lines, 'totals' => VisaFinanceReportLedger::totals($lines), 'period' => $period];
+    }
+
+    /** The period's filtered, sorted ledger lines: the one source of both the page and the exports. */
+    private function lines(array $filters, ?int $departmentId): array
     {
         $period = self::period($filters);
         $lines = array_values(array_filter(VisaFinanceReportLedger::lines($this->notices($period, $departmentId, $filters['q'])->all()), fn (array $line): bool => ($filters['currency'] === '' || $line['currency'] === $filters['currency'])
             && ($filters['payment'] === '' || $line['payment'] === $filters['payment']) && ($filters['kind'] === '' || $line['kind'] === $filters['kind'])));
-        $lines = VisaFinanceReportLedger::sort($lines);
-        $page = new LengthAwarePaginator(array_slice($lines, ($filters['page'] - 1) * $filters['per_page'], $filters['per_page']), count($lines), $filters['per_page'], $filters['page']);
 
-        return ['lines' => $page, 'totals' => VisaFinanceReportLedger::totals($lines), 'period' => $period];
+        return ['lines' => VisaFinanceReportLedger::sort($lines), 'period' => $period];
     }
 
     /** Every visa finance notice recognized in the period, with the frozen fields of itself, its previous and its first notice. */

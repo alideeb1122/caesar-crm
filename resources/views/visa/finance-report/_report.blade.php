@@ -10,6 +10,9 @@
 @endphp
 <div class="page-heading"><div><h1>{{ __('visa_finance_report.title') }}</h1><p>{{ __('visa_finance_report.help') }}</p></div></div>
 <div class="alert alert-info" role="note"><i class="ti tabler-info-circle" aria-hidden="true"></i> {{ __('visa_finance_report.source_note') }} {{ __('visa_finance_report.time_note') }}</div>
+@if(session('visa_finance_export') === 'too_large')
+    <div class="alert alert-warning" role="alert"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_finance_report.export_too_large', ['max' => \App\Visa\VisaFinanceReport::EXPORT_MAX_LINES]) }}</div>
+@endif
 @if($filters['invalid'])
     <div class="alert alert-warning" role="status"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_finance_report.invalid_filters') }}</div>
 @endif
@@ -81,6 +84,15 @@
             </details>
         </form>
         <p class="text-body-secondary small mt-4 mb-0">{{ __('visa_finance_report.period', ['from' => $period['from'], 'to' => $period['to']]) }}</p>
+        @isset($exportRoute)
+            {{-- The same validated filters; every matching line is exported, not only this page. --}}
+            <div class="visa-request-actions mt-3" data-visa-finance-export>
+                @foreach(['pdf' => 'file-type-pdf', 'xlsx' => 'file-spreadsheet'] as $format => $icon)
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ route($exportRoute, ['format' => $format, 'lang' => $locale] + array_diff_key($context, ['per_page' => true])) }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i> {{ __('visa_finance_report.export_'.$format) }}</a>
+                @endforeach
+                <span class="small text-body-secondary">{{ __('visa_finance_report.export_note', ['max' => \App\Visa\VisaFinanceReport::EXPORT_MAX_LINES]) }}</span>
+            </div>
+        @endisset
     </div>
 </section>
 

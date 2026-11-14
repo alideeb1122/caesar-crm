@@ -168,6 +168,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         });
         // S15-VISA-FIN: the head's read-only visa financial report of their department; no employee route and no export exist.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'index'])->name('visa-finance-report.index');
+        // VR2-B: a private direct download of the same filtered lines; nothing is stored.
+        Route::get('visa/finance-report/export/{format}', [VisaFinanceReportController::class, 'export'])->whereIn('format', ['pdf', 'xlsx'])->name('visa-finance-report.export');
         // S-11-V: the head's administrative correction after the lock (POST, CSRF); no employee route exists.
         Route::prefix('visa/admin-corrections')->name('visa-admin-corrections.')->group(function (): void {
             Route::get('{publicId}', [VisaAdministrativeCorrectionController::class, 'edit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('edit');
@@ -232,6 +234,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         });
         // S15-VISA-FIN: the Owner's read-only company visa financial report.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'owner'])->name('visa-finance-report.index');
+        Route::get('visa/finance-report/export/{format}', [VisaFinanceReportController::class, 'ownerExport'])->whereIn('format', ['pdf', 'xlsx'])->name('visa-finance-report.export');
         // S-07-U1: the Owner reads ground transport orders only; no create, supplier or correction route exists here.
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
             Route::get('/', [GroundController::class, 'ownerIndex'])->name('index');

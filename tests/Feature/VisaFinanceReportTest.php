@@ -268,4 +268,60 @@ class VisaFinanceReportTest extends StaffSetupTestCase
         $this->assertStringNotContainsString('method="post" action="'.route('owner.visa-finance-report.index'), $response->getContent());
         $this->httpRequest('/owner/visa/finance-report?lang=en&month=2026-10')->assertOk()->assertSee(__('visa_finance_report.empty', [], 'en'));
     }
+
+    public function test_exports_hold_every_matching_page_line_from_the_frozen_notices_within_the_reader_scope(): void
+    {
+        $first = $this->approved();
+        $second = $this->approved('50');
+        $this->at((int) $this->latest($first)->id, '2026-11-02 10:00:00.000000');
+        $this->at((int) $this->latest($second)->id, '2026-11-02 11:00:00.000000');
+        $moved = $this->correct($first, ['currency_code' => 'AED'], ['currency_only_confirmed' => true]);
+        $this->at($moved, '2026-11-20 10:00:00.000000');
+        $query = ['month' => '2026-11', 'per_page' => '25', 'page' => '2'];
+        $export = app(VisaFinanceReport::class)->exportForHead($this->headB['session'], VisaFinanceReport::filters($query, 'head'));
+        $page = $this->headReport(['month' => '2026-11']);
+
+        // Pagination never limits an export: page 2 of the screen is empty, the export still holds all four lines.
+        $this->assertSame([], $this->headReport($query)['lines']->items());
+        $this->assertSame(array_column($page['lines']->items(), 'notice_id'), array_column($export['lines'], 'notice_id'));
+        $this->assertSame(array_column($page['lines']->items(), 'part'), array_column($export['lines'], 'part'));
+        $this->assertSame($page['totals'], $export['totals']);
+        $this->assertSame(['USD', 'AED'], array_keys($export['totals']));
+        $this->assertSame((int) $this->staff['department'], (int) $export['scope']->id);
+        $this->assertSame(['AED'], array_keys(app(VisaFinanceReport::class)->exportForHead($this->headB['session'], VisaFinanceReport::filters(['month' => '2026-11', 'currency' => 'AED'], 'head'))['totals']));
+
+        // The frozen notices stay the source after the mutable request row changes.
+        $this->database->table('visa_requests')->where('public_id', $first)->update(['sale_amount' => '999.000', 'currency_code' => 'IQD']);
+        $again = app(VisaFinanceReport::class)->exportForHead($this->headB['session'], VisaFinanceReport::filters($query, 'head'));
+        $this->assertSame($export['totals'], $again['totals']);
+
+        // Another department's notice is outside the head's export and inside the Owner's.
+        $elsewhere = app(Departments::class)->createForOwner($this->session, ['code' => 'RESERVATIONS', 'name_ar' => 'الحجوزات', 'name_en' => 'Reservations', 'display_order' => 2]);
+        $this->database->table('finance_notifications')->where('id', $this->latest($second)->id)->update(['department_id' => $elsewhere]);
+        $this->assertNotContains($second, array_column(app(VisaFinanceReport::class)->exportForHead($this->headB['session'], VisaFinanceReport::filters($query, 'head'))['lines'], 'public_id'));
+        $owner = app(VisaFinanceReport::class)->exportForOwner($this->session, VisaFinanceReport::filters(['month' => '2026-11'], 'owner'));
+        $this->assertContains($second, array_column($owner['lines'], 'public_id'));
+        $this->assertNull($owner['scope']);
+
+        $this->expectException(AuthorizationException::class);
+        app(VisaFinanceReport::class)->exportForHead($this->employee['session'], VisaFinanceReport::filters([], 'head'));
+    }
+
+    #[RequiresPhpExtension('zip')]
+    public function test_owner_http_export_is_a_private_attachment_and_bad_filters_or_formats_are_refused(): void
+    {
+        $publicId = $this->approved();
+        $this->at((int) $this->latest($publicId)->id, '2026-11-02 10:00:00.000000');
+        $this->signInHttp();
+        $response = $this->httpRequest('/owner/visa/finance-report/export/xlsx?lang=en&month=2026-11')->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertHeader('Content-Disposition', 'attachment; filename="visa-finance-report-2026-11-01-2026-11-30.xlsx"')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertStringStartsWith('PK', $response->getContent());
+        $this->httpRequest('/owner/visa/finance-report/export/xlsx?lang=en&month=2026-11&currency=EUR')
+            ->assertRedirect(route('owner.visa-finance-report.index', ['lang' => 'en', 'month' => '2026-11', 'currency' => 'EUR']));
+        $this->httpRequest('/owner/visa/finance-report/export/csv?lang=en')->assertNotFound();
+        $this->httpRequest('/owner/visa/finance-report?lang=en&month=2026-11')->assertOk()
+            ->assertSee(route('owner.visa-finance-report.export', ['format' => 'pdf', 'lang' => 'en', 'month' => '2026-11']));
+    }
 }
