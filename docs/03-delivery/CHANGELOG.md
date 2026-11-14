@@ -703,3 +703,5 @@ Head-only air-ticket scalar/fare correction backend, additive revision migration
 2026-11-14 — إضافة تنزيل تقرير الفيزا بصيغتي PDF وExcel من نفس البيانات المجمدة والفلاتر، مع أقسام العملات ومراجع التصحيحات والمبالغ المستردة وصلاحيات القراءة وحد مباشر 5000 صف. لا ترحيل أو اعتماديات جديدة.
 
 2026-11-14 — VR2-B: removed mPDF table packing after CI runtime failure; corrected XLSX archive test for internal VML. Report data and permissions unchanged.
+
+2026-11-14 — VR2-B: narrowed Excel hyperlink assertion to actual XML links while retaining the literal hostile-text regression case.

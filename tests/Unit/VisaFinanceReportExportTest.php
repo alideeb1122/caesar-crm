@@ -132,7 +132,7 @@ class VisaFinanceReportExportTest extends TestCase
             $all .= $zip->getFromIndex($index);
         }
         $this->assertStringNotContainsString('<f>', $all);
-        $this->assertStringNotContainsString('hyperlink', strtolower($all));
+        $this->assertStringNotContainsString('<hyperlink', strtolower($all));
         $this->assertStringNotContainsString('TargetMode="External"', $all);
         $usd = $zip->getFromName('xl/worksheets/sheet2.xml');
         $aed = $zip->getFromName('xl/worksheets/sheet3.xml');

@@ -1248,3 +1248,5 @@ AUTH5 مقبولة ككود ومراجعة وCI على 88b28d9: Claude أغلق 
 2026-11-14 — VR2-B تصدير تقرير الفيزا PDF/XLSX: ملفان من صفوف وفلاتر VR2-A نفسها، مع كل الصفوف المطابقة وحد أقصى 5000، وصلاحية الأونر ورئيس الفيزا. مراجعة موضعية وفحوص محلية ناجحة؛ اختبارات MariaDB وملفات PDF/XLSX الفعلية ستثبت في CI قبل قبول الدفعة. لا نشر أو تغيير بيانات.
 
 2026-11-14 — VR2-B export correction: CI found PDF renderer error and XLSX test false positive. Focused fixes local; new CI and MariaDB results pending. No deployment.
+
+2026-11-14 — VR2-B: PDF passes CI on 2e8ccae; XLSX test had one false positive on literal HYPERLINK text. Focused assertion fix pending CI.
