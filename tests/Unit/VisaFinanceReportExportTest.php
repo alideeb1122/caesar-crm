@@ -138,7 +138,7 @@ class VisaFinanceReportExportTest extends TestCase
         $aed = $zip->getFromName('xl/worksheets/sheet3.xml');
         $zip->close();
         unlink($path);
-        $this->assertStringContainsString('<t>'.e(self::FORMULA, false).'</t>', str_replace('&quot;', '"', $usd));
+        $this->assertStringContainsString('<t>'.e(self::FORMULA, false).'</t>', $usd);
         $this->assertStringContainsString('t="inlineStr"', $usd);
         $this->assertStringContainsString('<t>Unknown</t>', $usd);
         $this->assertMatchesRegularExpression('~<c r="I2"[^>]*><v>100</v></c>~', $usd, 'The first sale is a number.');

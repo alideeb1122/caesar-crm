@@ -1250,3 +1250,5 @@ AUTH5 مقبولة ككود ومراجعة وCI على 88b28d9: Claude أغلق 
 2026-11-14 — VR2-B export correction: CI found PDF renderer error and XLSX test false positive. Focused fixes local; new CI and MariaDB results pending. No deployment.
 
 2026-11-14 — VR2-B: PDF passes CI on 2e8ccae; XLSX test had one false positive on literal HYPERLINK text. Focused assertion fix pending CI.
+
+2026-11-14 — VR2-B: PDF and XLSX archive guards passed CI; one Excel text assertion needed consistent XML escaping. Re-run pending.
