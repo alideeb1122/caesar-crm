@@ -187,7 +187,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         // No-JavaScript selection redraw: the ticked fields open with their approved values; nothing is saved.
         $ticked = ['idempotency_key' => $key, 'intent' => 'select', 'change' => ['customer_name', 'phone', 'status']];
         $html = $this->send($publicId, 'propose', $ticked)->assertOk()->getContent();
-        $this->assertSame(3, preg_match_all('/name="values\[/', $html));
+        $this->assertSame(5, preg_match_all('/name="values\[/', $html), 'Selecting status also exposes both refund amounts when needed.');
         $this->assertStringContainsString('value="عميل أصلي"', $html);
         $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html);
         $this->assertSame($before, $this->rows());

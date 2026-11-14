@@ -202,7 +202,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->assertSame($before, $this->rows());
         $this->command($ready, 'reject', $reject + ['reason' => 'سبب <script>r</script>'])->assertStatus(303);
         $flags = $this->database->table('visa_review_fields')->where('is_flagged', 1)->orderBy('field_key')->pluck('reviewer_note', 'field_key')->all();
-        $this->assertSame(['phone' => 'رقم <b>خطأ</b>', 'status' => null], $flags, 'An unchanged field is flagged through its own row.');
+        $this->assertSame(['phone' => 'رقم <b>خطأ</b>', 'refund_from_supplier' => null, 'refund_to_customer' => null, 'status' => null], $flags,
+            'A flagged status carries its refund pair so the creator can resubmit a refundable rejection.');
         $this->httpRequest('/staff/visa/changes/'.$ready.'?lang=ar')->assertOk()->assertSee(trans('visa_change_ui.awaiting_employee', ['proposal' => 1], 'ar'))
             ->assertSee(e('سبب <script>r</script>'), false)->assertDontSee('<script>r</script>', false);
 
