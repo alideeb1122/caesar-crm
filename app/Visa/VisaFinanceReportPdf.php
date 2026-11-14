@@ -42,7 +42,7 @@ final class VisaFinanceReportPdf
                 'fontDir' => [public_path('ui/vuexy/brand')],
                 'fontdata' => [self::FONT => ['R' => 'IBMPlexSansArabic-Regular.ttf', 'B' => 'IBMPlexSansArabic-Bold.ttf', 'useOTL' => 0xFF]],
                 'tempDir' => VisaFinanceReportXlsx::scratch(), 'whitelistStreamWrappers' => [], 'showImageErrors' => true,
-                'shrink_tables_to_fit' => 1, 'packTableData' => true, 'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 10, 'margin_bottom' => 14, 'margin_footer' => 6,
+                'shrink_tables_to_fit' => 1, 'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 10, 'margin_bottom' => 14, 'margin_footer' => 6,
             ], new SimpleContainer(['assetFetcher' => $assets, 'httpClient' => $assets, 'localContentLoader' => $assets]));
             $direction = $locale === 'ar' ? 'rtl' : 'ltr';
             $pdf->SetDirectionality($direction);

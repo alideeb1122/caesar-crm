@@ -125,11 +125,15 @@ class VisaFinanceReportExportTest extends TestCase
         $all = '';
         for ($index = 0; $index < $zip->numFiles; $index++) {
             $name = $zip->getNameIndex($index);
-            $this->assertDoesNotMatchRegularExpression('~vbaProject|externalLink|drawing|media/~', $name);
+            // OpenSpout emits a legacy VML drawing for comments on each sheet even when no comment exists.
+            if (! preg_match('~^xl/drawings/vmlDrawing[0-9]+\.vml$~', $name)) {
+                $this->assertDoesNotMatchRegularExpression('~vbaProject|externalLink|drawing|media/~i', $name);
+            }
             $all .= $zip->getFromIndex($index);
         }
         $this->assertStringNotContainsString('<f>', $all);
         $this->assertStringNotContainsString('hyperlink', strtolower($all));
+        $this->assertStringNotContainsString('TargetMode="External"', $all);
         $usd = $zip->getFromName('xl/worksheets/sheet2.xml');
         $aed = $zip->getFromName('xl/worksheets/sheet3.xml');
         $zip->close();
