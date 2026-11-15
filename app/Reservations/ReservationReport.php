@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 
 /**
  * S18-RES-REPORTS read-only reservations report: air tickets and ground transport side by side, never merged. The period is
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * recognize. Rows are the current values; a ticket corrected later carries its correction count and latest correction time,
  * the before/after stays in reservation_revisions. Totals are per currency and section, over every matching row, not the page.
  * The active RESERVATIONS head reads their department, the Owner the company; employees and other departments are refused
- * by TicketCreatorAccess. tickets() and ground() are the one query source for the page and the later export. Nothing here writes.
+ * by TicketCreatorAccess. tickets() and ground() are the one query source for the page and the PDF/CSV exports. Nothing here writes.
  */
 final class ReservationReport
 {
@@ -25,6 +26,8 @@ final class ReservationReport
     public const PER_PAGE = [10, 25, 50, 100];
 
     public const SEARCH_MAX = 100;
+
+    private const EXPORT_CHUNK = 500;
 
     public function __construct(private readonly TicketCreatorAccess $access) {}
 
@@ -135,6 +138,46 @@ final class ReservationReport
     {
         return $this->access->asOwner($session, fn (): array => $this->read($filters, $filters['department'] === '' ? null : (int) $filters['department'])
             + ['departments' => $this->departments()]);
+    }
+
+    /**
+     * Phase B: the page's read without pagination, for a PDF/CSV download. $consume runs inside the same authorized read and
+     * receives every matching row of each section as a lazy sequence in the page's order, the same totals, the period and the
+     * reader's scope (a department row, or null for the Owner's whole company); the rows exist only while $consume runs.
+     */
+    public function exportForHead(Session $session, array $filters, callable $consume): mixed
+    {
+        return $this->access->asHead($session, function (object $user) use ($filters, $consume): mixed {
+            $scope = DB::connection('mariadb')->table('departments')->where('id', $user->current_department_id)->first(['id', 'name_ar', 'name_en']);
+
+            return $consume($this->export($filters, (int) $user->current_department_id) + ['departments' => collect(), 'scope' => $scope]);
+        });
+    }
+
+    public function exportForOwner(Session $session, array $filters, callable $consume): mixed
+    {
+        return $this->access->asOwner($session, function () use ($filters, $consume): mixed {
+            $departments = $this->departments();
+            $scope = $filters['department'] === '' ? null : ($departments->firstWhere('id', (int) $filters['department']) ?? (object) ['id' => (int) $filters['department'], 'name_ar' => null, 'name_en' => null]);
+
+            return $consume($this->export($filters, $filters['department'] === '' ? null : (int) $filters['department']) + ['departments' => $departments, 'scope' => $scope]);
+        });
+    }
+
+    /** @return array{tickets: LazyCollection, ground: LazyCollection, ticket_totals: array, ground_totals: array, period: array} */
+    private function export(array $filters, ?int $departmentId): array
+    {
+        $period = self::period($filters);
+        $tickets = $this->tickets($filters, $period, $departmentId);
+        $ground = $this->ground($filters, $period, $departmentId);
+
+        return [
+            'tickets' => (clone $tickets)->orderByDesc('t.created_at')->orderByDesc('t.id')->lazy(self::EXPORT_CHUNK),
+            'ground' => (clone $ground)->orderByDesc('g.created_at')->orderByDesc('g.id')->lazy(self::EXPORT_CHUNK),
+            'ticket_totals' => $this->ticketTotals($tickets),
+            'ground_totals' => $this->groundTotals($ground),
+            'period' => $period,
+        ];
     }
 
     /** @return array{tickets: LengthAwarePaginator, ground: LengthAwarePaginator, ticket_totals: array, ground_totals: array, period: array} */

@@ -84,6 +84,25 @@
     </div>
 </section>
 
+{{-- S18-RES-REPORTS B: downloads of the filters applied above; every matching row, never only this page. --}}
+<section class="card mb-6" aria-labelledby="reservation-report-export-title" data-report-export>
+    <div class="card-body">
+        <h2 id="reservation-report-export-title" class="h6">{{ __('reservation_report.export') }}</h2>
+        <p class="small text-body-secondary">{{ __('reservation_report.export_note', ['max' => \App\Reservations\ReservationReportPdf::MAX_ROWS]) }}</p>
+        @foreach(['tickets' => $tickets->total(), 'ground' => $ground->total()] as $section => $matched)
+            @if($matched > \App\Reservations\ReservationReportPdf::MAX_ROWS)
+                <div class="alert alert-warning" role="status" data-pdf-limit="{{ $section }}"><i class="ti tabler-alert-triangle" aria-hidden="true"></i>
+                    {{ __('reservation_report.pdf_omitted', ['section' => __('reservation_report.'.$section.'_title'), 'matched' => $matched, 'exported' => \App\Reservations\ReservationReportPdf::MAX_ROWS, 'omitted' => $matched - \App\Reservations\ReservationReportPdf::MAX_ROWS]) }}</div>
+            @endif
+        @endforeach
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'pdf', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-pdf" aria-hidden="true"></i> {{ __('reservation_report.export_pdf') }}</a>
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'tickets-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-csv" aria-hidden="true"></i> {{ __('reservation_report.export_tickets_csv') }}</a>
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'ground-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-csv" aria-hidden="true"></i> {{ __('reservation_report.export_ground_csv') }}</a>
+        </div>
+    </div>
+</section>
+
 {{-- Air tickets: per-currency totals over every matching ticket, then this page of rows. --}}
 <section class="card mb-6" aria-labelledby="reservation-report-tickets-title" data-report-section="tickets">
     <div class="card-header"><h2 id="reservation-report-tickets-title" class="h5 mb-0"><i class="ti tabler-plane" aria-hidden="true"></i> {{ __('reservation_report.tickets_title') }}</h2><p class="small text-body-secondary mb-0">{{ __('reservation_report.totals_note') }}</p></div>

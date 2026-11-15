@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-11-15 — S18-RES-REPORTS B (Claude): Pint وPHP lint و`view:cache` و`git diff --check` ناجحة، و`route:list` تحت `APP_ENV=testing` يُظهر مساري التصدير. `ReservationReportExportTest` محلياً 9 ناجحة و1 متخطاة (رسم PDF الحقيقي يحتاج gd/webp غير المتوفر محلياً)؛ `ReservationReportTest` كل حالاته الـ15 متخطاة لغياب MariaDB، صفر تنفيذ؛ ليست نجاحاً. محتوى PDF مفحوص كـHTML فقط محلياً؛ لم يُفتح ملف PDF أو CSV فعلي في Excel/قارئ PDF ولم يُفحص بصرياً شكل العربية. أضيفت خطوة `mariadb-contract.yml` منفصلة لاختبارات التصدير ورسم PDF بـ`--fail-on-skipped`. الانحدار الكامل محلياً لم يكتمل: يتوقف `AttendanceExportRenderTest` (بيئة محلية) وينفد الذاكرة عند 128M في التحميل؛ لم يُتحقق منه. يلزم CI/MariaDB ومراجعة Codex.
+
 2026-11-15 — S18-RES-REPORTS A (Claude): Pint وPHP lint و`view:cache` و`git diff --check` ناجحة، و`route:list` تحت `APP_ENV=testing` يُظهر المسارين. `ReservationReportTest` محلياً 8 حالات متخطاة لغياب MariaDB، صفر تنفيذ؛ ليست نجاحاً. أضيفت خطوة `ReservationReportTest` بـ`--fail-on-skipped` في `mariadb-contract.yml`. لم يُشغل الانحدار الكامل ولا فحص بصري. يلزم CI/MariaDB ومراجعة Codex قبل القبول.
 
 2026-11-15 — S17: Pint وPHP lint نجحا، و`git diff --check` بلا خطأ. `TicketCorrectionHttpTest` المحلي 15 حالة متخطاة لغياب MariaDB؛ بوابة MariaDB على GitHub لازمة قبل القبول أو الرفع.
