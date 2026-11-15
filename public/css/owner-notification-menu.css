@@ -1,4 +1,8 @@
-.owner-notification-control{position:relative}
+.owner-notification-control{position:relative;display:flex;align-items:center;gap:.25rem}
+.owner-notification-quick-read{display:inline-flex;align-items:center;gap:.375rem;white-space:nowrap}
+.owner-notification-quick-read[aria-disabled="true"]{opacity:.65;cursor:progress}
+.owner-notification-quick-status{position:absolute;inset-block-start:calc(100% + 14px);inset-inline-end:0;width:max-content;max-width:min(320px,calc(100vw - 32px));margin:0;padding:10px 14px;background:var(--bs-paper-bg);border:1px solid var(--bs-border-color);border-radius:8px;box-shadow:0 8px 35px #243a5025;font-size:.8125rem;line-height:1.7;z-index:1100}
+.owner-notification-quick-status:empty,.owner-notification-control:has(>.owner-notification-panel:not([hidden]))>.owner-notification-quick-status{display:none}
 .notification-state{display:inline-block;margin-block-start:6px;font-size:.75rem;font-weight:500;color:var(--bs-body-color)}
 .notification-state[data-notice-state="attention"],.notification-state[data-notice-state="reminder"]{color:var(--bs-danger)}
 .nav-attention{flex-shrink:0;margin-inline-start:auto;max-width:9rem;overflow-wrap:anywhere;font-size:.6875rem}
@@ -23,5 +27,5 @@
 .owner-notification-status:empty{display:none}
 .owner-notification-panel>[data-owner-menu-retry]{margin:0 18px 10px}
 @keyframes owner-notice-in{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:700px){.owner-notification-panel{position:fixed;inset-inline:14px;inset-block-start:82px;width:auto;max-width:none}.owner-notification-items{max-height:calc(100dvh - 270px)}}
+@media(max-width:700px){.owner-notification-panel,.owner-notification-quick-status{position:fixed;inset-inline:14px;inset-block-start:82px;width:auto;max-width:none}.owner-notification-quick-read{padding-inline:.5rem}.owner-notification-items{max-height:calc(100dvh - 270px)}}
 @media(prefers-reduced-motion:reduce){.owner-notification-panel{animation:none}}

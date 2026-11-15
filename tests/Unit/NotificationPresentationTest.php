@@ -63,6 +63,7 @@ class NotificationPresentationTest extends TestCase
     public function test_both_languages_carry_the_same_keys(): void
     {
         $this->assertSame($this->keys(require lang_path('en/notifications.php')), $this->keys(require lang_path('ar/notifications.php')));
+        $this->assertSame($this->keys(require lang_path('en/owner_notification_menu.php')), $this->keys(require lang_path('ar/owner_notification_menu.php')));
     }
 
     public function test_shared_center_preserves_staff_follow_and_adds_owner_calendar_only_routes(): void
@@ -111,6 +112,12 @@ class NotificationPresentationTest extends TestCase
         $this->assertStringContainsString('data-menu-scope="staff"', $html);
         $this->assertStringContainsString('id="staff-notifications-panel"', $html);
         $this->assertStringContainsString('data-owner-menu-panel>', $html);
+        // The header quick action sits outside the closed panel and reuses the staff read-all route and wording.
+        $this->assertSame(1, substr_count($html, 'data-owner-quick-read-all>'));
+        $this->assertStringContainsString('aria-label="'.e(__('staff_notification_menu.read_all')).'"', $html);
+        $this->assertStringContainsString('data-read-all-url="'.e(route('staff.notifications.read-all', ['lang' => $locale])).'"', $html);
+        $this->assertStringContainsString('id="staff-notifications-quick-status" role="status"', $html);
+        $this->assertStringNotContainsString(route('owner.notifications.read-all'), $html);
         $this->assertSame(1, substr_count($html, 'data-busy-form>'), 'Only the current upcoming reminder can be followed.');
         foreach ([11] as $id) {
             $this->assertStringContainsString('action="'.route('staff.notifications.follow', ['id' => $id, 'lang' => $locale]).'"', $html);

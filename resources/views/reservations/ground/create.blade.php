@@ -84,7 +84,7 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-ground-supplier-prev disabled>{{ __('reservation_ground_ui.previous_page') }}</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-ground-supplier-next disabled>{{ __('reservation_ground_ui.next_page') }}</button>
                     </div>
-                    @if($options && $options->hasPages())<div class="mt-2" data-ground-supplier-nojs-pages>{{ $options->links() }}</div>@endif
+                    @if($options && $options->hasPages())<div class="mt-2" data-ground-supplier-nojs-pages>{{ $options->links('pagination::bootstrap-5') }}</div>@endif
                     @if($options && $options->total() === 0 && $q === '')
                         <p class="form-text mb-0">{{ __($role === 'department_head' ? 'reservation_ground_ui.no_suppliers_head' : 'reservation_ground_ui.no_suppliers_employee') }}</p>
                     @endif

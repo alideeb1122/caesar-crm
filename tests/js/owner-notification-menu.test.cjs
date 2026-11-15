@@ -1,6 +1,85 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { safeUrl, safeOwnerUrl, validNotices, noticeRow } = require('../../public/js/owner-notification-menu.js');
+const { safeUrl, safeOwnerUrl, validNotices, noticeRow, mount } = require('../../public/js/owner-notification-menu.js');
+
+function element(extra = {}) {
+    const listeners = {};
+    const attributes = {};
+    return Object.assign({ hidden: false, disabled: false, textContent: '', dataset: {}, attributes, listeners,
+        setAttribute(key, value) { attributes[key] = String(value); }, removeAttribute(key) { delete attributes[key]; },
+        getAttribute(key) { return attributes[key] ?? null; }, addEventListener(type, handler) { listeners[type] = handler; },
+        querySelectorAll() { return []; }, replaceChildren() {}, focus() {} }, extra);
+}
+
+function header(scope, responses) {
+    const badge = element({ textContent: '3' });
+    const parts = {
+        '[data-owner-menu-toggle]': element({ href: '/' + scope + '/notifications', dataset: { calendarUnreadLabel: 'Unread :count' },
+            querySelector: () => badge }),
+        '[data-owner-menu-panel]': element({ hidden: true, id: scope + '-notifications-panel' }),
+        '[data-owner-menu-status]': element(), '[data-owner-menu-items]': element(), '[data-owner-menu-retry]': element({ hidden: true }),
+        '[data-owner-read-all]': element({ disabled: true }), '[data-owner-quick-read-all]': element(), '[data-owner-quick-status]': element(),
+    };
+    const container = { dataset: { menuScope: scope === 'staff' ? 'staff' : undefined, menuUrl: '/' + scope + '/notifications/menu',
+        readAllUrl: '/' + scope + '/notifications/read-all', menuReadDone: 'Done', menuQuickFailed: 'Unconfirmed', menuReadFailed: 'Panel failed',
+        menuMarking: 'Marking', menuLoading: 'Loading', menuEmpty: 'Empty', menuUnavailable: 'Unavailable' },
+    querySelector: selector => parts[selector], contains: () => true };
+    const calls = [];
+    const events = [];
+    const environment = { location: { origin: 'https://crm.example.test' }, setTimeout: () => 1, clearTimeout() {}, addEventListener() {},
+        CustomEvent: class { constructor(type) { this.type = type; } },
+        document: { addEventListener() {}, dispatchEvent: event => events.push(event.type),
+            querySelector: selector => (selector === 'meta[name="csrf-token"]' ? { content: 'csrf-1' } : null) },
+        fetch: (url, options) => { calls.push({ url, options }); return responses.shift()(); } };
+    mount(container, environment);
+    return { parts, badge, calls, events };
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('header quick action posts once with CSRF without opening the menu, then clears the badge', async () => {
+    let release;
+    const { parts, badge, calls, events } = header('staff', [() => new Promise(resolve => { release = resolve; })]);
+    const quick = parts['[data-owner-quick-read-all]'];
+    quick.listeners.click();
+    quick.listeners.click();
+    assert.equal(calls.length, 1, 'A double click sends one request.');
+    assert.equal(quick.getAttribute('aria-disabled'), 'true');
+    assert.equal(parts['[data-owner-quick-status]'].textContent, 'Marking');
+    assert.equal(calls[0].url, '/staff/notifications/read-all');
+    assert.equal(calls[0].options.method, 'POST');
+    assert.equal(calls[0].options.redirect, 'error');
+    assert.equal(calls[0].options.headers['X-CSRF-TOKEN'], 'csrf-1');
+    release({ ok: true, json: async () => ({ marked: 2 }) });
+    await settle();
+    assert.equal(parts['[data-owner-quick-status]'].textContent, 'Done');
+    assert.equal(parts['[data-owner-menu-panel]'].hidden, true, 'The menu stays closed and is not loaded.');
+    assert.deepEqual([badge.hidden, badge.textContent], [true, '0']);
+    assert.deepEqual(events, ['notification-updates-read'], 'Staff navigation attention is re-fetched from the server.');
+    assert.equal(quick.getAttribute('aria-disabled'), null);
+});
+
+test('failed, redirected or malformed quick responses are reported as unconfirmed and keep the badge', async () => {
+    for (const response of [() => Promise.resolve({ ok: false }), () => Promise.reject(new TypeError('redirect')),
+        () => Promise.resolve({ ok: true, json: async () => ({ marked: '2' }) })]) {
+        const { parts, badge, events } = header('owner', [response]);
+        parts['[data-owner-quick-read-all]'].listeners.click();
+        await settle();
+        assert.equal(parts['[data-owner-quick-status]'].textContent, 'Unconfirmed');
+        assert.deepEqual([badge.hidden, badge.textContent], [false, '3']);
+        assert.deepEqual(events, []);
+        assert.equal(parts['[data-owner-menu-retry]'].hidden, true, 'The panel retry is not used for the header action.');
+    }
+});
+
+test('opening the bell only reads the menu list; it never posts a read mark', async () => {
+    const { parts, calls } = header('owner', [() => Promise.resolve({ ok: true, json: async () => ({ items: [] }) })]);
+    parts['[data-owner-menu-toggle]'].listeners.click({ preventDefault() {} });
+    await settle();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, '/owner/notifications/menu');
+    assert.equal(calls[0].options.method, undefined);
+});
 
 test('notice destinations cannot leave this origin or the owner workspace', () => {
     const origin = 'https://crm.example.test';

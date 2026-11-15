@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\TicketPendingUploadsTest;
@@ -181,6 +182,34 @@ class SupplierManagementHttpTest extends StaffSetupTestCase
         // The Owner has no supplier management route at all.
         foreach (['index', 'store', 'status', 'delete'] as $name) {
             $this->assertFalse(Route::has('owner.reservation-suppliers.'.$name), $name);
+        }
+    }
+
+    public static function roles(): array
+    {
+        return ['head' => ['department_head'], 'employee' => ['employee']];
+    }
+
+    /** Laravel's default links() is Tailwind markup, unstyled here: its bare SVG arrows blew the page up on Staging. */
+    #[DataProvider('roles')]
+    public function test_list_pages_with_the_shared_previous_next_links_in_both_directions(string $role): void
+    {
+        $this->signIn($role);
+        for ($i = 1; $i <= TicketSuppliers::PER_PAGE; $i++) {
+            $this->supplierRow(sprintf('مورد صفحة %02d', $i));
+        }
+        $query = $role === 'department_head' ? '&status=active' : '';
+        foreach (['ar' => 'tabler-arrow-left', 'en' => 'tabler-arrow-right'] as $locale => $nextArrow) {
+            $html = $this->httpRequest('/staff/reservations/suppliers?lang='.$locale.$query)->assertOk()
+                ->assertSee('css/visa-request.css', false)->assertSee('class="visa-request-pagination"', false)->assertSee($nextArrow, false)
+                ->assertDontSee('<svg', false)->assertDontSee('relative inline-flex', false)->getContent();
+            $this->assertSame(1, preg_match('/href="([^"]+)" rel="next"/', $html, $next), $locale);
+            $this->assertStringContainsString('page=2', $next[1]);
+            $this->assertStringContainsString('lang='.$locale, $next[1]);
+            if ($query !== '') {
+                $this->assertStringContainsString('status=active', $next[1]);
+            }
+            $this->httpRequest('/staff/reservations/suppliers?lang='.$locale.$query.'&page=2')->assertOk()->assertSee('rel="prev"', false)->assertDontSee('rel="next"', false);
         }
     }
 

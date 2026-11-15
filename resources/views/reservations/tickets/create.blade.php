@@ -128,7 +128,7 @@
                             @if($chosen)<option value="{{ $chosen->id }}" selected>{{ $supplierName($chosen) }}</option>@endif
                             @foreach($listed as $row)<option value="{{ $row->id }}">{{ $supplierName($row) }}</option>@endforeach
                         </select>
-                        @if($options && $options->hasPages())<div class="mt-2">{{ $options->links() }}</div>@endif
+                        @if($options && $options->hasPages())<div class="mt-2">{{ $options->links('pagination::bootstrap-5') }}</div>@endif
                     </div>
                     @if($error('supplier_id'))<div class="invalid-feedback d-block" id="{{ $error('supplier_id') }}">{{ $bag->first('supplier_id') }}</div>@endif
                     @if($options && $options->total() === 0 && $q === '')

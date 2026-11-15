@@ -6,6 +6,7 @@
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
+<link rel="stylesheet" href="{{ asset('css/visa-request.css').'?v='.substr(hash_file('sha256', public_path('css/visa-request.css')), 0, 12) }}">
 <div class="page-heading">
     <div><h1>{{ __('reservation_ticket_ui.suppliers_title') }}</h1><p>{{ __('reservation_ticket_ui.suppliers_help') }}</p></div>
     <a class="btn btn-outline-secondary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a>
@@ -96,13 +97,13 @@
                     </li>
                 @endforeach
             </ul>
-            @if($items->hasPages())<div class="mt-4">{{ $items->links() }}</div>@endif
         @else
             <ul class="list-unstyled ticket-files mb-0">
                 @foreach($items as $row)<li><span dir="rtl">{{ $row->name_ar }}</span>@if($row->name_en)<span class="text-body-secondary" dir="ltr">{{ $row->name_en }}</span>@endif</li>@endforeach
             </ul>
-            @if($items->hasPages())<div class="mt-4">{{ $items->links() }}</div>@endif
         @endif
+        {{-- The shared Vuexy previous/next partial; Laravel's default links() view is Tailwind, which this workspace does not load. --}}
+        @include('visa.requests._pagination', ['paginator' => $items, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'])
     </div>
 </section>
 @endsection
