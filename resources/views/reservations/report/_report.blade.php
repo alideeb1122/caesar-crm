@@ -3,7 +3,8 @@
 @php
     $name = fn (?string $ar, ?string $en): ?string => ($locale === 'en' ? ($en ?: $ar) : ($ar ?: $en)) ?: null;
     $withDepartment = $departments->count() > 1;
-    $advanced = $filters['from'] !== '' || $filters['q'] !== '' || $filters['currency'] !== '' || $filters['operation'] !== '' || $filters['department'] !== '';
+    $advanced = $filters['from'] !== '' || $filters['q'] !== '' || $filters['currency'] !== '' || $filters['operation'] !== '' || $filters['department'] !== ''
+        || $filters['creator'] !== '' || $filters['finance'] !== '' || $filters['payment'] !== '';
     $time = fn (string $utc): string => '<time dir="ltr" datetime="'.e(str_replace(' ', 'T', substr($utc, 0, 19))).'Z">'.e(\App\Reservations\ReservationReport::local($utc)).'</time>';
     $amount = fn (string $value, string $currency): string => '<bdi dir="ltr">'.e($value.' '.$currency).'</bdi>';
     $customer = fn (object $row): string => $row->customer_type === 'agent_representative'
@@ -77,6 +78,31 @@
                             </select>
                         </div>
                     @endif
+                    {{-- S18-RES-REPORTS C: each filter applies to both tables and says what it means. --}}
+                    <div>
+                        <label class="form-label" for="reservation-report-creator">{{ __('reservation_report.creator') }}</label>
+                        <select class="form-select" id="reservation-report-creator" name="creator" aria-describedby="reservation-report-creator-help">
+                            <option value="">{{ __('reservation_report.all') }}</option>
+                            @foreach($creators as $option)<option value="{{ $option->id }}" @selected($filters['creator'] === (string) $option->id)>{{ $name($option->display_name_ar, $option->display_name_en) ?? '#'.$option->id }}</option>@endforeach
+                        </select>
+                        <p id="reservation-report-creator-help" class="form-text mb-0">{{ __('reservation_report.creator_help') }}</p>
+                    </div>
+                    <div>
+                        <label class="form-label" for="reservation-report-payment">{{ __('reservation_report.payment') }}</label>
+                        <select class="form-select" id="reservation-report-payment" name="payment" aria-describedby="reservation-report-payment-help">
+                            <option value="">{{ __('reservation_report.all') }}</option>
+                            @foreach(\App\Reservations\TicketInput::PAYMENT_STATUSES as $payment)<option value="{{ $payment }}" @selected($filters['payment'] === $payment)>{{ __('reservation_report.payments.'.$payment) }}</option>@endforeach
+                        </select>
+                        <p id="reservation-report-payment-help" class="form-text mb-0">{{ __('reservation_report.payment_help') }}</p>
+                    </div>
+                    <div>
+                        <label class="form-label" for="reservation-report-finance">{{ __('reservation_report.finance') }}</label>
+                        <select class="form-select" id="reservation-report-finance" name="finance" aria-describedby="reservation-report-finance-help">
+                            <option value="">{{ __('reservation_report.all') }}</option>
+                            @foreach(\App\Reservations\ReservationReport::FINANCE as $state)<option value="{{ $state }}" @selected($filters['finance'] === $state)>{{ __('reservation_report.finance_states.'.$state) }}</option>@endforeach
+                        </select>
+                        <p id="reservation-report-finance-help" class="form-text mb-0">{{ __('reservation_report.finance_help') }}</p>
+                    </div>
                 </div>
             </details>
         </form>
@@ -125,6 +151,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('reservations.report._creators', ['section' => 'tickets', 'rows' => $ticket_creators, 'counts' => ['records', 'ordinary', 'refunds', 'corrected'], 'money' => $ticketMoney])
             <div class="table-responsive">
                 <table class="table visa-request-table" data-report-rows="tickets">
                     <caption class="visually-hidden">{{ __('reservation_report.tickets_title') }}</caption>
@@ -188,6 +215,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('reservations.report._creators', ['section' => 'ground', 'rows' => $ground_creators, 'counts' => ['records'], 'money' => $groundMoney])
             <div class="table-responsive">
                 <table class="table visa-request-table" data-report-rows="ground">
                     <caption class="visually-hidden">{{ __('reservation_report.ground_title') }}</caption>

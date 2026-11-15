@@ -18,6 +18,8 @@ use Illuminate\Support\LazyCollection;
  * the before/after stays in reservation_revisions. Totals are per currency and section, over every matching row, not the page.
  * The active RESERVATIONS head reads their department, the Owner the company; employees and other departments are refused
  * by TicketCreatorAccess. tickets() and ground() are the one query source for the page and the PDF/CSV exports. Nothing here writes.
+ * Phase C adds the employee, payment_status (a payment type, not a trip state: ground orders have none) and latest finance
+ * notice filters to both sections, and the same totals per creating employee and currency.
  */
 final class ReservationReport
 {
@@ -27,7 +29,15 @@ final class ReservationReport
 
     public const SEARCH_MAX = 100;
 
+    /**
+     * Phase C finance filter: the delivery group (ReservationWorkspace::FINANCE_GROUPS) of each record's latest finance notice,
+     * the one its detail page shows, or 'none' when it has no notice. It is the sending state only, never a payment or trip state.
+     */
+    public const FINANCE = ['waiting', 'sent', 'failed', 'none'];
+
     private const EXPORT_CHUNK = 500;
+
+    private const CREATOR = ['creator_id', 'creator_ar', 'creator_en'];
 
     public function __construct(private readonly TicketCreatorAccess $access) {}
 
@@ -42,7 +52,7 @@ final class ReservationReport
         $zone = new DateTimeZone(self::TIMEZONE);
         $now = ($now ?? new DateTimeImmutable('now', $zone))->setTimezone($zone);
         $filters = ['month' => $now->format('Y-m'), 'from' => '', 'to' => '', 'q' => '', 'currency' => '', 'operation' => '', 'department' => '',
-            'per_page' => 25, 'tickets_page' => 1, 'ground_page' => 1, 'invalid' => false, 'ignored' => []];
+            'creator' => '', 'finance' => '', 'payment' => '', 'per_page' => 25, 'tickets_page' => 1, 'ground_page' => 1, 'invalid' => false, 'ignored' => []];
         $text = fn (string $key): ?string => is_string($query[$key] ?? '') ? trim($query[$key] ?? '') : null;
         $ignore = function (string $key) use (&$filters): void {
             $filters['invalid'] = true;
@@ -71,7 +81,8 @@ final class ReservationReport
         } else {
             $ignore('q');
         }
-        foreach (['currency' => TicketInput::CURRENCIES, 'operation' => TicketInput::OPERATION_TYPES] as $key => $allowed) {
+        foreach (['currency' => TicketInput::CURRENCIES, 'operation' => TicketInput::OPERATION_TYPES, 'finance' => self::FINANCE,
+            'payment' => TicketInput::PAYMENT_STATUSES] as $key => $allowed) {
             $value = $text($key);
             if ($value === '' || in_array($value, $allowed, true)) {
                 $filters[$key] = (string) $value;
@@ -84,6 +95,13 @@ final class ReservationReport
             $ignore('department');
         } elseif ($department !== '') {
             $filters['department'] = $department;
+        }
+        // Any well-formed user ID; rows stay inside the reader's department/company scope, so another scope's ID matches nothing.
+        $creator = $text('creator');
+        if ($creator !== '' && ($creator === null || preg_match('/^[1-9][0-9]{0,18}$/', $creator) !== 1)) {
+            $ignore('creator');
+        } elseif ($creator !== '') {
+            $filters['creator'] = $creator;
         }
         $perPage = $query['per_page'] ?? '25';
         if (is_string($perPage) && in_array((int) $perPage, self::PER_PAGE, true) && (string) (int) $perPage === $perPage) {
@@ -104,7 +122,7 @@ final class ReservationReport
     {
         $range = $filters['from'] !== '' ? ['from' => $filters['from'], 'to' => $filters['to']] : ['month' => $filters['month']];
 
-        return $range + array_filter(array_intersect_key($filters, array_flip(['q', 'currency', 'operation', 'department'])), fn (string $value): bool => $value !== '')
+        return $range + array_filter(array_intersect_key($filters, array_flip(['q', 'currency', 'operation', 'department', 'creator', 'finance', 'payment'])), fn (string $value): bool => $value !== '')
             + ['per_page' => $filters['per_page']];
     }
 
@@ -174,13 +192,10 @@ final class ReservationReport
         return [
             'tickets' => (clone $tickets)->orderByDesc('t.created_at')->orderByDesc('t.id')->lazy(self::EXPORT_CHUNK),
             'ground' => (clone $ground)->orderByDesc('g.created_at')->orderByDesc('g.id')->lazy(self::EXPORT_CHUNK),
-            'ticket_totals' => $this->ticketTotals($tickets),
-            'ground_totals' => $this->groundTotals($ground),
-            'period' => $period,
-        ];
+        ] + $this->summary($tickets, $ground, $departmentId) + ['period' => $period];
     }
 
-    /** @return array{tickets: LengthAwarePaginator, ground: LengthAwarePaginator, ticket_totals: array, ground_totals: array, period: array} */
+    /** @return array{tickets: LengthAwarePaginator, ground: LengthAwarePaginator, ticket_totals: array, ground_totals: array, ticket_creators: list<array>, ground_creators: list<array>, creators: Collection, period: array} */
     private function read(array $filters, ?int $departmentId): array
     {
         $period = self::period($filters);
@@ -190,9 +205,18 @@ final class ReservationReport
         return [
             'tickets' => (clone $tickets)->orderByDesc('t.created_at')->orderByDesc('t.id')->paginate($filters['per_page'], ['*'], 'tickets_page', $filters['tickets_page']),
             'ground' => (clone $ground)->orderByDesc('g.created_at')->orderByDesc('g.id')->paginate($filters['per_page'], ['*'], 'ground_page', $filters['ground_page']),
+        ] + $this->summary($tickets, $ground, $departmentId) + ['period' => $period];
+    }
+
+    /** Totals by currency, then by employee and currency (phase C), over every matching row; and the employee filter options. */
+    private function summary(Builder $tickets, Builder $ground, ?int $departmentId): array
+    {
+        return [
             'ticket_totals' => $this->ticketTotals($tickets),
             'ground_totals' => $this->groundTotals($ground),
-            'period' => $period,
+            'ticket_creators' => $this->ticketTotals($tickets, true),
+            'ground_creators' => $this->groundTotals($ground, true),
+            'creators' => $this->creators($departmentId),
         ];
     }
 
@@ -212,6 +236,7 @@ final class ReservationReport
             ->when($departmentId !== null, fn (Builder $query) => $query->where('t.department_id', $departmentId))
             ->when($filters['currency'] !== '', fn (Builder $query) => $query->where('t.currency', $filters['currency']))
             ->when($filters['operation'] !== '', fn (Builder $query) => $query->where('t.operation_type', $filters['operation']))
+            ->tap(fn (Builder $query) => $this->common($query, $filters, 't', 'air_ticket_id'))
             ->when($filters['q'] !== '', fn (Builder $query) => $this->search($query, $filters['q'], ['t.public_id', 't.pnr', 't.customer_name', 't.agent_rep_name', 't.passenger_name', 't.supplier_name_snapshot']))
             ->select(['t.id', 't.public_id', 't.operation_type', 't.customer_type', 't.customer_name', 't.agent_rep_name', 't.passenger_name', 't.pnr',
                 't.supplier_name_snapshot', 't.flight_at_utc', 't.currency', 't.total_sale_amount', 't.total_cost_amount', 't.refund_to_customer', 't.refund_from_supplier',
@@ -230,6 +255,7 @@ final class ReservationReport
             ->where('g.created_at', '>=', $period['utc_from'])->where('g.created_at', '<', $period['utc_until'])
             ->when($departmentId !== null, fn (Builder $query) => $query->where('g.department_id', $departmentId))
             ->when($filters['currency'] !== '', fn (Builder $query) => $query->where('g.currency', $filters['currency']))
+            ->tap(fn (Builder $query) => $this->common($query, $filters, 'g', 'ground_transport_order_id'))
             ->when($filters['q'] !== '', fn (Builder $query) => $this->search($query, $filters['q'], ['g.public_id', 'g.customer_name', 'g.agent_rep_name', 'g.passenger_name',
                 'g.supplier_name_snapshot', 'g.origin_location', 'g.destination_location']))
             ->select(['g.id', 'g.public_id', 'g.customer_type', 'g.customer_name', 'g.agent_rep_name', 'g.passenger_name', 'g.supplier_name_snapshot',
@@ -239,17 +265,36 @@ final class ReservationReport
     }
 
     /**
-     * Per-currency ticket totals over every matching row; ordinary operations and refunds are summed apart (D-092).
-     *
-     * @return array<string, array<string, string|int>>
+     * Phase C filters shared by both sections: the creating employee, the stored payment status (cash/installment, the same
+     * column on tickets and ground orders), and the latest finance notice's delivery group. None of them is a trip status.
      */
-    private function ticketTotals(Builder $tickets): array
+    private function common(Builder $query, array $filters, string $alias, string $owner): Builder
+    {
+        $notices = fn (Builder $notice) => $notice->from('finance_notifications as n')->whereColumn('n.'.$owner, $alias.'.id');
+
+        return $query->when($filters['creator'] !== '', fn (Builder $where) => $where->where($alias.'.creator_user_id', (int) $filters['creator']))
+            ->when($filters['payment'] !== '', fn (Builder $where) => $where->where($alias.'.payment_status', $filters['payment']))
+            ->when($filters['finance'] === 'none', fn (Builder $where) => $where->whereNotExists($notices))
+            ->when(! in_array($filters['finance'], ['', 'none'], true), function (Builder $where) use ($filters, $notices): void {
+                // The latest notice is the one the ticket/order detail shows: highest record_version, then id (TicketRequests).
+                $latest = $notices(DB::connection('mariadb')->query())->orderByDesc('n.record_version')->orderByDesc('n.id')->limit(1)->select('n.status');
+                $where->whereIn(DB::raw('('.$latest->toSql().')'), array_keys(ReservationWorkspace::FINANCE_GROUPS, $filters['finance'], true));
+            });
+    }
+
+    /**
+     * Per-currency ticket totals over every matching row; ordinary operations and refunds are summed apart (D-092). With
+     * $byCreator, the same totals per creating employee and currency (the spec's employee performance summary), as a list.
+     *
+     * @return array<string, array<string, string|int>>|list<array<string, string|int|null>>
+     */
+    private function ticketTotals(Builder $tickets, bool $byCreator = false): array
     {
         $refund = "operation_type IN ('".implode("', '", TicketInput::REFUND_OPERATIONS)."')";
         $rows = DB::connection('mariadb')->query()->fromSub((clone $tickets)->reorder()->select(['t.currency', 't.operation_type', 't.total_sale_amount', 't.total_cost_amount',
-            't.refund_to_customer', 't.refund_from_supplier', DB::raw('COALESCE(r.corrections, 0) AS corrections')]), 'x')
-            ->groupBy('currency')->orderBy('currency')
-            ->get(['currency', DB::raw('COUNT(*) AS records'), DB::raw("SUM(NOT ({$refund})) AS ordinary"), DB::raw("SUM({$refund}) AS refunds"),
+            't.refund_to_customer', 't.refund_from_supplier', DB::raw('COALESCE(r.corrections, 0) AS corrections'), ...self::creatorColumns('t')]), 'x')
+            ->tap(fn (Builder $query) => $this->group($query, $byCreator))
+            ->get([...($byCreator ? self::CREATOR : []), 'currency', DB::raw('COUNT(*) AS records'), DB::raw("SUM(NOT ({$refund})) AS ordinary"), DB::raw("SUM({$refund}) AS refunds"),
                 DB::raw("COALESCE(SUM(CASE WHEN NOT ({$refund}) THEN total_sale_amount END), 0) AS sale"),
                 DB::raw("COALESCE(SUM(CASE WHEN NOT ({$refund}) THEN total_cost_amount END), 0) AS cost"),
                 DB::raw("COALESCE(SUM(CASE WHEN NOT ({$refund}) THEN total_sale_amount - total_cost_amount END), 0) AS profit"),
@@ -258,32 +303,53 @@ final class ReservationReport
                 DB::raw("COALESCE(SUM(CASE WHEN {$refund} THEN refund_from_supplier - refund_to_customer END), 0) AS refund_result"),
                 DB::raw('SUM(corrections > 0) AS corrected')]);
 
-        return $this->keyed($rows, ['records', 'ordinary', 'refunds', 'corrected']);
+        return $this->keyed($rows, ['records', 'ordinary', 'refunds', 'corrected'], $byCreator);
     }
 
-    /** @return array<string, array<string, string|int>> */
-    private function groundTotals(Builder $ground): array
+    /** @return array<string, array<string, string|int>>|list<array<string, string|int|null>> */
+    private function groundTotals(Builder $ground, bool $byCreator = false): array
     {
-        $rows = DB::connection('mariadb')->query()->fromSub((clone $ground)->reorder()->select(['g.currency', 'g.total_sale_amount', 'g.total_cost_amount']), 'x')
-            ->groupBy('currency')->orderBy('currency')
-            ->get(['currency', DB::raw('COUNT(*) AS records'), DB::raw('SUM(total_sale_amount) AS sale'), DB::raw('SUM(total_cost_amount) AS cost'),
+        $rows = DB::connection('mariadb')->query()->fromSub((clone $ground)->reorder()->select(['g.currency', 'g.total_sale_amount', 'g.total_cost_amount', ...self::creatorColumns('g')]), 'x')
+            ->tap(fn (Builder $query) => $this->group($query, $byCreator))
+            ->get([...($byCreator ? self::CREATOR : []), 'currency', DB::raw('COUNT(*) AS records'), DB::raw('SUM(total_sale_amount) AS sale'), DB::raw('SUM(total_cost_amount) AS cost'),
                 DB::raw('SUM(total_sale_amount - total_cost_amount) AS result')]);
 
-        return $this->keyed($rows, ['records']);
+        return $this->keyed($rows, ['records'], $byCreator);
     }
 
-    /** Totals keyed by currency; counts as integers, amounts as DECIMAL text with scale 3. */
-    private function keyed(Collection $rows, array $counts): array
+    private static function creatorColumns(string $alias): array
+    {
+        return [$alias.'.creator_user_id as creator_id', 'u.display_name_ar as creator_ar', 'u.display_name_en as creator_en'];
+    }
+
+    /** Always by currency; by employee first when asked. The names are grouped too, as MariaDB sees no functional dependency. */
+    private function group(Builder $query, bool $byCreator): void
+    {
+        if ($byCreator) {
+            $query->groupBy(self::CREATOR)->orderBy('creator_ar')->orderBy('creator_id');
+        }
+        $query->groupBy('currency')->orderBy('currency');
+    }
+
+    /**
+     * Totals keyed by currency, or with $byCreator a list of rows carrying their employee and currency; counts as integers,
+     * amounts as DECIMAL text with scale 3.
+     */
+    private function keyed(Collection $rows, array $counts, bool $byCreator = false): array
     {
         $totals = [];
         foreach ($rows as $row) {
             $total = [];
             foreach ((array) $row as $field => $value) {
-                if ($field !== 'currency') {
+                if ($field !== 'currency' && ! in_array($field, self::CREATOR, true)) {
                     $total[$field] = in_array($field, $counts, true) ? (int) $value : self::scale((string) $value);
                 }
             }
-            $totals[$row->currency] = $total;
+            if ($byCreator) {
+                $totals[] = ['creator_id' => (int) $row->creator_id, 'creator_ar' => $row->creator_ar, 'creator_en' => $row->creator_en, 'currency' => $row->currency] + $total;
+            } else {
+                $totals[$row->currency] = $total;
+            }
         }
 
         return $totals;
@@ -307,6 +373,17 @@ final class ReservationReport
             ->where(fn (Builder $where) => $where->whereExists(fn (Builder $query) => $query->from('air_tickets as t')->whereColumn('t.department_id', 'd.id'))
                 ->orWhereExists(fn (Builder $query) => $query->from('ground_transport_orders as g')->whereColumn('g.department_id', 'd.id')))
             ->orderBy('d.display_order')->orderBy('d.id')->get(['d.id', 'd.name_ar', 'd.name_en']);
+    }
+
+    /** Employees who created any ticket or ground order in the reader's scope, for the employee filter; never another scope's names. */
+    private function creators(?int $departmentId): Collection
+    {
+        $created = fn (string $table) => fn (Builder $query) => $query->from($table.' as x')->whereColumn('x.creator_user_id', 'u.id')
+            ->when($departmentId !== null, fn (Builder $scoped) => $scoped->where('x.department_id', $departmentId));
+
+        return DB::connection('mariadb')->table('users as u')
+            ->where(fn (Builder $where) => $where->whereExists($created('air_tickets'))->orWhereExists($created('ground_transport_orders')))
+            ->orderBy('u.display_name_ar')->orderBy('u.id')->get(['u.id', 'u.display_name_ar', 'u.display_name_en']);
     }
 
     /** DECIMAL text kept exact (no float), normalized to scale 3. */

@@ -79,6 +79,9 @@ jobs:
       - name: Verify S18 reservations report PDF/CSV exports (real mPDF render, scope, filters) on migrated MariaDB
         run: php vendor/bin/phpunit --filter='ReservationReportExportTest|ReservationReportTest::test_.*(export|csv|pdf)' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify S18 reservations report phase C filters and employee breakdown on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='ReservationReportTest::test_.*phase_c|ReservationReportExportTest::test_.*phase_c' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify attendance persistence and work date on migrated MariaDB
         run: php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp|ReminderSchema|Reminders|Month|EligibilityHistory|EligibilityRead|ReminderHttp|ReportHttp|ReportView)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 

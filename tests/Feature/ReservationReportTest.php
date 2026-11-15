@@ -23,7 +23,7 @@ use Tests\Support\GroundTestCase;
  */
 class ReservationReportTest extends GroundTestCase
 {
-    private const EXTRA = ['reservation_revisions', 'air_tickets'];
+    private const EXTRA = ['finance_notifications', 'reservation_revisions', 'air_tickets'];
 
     private int $keys = 0;
 
@@ -105,6 +105,19 @@ class ReservationReportTest extends GroundTestCase
         ], $values));
 
         return $publicId;
+    }
+
+    /** A finance notice fixture of a ticket ('t') or ground order ('g') at a record version, in an accepted stored state. */
+    private function notice(string $kind, string $publicId, string $status, int $version = 1): void
+    {
+        $table = $kind === 't' ? 'air_tickets' : 'ground_transport_orders';
+        $id = (int) $this->database->table($table)->where('public_id', $publicId)->value('id');
+        $this->database->table('finance_notifications')->insert([
+            'visa_request_id' => null, 'air_ticket_id' => $kind === 't' ? $id : null, 'ground_transport_order_id' => $kind === 'g' ? $id : null,
+            'record_version' => $version, 'department_id' => $this->staff['department'], 'creator_user_id' => $this->staff['id'], 'event_type' => 'request',
+            'event_key' => 'report-'.$publicId.'-'.$version, 'payload_snapshot' => '{"a":1}', 'status' => $status, 'created_at' => '2026-11-02 12:00:00.000000',
+            'next_attempt_at' => null, 'delivered_at' => $status === 'delivered' ? '2026-11-02 12:01:00.000000' : null, 'previous_notification_id' => null, 'superseded_by_id' => null,
+        ]);
     }
 
     private function member(string $role): array
@@ -260,6 +273,98 @@ class ReservationReportTest extends GroundTestCase
         $this->headReport([]);
     }
 
+    /**
+     * Phase C: employee, payment and finance-notice filters on both sections, and the per-employee/currency breakdown. The finance
+     * filter reads each record's latest notice (record_version, then id); payment is the stored payment_status, not a trip state.
+     */
+    public function test_phase_c_filters_apply_to_both_sections_and_the_employee_breakdown_never_adds_currencies(): void
+    {
+        $head = (int) $this->staff['id'];
+        $employee = $this->member('employee');
+        $outsider = $this->member('employee');
+        $sent = $this->ticket('2026-11-02 08:00:00.000000');
+        $failed = $this->ticket('2026-11-02 09:00:00.000000', ['creator_user_id' => $employee['id'], 'payment_status' => 'installment', 'cash_location' => null]);
+        $plain = $this->ticket('2026-11-02 10:00:00.000000', ['creator_user_id' => $employee['id'], 'currency' => 'AED', 'total_sale_amount' => '200', 'total_cost_amount' => '250']);
+        $waiting = $this->refund('2026-11-02 11:00:00.000000', '50', '60', ['creator_user_id' => $employee['id'], 'payment_status' => 'installment', 'cash_location' => null]);
+        $groundSent = $this->ground('2026-11-02 12:00:00.000000', ['creator_user_id' => $employee['id'], 'payment_status' => 'installment', 'cash_location' => null]);
+        $groundNone = $this->ground('2026-11-02 13:00:00.000000');
+        $elsewhere = app(Departments::class)->createForOwner($this->session, ['code' => 'RES_EAST', 'name_ar' => 'حجوزات الشرق', 'name_en' => 'East reservations', 'display_order' => 2]);
+        $other = $this->ticket('2026-11-02 14:00:00.000000', ['creator_user_id' => $outsider['id'], 'department_id' => $elsewhere]);
+        $this->notice('t', $sent, 'delivered');
+        // The first notice was delivered, the latest (after a correction) needs attention: only the latest counts.
+        $this->notice('t', $failed, 'delivered');
+        $this->notice('t', $failed, 'failed_attention', 2);
+        $this->notice('t', $waiting, 'retry_wait');
+        $this->notice('g', $groundSent, 'delivered');
+
+        $read = fn (array $query): array => [$this->ids(($report = $this->headReport(['month' => '2026-11'] + $query))['tickets']), $this->ids($report['ground'])];
+        $this->assertSame([[$waiting, $plain, $failed], [$groundSent]], $read(['creator' => (string) $employee['id']]));
+        $this->assertSame([[$waiting, $failed], [$groundSent]], $read(['payment' => 'installment']));
+        $this->assertSame([[$plain, $sent], [$groundNone]], $read(['payment' => 'cash_payment']));
+        $this->assertSame([[$sent], [$groundSent]], $read(['finance' => 'sent']));
+        $this->assertSame([[$failed], []], $read(['finance' => 'failed']));
+        $this->assertSame([[$waiting], []], $read(['finance' => 'waiting']));
+        $this->assertSame([[$plain], [$groundNone]], $read(['finance' => 'none']));
+        $this->assertSame([[$failed], []], $read(['creator' => (string) $employee['id'], 'payment' => 'installment', 'finance' => 'failed']));
+        // Another scope's employee matches nothing for the head and is not offered; the Owner sees and may filter by them.
+        $this->assertSame([[], []], $read(['creator' => (string) $outsider['id']]));
+        $headReport = $this->headReport(['month' => '2026-11']);
+        $this->assertEqualsCanonicalizing([$head, $employee['id']], $headReport['creators']->pluck('id')->map(fn ($id): int => (int) $id)->all());
+        $company = $this->ownerReport(['month' => '2026-11', 'creator' => (string) $outsider['id']]);
+        $this->assertSame([$other], $this->ids($company['tickets']));
+        $this->assertContains($outsider['id'], $company['creators']->pluck('id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertEqualsCanonicalizing([$head, $employee['id'], $outsider['id']], $this->ownerReport(['month' => '2026-11'])['creators']->pluck('id')->map(fn ($id): int => (int) $id)->all());
+        $this->assertSame([$outsider['id']], $this->ownerReport(['month' => '2026-11', 'department' => (string) $elsewhere])['creators']->pluck('id')->map(fn ($id): int => (int) $id)->all());
+
+        // Breakdown: one row per employee and currency, refunds apart from ordinary profit, and per currency it adds up to the totals.
+        $rows = collect($headReport['ticket_creators'])->keyBy(fn (array $row): string => $row['creator_id'].'-'.$row['currency']);
+        $this->assertEqualsCanonicalizing([$head.'-USD', $employee['id'].'-AED', $employee['id'].'-USD'], $rows->keys()->all());
+        $this->assertSame(['records' => 2, 'ordinary' => 1, 'refunds' => 1, 'profit' => '20.000', 'refund_result' => '10.000'],
+            array_intersect_key($rows[$employee['id'].'-USD'], array_flip(['records', 'ordinary', 'refunds', 'profit', 'refund_result'])));
+        $this->assertSame(['-50.000', 'AED'], [$rows[$employee['id'].'-AED']['profit'], $rows[$employee['id'].'-AED']['currency']]);
+        foreach ($headReport['ticket_totals'] as $currency => $total) {
+            $this->assertSame($total['records'], $rows->where('currency', $currency)->sum('records'), $currency);
+        }
+        $ground = collect($headReport['ground_creators'])->mapWithKeys(fn (array $row): array => [$row['creator_id'].'-'.$row['currency'] => [$row['records'], $row['result']]])->all();
+        ksort($ground);
+        $expected = [$head.'-USD' => [1, '29.500'], $employee['id'].'-USD' => [1, '29.500']];
+        ksort($expected);
+        $this->assertSame($expected, $ground);
+        $this->assertSame([], $this->headReport(['month' => '2026-11', 'finance' => 'failed'])['ground_creators']);
+
+        // The export reads the same filtered source: rows, totals and breakdown.
+        $query = ['month' => '2026-11', 'payment' => 'installment'];
+        $page = $this->headReport($query);
+        $export = app(ReservationReport::class)->exportForHead($this->staffSession, ReservationReport::filters($query, 'head'), fn (array $export): array => [
+            $export['tickets']->pluck('public_id')->all(), $export['ticket_creators'], $export['ground_creators'], $export['ticket_totals']]);
+        $this->assertSame([$this->ids($page['tickets']), $page['ticket_creators'], $page['ground_creators'], $page['ticket_totals']], $export);
+
+        // Unusable values are named, never guessed: a raw stored status is not a filter value.
+        $invalid = ReservationReport::filters(['creator' => 'x1', 'finance' => 'superseded_by_correction', 'payment' => 'cash'], 'head');
+        $this->assertSame([true, ['finance', 'payment', 'creator'], '', '', ''], [$invalid['invalid'], $invalid['ignored'], $invalid['creator'], $invalid['finance'], $invalid['payment']]);
+        $this->assertSame(['month' => '2026-11', 'creator' => '5', 'finance' => 'none', 'payment' => 'installment', 'per_page' => 25],
+            ReservationReport::context(ReservationReport::filters(['month' => '2026-11', 'creator' => '5', 'finance' => 'none', 'payment' => 'installment'], 'head')));
+    }
+
+    public function test_head_http_page_explains_phase_c_filters_and_shows_the_breakdown(): void
+    {
+        $this->ticket('2026-11-02 08:00:00.000000');
+        $this->ground('2026-11-02 09:00:00.000000');
+        $this->staffHttp($this->staff['account_code']);
+        $response = $this->httpRequest('/staff/reservations/report?lang=en&month=2026-11&payment=cash_payment&finance=none&creator='.$this->staff['id'])->assertOk()
+            ->assertSee(__('reservation_report.finance_help', [], 'en'))->assertSee(__('reservation_report.payment_help', [], 'en'))
+            ->assertSee(__('reservation_report.creator_help', [], 'en'))->assertSee('data-report-creators="tickets"', false)->assertSee('data-report-creators="ground"', false)
+            ->assertDontSee('data-report-ignored', false);
+        $content = $response->getContent();
+        $this->assertStringContainsString('name="creator"', $content);
+        $this->assertStringContainsString('creator='.$this->staff['id'], $content, 'Export links keep the phase C filters.');
+        $this->assertStringContainsString('finance=none', $content);
+        $this->httpRequest('/staff/reservations/report?lang=ar&month=2026-11&finance=bogus')->assertOk()->assertSee('data-report-ignored="finance"', false)
+            ->assertSee(__('reservation_report.ignored.finance', [], 'ar'));
+        $this->httpRequest('/staff/reservations/report/export/pdf?lang=en&month=2026-11&finance=bogus')->assertRedirect()
+            ->assertHeader('Location', route('staff.reservation-report.index', ['lang' => 'en', 'month' => '2026-11', 'finance' => 'bogus']));
+    }
+
     public function test_employee_http_is_refused_and_has_no_menu_link(): void
     {
         $employee = $this->member('employee');
@@ -385,7 +490,7 @@ class ReservationReportTest extends GroundTestCase
         $this->assertSame(["'=HYPERLINK(\"http://evil.test\",\"x\")", '000123', '', '0'], [$rows[3][5], $rows[3][7], $rows[3][15], $rows[3][16]]);
 
         $ground = $this->csvRows($this->httpRequest('/staff/reservations/report/export/ground-csv?lang=ar&month=2026-11')->assertOk());
-        $this->assertSame([[$order, 'IQD', '1000.000', '400.000', '600.000']], array_map(fn (array $row): array => [$row[0], ...array_slice($row, 9)], $ground));
+        $this->assertSame([[$order, 'IQD', '1000.000', '400.000', '600.000']], array_map(fn (array $row): array => [$row[0], ...array_slice($row, 8)], $ground));
 
         // A true no-result period is a header-only file, not the default month.
         $this->assertSame([], $this->csvRows($this->httpRequest('/staff/reservations/report/export/tickets-csv?lang=en&month=2025-01')->assertOk()));

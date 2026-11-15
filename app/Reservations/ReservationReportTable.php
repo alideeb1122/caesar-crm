@@ -95,6 +95,17 @@ final class ReservationReportTable
         if ($filters['operation'] !== '') {
             $applied[] = $this->t('reservation_report.operation').': '.$this->t('reservation_ticket.operations.'.$filters['operation']);
         }
+        if ($filters['creator'] !== '') {
+            // The name comes only from the reader's scoped employee list; an ID outside it is shown as the ID and matches no row.
+            $creator = $export['creators']->firstWhere('id', (int) $filters['creator']);
+            $applied[] = $this->t('reservation_report.creator').': '.($creator === null ? '#'.$filters['creator'] : ($this->name($creator->display_name_ar, $creator->display_name_en) ?? '#'.$creator->id));
+        }
+        if ($filters['payment'] !== '') {
+            $applied[] = $this->t('reservation_report.payment').': '.$this->t('reservation_report.payments.'.$filters['payment']);
+        }
+        if ($filters['finance'] !== '') {
+            $applied[] = $this->t('reservation_report.finance').': '.$this->t('reservation_report.finance_states.'.$filters['finance']);
+        }
 
         return [
             [$this->t('reservation_report.scope'), $scope === null ? $this->t('reservation_report.all_departments') : ($this->name($scope->name_ar, $scope->name_en) ?? '#'.$scope->id)],
@@ -102,6 +113,12 @@ final class ReservationReportTable
             [$this->t('reservation_report.filters'), $applied === [] ? $this->t('reservation_report.none') : implode(' · ', $applied)],
             [$this->t('reservation_report.generated_at'), ReservationReport::local(gmdate('Y-m-d H:i:s'))],
         ];
+    }
+
+    /** An employee breakdown row's name; the ID only when the user has no display name. */
+    public function creator(array $row): string
+    {
+        return $this->name($row['creator_ar'], $row['creator_en']) ?? '#'.$row['creator_id'];
     }
 
     /** Every matching record of a section: the sum of its per-currency counts, which cover the whole selection. */

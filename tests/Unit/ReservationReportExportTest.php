@@ -58,7 +58,13 @@ class ReservationReportExportTest extends TestCase
         ];
         $groundTotals = $groundTotals ?: ['IQD' => ['records' => 1, 'sale' => '1000.000', 'cost' => '400.000', 'result' => '600.000']];
 
+        $creator = ['creator_id' => 7, 'creator_ar' => 'رئيس', 'creator_en' => 'Head'];
+        $ticketCreators = array_map(fn (string $currency): array => $creator + ['currency' => $currency] + $ticketTotals[$currency], array_keys($ticketTotals));
+        $groundCreators = array_map(fn (string $currency): array => $creator + ['currency' => $currency] + $groundTotals[$currency], array_keys($groundTotals));
+
         return ['tickets' => LazyCollection::make($tickets), 'ground' => LazyCollection::make($ground), 'ticket_totals' => $ticketTotals, 'ground_totals' => $groundTotals,
+            'ticket_creators' => $ticketCreators, 'ground_creators' => $groundCreators,
+            'creators' => collect([(object) ['id' => 7, 'display_name_ar' => 'رئيس', 'display_name_en' => 'Head']]),
             'period' => ['from' => '2026-11-01', 'to' => '2026-11-30'], 'departments' => collect(), 'scope' => (object) ['id' => 1, 'name_ar' => 'الحجوزات', 'name_en' => 'Reservations']];
     }
 
@@ -163,6 +169,22 @@ class ReservationReportExportTest extends TestCase
         $this->assertStringNotContainsString('<b>', $html);
         $this->assertStringNotContainsString('{PAGENO}', $html);
         $this->assertStringContainsString('&lt;img src=&quot;http://evil.test/p.png&quot;&gt;', $html);
+    }
+
+    public function test_pdf_lists_the_employee_breakdown_per_currency_and_names_the_phase_c_filters(): void
+    {
+        $filters = $this->filters(['creator' => '7', 'payment' => 'installment', 'finance' => 'failed']);
+        $html = implode('', (new ReservationReportPdf)->html(new ReservationReportTable('en', false), $this->export(), $filters));
+        $this->assertSame(2, substr_count($html, '<h3>By employee and currency</h3>'), 'One breakdown per section.');
+        // One row per employee and currency; the two ticket currencies stay apart and nothing is added across them.
+        $this->assertSame(3, substr_count($html, '<tr data-creator="7">'));
+        $this->assertStringContainsString('<td>Head</td><td class="figure">AED</td><td class="figure">1</td>', $html);
+        $this->assertStringContainsString('<td>Head</td><td class="figure">USD</td><td class="figure">2</td>', $html);
+        $this->assertStringContainsString('<td>Head</td><td class="figure">IQD</td><td class="figure">1</td>', $html);
+        $this->assertStringContainsString(e('Created by: Head · Payment: Installment · Finance notice: Needs attention (latest notice failed or its result is unknown)'), $html);
+
+        $outside = implode('', (new ReservationReportPdf)->html(new ReservationReportTable('ar', false), $this->export(), $this->filters(['creator' => '99'])));
+        $this->assertStringContainsString('المنشئ: #99', $outside, 'An ID outside the scoped list never resolves to a name.');
     }
 
     public function test_bounded_pdf_states_matched_listed_and_omitted_counts_in_both_languages(): void

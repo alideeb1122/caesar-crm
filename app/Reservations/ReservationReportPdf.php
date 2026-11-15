@@ -118,6 +118,15 @@ final class ReservationReportPdf
                     .implode('', array_map(fn (string $field): string => '<td class="figure">'.$this->e((string) $total[$field]).'</td>', $fields)).'</tr>';
             }
             $chunks[] = $html.'</tbody></table>';
+            // Phase C: the same totals per employee then currency, over every matching record like the totals above.
+            $html = '<h3>'.$this->e($table->t('reservation_report.creators_title')).'</h3><table class="data" repeat_header="1"><thead><tr><th>'
+                .$this->e($table->heading('creator')).'</th><th>'.$this->e($table->t('reservation_report.currency')).'</th>'
+                .implode('', array_map(fn (string $field): string => '<th>'.$this->e($table->heading($field)).'</th>', $fields)).'</tr></thead><tbody>';
+            foreach ($export[$section === 'tickets' ? 'ticket_creators' : 'ground_creators'] as $total) {
+                $html .= '<tr data-creator="'.$total['creator_id'].'"><td>'.$this->e($table->creator($total)).'</td><td class="figure">'.$this->e($total['currency']).'</td>'
+                    .implode('', array_map(fn (string $field): string => '<td class="figure">'.$this->e((string) $total[$field]).'</td>', $fields)).'</tr>';
+            }
+            $chunks[] = $html.'</tbody></table>';
 
             foreach ($rows->groupBy('currency') as $currency => $lines) {
                 $chunks[] = '<h3>'.$this->e($table->t('reservation_report.currency_rows', ['currency' => $currency, 'count' => $lines->count(), 'records' => $totals[$currency]['records']])).'</h3>';
