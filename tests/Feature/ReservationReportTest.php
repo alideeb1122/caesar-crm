@@ -120,10 +120,10 @@ class ReservationReportTest extends GroundTestCase
         ]);
     }
 
-    private function member(string $role): array
+    private function member(string $role, string $suffix = ''): array
     {
         $handoff = app(StaffAccountCreation::class)->createForOwner($this->session, [
-            'display_name_ar' => 'عضو', 'display_name_en' => 'Member', 'recovery_email' => $role.'-report@example.test',
+            'display_name_ar' => 'عضو', 'display_name_en' => 'Member', 'recovery_email' => $role.$suffix.'-report@example.test',
             'department_id' => $this->staff['department'], 'role' => $role, 'preferred_locale' => 'ar',
         ]);
         $id = (int) $this->database->table('users')->where('account_code', $handoff['account_code'])->value('id');
@@ -281,7 +281,7 @@ class ReservationReportTest extends GroundTestCase
     {
         $head = (int) $this->staff['id'];
         $employee = $this->member('employee');
-        $outsider = $this->member('employee');
+        $outsider = $this->member('employee', '-outsider');
         $sent = $this->ticket('2026-11-02 08:00:00.000000');
         $failed = $this->ticket('2026-11-02 09:00:00.000000', ['creator_user_id' => $employee['id'], 'payment_status' => 'installment', 'cash_location' => null]);
         $plain = $this->ticket('2026-11-02 10:00:00.000000', ['creator_user_id' => $employee['id'], 'currency' => 'AED', 'total_sale_amount' => '200', 'total_cost_amount' => '250']);
