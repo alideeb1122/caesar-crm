@@ -64,6 +64,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->catalog['otherCountry'] = $this->item('visa_countries', 'مصر');
         $this->catalog['type'] = $this->item('visa_types', 'سياحية', ['country_id' => $this->catalog['country']]);
         $this->catalog['supplier'] = $this->item('visa_suppliers', 'مورد');
+        $this->catalog['otherSupplier'] = $this->item('visa_suppliers', 'مورد آخر');
         // D-255 (V-BASIC2): a real request route, so ready requests pass the historical initial approval (legacy fixture) before any proposal.
         app(FinanceRoutes::class)->add($this->head['session'], $this->key(), ['event_type' => 'request', 'email' => 'request-baseline@example.test']);
         $this->enableHttp();
@@ -185,19 +186,18 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $before = $this->rows();
 
         // No-JavaScript selection redraw: the ticked fields open with their approved values; nothing is saved.
-        $ticked = ['idempotency_key' => $key, 'intent' => 'select', 'change' => ['customer_name', 'phone', 'status']];
+        $ticked = ['idempotency_key' => $key, 'intent' => 'select', 'change' => ['supplier_id', 'status']];
         $html = $this->send($publicId, 'propose', $ticked)->assertOk()->getContent();
-        $this->assertSame(5, preg_match_all('/name="values\[/', $html), 'Selecting status also exposes both refund amounts when needed.');
-        $this->assertStringContainsString('value="عميل أصلي"', $html);
+        $this->assertSame(5, preg_match_all('/name="values\[/', $html), 'Supplier has two forms; status also exposes both refund amounts.');
+        $this->assertStringContainsString('name="values[custom_supplier_name]"', $html);
         $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html);
         $this->assertSame($before, $this->rows());
 
-        // An unticked value posted by hand grants nothing; the ticked phone is cleared deliberately.
-        $data = ['idempotency_key' => $key, 'intent' => 'save', 'change' => ['customer_name', 'phone', 'status'], 'employee_note' => 'ملاحظة <i>الموظف</i>',
-            'values' => ['customer_name' => 'اسم <b>جديد</b>', 'phone' => '', 'status' => 'issued', 'sale_amount' => '999']];
+        $data = ['idempotency_key' => $key, 'intent' => 'save', 'change' => ['supplier_id', 'status'], 'employee_note' => 'ملاحظة <i>الموظف</i>',
+            'values' => ['supplier_id' => '', 'custom_supplier_name' => 'اسم <b>جديد</b>', 'status' => 'issued']];
         $this->send($publicId, 'propose', $data)->assertStatus(303)->assertRedirect(route('staff.visa-requests.change', ['publicId' => $publicId, 'lang' => 'ar']));
         $fields = $this->database->table('visa_review_fields')->orderBy('display_order')->pluck('proposed_value', 'field_key')->all();
-        $this->assertSame(['customer_name' => '"اسم <b>جديد</b>"', 'phone' => 'null', 'status' => '"issued"'], $fields);
+        $this->assertSame(['supplier_id' => 'null', 'custom_supplier_name' => '"اسم <b>جديد</b>"', 'status' => '"issued"'], $fields);
         $this->assertSame('عميل أصلي', $this->database->table('visa_requests')->value('customer_name'), 'The approved row is unchanged.');
         $this->assertSame('submitted', $this->database->table('visa_requests')->value('status'));
         $this->assertSame('ملاحظة <i>الموظف</i>', $this->database->table('visa_change_proposals')->value('employee_note'));
@@ -217,66 +217,62 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->assertSessionsFreeOf('اسم <b>جديد</b>', 'ملاحظة <i>الموظف</i>');
     }
 
-    public function test_422_keeps_key_values_and_ticks_and_currency_acknowledgement_and_stale_versions_change_nothing(): void
+    public function test_422_keeps_key_values_and_ticks_while_closed_fields_and_stale_versions_change_nothing(): void
     {
         $publicId = $this->created();
         [, $key] = $this->page($publicId);
         $before = $this->rows();
         $base = ['idempotency_key' => $key, 'intent' => 'save'];
 
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['customer_name'], 'values' => ['customer_name' => 'عميل أصلي']])->assertStatus(422)->getContent();
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['supplier_id'], 'values' => ['supplier_id' => (string) $this->catalog['supplier'], 'custom_supplier_name' => '']])->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.no_difference', [], 'ar')), $html);
         $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html);
-        $this->assertMatchesRegularExpression('/name="change\[\]" value="customer_name" id="change-customer_name"\s+checked/', $html);
+        $this->assertMatchesRegularExpression('/name="change\[\]" value="supplier_id" id="change-supplier_id"\s+checked/', $html);
 
         // A ticked field that was never opened (or posted as an array) is refused before the service; nothing is sent.
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => ['x']]])->assertStatus(422)->getContent();
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['status'], 'values' => ['status' => ['x']]])->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change_ui.select_first', [], 'ar')), $html);
 
-        // Keys that are no changeable field are refused explicitly next to a legitimate ticked edit, never dropped silently.
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => '5', 'attachment_ids_snapshot' => 'x']])
+        // Unsupported keys are refused explicitly next to a legitimate ticked edit, never dropped silently.
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['status'], 'values' => ['status' => 'issued', 'profit_amount' => '5', 'attachment_ids_snapshot' => 'x']])
             ->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.profit_derived', [], 'ar')), $html);
         $this->assertStringContainsString(e(trans('visa_change.unknown_field', [], 'ar')), $html);
-        $this->assertStringContainsString('value="+963 99 999"', $html);
-        $html = $this->send($publicId, 'propose', $base + ['change' => ['phone'], 'values' => ['phone' => '+963 99 999', 'profit_amount' => ['bad'], 'attachment_ids_snapshot' => ['bad']]])
+        $this->assertStringContainsString('value="issued" selected', $html);
+        $html = $this->send($publicId, 'propose', $base + ['change' => ['status'], 'values' => ['status' => 'issued', 'profit_amount' => ['bad'], 'attachment_ids_snapshot' => ['bad']]])
             ->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.profit_derived', [], 'ar')), $html);
         $this->assertStringContainsString(e(trans('visa_change.unknown_field', [], 'ar')), $html);
         $this->assertSame($before, $this->rows());
-        $currency = $base + ['change' => ['currency_code'], 'values' => ['currency_code' => 'AED']];
-        $html = $this->send($publicId, 'propose', $currency)->assertStatus(422)->getContent();
-        $this->assertStringContainsString(e(trans('visa_change.currency_confirmation', [], 'ar')), $html);
-        $this->assertStringContainsString('id="request-currency_only_confirmed"', $html);
-        $this->assertStringContainsString('value="AED" selected', $html);
+        $closed = $base + ['change' => ['status'], 'values' => ['status' => 'issued', 'currency_code' => 'AED']];
+        $html = $this->send($publicId, 'propose', $closed)->assertStatus(422)->getContent();
+        $this->assertStringContainsString(e(trans('visa_change.not_changeable', [], 'ar')), $html);
 
-        $html = $this->send($publicId, 'propose', ['expected_version' => '2'] + $currency + ['currency_only_confirmed' => '1'])->assertStatus(422)->getContent();
+        $html = $this->send($publicId, 'propose', ['expected_version' => '2'] + $closed)->assertStatus(422)->getContent();
         $this->assertStringContainsString('name="expected_version" value="2"', $html);
         $this->assertStringContainsString(e(trans('visa_change_ui.reload', [], 'ar')), $html);
         $this->assertSame($before, $this->rows());
 
-        $this->send($publicId, 'propose', $currency + ['currency_only_confirmed' => '1'])->assertStatus(303);
-        $this->assertSame('"AED"', $this->database->table('visa_review_fields')->where('field_key', 'currency_code')->value('proposed_value'));
+        $this->assertSame(0, $this->database->table('visa_review_fields')->count(), 'A closed field never creates a proposal.');
     }
 
     public function test_no_javascript_picker_redraws_the_whole_form_without_saving_and_only_for_ticked_fields(): void
     {
         $publicId = $this->created();
         [, $key] = $this->page($publicId);
-        $change = ['country_id', 'visa_type_id', 'customer_name'];
-        $values = ['country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'], 'customer_name' => 'اسم محفوظ في النموذج'];
+        $change = ['supplier_id', 'status'];
+        $values = ['supplier_id' => (string) $this->catalog['supplier'], 'custom_supplier_name' => '', 'status' => 'issued'];
         $before = $this->rows();
-        $search = $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'search:country', 'q' => 'مصر', 'change' => $change, 'values' => $values])
+        $search = $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'search:supplier', 'q' => 'آخر', 'change' => $change, 'values' => $values])
             ->assertOk()->getContent();
-        $this->assertStringContainsString('value="pick:country:'.$this->catalog['otherCountry'].'"', $search);
-        $this->assertStringContainsString('value="اسم محفوظ في النموذج"', $search);
-        $picked = $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'pick:country:'.$this->catalog['otherCountry'], 'change' => $change, 'values' => $values])
+        $this->assertStringContainsString('value="pick:supplier:'.$this->catalog['otherSupplier'].'"', $search);
+        $this->assertStringContainsString('value="issued" selected', $search);
+        $picked = $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'pick:supplier:'.$this->catalog['otherSupplier'], 'change' => $change, 'values' => $values])
             ->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/id="request-country_id" value="'.$this->catalog['otherCountry'].'"\s+name="values\[country_id\]"/', $picked);
-        $this->assertMatchesRegularExpression('/id="request-visa_type_id" value=""\s+name="values\[visa_type_id\]"/', $picked, 'A ticked type of the old country is cleared.');
-        $this->assertMatchesRegularExpression('/id="request-supplier_id" value="'.$this->catalog['supplier'].'"\s*>/', $picked, 'The unticked supplier stays context without a name.');
+        $this->assertMatchesRegularExpression('/id="request-supplier_id" value="'.$this->catalog['otherSupplier'].'"\s+name="values\[supplier_id\]"/', $picked);
+        $this->assertStringContainsString('value="issued" selected', $picked, 'Another editable value survives the picker redraw.');
         $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $picked);
-        $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'search:supplier', 'change' => $change, 'values' => $values])->assertStatus(422);
+        $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'search:country', 'change' => $change, 'values' => $values])->assertStatus(422);
         $this->send($publicId, 'propose', ['idempotency_key' => $key, 'intent' => 'drop table', 'change' => $change, 'values' => $values])->assertStatus(422);
         $this->assertSame($before, $this->rows(), 'Picker posts never save.');
     }
@@ -285,24 +281,26 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
     {
         $publicId = $this->created();
         [, $key] = $this->page($publicId);
-        $this->send($publicId, 'propose', ['idempotency_key' => $key, 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم مقترح']])->assertStatus(303);
+        $this->send($publicId, 'propose', ['idempotency_key' => $key, 'change' => ['supplier_id', 'status'],
+            'values' => ['supplier_id' => '', 'custom_supplier_name' => 'اسم مقترح', 'status' => 'issued']])->assertStatus(303);
         $this->decide($publicId, 'claim', 1);
-        $this->decide($publicId, 'reject', 1, ['reason' => 'سبب <script>r</script>', 'fields' => ['phone' => 'رقم <b>خطأ</b>']]);
+        $this->decide($publicId, 'reject', 1, ['reason' => 'سبب <script>r</script>', 'fields' => ['supplier_id' => 'مورد <b>خطأ</b>']]);
 
         [$html, $key] = $this->page($publicId);
-        $this->assertSame(1, preg_match_all('/name="values\[/', $html), 'Only the flagged field is editable.');
-        $this->assertStringContainsString('name="values[phone]"', $html);
+        $this->assertSame(2, preg_match_all('/name="values\[/', $html), 'Only the two forms of the flagged supplier are editable.');
+        $this->assertStringContainsString('name="values[custom_supplier_name]"', $html);
         $this->assertStringContainsString('name="expected_proposal" value="1"', $html);
         $this->assertStringContainsString(e('سبب <script>r</script>'), $html);
         $this->assertStringNotContainsString('<script>r</script>', $html);
-        $this->assertStringContainsString(e('رقم <b>خطأ</b>'), $html);
+        $this->assertStringContainsString(e('مورد <b>خطأ</b>'), $html);
         $this->assertStringContainsString('اسم مقترح', $html, 'Unflagged values of the previous proposal are shown as kept.');
 
-        $data = ['idempotency_key' => $key, 'expected_proposal' => '1', 'values' => ['phone' => '+963 22 111']];
+        $data = ['idempotency_key' => $key, 'expected_proposal' => '1', 'values' => ['supplier_id' => '', 'custom_supplier_name' => 'مورد مصحح']];
         $this->send($publicId, 'resubmit', $data)->assertStatus(303);
         $snapshot = json_decode((string) $this->database->table('visa_change_proposals')->where('proposal_number', 2)->value('proposed_snapshot'), true);
-        $this->assertSame('اسم مقترح', $snapshot['customer_name'], 'The unflagged proposed value is kept.');
-        $this->assertNotSame($snapshot['phone'], json_decode((string) $this->database->table('visa_request_versions')->value('approved_snapshot'), true)['phone']);
+        $this->assertSame('issued', $snapshot['status'], 'The unflagged proposed status is kept.');
+        $this->assertSame('مورد مصحح', $snapshot['custom_supplier_name']);
+        $this->assertSame('عميل أصلي', $snapshot['customer_name'], 'The approved customer stays fixed.');
         app(FinanceRoutes::class)->add($this->headB['session'], $this->key(), ['event_type' => 'approved_change', 'email' => 'finance@example.test']);
         $this->decide($publicId, 'claim', 2);
         $this->decide($publicId, 'accept', 2);
@@ -320,7 +318,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->assertSame($before, $this->rows(), 'The replay writes nothing.');
 
         // A new key against the locked version is refused by the service; a picker post needs an open form.
-        $this->send($publicId, 'propose', ['idempotency_key' => str_repeat('e', 32), 'expected_version' => '2', 'change' => ['phone'], 'values' => ['phone' => '1']])
+        $this->send($publicId, 'propose', ['idempotency_key' => str_repeat('e', 32), 'expected_version' => '2', 'change' => ['status'], 'values' => ['status' => 'cancelled']])
             ->assertStatus(422)->assertSee(e(trans('visa_change.not_editable', [], 'ar')), false);
         $this->send($publicId, 'propose', ['intent' => 'search:country', 'change' => ['country_id']])->assertStatus(409);
         $this->assertSame($before, $this->rows());
@@ -332,7 +330,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $pending = $this->created(false);
         [$html] = $this->page($pending);
         $this->assertStringContainsString('name="change[]" value="status"', $html, 'The update form is open on a new request.');
-        $this->send($pending, 'propose', ['idempotency_key' => $this->key(), 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم']])->assertStatus(303);
+        $this->send($pending, 'propose', ['idempotency_key' => $this->key(), 'change' => ['status'], 'values' => ['status' => 'issued']])->assertStatus(303);
         $this->assertNull($this->database->table('visa_request_versions')->where('visa_request_id', $this->database->table('visa_requests')
             ->where('public_id', $pending)->value('id'))->value('locked_at'));
 
@@ -346,7 +344,8 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
             }
         });
         // After the initial approval the proposal itself writes no finance or scan state.
-        $data = ['idempotency_key' => $key, 'change' => ['customer_name'], 'values' => ['customer_name' => 'اسم غير مؤكد'], 'employee_note' => 'ملاحظة خاصة'];
+        $data = ['idempotency_key' => $key, 'change' => ['supplier_id'],
+            'values' => ['supplier_id' => '', 'custom_supplier_name' => 'اسم غير مؤكد'], 'employee_note' => 'ملاحظة خاصة'];
         $html = $this->send($publicId, 'propose', $data)->assertStatus(503)->getContent();
         $this->assertStringContainsString(e(trans('visa_change_ui.uncertain', [], 'ar')), $html);
         $this->assertStringContainsString('name="idempotency_key" value="'.$key.'"', $html);
@@ -378,7 +377,7 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->database->table('visa_requests')->where('public_id', $publicId)->update(['department_id' => $department]);
         $before = $this->rows();
         $this->httpRequest('/staff/visa/requests/'.$publicId.'/change?lang=en')->assertNotFound();
-        $this->send($publicId, 'propose', ['idempotency_key' => $this->key(), 'change' => ['phone'], 'values' => ['phone' => '123']])->assertNotFound();
+        $this->send($publicId, 'propose', ['idempotency_key' => $this->key(), 'change' => ['status'], 'values' => ['status' => 'issued']])->assertNotFound();
         $this->assertSame($before, $this->rows());
     }
 

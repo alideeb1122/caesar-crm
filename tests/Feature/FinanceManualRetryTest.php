@@ -196,7 +196,7 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         [$this->smtp->accepted, $this->smtp->connections, $this->smtp->dataCount] = [[], 0, 0];
         $changes = app(VisaChangeRequests::class);
         $changes->propose($this->employee['session'], $publicId, $this->key(), [
-            'expected_version' => 1, 'values' => ['status' => 'issued', 'customer_name' => 'عميل <b>معدل</b>'], 'employee_note' => 'صدرت اليوم',
+            'expected_version' => 1, 'values' => ['status' => 'issued'], 'employee_note' => 'صدرت اليوم',
         ]);
         $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
         $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
