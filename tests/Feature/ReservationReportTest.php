@@ -116,7 +116,8 @@ class ReservationReportTest extends GroundTestCase
             'visa_request_id' => null, 'air_ticket_id' => $kind === 't' ? $id : null, 'ground_transport_order_id' => $kind === 'g' ? $id : null,
             'record_version' => $version, 'department_id' => $this->staff['department'], 'creator_user_id' => $this->staff['id'], 'event_type' => 'request',
             'event_key' => 'report-'.$publicId.'-'.$version, 'payload_snapshot' => '{"a":1}', 'status' => $status, 'created_at' => '2026-11-02 12:00:00.000000',
-            'next_attempt_at' => null, 'delivered_at' => $status === 'delivered' ? '2026-11-02 12:01:00.000000' : null, 'previous_notification_id' => null, 'superseded_by_id' => null,
+            'next_attempt_at' => $status === 'retry_wait' ? '2026-11-02 12:02:00.000000' : null,
+            'delivered_at' => $status === 'delivered' ? '2026-11-02 12:01:00.000000' : null, 'previous_notification_id' => null, 'superseded_by_id' => null,
         ]);
     }
 
