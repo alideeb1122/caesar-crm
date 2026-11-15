@@ -183,7 +183,7 @@ class ReservationReportTest extends GroundTestCase
         $this->assertSame(['130.000', '90.000', '40.000', 2, '2026-11-05 10:30:00.000000'],
             [$row->total_sale_amount, $row->total_cost_amount, $row->result_amount, (int) $row->corrections, $row->corrected_at]);
         $this->assertSame([0, null], [(int) $other->corrections, $other->corrected_at]);
-        $this->assertSame(['records' => 2, 'corrected' => 1, 'sale' => '230.000', 'cost' => '170.000', 'profit' => '60.000'],
+        $this->assertSame(['records' => 2, 'sale' => '230.000', 'cost' => '170.000', 'profit' => '60.000', 'corrected' => 1],
             array_intersect_key($report['ticket_totals']['USD'], array_flip(['records', 'corrected', 'sale', 'cost', 'profit'])));
 
         $this->staffHttp($this->staff['account_code']);
