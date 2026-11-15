@@ -248,7 +248,8 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $html = $this->send($publicId, 'propose', $closed)->assertStatus(422)->getContent();
         $this->assertStringContainsString(e(trans('visa_change.not_changeable', [], 'ar')), $html);
 
-        $html = $this->send($publicId, 'propose', ['expected_version' => '2'] + $closed)->assertStatus(422)->getContent();
+        $stale = ['expected_version' => '2'] + $base + ['change' => ['status'], 'values' => ['status' => 'issued']];
+        $html = $this->send($publicId, 'propose', $stale)->assertStatus(422)->getContent();
         $this->assertStringContainsString('name="expected_version" value="2"', $html);
         $this->assertStringContainsString(e(trans('visa_change_ui.reload', [], 'ar')), $html);
         $this->assertSame($before, $this->rows());
