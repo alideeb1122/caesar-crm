@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-11-15 — e5f4912: CI run 43720456511 فشل في 4 حالات `VisaRequestListDetailViewsTest` لتوقع موضع stage/reset القديم، وMariaDB run 43720456507 فشل في 19 حالة `FinanceAlertsTest` بسبب fixture يرسل `customer_name` المقفل عن الموظف. تحديث الاختبار وتجهيز الحالة محلياً، فحص العرض 12/12 وPint للملفين وdiff-check نجحت؛ إعادة CI مطلوبة.
+
 2026-11-15 — S19-VISA-UX-FOLLOWUP محلي: `node --test tests/js/visa-request-payment.test.cjs` 11/11، و`php artisan view:cache` و`git diff --check` نجحت. فحوص PHP المركزة 51 نجاحاً و53 تخطياً لغياب MariaDB، ثم بعد تصحيح حارس الاسترداد 36 نجاحاً و27 تخطياً ضمن مجموعة أصغر. `pint --test` كشف تنسيق ملفين وصُححا؛ يلزم إعادة فحص كامل وCI MariaDB وفحص بصري قبل قبول النشر.
 
 2026-11-15 — S18-RES-REPORTS C (Claude): PHP lint وPint و`view:cache` ناجحة، وفُحص SQL المولّد دون اتصال (نطاق القسم والموظف والدفع واستعلام آخر إشعار). `ReservationReportExportTest` محلياً 10 ناجحة و1 متخطاة (gd/webp). `ReservationReportTest` كل حالاته الـ17 متخطاة لغياب MariaDB؛ ليست نجاحاً. أضيفت خطوة CI لحالات `phase_c` بـ`--fail-on-skipped`، وتبقى خطوة `ReservationReportTest` الكاملة وتصحيح سطر CSV النقل (فشل التشغيل 43702821211) بانتظار MariaDB على GitHub.

@@ -72,13 +72,15 @@ class VisaRequestListDetailViewsTest extends TestCase
         // Search and status are outside the disclosure; the disclosure is closed, labelled and still holds real named controls.
         $this->assertSame(1, $xpath->query('//form[@id="requests-filters"]/div//input[@name="q"][@type="search"][not(ancestor::details)]')->length);
         $this->assertSame(1, $xpath->query('//form[@id="requests-filters"]//select[@name="status"][not(ancestor::details)]')->length);
+        $this->assertSame(1, $xpath->query('//form[@id="requests-filters"]//select[@name="stage"][not(ancestor::details)]')->length);
         $this->assertSame(1, $xpath->query('//details[contains(@class,"visa-request-search-more")][not(@open)]/summary[contains(.,"'.__('visa_workspace.advanced_filters').'")]')->length);
-        foreach (['stage', 'payment', 'from', 'to'] as $field) {
+        foreach (['per_page', 'payment', 'from', 'to'] as $field) {
             $this->assertSame(1, $xpath->query('//details//*[@name="'.$field.'"]')->length, $field);
         }
         $this->assertSame(1, $xpath->query('//label[@for="requests-filter-q"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-filter-chips]')->length, 'No active filter feedback without a filter.');
-        $this->assertSame(1, $xpath->query('//a[@href="'.route('staff.visa-requests.index').'?lang='.$locale.'"][.="'.__('visa_workspace.reset').'"]')->length);
+        $this->assertSame(0, $xpath->query('//a[@data-filter-reset]')->length, 'Reset appears only after a filter is used.');
+        $this->assertSame(1, $xpath->query('//form[@id="requests-filters"]//button[@type="submit"]')->length);
     }
 
     #[DataProvider('locales')]
@@ -88,7 +90,7 @@ class VisaRequestListDetailViewsTest extends TestCase
         $this->assertStringNotContainsString(self::XSS, $html);
         $xpath = $this->xpath($html);
         $this->assertSame(1, $xpath->query('//details[contains(@class,"visa-request-search-more")][@open]')->length, 'Opens while an advanced filter is used.');
-        $this->assertSame(1, $xpath->query('//*[@data-active-filters="2"]')->length, 'Stage and date are the advanced filters in use.');
+        $this->assertSame(1, $xpath->query('//*[@data-active-filters="1"]')->length, 'Only the date is an active advanced filter.');
 
         $chips = [];
         foreach ($xpath->query('//*[@data-filter-chips]//a[@data-filter-chip]') as $link) {
