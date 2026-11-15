@@ -9,6 +9,8 @@ return [
     'list_title' => 'Air tickets',
     'list_help_employee' => 'Tickets you created in the reservations department.',
     'list_help_head' => 'All tickets of the reservations department.',
+    'corrections_menu' => 'Ticket corrections',
+    'corrections_help' => 'Choose a reservations ticket to correct. Each correction is saved as a new version with its reason and sent to finance.',
     'list_help_owner' => 'Tickets of every reservations department, for review and exceptional correction only; the Owner does not create tickets.',
     'owner_open_list' => 'Open the ticket list',
     'owner_correct_link' => 'Exceptional correction',

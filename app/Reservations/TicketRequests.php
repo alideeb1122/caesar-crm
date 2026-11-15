@@ -30,21 +30,34 @@ final class TicketRequests
      */
     public function list(Session $session, array $filters, bool $asOwner = false): LengthAwarePaginator
     {
-        return $this->reader($session, $asOwner, function (object $user) use ($filters, $asOwner): LengthAwarePaginator {
-            $query = $this->scoped($user, $asOwner);
-            if ($filters['operation'] !== null) {
-                $query->where('t.operation_type', $filters['operation']);
-            }
-            if ($filters['q'] !== null) {
-                $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-                $query->where(fn ($where) => $where->where('t.public_id', 'like', $like)->orWhere('t.pnr', 'like', $like)
-                    ->orWhere('t.customer_name', 'like', $like)->orWhere('t.agent_rep_name', 'like', $like)->orWhere('t.passenger_name', 'like', $like));
-            }
+        return $this->reader($session, $asOwner, fn (object $user): LengthAwarePaginator => $this->filtered($this->scoped($user, $asOwner), $filters));
+    }
 
-            return $query->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
-                ->orderByDesc('t.created_at')->orderByDesc('t.id')
-                ->paginate(self::PER_PAGE, [...self::LIST_COLUMNS, 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en'], 'page', $filters['page']);
-        });
+    /**
+     * The head's explicit "ticket corrections" entry: the same department list and search, behind the same asHead
+     * boundary as correctable(), so employees and every other department's head are refused here, not by a hidden link.
+     *
+     * @param  array{q: ?string, operation: ?string, page: int}  $filters
+     */
+    public function correctionList(Session $session, array $filters): LengthAwarePaginator
+    {
+        return $this->corrector($session, false, fn (object $user): LengthAwarePaginator => $this->filtered($this->scoped($user, false), $filters));
+    }
+
+    private function filtered($query, array $filters): LengthAwarePaginator
+    {
+        if ($filters['operation'] !== null) {
+            $query->where('t.operation_type', $filters['operation']);
+        }
+        if ($filters['q'] !== null) {
+            $like = '%'.addcslashes($filters['q'], '\\%_').'%';
+            $query->where(fn ($where) => $where->where('t.public_id', 'like', $like)->orWhere('t.pnr', 'like', $like)
+                ->orWhere('t.customer_name', 'like', $like)->orWhere('t.agent_rep_name', 'like', $like)->orWhere('t.passenger_name', 'like', $like));
+        }
+
+        return $query->leftJoin('users as u', 'u.id', '=', 't.creator_user_id')
+            ->orderByDesc('t.created_at')->orderByDesc('t.id')
+            ->paginate(self::PER_PAGE, [...self::LIST_COLUMNS, 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en'], 'page', $filters['page']);
     }
 
     /** The ticket with its fare lines and file labels, or null when it is not in the reader's scope. */

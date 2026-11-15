@@ -2,7 +2,10 @@
 @php
     // The Owner's routes (S-06-O1) render this list in the Owner shell with the Owner route names and no create action.
     $ticketRoutes ??= 'staff.reservation-tickets.';
-    $catalogTitle = __('reservation_ticket_ui.list_title');
+    // The head's "ticket corrections" entry renders the same list with a correction action per row and no create action.
+    $corrections ??= false;
+    $listRoute ??= $ticketRoutes.'index';
+    $catalogTitle = __($corrections ? 'reservation_ticket_ui.corrections_menu' : 'reservation_ticket_ui.list_title');
     $denied ??= false;
     $name = fn (?string $ar, ?string $en): string => (($locale === 'ar' ? $ar : $en) ?: ($ar ?: $en)) ?: __('reservation_ticket_ui.none');
     $damascus = fn (string $utc): string => (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(\App\Reservations\TicketInput::TIMEZONE))->format('Y-m-d H:i');
@@ -14,12 +17,12 @@
 @else
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
 <div class="page-heading ticket-heading">
-    <div><h1>{{ __('reservation_ticket_ui.list_title') }}</h1><p>{{ __(match ($role) { 'owner' => 'reservation_ticket_ui.list_help_owner', 'department_head' => 'reservation_ticket_ui.list_help_head', default => 'reservation_ticket_ui.list_help_employee' }) }}</p></div>
-    @if($role !== 'owner')<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a>@endif
+    <div><h1>{{ $catalogTitle }}</h1><p>{{ __($corrections ? 'reservation_ticket_ui.corrections_help' : match ($role) { 'owner' => 'reservation_ticket_ui.list_help_owner', 'department_head' => 'reservation_ticket_ui.list_help_head', default => 'reservation_ticket_ui.list_help_employee' }) }}</p></div>
+    @if($role !== 'owner' && ! $corrections)<a class="btn btn-primary" href="{{ route('staff.reservation-tickets.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.new_ticket') }}</a>@endif
 </div>
 <section class="card mb-6">
     <div class="card-body">
-        <form class="ticket-filters" method="get" action="{{ route($ticketRoutes.'index') }}" role="search">
+        <form class="ticket-filters" method="get" action="{{ route($listRoute) }}" role="search">
             <input type="hidden" name="lang" value="{{ $locale }}">
             <div class="ticket-filter-q">
                 <label class="form-label" for="ticket-list-q">{{ __('reservation_ticket_ui.search_label') }}</label>
@@ -36,7 +39,7 @@
             </div>
             <div class="ticket-filter-actions">
                 <button type="submit" class="btn btn-outline-primary"><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_ui.apply') }}</button>
-                @if($q !== null || $operation !== null)<a class="btn btn-outline-secondary" href="{{ route($ticketRoutes.'index', ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.clear') }}</a>@endif
+                @if($q !== null || $operation !== null)<a class="btn btn-outline-secondary" href="{{ route($listRoute, ['lang' => $locale]) }}">{{ __('reservation_ticket_ui.clear') }}</a>@endif
             </div>
         </form>
     </div>
@@ -69,7 +72,11 @@
                                 <td><span dir="ltr" class="ticket-ltr">{{ $row->pnr }}</span></td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->flight_at_utc) }}</span></td>
                                 @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
-                                <td><a class="btn btn-sm btn-outline-primary" href="{{ route($ticketRoutes.'show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
+                                @if($corrections)
+                                    <td><a class="btn btn-sm btn-outline-primary" href="{{ route($ticketRoutes.'edit', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.correct_link') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
+                                @else
+                                    <td><a class="btn btn-sm btn-outline-primary" href="{{ route($ticketRoutes.'show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>

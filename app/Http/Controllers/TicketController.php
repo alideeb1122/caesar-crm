@@ -64,6 +64,12 @@ final class TicketController extends Controller
         return $this->listing($request, true);
     }
 
+    /** The RESERVATIONS head's "ticket corrections" list; TicketRequests::correctionList refuses every other role. */
+    public function corrections(Request $request): Response|RedirectResponse
+    {
+        return $this->listing($request, false, true);
+    }
+
     public function options(Request $request): JsonResponse
     {
         return $this->lookup($request, false);
@@ -106,7 +112,7 @@ final class TicketController extends Controller
         return $this->correcting($request, $publicId, true);
     }
 
-    private function listing(Request $request, bool $asOwner): Response|RedirectResponse
+    private function listing(Request $request, bool $asOwner, bool $corrections = false): Response|RedirectResponse
     {
         // The search error below is translated before the shell would set the locale.
         app()->setLocale($this->locale($request));
@@ -122,14 +128,16 @@ final class TicketController extends Controller
         $operation = is_string($operation) && in_array($operation, TicketInput::OPERATION_TYPES, true) ? $operation : null;
         $page = $this->page($request->query('page'));
 
-        return $this->screen($request, $asOwner, function (array $shell) use ($request, $q, $operation, $page, $errors, $asOwner): Response {
-            $items = $this->tickets->list($request->session(), ['q' => $q, 'operation' => $operation, 'page' => $page], $asOwner);
+        return $this->screen($request, $asOwner, function (array $shell) use ($request, $q, $operation, $page, $errors, $asOwner, $corrections): Response {
+            $filters = ['q' => $q, 'operation' => $operation, 'page' => $page];
+            $items = $corrections ? $this->tickets->correctionList($request->session(), $filters) : $this->tickets->list($request->session(), $filters, $asOwner);
+            $listRoute = $shell['ticketRoutes'].($corrections ? 'corrections' : 'index');
             $context = array_filter(['q' => $q, 'operation' => $operation], fn (?string $value): bool => $value !== null);
-            $items->withPath(route($shell['ticketRoutes'].'index'))->appends(['lang' => $shell['locale']] + $context);
+            $items->withPath(route($listRoute))->appends(['lang' => $shell['locale']] + $context);
 
             return $this->view('reservations.tickets.index', $shell + [
-                'items' => $items, 'q' => $q, 'operation' => $operation, 'errors' => $this->bag($errors),
-                'catalogLanguageUrl' => route($shell['ticketRoutes'].'index', ['lang' => $this->otherLocale($request)] + $context + ($page > 1 ? ['page' => $page] : [])),
+                'items' => $items, 'q' => $q, 'operation' => $operation, 'errors' => $this->bag($errors), 'corrections' => $corrections, 'listRoute' => $listRoute,
+                'catalogLanguageUrl' => route($listRoute, ['lang' => $this->otherLocale($request)] + $context + ($page > 1 ? ['page' => $page] : [])),
             ]);
         });
     }

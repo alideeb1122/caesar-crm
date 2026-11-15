@@ -112,6 +112,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('reservations/tickets')->name('reservation-tickets.')->group(function (): void {
             Route::get('/', [TicketController::class, 'index'])->name('index');
             Route::get('create', [TicketController::class, 'create'])->name('create');
+            Route::get('corrections', [TicketController::class, 'corrections'])->name('corrections');
             // Same purpose as the visa catalog lookup: a per-session limit on in-place picker searches, not a shared IP limit.
             Route::get('options', [TicketController::class, 'options'])->middleware('throttle:visa-options')->name('options');
             Route::post('/', [TicketController::class, 'store'])->name('store');

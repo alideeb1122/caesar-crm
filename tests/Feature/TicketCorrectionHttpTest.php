@@ -7,6 +7,7 @@ use App\Reservations\TicketPendingUploads;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\TicketPendingUploadsTest;
@@ -261,8 +262,52 @@ class TicketCorrectionHttpTest extends StaffSetupTestCase
     public function test_authenticated_hr_is_refused(): void
     {
         $this->signIn('hr', 'HR');
+        $this->httpRequest('/staff/reservations/tickets/corrections?lang=ar')->assertStatus(403);
         $this->httpRequest('/staff/reservations/tickets/TKT-2026-000001/correct?lang=ar')->assertStatus(403);
         $this->httpRequest('/staff/reservations/tickets/TKT-2026-000001/correct?lang=ar', $this->correction(str_repeat('a', 32)))->assertStatus(403);
+    }
+
+    public function test_head_has_an_explicit_ticket_corrections_entry_scoped_to_the_department(): void
+    {
+        $this->signIn('department_head');
+        $publicId = $this->created();
+        foreach (['ar', 'en'] as $lang) {
+            $list = $this->httpRequest('/staff/reservations/tickets?lang='.$lang)->assertOk()->getContent();
+            $this->assertStringContainsString(route('staff.reservation-tickets.corrections', ['lang' => $lang]), $list, $lang);
+            $html = $this->httpRequest('/staff/reservations/tickets/corrections?lang='.$lang)->assertOk()->assertHeader('Cache-Control')->getContent();
+            foreach ([__('reservation_ticket_ui.corrections_menu', [], $lang), __('reservation_ticket_ui.corrections_help', [], $lang), $publicId,
+                route('staff.reservation-tickets.edit', ['publicId' => $publicId, 'lang' => $lang]), 'aria-current="page"'] as $text) {
+                $this->assertStringContainsString($text, $html, $lang.': '.$text);
+            }
+            $this->assertStringNotContainsString(route('staff.reservation-tickets.create', ['lang' => $lang]), $html, $lang);
+        }
+        // No Owner navigation entry exists; the Owner keeps only its accepted exceptional routes.
+        $this->assertFalse(Route::has('owner.reservation-tickets.corrections'));
+
+        $other = app(Departments::class)->createForOwner($this->session, ['code' => 'OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other department', 'display_order' => 2]);
+        $this->database->table('air_tickets')->where('public_id', $publicId)->update(['department_id' => $other]);
+        $this->assertStringNotContainsString($publicId, $this->httpRequest('/staff/reservations/tickets/corrections?lang=ar')->assertOk()->getContent());
+        $this->assertSame(0, $this->database->table('reservation_revisions')->count());
+    }
+
+    public function test_employee_gets_no_corrections_entry_and_the_direct_url_is_refused(): void
+    {
+        $this->signIn('employee');
+        $publicId = $this->created();
+        $list = $this->httpRequest('/staff/reservations/tickets?lang=ar')->assertOk()->getContent();
+        $this->assertStringNotContainsString('/staff/reservations/tickets/corrections', $list);
+        $this->assertStringNotContainsString(__('reservation_ticket_ui.corrections_menu'), $list);
+        $denied = $this->httpRequest('/staff/reservations/tickets/corrections?lang=ar')->assertStatus(403)->getContent();
+        $this->assertStringNotContainsString($publicId, $denied);
+    }
+
+    public function test_another_department_head_gets_no_corrections_entry_and_the_direct_url_is_refused(): void
+    {
+        $this->signIn('department_head', 'VISA');
+        $html = $this->httpRequest('/staff/reservations/tickets/corrections?lang=ar')->assertStatus(403)->getContent();
+        $this->assertStringNotContainsString('/staff/reservations/tickets/corrections', $html);
+        $this->assertStringNotContainsString(__('reservation_ticket_ui.corrections_menu'), $html);
+        $this->httpRequest('/staff/reservations/tickets/TKT-2026-000001/correct?lang=ar')->assertStatus(403);
     }
 
     public function test_head_of_reservations_cannot_correct_a_ticket_of_an_explicit_other_department(): void
