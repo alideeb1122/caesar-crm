@@ -164,7 +164,7 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         }
         $publicId = app(VisaRequestCreation::class)->create($this->employee['session'], $this->key(), VisaRequestInputTest::valid([
             'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'],
-            'supplier_id' => (string) $this->catalog['supplier'], 'passports' => ['n1234567', 'P 765 4321'],
+            'supplier_id' => (string) $this->catalog['supplier'], 'passports' => ['n1234567', 'P 765 4321'], 'customer_name' => 'عميل <b>أصلي</b>',
         ]), $uploads)['public_id'];
         $requestId = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
         $this->database->table('visa_requests')->where('id', $requestId)->update(['preparation_status' => 'ready']);
@@ -282,13 +282,13 @@ class FinanceDeliveryTest extends StaffSetupTestCase
         $html = $this->part($this->smtp->accepted[0][1], 'text/html');
         $text = $this->part($this->smtp->accepted[0][1], 'text/plain');
         $this->assertStringStartsWith('<!doctype html>', ltrim($html));
-        $this->assertStringContainsString('عميل <b>معدل</b>', $text, 'the plain part carries the frozen value as text');
+        $this->assertStringContainsString('عميل <b>أصلي</b>', $text, 'the plain part carries the frozen value as text');
         $this->assertStringNotContainsString('تعديل لاحق', $text);
         $this->assertStringContainsString('موظف المالية', $html);
-        $this->assertStringContainsString('عميل &lt;b&gt;معدل&lt;/b&gt;', $html);
+        $this->assertStringContainsString('عميل &lt;b&gt;أصلي&lt;/b&gt;', $html);
         $this->assertStringNotContainsString('اسم لاحق', $html);
         $this->assertStringNotContainsString('تعديل لاحق', $html);
-        $this->assertStringNotContainsString('عميل <b>معدل</b>', $html);
+        $this->assertStringNotContainsString('عميل <b>أصلي</b>', $html);
 
         $this->assertSame(['delivered', null, ['finance-a@example.test' => 'delivered', 'finance-b@example.test' => 'delivered']], $this->state($notification->id));
         $this->assertNotNull($this->database->table('finance_notifications')->where('id', $notification->id)->value('delivered_at'));

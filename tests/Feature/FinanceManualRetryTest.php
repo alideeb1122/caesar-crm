@@ -178,7 +178,7 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         }
         $publicId = app(VisaRequestCreation::class)->create($this->employee['session'], $this->key(), VisaRequestInputTest::valid([
             'country_id' => (string) $this->catalog['country'], 'visa_type_id' => (string) $this->catalog['type'],
-            'supplier_id' => (string) $this->catalog['supplier'], 'passports' => ['n1234567', 'P 765 4321'],
+            'supplier_id' => (string) $this->catalog['supplier'], 'passports' => ['n1234567', 'P 765 4321'], 'customer_name' => 'عميل <b>أصلي</b>',
         ]), $uploads)['public_id'];
         $requestId = (int) $this->database->table('visa_requests')->where('public_id', $publicId)->value('id');
         $this->database->table('visa_requests')->where('id', $requestId)->update(['preparation_status' => 'ready']);
@@ -432,7 +432,7 @@ class FinanceManualRetryTest extends StaffSetupTestCase
         $raw = end($this->smtp->accepted)[1];
         [$text, $html] = [$this->part($raw, 'text/plain'), $this->part($raw, 'text/html')];
         $this->assertStringStartsWith(trans('finance_mail.resend_prefix', [], 'ar').' ', $text);
-        $this->assertStringContainsString('عميل <b>معدل</b>', $text);
+        $this->assertStringContainsString('عميل <b>أصلي</b>', $text);
         $this->assertStringContainsString('موظف المالية', $html);
         foreach (['تعديل لاحق', 'اسم لاحق'] as $later) {
             $this->assertStringNotContainsString($later, $text.$html);
