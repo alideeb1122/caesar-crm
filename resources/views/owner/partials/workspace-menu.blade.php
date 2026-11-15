@@ -26,6 +26,8 @@
         array_splice($workspaceNavigation, -1, 0, [['finance-delivery', 'list-check', $financeDeliveryUrl, __('finance_delivery.owner_title')]]);
         // S15-VISA-FIN: the read-only company visa financial report, beside the other finance reads of the real Owner pages.
         array_splice($workspaceNavigation, -1, 0, [['visa-finance-report', 'chart-bar', route('owner.visa-finance-report.index', ['lang' => $locale]), __('visa_finance_report.menu')]]);
+        // S18-RES-REPORTS A: the read-only company reservations report (tickets and ground).
+        array_splice($workspaceNavigation, -1, 0, [['reservation-report', 'chart-bar', route('owner.reservation-report.index', ['lang' => $locale]), __('reservation_report.menu')]]);
     }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">

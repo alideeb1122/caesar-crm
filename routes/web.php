@@ -13,6 +13,7 @@ use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
 use App\Http\Controllers\PasswordRecoveryController;
+use App\Http\Controllers\ReservationReportController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffFirstLoginController;
 use App\Http\Controllers\StaffLoginController;
@@ -131,6 +132,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [GroundController::class, 'store'])->name('store');
             Route::get('{publicId}', [GroundController::class, 'show'])->where('publicId', GroundController::PUBLIC_ID)->name('show');
         });
+        // S18-RES-REPORTS A: the RESERVATIONS head's read-only tickets and ground report of their department; no employee report or export.
+        Route::get('reservations/report', [ReservationReportController::class, 'index'])->name('reservation-report.index');
         // S-07-R1: the one shared staff notification center; following is a personal POST. The Owner has no inbox route.
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifications/summary', [NotificationController::class, 'staffSummary'])->middleware('throttle:visa-options')->name('notifications.summary');
@@ -236,6 +239,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         // S15-VISA-FIN: the Owner's read-only company visa financial report.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'owner'])->name('visa-finance-report.index');
         Route::get('visa/finance-report/export/{format}', [VisaFinanceReportController::class, 'ownerExport'])->whereIn('format', ['pdf', 'xlsx'])->name('visa-finance-report.export');
+        // S18-RES-REPORTS A: the Owner's read-only company reservations report; no export in this phase.
+        Route::get('reservations/report', [ReservationReportController::class, 'owner'])->name('reservation-report.index');
         // S-07-U1: the Owner reads ground transport orders only; no create, supplier or correction route exists here.
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
             Route::get('/', [GroundController::class, 'ownerIndex'])->name('index');
