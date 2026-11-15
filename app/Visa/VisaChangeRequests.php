@@ -28,15 +28,15 @@ final class VisaChangeRequests
 {
     public const STATUSES = ['submitted', 'under_review', 'issued', 'rejected', 'rejected_non_refundable', 'cancelled'];
 
-    /** Fields the creator may change and a head may flag: the entry fields, the operational status and its refund pair. */
+    /** Stored change fields, including historical file changes; new returns exclude the file set. */
     public const FIELDS = [...VisaRequestInput::FIELDS, 'status', ...VisaVersionChange::REFUND, VisaFileCandidate::FIELD];
 
     /** The two forms of one supplier choice: a catalog supplier or a custom name (VisaRequestInput keeps them exclusive). */
     public const SUPPLIER = ['supplier_id', 'custom_supplier_name'];
 
     /**
-     * S19: what a new proposal, a resubmission and a head's flag may still touch: the supplier and the status with its refund
-     * pair. Proposals recorded with other fields stay readable and decidable as stored; they are never rewritten.
+     * S19: a new employee-initiated proposal may touch only supplier or status and its refund pair.
+     * A head's explicit return can reopen other fields in that one proposal.
      */
     public const EMPLOYEE_FIELDS = [...self::SUPPLIER, 'status', ...VisaVersionChange::REFUND];
 
@@ -111,13 +111,12 @@ final class VisaChangeRequests
     public function resubmit(Session $session, string $publicId, string $key, array $payload, mixed $uploads = []): array
     {
         $this->employees->asEmployee($session, static fn (): null => null);
-        [$payload, $fileInput] = $this->withFiles($this->employeeValues($this->payload($payload, ['expected_proposal', 'expected_version', 'values', 'employee_note', 'currency_only_confirmed'])), $uploads);
+        [$payload, $fileInput] = $this->withFiles($this->payload($payload, ['expected_proposal', 'expected_version', 'values', 'employee_note', 'currency_only_confirmed']), $uploads);
 
         return $this->files->staged($fileInput, fn (array $staged): array => $this->command('resubmit', $session, $publicId, $key, $payload, function (object $user, object $request, string $now) use ($payload, $staged): int {
             [$change, $previous] = $this->active($request, $payload, 'rejected');
-            // A status flagged before S15-VISA-FIN brings its refund pair too, so a new refundable rejection can be entered. S19: a
-            // field flagged before the employee set was narrowed stays as in the previous proposal and is not editable here.
-            $flagged = self::forEmployee(DB::connection('mariadb')->table('visa_review_fields')->where('proposal_id', $previous->id)->where('is_flagged', 1)
+            // Only fields explicitly returned by the head are editable; an employee-initiated proposal remains narrower.
+            $flagged = self::forCorrection(DB::connection('mariadb')->table('visa_review_fields')->where('proposal_id', $previous->id)->where('is_flagged', 1)
                 ->pluck('field_key')->all());
             $errors = [];
             foreach (array_keys($payload['values']) as $field) {
@@ -187,11 +186,14 @@ final class VisaChangeRequests
             $this->assertClaimedBy($change, $user);
             $version = $this->version($request, (int) $change->base_version);
             $this->assertReady($request, $version);
-            // S19: only what the creator can still correct is flagged, so no returned proposal waits on a closed field.
-            $this->assertEmployeeFields(array_keys($payload['fields']), 'visa_change.not_returnable', 'fields.');
-            // S15-VISA-FIN: a flagged status flags its refund pair, so the creator can enter the amounts the corrected status needs;
-            // a flagged supplier opens both of its forms.
-            $payload['fields'] += array_fill_keys(array_diff(self::forEmployee(array_keys($payload['fields'])), array_keys($payload['fields'])), null);
+            if (array_key_exists(VisaFileCandidate::FIELD, $payload['fields'])) {
+                throw ValidationException::withMessages(['fields.'.VisaFileCandidate::FIELD => [__('visa_change.attachments_not_returnable')]]);
+            }
+            if ($this->candidate->partialPayment(array_keys($payload['fields']))) {
+                throw ValidationException::withMessages(['fields' => [__('visa_entry.payment_group')]]);
+            }
+            // A flagged status opens its refund pair; a flagged supplier opens both catalog and custom forms.
+            $payload['fields'] += array_fill_keys(array_diff(self::forCorrection(array_keys($payload['fields'])), array_keys($payload['fields'])), null);
 
             $database = DB::connection('mariadb');
             $rows = $database->table('visa_review_fields')->where('proposal_id', $proposal->id)->lockForUpdate()->get()->keyBy('field_key');
@@ -472,6 +474,14 @@ final class VisaChangeRequests
         if (! in_array('status', $fields, true)) {
             $fields = array_diff($fields, VisaVersionChange::REFUND);
         }
+
+        return self::withRefund(array_intersect($fields, self::SUPPLIER) !== [] ? [...$fields, ...self::SUPPLIER] : $fields);
+    }
+
+    /** @return list<string> all fields explicitly returned by the head, with coupled supplier and status fields. */
+    public static function forCorrection(array $fields): array
+    {
+        $fields = array_intersect($fields, self::FIELDS);
 
         return self::withRefund(array_intersect($fields, self::SUPPLIER) !== [] ? [...$fields, ...self::SUPPLIER] : $fields);
     }

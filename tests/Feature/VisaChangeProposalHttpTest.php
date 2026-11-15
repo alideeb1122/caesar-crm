@@ -325,6 +325,26 @@ class VisaChangeProposalHttpTest extends StaffSetupTestCase
         $this->assertSame($before, $this->rows());
     }
 
+    public function test_head_returned_customer_field_is_editable_but_other_entry_fields_stay_read_only(): void
+    {
+        $publicId = $this->created();
+        [, $key] = $this->page($publicId);
+        $this->send($publicId, 'propose', ['idempotency_key' => $key, 'change' => ['status'], 'values' => ['status' => 'issued']])->assertStatus(303);
+        $this->decide($publicId, 'claim', 1);
+        $this->decide($publicId, 'reject', 1, ['reason' => 'الاسم غير صحيح', 'fields' => ['customer_name' => 'طابق الجواز']]);
+
+        [$html, $key] = $this->page($publicId);
+        $this->assertStringContainsString('name="values[customer_name]"', $html);
+        $this->assertStringNotContainsString('name="values[phone]"', $html);
+        $this->assertStringContainsString(e('طابق الجواز'), $html);
+        $this->send($publicId, 'resubmit', ['idempotency_key' => $key, 'expected_proposal' => '1',
+            'values' => ['customer_name' => 'عميل مصحح', 'phone' => '+963 11 111']])->assertStatus(422);
+        $this->send($publicId, 'resubmit', ['idempotency_key' => $key, 'expected_proposal' => '1',
+            'values' => ['customer_name' => 'عميل مصحح']])->assertStatus(303);
+        $snapshot = json_decode((string) $this->database->table('visa_change_proposals')->where('proposal_number', 2)->value('proposed_snapshot'), true);
+        $this->assertSame(['عميل مصحح', '+963 11 000', 'issued'], [$snapshot['customer_name'], $snapshot['phone'], $snapshot['status']]);
+    }
+
     public function test_uncertain_503_keeps_key_and_values_retry_replays_and_other_scopes_are_refused(): void
     {
         // S14: a new request takes its first update straight after creation, even with files still pending; nothing is locked.

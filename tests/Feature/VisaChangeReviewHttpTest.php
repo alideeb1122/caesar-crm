@@ -194,6 +194,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         [$html, $key] = $this->detail($ready, 'reject');
         $this->assertLessThan(strpos($html, 'id="change-actions-title"'), strpos($html, 'id="change-compare-title"'));
         $this->assertMatchesRegularExpression('/<details class="visa-change-reject"\s*>/', $html);
+        $this->assertStringContainsString('id="reject-select-customer_name"', $html);
+        $this->assertStringContainsString('id="reject-select-phone"', $html);
         $before = $this->rows();
         $reject = ['idempotency_key' => $key, 'select' => ['supplier_id', 'status'], 'notes' => ['supplier_id' => 'رقم <b>خطأ</b>', 'status' => '']];
         $html = $this->command($ready, 'reject', $reject + ['reason' => ''])->assertStatus(422)->getContent();

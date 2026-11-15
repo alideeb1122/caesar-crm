@@ -33,8 +33,14 @@
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];
     $stale = $errors->has('expected_proposal') || $errors->has('expected_version');
     $chosenName = fn (string $kind): ?object => $chosen[$kind] ?? null;
-    // S19: the employee changes only the status (with its refund pair) and the supplier (catalog choice above, or a custom name).
-    $groups = ['status' => ['status', ...\App\Visa\VisaVersionChange::REFUND], 'supplier' => ['custom_supplier_name']];
+    // A new proposal is narrow. A head-returned correction exposes only the selected entry fields below.
+    $groups = $resubmit ? [
+        'status_notes' => ['status', ...\App\Visa\VisaVersionChange::REFUND, 'initial_notes'],
+        'financial' => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
+        'customer' => ['customer_type', 'customer_name', 'phone', 'submission_date'],
+        'travelers' => ['passports'],
+        'transport' => ['custom_supplier_name', 'transport_from', 'transport_to'],
+    ] : ['status' => ['status', ...\App\Visa\VisaVersionChange::REFUND], 'supplier' => ['custom_supplier_name']];
     // Both route values are stored exactly when the recorded service requires them; an empty pair is not part of this request.
     $hasRoute = ($context['transport_from'] ?? null) !== null || ($context['transport_to'] ?? null) !== null;
     $notice = match (true) {
@@ -88,10 +94,6 @@
             <p class="mb-1"><span class="fw-medium">{{ __('visa_change_ui.head_reason') }}:</span> <span class="visa-request-notes" dir="auto">{{ $latest->decision_reason }}</span></p>
             <p class="mb-0 small">{{ __('visa_change_ui.flagged_help') }}</p>
         </div>
-        @if($selected === [])
-            {{-- S19: the head returned only fields the employee can no longer change; nothing on this form can answer that return. --}}
-            <div class="alert alert-info" role="status" data-resubmit-closed>{{ __('visa_change_ui.resubmit_closed') }}</div>
-        @endif
     @endif
 
     <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form data-visa-refund-form data-current-status="{{ $item->status }}">
@@ -275,6 +277,14 @@
                             </div>
                         </fieldset>
                     @endforeach
+                    @if($resubmit && $isSelected('currency_code'))
+                        <div class="form-check mt-3">
+                            <input class="form-check-input @error('currency_only_confirmed') is-invalid @enderror" type="checkbox" id="request-currency_only_confirmed" name="currency_only_confirmed" value="1" @checked($currency_only_confirmed)>
+                            <label class="form-check-label" for="request-currency_only_confirmed">{{ __('visa_change_ui.currency_only') }}</label>
+                            <p class="form-text mb-0">{{ __('visa_change_ui.currency_help') }}</p>
+                            @include('visa.requests._error', ['field' => 'currency_only_confirmed'])
+                        </div>
+                    @endif
                     <div class="mt-5">
                         <label class="form-label" for="request-employee_note">{{ __('visa_change_ui.employee_note') }}</label>
                         <textarea class="form-control @error('employee_note') is-invalid @enderror" id="request-employee_note" name="employee_note" rows="3" dir="auto" aria-invalid="{{ $invalid('employee_note') }}" aria-describedby="request-employee_note-error">{{ $employee_note }}</textarea>
@@ -283,6 +293,14 @@
                 </div>
             </section>
 
+            @if($resubmit && $isSelected(\App\Visa\VisaFileCandidate::FIELD))
+                <section class="card visa-request-wide" aria-labelledby="change-files-edit-title">
+                    <div class="card-header"><h2 id="change-files-edit-title" class="h5 mb-0">{{ __('visa_request_ui.fields.attachments') }}</h2></div>
+                    <div class="card-body">
+                        @include('visa.requests._file_intake', ['files' => $item->anchor_files ?? [], 'keep' => $keep ?? [], 'redrawn' => $redrawn ?? false, 'note' => $notes[\App\Visa\VisaFileCandidate::FIELD] ?? null])
+                    </div>
+                </section>
+            @endif
             <section class="card visa-request-wide" aria-labelledby="change-context-title">
                 {{-- Read-only context, folded by default (S19): no form control and no name, so nothing here can be submitted. --}}
                 <details class="visa-change-context">

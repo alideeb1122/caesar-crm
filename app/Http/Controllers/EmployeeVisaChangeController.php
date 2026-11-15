@@ -165,7 +165,7 @@ final class EmployeeVisaChangeController extends Controller
             : $item->base !== null && ! $item->locked && ! $item->entry_open && $item->active === null;
     }
 
-    /** Editable fields (S19 supplier and status only): the ticked ones for a proposal, the flagged ones of the latest rejected proposal for a correction. */
+    /** New proposals use the narrow S19 scope; corrections use only the head's flagged fields. */
     private function selected(object $item, string $command, array $ticked): array
     {
         if ($command === 'propose') {
@@ -176,8 +176,7 @@ final class EmployeeVisaChangeController extends Controller
         }
         $latest = end($item->active->proposals);
 
-        // A status flagged before S15-VISA-FIN brings its refund pair, as the service accepts it; a field flagged before S19 stays closed.
-        return VisaChangeRequests::forEmployee(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
+        return VisaChangeRequests::forCorrection(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
     }
 
     /** $values with every selected field that has no posted value filled from $from as a form string. */
