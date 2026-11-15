@@ -9,7 +9,7 @@
     $money = ['sale', 'cost', 'result', 'refund_to', 'refund_from', 'refund_result'];
 @endphp
 <div class="page-heading"><div><h1>{{ __('visa_finance_report.title') }}</h1><p>{{ __('visa_finance_report.help') }}</p></div></div>
-<div class="alert alert-info" role="note"><i class="ti tabler-info-circle" aria-hidden="true"></i> {{ __('visa_finance_report.source_note') }} {{ __('visa_finance_report.time_note') }}</div>
+<div class="alert alert-info" role="note"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_finance_report.source_note') }} {{ __('visa_finance_report.time_note') }}</div>
 @if(session('visa_finance_export') === 'too_large')
     <div class="alert alert-warning" role="alert"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_finance_report.export_too_large', ['max' => \App\Visa\VisaFinanceReport::EXPORT_MAX_LINES]) }}</div>
 @endif
@@ -87,7 +87,7 @@
         @isset($exportRoute)
             {{-- The same validated filters; every matching line is exported, not only this page. --}}
             <div class="visa-request-actions mt-3" data-visa-finance-export>
-                @foreach(['pdf' => 'file-type-pdf', 'xlsx' => 'file-spreadsheet'] as $format => $icon)
+                @foreach(['pdf' => 'device-floppy', 'xlsx' => 'table'] as $format => $icon)
                     <a class="btn btn-sm btn-outline-secondary" href="{{ route($exportRoute, ['format' => $format, 'lang' => $locale] + array_diff_key($context, ['per_page' => true])) }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i> {{ __('visa_finance_report.export_'.$format) }}</a>
                 @endforeach
                 <span class="small text-body-secondary">{{ __('visa_finance_report.export_note', ['max' => \App\Visa\VisaFinanceReport::EXPORT_MAX_LINES]) }}</span>
@@ -106,7 +106,7 @@
     };
 @endphp
 <section class="card mb-6" aria-labelledby="visa-finance-totals-title" data-visa-finance-totals>
-    <div class="card-header"><h2 id="visa-finance-totals-title" class="h5 mb-0"><i class="ti tabler-sum" aria-hidden="true"></i> {{ __('visa_finance_report.totals_title') }}</h2><p class="small text-body-secondary mb-0">{{ __('visa_finance_report.totals_note') }}</p></div>
+    <div class="card-header"><h2 id="visa-finance-totals-title" class="h5 mb-0"><i class="ti tabler-chart-bar" aria-hidden="true"></i> {{ __('visa_finance_report.totals_title') }}</h2><p class="small text-body-secondary mb-0">{{ __('visa_finance_report.totals_note') }}</p></div>
     <div class="card-body">
         @if($totals === [])
             <p class="mb-0" role="status">{{ $filtered ? __('visa_finance_report.empty_filtered') : __('visa_finance_report.empty') }}</p>

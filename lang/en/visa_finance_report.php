@@ -19,7 +19,7 @@ return [
     'currency' => 'Currency',
     'payment' => 'Payment kind',
     'kind' => 'Event',
-    'department' => 'Department',
+    'department' => 'Department', 'references' => 'Earlier approval reference',
     'per_page' => 'Rows per page',
     'all' => 'All',
     'invalid_filters' => 'Some filter values could not be used and were reset to their defaults.',
@@ -46,6 +46,8 @@ return [
     'unknown_department' => 'Unknown department',
     'generated' => 'Generated (Damascus)',
     'page' => 'Page :page of :pages',
+    'sheet_title' => 'Visa finance report — :currency',
+    'sheet_context' => 'Period :period · Scope :scope · Rows :count · Times in Damascus time',
     'sheet_summary' => 'Summary',
     'section_total' => 'Total :currency',
     'export_pdf' => 'Download PDF',
@@ -55,7 +57,7 @@ return [
     'columns' => [
         'at' => 'Approved at', 'reference' => 'Request', 'kind' => 'Event', 'country' => 'Country', 'type' => 'Visa or service', 'supplier' => 'Supplier',
         'payment' => 'Payment', 'status' => 'Status', 'sale' => 'Sale', 'cost' => 'Cost', 'result' => 'Result', 'refund_to' => 'Refunded to customer',
-        'refund_from' => 'Refunded by supplier', 'refund_result' => 'Refund result', 'department' => 'Department',
+        'refund_from' => 'Refunded by supplier', 'refund_result' => 'Refund result', 'department' => 'Department', 'references' => 'Earlier approval reference',
     ],
     'kinds' => ['first' => 'First approval', 'change' => 'Approved change', 'correction' => 'Administrative correction'],
     'parts' => [

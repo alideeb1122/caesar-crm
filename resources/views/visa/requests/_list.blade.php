@@ -49,6 +49,8 @@
                     @if($reader === 'employee')
                         <td class="visa-request-row-actions" data-label="{{ __('visa_workspace.columns.actions') }}"><div class="visa-request-actions">
                             @if($row->stage === 'awaiting_employee')<a class="btn btn-sm btn-primary" href="{{ route('staff.visa-requests.correction', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('visa_workspace.correct') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>@endif
+                            {{-- S19: the employee's next step on a new request (update status/supplier) or an open change request; the page states what is still allowed. --}}
+                            @if(in_array($row->stage, ['new', 'change_request'], true))<a class="btn btn-sm {{ $row->stage === 'change_request' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('staff.visa-requests.change', ['publicId' => $row->public_id, 'lang' => $locale]) }}" data-next-action="{{ $row->stage }}"><i class="ti tabler-{{ $row->stage === 'change_request' ? 'history' : 'settings' }}" aria-hidden="true"></i>{{ __('visa_workspace.next.'.$row->stage) }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>@endif
                             <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.visa-requests.show', ['publicId' => $row->public_id, 'lang' => $locale]) }}"><i class="ti tabler-eye" aria-hidden="true"></i>{{ __('visa_request_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a>
                         </div></td>
                     @elseif($reader === 'head')

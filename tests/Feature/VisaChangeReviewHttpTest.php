@@ -137,6 +137,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->database->table('visa_attachments')->where('visa_request_id', $id)
             ->update(['scan_status' => 'available', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)'), 'available_at' => DB::raw('UTC_TIMESTAMP(6)')]);
         $this->legacyInitialApproval($this->headB['session'], $publicId, $this->key(), 1);
+        // S19: a proposal names the supplier (here a custom name) and/or the status only.
+        $values = isset($values['custom_supplier_name']) ? ['supplier_id' => ''] + $values : $values;
         $this->changes->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => $values, 'employee_note' => 'ملاحظة <i>موظف</i>']);
         if (! $ready) {
             $this->database->table('visa_attachments')->where('visa_request_id', $id)->update(['scan_status' => 'pending_scan', 'scanned_at' => null, 'available_at' => null]);
@@ -172,8 +174,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
 
     public function test_ready_queue_claim_reject_with_selected_fields_then_accept_locks_the_version_and_queues_finance_once(): void
     {
-        $ready = $this->proposed(['customer_name' => 'اسم <b>مقترح</b>', 'status' => 'issued']);
-        $pending = $this->proposed(['customer_name' => 'طلب بملفات معلقة'], false);
+        $ready = $this->proposed(['custom_supplier_name' => 'اسم <b>مقترح</b>', 'status' => 'issued']);
+        $pending = $this->proposed(['custom_supplier_name' => 'طلب بملفات معلقة'], false);
         $queue = $this->httpRequest('/staff/visa/changes?lang=ar')->assertOk()->getContent();
         $this->assertStringContainsString($ready, $queue);
         $this->assertStringNotContainsString($pending, $queue, 'D-163: pending files never enter the queue.');
@@ -193,22 +195,22 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->assertLessThan(strpos($html, 'id="change-actions-title"'), strpos($html, 'id="change-compare-title"'));
         $this->assertMatchesRegularExpression('/<details class="visa-change-reject"\s*>/', $html);
         $before = $this->rows();
-        $reject = ['idempotency_key' => $key, 'select' => ['phone', 'status'], 'notes' => ['phone' => 'رقم <b>خطأ</b>', 'status' => '']];
+        $reject = ['idempotency_key' => $key, 'select' => ['supplier_id', 'status'], 'notes' => ['supplier_id' => 'رقم <b>خطأ</b>', 'status' => '']];
         $html = $this->command($ready, 'reject', $reject + ['reason' => ''])->assertStatus(422)->getContent();
         $this->assertStringContainsString('value="'.$key.'"', $html);
-        $this->assertMatchesRegularExpression('/value="phone" id="reject-select-phone"\s+checked/', $html);
+        $this->assertMatchesRegularExpression('/value="supplier_id" id="reject-select-supplier_id"\s+checked/', $html);
         $this->assertMatchesRegularExpression('/<details class="visa-change-reject"\s+open\s*>/', $html, 'A failed reject reopens its form.');
         $this->assertStringContainsString(e('رقم <b>خطأ</b>'), $html);
         $this->assertSame($before, $this->rows());
         $this->command($ready, 'reject', $reject + ['reason' => 'سبب <script>r</script>'])->assertStatus(303);
         $flags = $this->database->table('visa_review_fields')->where('is_flagged', 1)->orderBy('field_key')->pluck('reviewer_note', 'field_key')->all();
-        $this->assertSame(['phone' => 'رقم <b>خطأ</b>', 'refund_from_supplier' => null, 'refund_to_customer' => null, 'status' => null], $flags,
+        $this->assertSame(['custom_supplier_name' => null, 'refund_from_supplier' => null, 'refund_to_customer' => null, 'status' => null, 'supplier_id' => 'رقم <b>خطأ</b>'], $flags,
             'A flagged status carries its refund pair so the creator can resubmit a refundable rejection.');
         $this->httpRequest('/staff/visa/changes/'.$ready.'?lang=ar')->assertOk()->assertSee(trans('visa_change_ui.awaiting_employee', ['proposal' => 1], 'ar'))
             ->assertSee(e('سبب <script>r</script>'), false)->assertDontSee('<script>r</script>', false);
 
         $this->changes->resubmit($this->employee['session'], $ready, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1,
-            'values' => ['phone' => '+963 22 111', 'status' => 'issued']]);
+            'values' => ['custom_supplier_name' => 'مورد مصحح', 'status' => 'issued']]);
         [, $key] = $this->detail($ready, 'claim');
         $this->command($ready, 'claim', ['idempotency_key' => $key, 'expected_proposal' => '2'])->assertStatus(303);
         app(FinanceRoutes::class)->add($this->headB['session'], $this->key(), ['event_type' => 'approved_change', 'email' => 'finance@example.test']);
@@ -219,7 +221,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
         $this->command($ready, 'accept', $accept)->assertStatus(303);
 
         $request = $this->database->table('visa_requests')->where('public_id', $ready)->first();
-        $this->assertSame([2, 'issued', 'اسم <b>مقترح</b>'], [(int) $request->current_version, $request->status, $request->customer_name]);
+        $this->assertSame([2, 'issued', 'مورد مصحح'], [(int) $request->current_version, $request->status, $request->custom_supplier_name]);
         $this->assertNotNull($this->database->table('visa_request_versions')->where('visa_request_id', $request->id)->where('version_number', 2)->value('locked_at'));
         $this->assertSame(['queued'], $this->database->table('finance_notifications')->where('event_type', 'approved_change')->pluck('status')->all());
         $this->assertSame($outbox, $this->database->table('outbox_events')->count(), 'No mail is sent from the decision.');
@@ -240,8 +242,8 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
 
     public function test_another_heads_claim_is_explained_and_refused_while_another_request_proceeds_and_stale_numbers_redraw(): void
     {
-        $taken = $this->proposed(['customer_name' => 'طلب أول']);
-        $other = $this->proposed(['customer_name' => 'طلب ثان']);
+        $taken = $this->proposed(['custom_supplier_name' => 'طلب أول']);
+        $other = $this->proposed(['custom_supplier_name' => 'طلب ثان']);
         $this->changes->claim($this->headB['session'], $taken, $this->key(), ['expected_proposal' => 1, 'expected_version' => 1]);
         $html = $this->httpRequest('/staff/visa/changes/'.$taken.'?lang=ar')->assertOk()->getContent();
         $this->assertStringContainsString(e(trans('visa_change_ui.claimed_by_other', ['name' => 'عضو', 'time' => substr((string) $this->database->table('visa_change_requests')->whereNotNull('claimed_at')->value('claimed_at'), 0, 19)], 'ar')), $html);
@@ -264,7 +266,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
 
     public function test_ready_change_of_another_department_is_excluded_from_queue_detail_and_commands(): void
     {
-        $publicId = $this->proposed(['customer_name' => 'اسم من قسم آخر']);
+        $publicId = $this->proposed(['custom_supplier_name' => 'اسم من قسم آخر']);
         $department = app(Departments::class)->createForOwner($this->session, [
             'code' => 'CHANGE_OTHER', 'name_ar' => 'قسم آخر', 'name_en' => 'Other department', 'display_order' => 10,
         ]);
@@ -278,7 +280,7 @@ class VisaChangeReviewHttpTest extends StaffSetupTestCase
 
     public function test_uncertain_503_on_accept_keeps_the_key_and_retry_replays_once_and_a_stale_role_post_goes_to_sign_in(): void
     {
-        $publicId = $this->proposed(['customer_name' => 'اسم مقبول']);
+        $publicId = $this->proposed(['custom_supplier_name' => 'اسم مقبول']);
         [, $claim] = $this->detail($publicId, 'claim');
         $this->command($publicId, 'claim', ['idempotency_key' => $claim])->assertStatus(303);
         app(FinanceRoutes::class)->add($this->headB['session'], $this->key(), ['event_type' => 'approved_change', 'email' => 'finance@example.test']);

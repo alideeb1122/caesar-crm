@@ -253,10 +253,18 @@ class VisaRequestPresentationTest extends TestCase
             $this->assertStringContainsString('id="request-'.$field.'" name="'.$field.'"', $html);
             $this->assertStringContainsString('id="request-'.$field.'-help"', $html);
         }
-        $this->assertStringContainsString('<option value="transfer" data-locations="syria erbil" selected', $html);
-        $this->assertStringContainsString('<option value="sham_cash" data-locations="syria" selected', $html);
-        $this->assertStringContainsString('<option value="bank" data-locations="uae"', $html);
-        $this->assertStringContainsString('<option value="super_qi" data-locations="erbil"', $html);
+        // S19: one group per location with that location's own labels; the posted method is reselected in Erbil, and the refused
+        // Sham Cash (not an Erbil channel) stays visible and selected in its own Syria group rather than being dropped.
+        $option = fn (string $value, string $label, bool $selected = false): string => '<option value="'.$value.'" '.($selected ? 'selected' : '').'>'.preg_quote(e(__($label)), '~').'</option>';
+        $group = fn (string $place, array $options): string => '~<optgroup label="'.preg_quote(e(__('visa_request_ui.cash_locations.'.$place)), '~').'" data-location="'.$place.'">\s*'.implode('', $options).'\s*</optgroup>~u';
+        $this->assertMatchesRegularExpression($group('syria', [$option('cash', 'visa_request_ui.cash_methods.syria.cash'), $option('transfer', 'visa_request_ui.cash_methods.syria.transfer')]), $html);
+        $this->assertMatchesRegularExpression($group('erbil', [$option('cash', 'visa_request_ui.cash_methods.erbil.cash'), $option('transfer', 'visa_request_ui.cash_methods.erbil.transfer', true)]), $html);
+        $this->assertMatchesRegularExpression($group('uae', [$option('cash', 'visa_request_ui.cash_methods.uae.cash'), $option('bank', 'visa_request_ui.cash_methods.uae.bank')]), $html);
+        $this->assertMatchesRegularExpression($group('syria', [$option('sham_cash', 'visa_request_ui.cash_channels.sham_cash', true), $option('hawala', 'visa_request_ui.cash_channels.hawala')]), $html);
+        $this->assertMatchesRegularExpression($group('erbil', [$option('fib', 'visa_request_ui.cash_channels.fib'), $option('super_qi', 'visa_request_ui.cash_channels.super_qi'), $option('hawala', 'visa_request_ui.cash_channels.hawala')]), $html);
+        $this->assertStringNotContainsString('data-location="uae"><option value="sham_cash"', $html);
+        $this->assertSame(1, substr_count($html, ' selected>'.e(__('visa_request_ui.cash_methods.erbil.transfer'))), 'Only one method is selected.');
+        $this->assertStringNotContainsString(e(__('visa_request_ui.cash_method_options.cash')), $html, 'No mixed "cash / UAE cash" label.');
         $this->assertStringContainsString('aria-invalid="true" aria-describedby="request-cash_channel-help request-cash_channel-error"', $html);
         $this->assertStringContainsString('href="#request-cash_channel">'.e(__('visa_request_ui.fields.cash_channel')), $html);
         $this->assertStringContainsString('id="request-cash_channel-error"', $html);

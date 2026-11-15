@@ -9,6 +9,8 @@ return [
     'selection_required' => 'Choose at least one field.',
     'attachments_unsupported' => 'Changing attachments is not available yet; the current approved files are kept as they are.',
     'profit_derived' => 'Profit is calculated from the sale and cost amounts and cannot be entered.',
+    'not_changeable' => 'Employees can no longer change this field in a change request; only the supplier and the visa status (with the two refund amounts of a refundable rejection) can change.',
+    'not_returnable' => 'This field cannot be returned to the employee; only the supplier and the visa status can be corrected.',
     'not_selected' => 'This field was not marked for correction.',
     'payment_group' => 'To flag the payment, mark payment status, cash location, method and channel together so the employee can enter a complete, consistent combination.',
     'no_difference' => 'The change request does not change anything.',

@@ -134,15 +134,38 @@ class VisaFinanceReportExportTest extends TestCase
         $this->assertStringNotContainsString('<f>', $all);
         $this->assertStringNotContainsString('<hyperlink', strtolower($all));
         $this->assertStringNotContainsString('TargetMode="External"', $all);
+        $summary = $zip->getFromName('xl/worksheets/sheet1.xml');
         $usd = $zip->getFromName('xl/worksheets/sheet2.xml');
         $aed = $zip->getFromName('xl/worksheets/sheet3.xml');
+        $workbook = $zip->getFromName('xl/workbook.xml');
         $zip->close();
         unlink($path);
         $this->assertStringContainsString('<t>'.e(self::FORMULA, false).'</t>', $usd);
         $this->assertStringContainsString('t="inlineStr"', $usd);
         $this->assertStringContainsString('<t>Unknown</t>', $usd);
-        $this->assertMatchesRegularExpression('~<c r="I2"[^>]*><v>100</v></c>~', $usd, 'The first sale is a number.');
-        $this->assertMatchesRegularExpression('~<c r="I3"[^>]*><v>-100</v></c>~', $usd, 'The reversal is negative in its own currency.');
+        // S19 layout: title and context rows, the header on row 3, lines from row 4; sale is column J after the split event.
+        $this->assertStringContainsString('<t>Visa finance report — USD</t>', $usd);
+        $this->assertStringContainsString('<t>Period 2026-11-01 — 2026-11-30 · Scope Visa · Rows 2 · Times in Damascus time</t>', $usd);
+        $this->assertMatchesRegularExpression('~<c r="D3"[^>]*><is><t>Earlier approval reference</t>~', $usd);
+        $this->assertMatchesRegularExpression('~<c r="J4"[^>]*><v>100</v></c>~', $usd, 'The first sale is a number.');
+        $this->assertMatchesRegularExpression('~<c r="J5"[^>]*><v>-100</v></c>~', $usd, 'The reversal is negative in its own currency.');
+        $this->assertMatchesRegularExpression('~<c r="C5"[^>]*><is><t>Administrative correction · Reverses the previous currency or payment kind</t>~', $usd);
+        $this->assertMatchesRegularExpression('~<c r="D5"[^>]*><is><t>Original approval 2026-11-01 11:00 \(notice #1\) · Difference against the approval of 2026-11-05 11:00 \(notice #2\)</t>~', $usd);
+        // The approval time is a real date-time serial (2026-11-10 12:00 Damascus), not text.
+        $this->assertMatchesRegularExpression('~<c r="A4" s="[0-9]+"><v>46336\.5</v></c>~', $usd);
+        $this->assertStringContainsString('<autoFilter ref="A3:O5"/>', $usd, 'The filter covers the header and the lines, not the total.');
+        $this->assertMatchesRegularExpression('~<pane [^>]*ySplit="3"[^>]*topLeftCell="A4"~', $usd, 'Title, context and header stay in view.');
+        $this->assertStringContainsString('<mergeCell ref="A1:O1"/>', $usd);
+        $this->assertMatchesRegularExpression('~<col min="10" max="10" width="16"~', $usd, 'Money columns are wide enough for exact amounts.');
+        $this->assertMatchesRegularExpression('~<c r="A7"[^>]*><is><t>Total USD</t>~', $usd, 'The total sits after a blank row, outside the filter.');
+        $this->assertStringContainsString('_xlnm._FilterDatabase', $workbook);
+        $this->assertStringContainsString('_xlnm.Print_Titles', $workbook);
+        // Summary: one branded title, a period/scope line, then separate notes, never one long paragraph cell.
+        $this->assertStringContainsString('<t>'.e(__('caesar_ui.brand', [], 'en').' · '.__('visa_finance_report.title', [], 'en'), false).'</t>', $summary);
+        $this->assertStringContainsString('<t>Period: 2026-11-01 — 2026-11-30 · Scope: Visa</t>', $summary);
+        foreach (['source_note', 'time_note', 'totals_note'] as $note) {
+            $this->assertStringContainsString('<t>'.htmlspecialchars(__('visa_finance_report.'.$note, [], 'en'), ENT_NOQUOTES).'</t>', $summary);
+        }
         $this->assertStringContainsString('<t>Total USD</t>', $usd);
         $this->assertStringNotContainsString('370', $usd);
         $this->assertMatchesRegularExpression('~<v>370</v>~', $aed);

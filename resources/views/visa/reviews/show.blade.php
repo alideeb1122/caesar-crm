@@ -80,7 +80,7 @@
             </div>
         @elseif($stage === 'return')
             {{-- S14: no initial approval. The creator proposes the first update and the head decides it on the change page. --}}
-            <p class="mb-4" id="review-flow-help"><i class="ti tabler-info-circle" aria-hidden="true"></i> {{ __('visa_review_ui.flow_help') }}</p>
+            <p class="mb-4" id="review-flow-help"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('visa_review_ui.flow_help') }}</p>
             <h3 class="h6 mb-1">{{ __('visa_review_ui.return_title') }}</h3>
             <p class="text-body-secondary small">{{ __('visa_review_ui.return_help') }}</p>
             <form method="post" data-busy-form action="{{ route('staff.visa-reviews.command', ['publicId' => $item->public_id, 'command' => 'return', 'lang' => $locale]) }}">

@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\Support\LegacyVisaCashHistory;
+use Tests\Support\LegacyVisaChangeProposals;
 use Tests\Support\LegacyVisaInitialApproval;
 use Tests\Support\StaffSetupTestCase;
 use Tests\Unit\VisaRequestInputTest;
@@ -43,6 +44,7 @@ use Tests\Unit\VisaRequestInputTest;
 class VisaChangeRequestsTest extends StaffSetupTestCase
 {
     use LegacyVisaCashHistory;
+    use LegacyVisaChangeProposals;
     use LegacyVisaInitialApproval;
 
     private const CHILDREN = [
@@ -288,10 +290,10 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $approvedFiles = $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->value('attachment_ids_snapshot');
 
         $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->propose($publicId,
-            ['status' => 'issued', 'customer_name' => 'عميل جديد'], ['employee_note' => "ملاحظة أولى\r\n  ثانية\t"]));
+            ['status' => 'issued', 'supplier_id' => (string) $this->catalog['otherSupplier']], ['employee_note' => "ملاحظة أولى\r\n  ثانية\t"]));
         $first = $this->proposal($publicId, 1);
         $this->assertSame(['pending', "ملاحظة أولى\nثانية", $approvedFiles], [$first->state, $first->employee_note, $first->attachment_ids_snapshot]);
-        $this->assertSame(['customer_name' => [0, null], 'status' => [0, null]], $this->fields($first));
+        $this->assertSame(['supplier_id' => [0, null], 'status' => [0, null]], $this->fields($first));
         $this->assertSame((array) $original, (array) $this->database->table('visa_requests')->where('id', $requestId)->first());
         $this->assertSame((int) $this->change($publicId)->id, (int) $this->database->table('visa_active_review_guards')->where('visa_request_id', $requestId)->value('change_request_id'));
         $this->refused(fn () => app(VisaEntryCorrection::class)->returnForCorrection($this->staffSession, $publicId, $this->key(),
@@ -299,26 +301,28 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
 
         $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
         $this->assertSame($this->outcome($publicId, 1, 'awaiting_employee'), $this->changes->reject($this->staffSession, $publicId, $this->key(),
-            $this->expected(1) + ['reason' => 'الاسم لا يطابق الجواز', 'fields' => ['phone' => null, 'customer_name' => 'الاسم كما في الجواز']]));
+            $this->expected(1) + ['reason' => 'المورد لا يطابق الجواز', 'fields' => ['supplier_id' => 'المورد كما في الجواز']]));
         $first = $this->proposal($publicId, 1);
-        $this->assertSame(['rejected', 'الاسم لا يطابق الجواز'], [$first->state, $first->decision_reason]);
-        $this->assertSame(['customer_name' => [1, 'الاسم كما في الجواز'], 'status' => [0, null], 'phone' => [1, null]], $this->fields($first));
-        // The unchanged phone is flagged through its own row recording the approved value on both sides.
-        $this->assertSame(['null', 'null'], array_values((array) $this->database->table('visa_review_fields')->where('proposal_id', $first->id)->where('field_key', 'phone')->first(['before_value', 'proposed_value'])));
+        $this->assertSame(['rejected', 'المورد لا يطابق الجواز'], [$first->state, $first->decision_reason]);
+        // S19: a flagged supplier opens both of its forms.
+        $this->assertSame(['supplier_id' => [1, 'المورد كما في الجواز'], 'status' => [0, null], 'custom_supplier_name' => [1, null]], $this->fields($first));
+        // The unchanged custom name is flagged through its own row recording the approved value on both sides.
+        $this->assertSame(['null', 'null'], array_values((array) $this->database->table('visa_review_fields')->where('proposal_id', $first->id)->where('field_key', 'custom_supplier_name')->first(['before_value', 'proposed_value'])));
         $this->assertSame(['rejected', null], [$this->change($publicId)->state, $this->change($publicId)->claimed_by_user_id]);
         $this->assertSame(1, $this->database->table('visa_active_review_guards')->where('visa_request_id', $requestId)->count());
 
         $resubmit = fn (array $values) => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => $values]);
-        $this->refused(fn () => $resubmit(['customer_name' => 'عميل مصحح', 'phone' => '0999111222', 'status' => 'cancelled']), ValidationException::class, 'status');
-        $this->refused(fn () => $resubmit(['customer_name' => 'عميل مصحح']), ValidationException::class, 'phone');
-        $this->assertSame($this->outcome($publicId, 2, 'awaiting_head'), $resubmit(['customer_name' => 'عميل مصحح', 'phone' => '0999111222']));
+        $this->refused(fn () => $resubmit(['custom_supplier_name' => 'مورد خارجي', 'status' => 'cancelled']), ValidationException::class, 'status');
+        $this->refused(fn () => $resubmit(['status' => 'cancelled']), ValidationException::class, 'supplier_id');
+        $this->refused(fn () => $resubmit(['supplier_id' => '', 'custom_supplier_name' => 'مورد خارجي', 'phone' => '0999111222']), ValidationException::class, 'phone');
+        $this->assertSame($this->outcome($publicId, 2, 'awaiting_head'), $resubmit(['supplier_id' => '', 'custom_supplier_name' => 'مورد خارجي']));
         $second = $this->proposal($publicId, 2);
         $snapshot = json_decode($second->proposed_snapshot, true);
         // The unflagged status comes from the previous proposal, not from the approved version.
-        $this->assertSame(['issued', 'عميل مصحح', '0999111222', null], [$snapshot['status'], $snapshot['customer_name'], $snapshot['phone'], $second->employee_note]);
+        $this->assertSame(['issued', null, 'مورد خارجي', null], [$snapshot['status'], $snapshot['supplier_id'], $snapshot['custom_supplier_name'], $second->employee_note]);
         $this->assertSame(['N1234567', 'P7654321'], json_decode($second->traveler_passports_snapshot, true));
-        $this->assertSame(['customer_name' => [0, null], 'phone' => [0, null], 'status' => [0, null]], $this->fields($second));
-        $this->assertSame(['rejected', 'الاسم لا يطابق الجواز'], [$this->proposal($publicId, 1)->state, $this->proposal($publicId, 1)->decision_reason]);
+        $this->assertSame(['supplier_id' => [0, null], 'custom_supplier_name' => [0, null], 'status' => [0, null]], $this->fields($second));
+        $this->assertSame(['rejected', 'المورد لا يطابق الجواز'], [$this->proposal($publicId, 1)->state, $this->proposal($publicId, 1)->decision_reason]);
         $this->assertSame(['awaiting_head', null, null], [$this->change($publicId)->state, $this->change($publicId)->decision_reason, $this->change($publicId)->decided_at]);
 
         $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
@@ -326,7 +330,8 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame($this->outcome($publicId, 2, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $acceptKey, $this->expected(2)));
 
         $request = $this->database->table('visa_requests')->where('id', $requestId)->first();
-        $this->assertSame(['issued', 'عميل مصحح', '0999111222', 2, $original->initial_notes], [$request->status, $request->customer_name, $request->phone, (int) $request->current_version, $request->initial_notes]);
+        $this->assertSame(['issued', null, 'مورد خارجي', 2, $original->initial_notes, $original->customer_name],
+            [$request->status, $request->supplier_id, $request->custom_supplier_name, (int) $request->current_version, $request->initial_notes, $request->customer_name]);
         $this->assertSame(['n1234567', 'P 765 4321'], $this->database->table('visa_travelers')->where('visa_request_id', $requestId)->orderBy('display_order')->pluck('passport_number')->all());
         $version = $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->where('version_number', 2)->first();
         $this->assertNotNull($version->locked_at);
@@ -349,7 +354,8 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame($files, $this->database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->orderBy('visa_attachment_id')
             ->get()->map(fn ($file) => [(int) $file->visa_attachment_id, $file->filename_snapshot, $file->sha256_snapshot])->all());
         $payload = json_decode($notification->payload_snapshot, true);
-        $this->assertSame(['customer_name', 'phone', 'status'], array_keys($payload['changes']));
+        $this->assertContains('custom_supplier_name', array_keys($payload['changes']));
+        $this->assertSame([], array_intersect(['customer_name', 'phone', 'passports', 'sale_amount'], array_keys($payload['changes'])));
         $this->assertSame(['before' => 'submitted', 'after' => 'issued'], $payload['changes']['status']);
         $this->assertSame([$publicId, 2, 1, ['N1234567', 'P7654321'], '100.500'], [$payload['public_id'], $payload['record_version'], $payload['previous_version'], $payload['record']['passports'], $payload['record']['profit_amount']]);
         $this->assertSame(0, $this->database->table('outbox_events')->count());
@@ -430,6 +436,16 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertArrayNotHasKey('refund_to_customer', json_decode($this->changeNotice()->payload_snapshot, true)['changes']);
     }
 
+    public function test_refund_amounts_cannot_be_changed_or_returned_without_the_status_choice(): void
+    {
+        $publicId = $this->request();
+        $this->refused(fn () => $this->propose($publicId, ['refund_to_customer' => '10']), ValidationException::class, 'refund_to_customer');
+        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '10', 'refund_from_supplier' => '12']);
+        $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(),
+            $this->expected(1) + ['reason' => 'راجع الاسترداد', 'fields' => ['refund_to_customer' => null]]),
+            ValidationException::class, 'fields.refund_to_customer');
+    }
+
     public function test_status_only_flag_lets_the_creator_enter_a_new_refundable_rejection_and_replays_keep_the_outcome(): void
     {
         $publicId = $this->request();
@@ -488,21 +504,32 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
     public function test_currency_only_change_needs_acknowledgement_and_acknowledgement_is_refused_otherwise(): void
     {
         $publicId = $this->request();
-        $this->refused(fn () => $this->propose($publicId, ['currency_code' => 'JOD']), ValidationException::class, 'currency_only_confirmed');
-        $this->refused(fn () => $this->propose($publicId, ['currency_code' => 'JOD', 'sale_amount' => '70'], ['currency_only_confirmed' => true]), ValidationException::class, 'currency_only_confirmed');
+        $this->recipient('finance@example.test');
+        // S19: an employee can no longer propose a currency or amount change at all, acknowledged or not.
+        $this->refused(fn () => $this->propose($publicId, ['currency_code' => 'JOD']), ValidationException::class, 'currency_code');
+        $this->refused(fn () => $this->propose($publicId, ['currency_code' => 'JOD', 'sale_amount' => '70'], ['currency_only_confirmed' => true]), ValidationException::class, 'sale_amount');
         $this->refused(fn () => $this->propose($publicId, ['currency_code' => 'JOD'], ['currency_only_confirmed' => 'yes']), ValidationException::class, 'currency_only_confirmed');
-        $this->assertSame($this->outcome($publicId, 1, 'awaiting_head'), $this->propose($publicId, ['currency_code' => 'JOD'], ['currency_only_confirmed' => true]));
+        // A currency-only proposal recorded before S19 keeps its acknowledgement rule and stays decidable as stored.
+        $this->assertThrows(fn () => $this->legacyProposal($this->employee['session'], $publicId, ['currency_code' => 'JOD']), ValidationException::class);
+        $this->legacyProposal($this->employee['session'], $publicId, ['currency_code' => 'JOD'], true);
         $snapshot = json_decode($this->proposal($publicId, 1)->proposed_snapshot, true);
         $this->assertSame(['JOD', '100.500', '0.000'], [$snapshot['currency_code'], $snapshot['sale_amount'], $snapshot['cost_amount']]);
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
+        $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
+        $this->assertSame(['JOD', '100.500', '0.000', 2], [$request->currency_code, $request->sale_amount, $request->cost_amount, (int) $request->current_version]);
     }
 
     public static function invalidProposals(): array
     {
         return [
             'same status only' => [['values' => ['status' => 'submitted']], 'values'],
-            'unchanged value' => [['values' => ['customer_name' => 'عميل تجريبي']], 'values'],
-            // V-BASIC2: the file set is changeable now; a kept ID outside the approved version is refused on the file set.
-            'kept file outside the version' => [['values' => ['attachments' => [999999999]]], 'attachments'],
+            'unchanged supplier' => [['values' => ['supplier_id' => '#current']], 'values'],
+            // S19: every entry field, the file set and the amounts are closed to a new employee proposal, even with a valid value.
+            'closed entry field' => [['values' => ['customer_name' => 'عميل آخر']], 'customer_name'],
+            'closed field beside an allowed one' => [['values' => ['status' => 'issued', 'passports' => ['N1234567']]], 'passports'],
+            'closed file set' => [['values' => ['attachments' => [999999999]]], 'attachments'],
+            'closed payment' => [['values' => ['payment_status' => 'on_account']], 'payment_status'],
             'profit is derived' => [['values' => ['profit_amount' => '5']], 'values.profit_amount'],
             'identity is not a field' => [['values' => ['public_id' => 'VIS-000001']], 'values.public_id'],
             'unknown status' => [['values' => ['status' => 'approved']], 'status'],
@@ -524,6 +551,9 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         if (($payload['values']['supplier_id'] ?? null) === '#inactive') {
             $this->database->table('visa_suppliers')->where('id', $this->catalog['otherSupplier'])->update(['status' => 'inactive']);
             $payload['values']['supplier_id'] = (string) $this->catalog['otherSupplier'];
+        }
+        if (($payload['values']['supplier_id'] ?? null) === '#current') {
+            $payload['values']['supplier_id'] = (string) $this->catalog['supplier'];
         }
         $this->refused(fn () => $this->changes->propose($this->employee['session'], $publicId, $this->key(), $payload + ['expected_version' => 1]), ValidationException::class, $field);
     }
@@ -762,28 +792,53 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame($this->outcome($publicId, 1, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(1)));
     }
 
-    public function test_resubmitting_only_a_flagged_phone_clears_it_and_keeps_the_proposed_refundable_rejection_and_its_refunds(): void
+    public function test_a_stored_pre_s19_proposal_is_returned_for_its_supplier_resubmitted_and_accepted_with_its_recorded_values(): void
     {
         $publicId = $this->request();
         $this->recipient('finance@example.test');
-        $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '80', 'refund_from_supplier' => '95.5', 'phone' => '0999111222']);
-        $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'الهاتف غير صحيح', 'fields' => ['phone' => null]]);
-        $this->assertSame(['phone' => [1, null], 'status' => [0, null], 'refund_to_customer' => [0, null], 'refund_from_supplier' => [0, null]], $this->fields($this->proposal($publicId, 1)));
+        // Recorded before S19: a refundable rejection together with a phone change the employee can no longer propose.
+        $this->legacyProposal($this->employee['session'], $publicId, ['status' => 'rejected', 'refund_to_customer' => '80', 'refund_from_supplier' => '95.5', 'phone' => '0999111222']);
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        // A new head return may flag only what the employee can still correct.
+        $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'الهاتف غير صحيح', 'fields' => ['phone' => null]]),
+            ValidationException::class, 'fields.phone');
+        $this->changes->reject($this->staffSession, $publicId, $this->key(), $this->expected(1) + ['reason' => 'المورد غير صحيح', 'fields' => ['supplier_id' => null]]);
+        $this->assertSame(['phone' => [0, null], 'status' => [0, null], 'refund_to_customer' => [0, null], 'refund_from_supplier' => [0, null],
+            'supplier_id' => [1, null], 'custom_supplier_name' => [1, null]], $this->fields($this->proposal($publicId, 1)));
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => ['supplier_id' => (string) $this->catalog['otherSupplier'], 'phone' => null]]),
+            ValidationException::class, 'phone');
 
         $this->assertSame($this->outcome($publicId, 2, 'awaiting_head'), $this->changes->resubmit($this->employee['session'], $publicId, $this->key(),
-            $this->expected(1) + ['values' => ['phone' => null]]));
+            $this->expected(1) + ['values' => ['supplier_id' => (string) $this->catalog['otherSupplier']]]));
         $second = $this->proposal($publicId, 2);
         $snapshot = json_decode($second->proposed_snapshot, true);
-        $this->assertSame(['rejected', '100.500', '80.000', '95.500', null], [$snapshot['status'], $snapshot['sale_amount'], $snapshot['refund_to_customer'], $snapshot['refund_from_supplier'], $snapshot['phone']]);
-        $this->assertSame(['status' => [0, null], 'refund_to_customer' => [0, null], 'refund_from_supplier' => [0, null]], $this->fields($second));
+        // The recorded phone and refunds carry over from the stored proposal unchanged; nothing is reinterpreted.
+        $this->assertSame(['rejected', '100.500', '80.000', '95.500', '0999111222', $this->catalog['otherSupplier']],
+            [$snapshot['status'], $snapshot['sale_amount'], $snapshot['refund_to_customer'], $snapshot['refund_from_supplier'], $snapshot['phone'], (int) $snapshot['supplier_id']]);
 
         $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(2));
         $this->assertSame($this->outcome($publicId, 2, 'approved', 2), $this->changes->accept($this->staffSession, $publicId, $this->key(), $this->expected(2)));
         $request = $this->database->table('visa_requests')->where('id', $this->requestId($publicId))->first();
-        $this->assertSame(['rejected', null, '100.500', '80.000', '95.500'], [$request->status, $request->phone, $request->sale_amount, $request->refund_to_customer, $request->refund_from_supplier]);
+        $this->assertSame(['rejected', '0999111222', '100.500', '80.000', '95.500', $this->catalog['otherSupplier']],
+            [$request->status, $request->phone, $request->sale_amount, $request->refund_to_customer, $request->refund_from_supplier, (int) $request->supplier_id]);
         $changes = json_decode($this->changeNotice()->payload_snapshot, true)['changes'];
-        $this->assertSame(['status', 'refund_to_customer', 'refund_from_supplier', 'refund_result_amount'], array_keys($changes));
         $this->assertSame(['before' => null, 'after' => '15.500'], $changes['refund_result_amount']);
+    }
+
+    public function test_a_pre_s19_return_of_closed_fields_only_stays_readable_and_cannot_be_answered_with_closed_values(): void
+    {
+        $publicId = $this->request();
+        $this->legacyProposal($this->employee['session'], $publicId, ['customer_name' => 'اسم مقترح قديماً']);
+        $this->changes->claim($this->staffSession, $publicId, $this->key(), $this->expected(1));
+        $this->legacyReturn($this->staffSession, $publicId, 'الاسم غير صحيح', ['customer_name' => 'كما في الجواز']);
+        $this->assertSame(['customer_name' => [1, 'كما في الجواز']], $this->fields($this->proposal($publicId, 1)));
+        foreach ([['customer_name' => 'اسم جديد'], ['status' => 'issued'], ['supplier_id' => (string) $this->catalog['otherSupplier']]] as $values) {
+            $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $publicId, $this->key(), $this->expected(1) + ['values' => $values]),
+                ValidationException::class, array_key_first($values));
+        }
+        // The stored return is kept exactly; the guard still holds the request for the head.
+        $this->assertSame(['rejected', 'الاسم غير صحيح'], [$this->proposal($publicId, 1)->state, $this->proposal($publicId, 1)->decision_reason]);
+        $this->assertSame(1, $this->database->table('visa_active_review_guards')->where('visa_request_id', $this->requestId($publicId))->count());
     }
 
     public function test_finance_snapshot_keeps_the_source_proposal_and_its_note_is_due_at_once_and_refuses_outside_a_transaction(): void
@@ -820,9 +875,9 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
     public function test_invalid_utf8_and_non_finite_values_are_refused_and_a_valid_replay_survives_catalog_deactivation(): void
     {
         $publicId = $this->request();
-        $this->refused(fn () => $this->propose($publicId, ['customer_name' => "\xC3\x28"]), ValidationException::class, 'values');
-        $this->refused(fn () => $this->propose($publicId, ['sale_amount' => INF]), ValidationException::class, 'values');
-        $this->refused(fn () => $this->propose($publicId, ['cost_amount' => NAN]), ValidationException::class, 'values');
+        $this->refused(fn () => $this->propose($publicId, ['custom_supplier_name' => "\xC3\x28"]), ValidationException::class, 'values');
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'refund_to_customer' => INF, 'refund_from_supplier' => '1']), ValidationException::class, 'values');
+        $this->refused(fn () => $this->propose($publicId, ['status' => 'rejected', 'refund_to_customer' => '1', 'refund_from_supplier' => NAN]), ValidationException::class, 'values');
 
         $key = $this->key();
         $values = ['supplier_id' => (string) $this->catalog['otherSupplier']];
@@ -950,9 +1005,9 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->database->table('visa_request_versions')->where('visa_request_id', $requestId)->update(['approved_snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE)]);
         $this->assertSame('cash_customer', $snapshot['payment_status']);
 
-        // Touching the payment group needs the complete branch; nothing is inferred.
-        $this->refused(fn () => $this->propose($publicId, ['cash_location' => 'erbil']), ValidationException::class, 'cash_method');
-        $this->refused(fn () => $this->propose($publicId, ['cash_location' => 'erbil', 'cash_method' => 'transfer']), ValidationException::class, 'cash_channel');
+        // S19: the employee cannot touch the payment group at all; the shared rules still infer nothing for stored history.
+        $this->refused(fn () => $this->propose($publicId, ['cash_location' => 'erbil']), ValidationException::class, 'cash_location');
+        $this->assertThrows(fn () => $this->legacyProposal($this->employee['session'], $publicId, ['cash_location' => 'erbil', 'cash_method' => 'transfer']), ValidationException::class);
         $this->assertSame(0, $this->database->table('visa_change_requests')->where('visa_request_id', $requestId)->count());
 
         // A status change that leaves the payment alone is still possible.
@@ -977,7 +1032,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
     {
         $this->recipient('finance-a@example.test');
         $awaiting = $this->request();
-        $this->propose($awaiting, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
+        $this->legacyProposal($this->employee['session'], $awaiting, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
         $this->legacyCashShape($this->requestId($awaiting));
         $this->assertSame(['cash_location'], array_keys($this->fields($this->proposal($awaiting, 1))));
         $this->changes->claim($this->staffSession, $awaiting, $this->key(), $this->expected(1));
@@ -986,25 +1041,21 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertSame(['cash_customer', 'erbil', null, null], [$request->payment_status, $request->cash_location, $request->cash_method, $request->cash_channel]);
 
         $rejected = $this->request();
-        $this->propose($rejected, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
+        $this->legacyProposal($this->employee['session'], $rejected, ['cash_location' => 'erbil', 'cash_method' => 'cash']);
         $this->legacyCashShape($this->requestId($rejected));
         $this->changes->claim($this->staffSession, $rejected, $this->key(), $this->expected(1));
         $this->refused(fn () => $this->changes->reject($this->staffSession, $rejected, $this->key(), $this->expected(1) + ['reason' => 'خطأ', 'fields' => ['cash_location' => null]]),
-            ValidationException::class, 'fields');
+            ValidationException::class, 'fields.cash_location');
         $this->legacyChangeRejection($this->staffSession, $rejected, 'مكان الاستلام خاطئ', ['cash_location' => 'راجع المكان']);
-        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae', 'cash_method' => 'bank']]),
-            ValidationException::class, 'cash_method');
-        $this->assertSame($this->outcome($rejected, 2, 'awaiting_head'),
-            $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]));
+        // S19: the stored return of a payment field stays as recorded, but the employee can no longer answer it with payment values.
+        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]),
+            ValidationException::class, 'cash_location');
         $this->assertSame([1, 'راجع المكان'], $this->fields($this->proposal($rejected, 1))['cash_location']);
-        $this->changes->claim($this->staffSession, $rejected, $this->key(), $this->expected(2));
-        $this->assertSame($this->outcome($rejected, 2, 'approved', 2), $this->changes->accept($this->staffSession, $rejected, $this->key(), $this->expected(2)));
-        $request = $this->database->table('visa_requests')->where('public_id', $rejected)->sole();
-        $this->assertSame(['uae', null, null, 2], [$request->cash_location, $request->cash_method, $request->cash_channel, (int) $request->current_version]);
 
         // A new proposal on old history is judged in full: no allowance carries over to it.
         $fresh = $this->request();
         $this->legacyCashShape($this->requestId($fresh));
-        $this->refused(fn () => $this->propose($fresh, ['cash_location' => 'uae', 'cash_method' => '']), ValidationException::class, 'cash_method');
+        $this->refused(fn () => $this->propose($fresh, ['cash_location' => 'uae', 'cash_method' => '']), ValidationException::class, 'cash_location');
+        $this->assertThrows(fn () => $this->legacyProposal($this->employee['session'], $fresh, ['cash_location' => 'uae', 'cash_method' => '']), ValidationException::class);
     }
 }

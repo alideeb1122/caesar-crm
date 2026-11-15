@@ -19,7 +19,7 @@ return [
     'currency' => 'العملة',
     'payment' => 'نوع الدفع',
     'kind' => 'الحدث',
-    'department' => 'القسم',
+    'department' => 'القسم', 'references' => 'مرجع الاعتماد السابق',
     'per_page' => 'عدد الصفوف في الصفحة',
     'all' => 'الكل',
     'invalid_filters' => 'تعذر استخدام بعض قيم الفلاتر فأعيدت إلى قيمها الافتراضية.',
@@ -46,6 +46,8 @@ return [
     'unknown_department' => 'قسم غير معروف',
     'generated' => 'وقت الإنشاء (دمشق)',
     'page' => 'صفحة :page من :pages',
+    'sheet_title' => 'التقرير المالي للفيزا — :currency',
+    'sheet_context' => 'الفترة :period · النطاق :scope · عدد الصفوف :count · الأوقات بتوقيت دمشق',
     'sheet_summary' => 'الملخص',
     'section_total' => 'مجموع :currency',
     'export_pdf' => 'تنزيل PDF',
@@ -55,7 +57,7 @@ return [
     'columns' => [
         'at' => 'وقت الاعتماد', 'reference' => 'الطلب', 'kind' => 'الحدث', 'country' => 'الدولة', 'type' => 'الفيزا أو الخدمة', 'supplier' => 'المورد',
         'payment' => 'الدفع', 'status' => 'الحالة', 'sale' => 'البيع', 'cost' => 'التكلفة', 'result' => 'النتيجة', 'refund_to' => 'المسترد للعميل',
-        'refund_from' => 'المسترد من المورد', 'refund_result' => 'نتيجة الاسترداد', 'department' => 'القسم',
+        'refund_from' => 'المسترد من المورد', 'refund_result' => 'نتيجة الاسترداد', 'department' => 'القسم', 'references' => 'مرجع الاعتماد السابق',
     ],
     'kinds' => ['first' => 'الاعتماد الأول', 'change' => 'تحديث معتمد', 'correction' => 'تصحيح إداري'],
     'parts' => [

@@ -274,7 +274,7 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
 
         // The employee change workflow stays closed after an administrative correction (VisaChangeEligibility not loosened).
         $this->refused(fn () => app(VisaChangeRequests::class)->propose($this->employee['session'], $publicId, $this->key(),
-            ['expected_version' => 2, 'values' => ['customer_name' => 'تعديل موظف']]), ValidationException::class, 'review');
+            ['expected_version' => 2, 'values' => ['status' => 'cancelled']]), ValidationException::class, 'review');
         // The next correction waits until the queued correction notice is settled.
         $this->refused(fn () => $this->correct($publicId, ['customer_name' => 'تصحيح ثان']), ValidationException::class, 'finance');
     }
@@ -347,7 +347,7 @@ class VisaAdministrativeCorrectionTest extends StaffSetupTestCase
         $this->refused(fn () => $this->correct($publicId, $values, ['expected_version' => 2]), ValidationException::class, 'expected_version');
         $this->refused(fn () => $this->correct($publicId, $values, ['expected_notification_id' => $notice + 1000]), ValidationException::class, 'expected_notification_id');
 
-        app(VisaChangeRequests::class)->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => ['phone' => '+963 11 999']]);
+        app(VisaChangeRequests::class)->propose($this->employee['session'], $publicId, $this->key(), ['expected_version' => 1, 'values' => ['status' => 'issued']]);
         $this->refused(fn () => $this->correct($publicId, $values), ValidationException::class, 'review');
 
         $unapproved = $this->approved(false);

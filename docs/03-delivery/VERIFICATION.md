@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-11-15 — S19-VISA-UX-FOLLOWUP محلي: `node --test tests/js/visa-request-payment.test.cjs` 11/11، و`php artisan view:cache` و`git diff --check` نجحت. فحوص PHP المركزة 51 نجاحاً و53 تخطياً لغياب MariaDB، ثم بعد تصحيح حارس الاسترداد 36 نجاحاً و27 تخطياً ضمن مجموعة أصغر. `pint --test` كشف تنسيق ملفين وصُححا؛ يلزم إعادة فحص كامل وCI MariaDB وفحص بصري قبل قبول النشر.
+
 2026-11-15 — S18-RES-REPORTS C (Claude): PHP lint وPint و`view:cache` ناجحة، وفُحص SQL المولّد دون اتصال (نطاق القسم والموظف والدفع واستعلام آخر إشعار). `ReservationReportExportTest` محلياً 10 ناجحة و1 متخطاة (gd/webp). `ReservationReportTest` كل حالاته الـ17 متخطاة لغياب MariaDB؛ ليست نجاحاً. أضيفت خطوة CI لحالات `phase_c` بـ`--fail-on-skipped`، وتبقى خطوة `ReservationReportTest` الكاملة وتصحيح سطر CSV النقل (فشل التشغيل 43702821211) بانتظار MariaDB على GitHub.
 
 2026-11-15 — S18-RES-REPORTS B (Claude): Pint وPHP lint و`view:cache` و`git diff --check` ناجحة، و`route:list` تحت `APP_ENV=testing` يُظهر مساري التصدير. `ReservationReportExportTest` محلياً 9 ناجحة و1 متخطاة (رسم PDF الحقيقي يحتاج gd/webp غير المتوفر محلياً)؛ `ReservationReportTest` كل حالاته الـ15 متخطاة لغياب MariaDB، صفر تنفيذ؛ ليست نجاحاً. محتوى PDF مفحوص كـHTML فقط محلياً؛ لم يُفتح ملف PDF أو CSV فعلي في Excel/قارئ PDF ولم يُفحص بصرياً شكل العربية. أضيفت خطوة `mariadb-contract.yml` منفصلة لاختبارات التصدير ورسم PDF بـ`--fail-on-skipped`. الانحدار الكامل محلياً لم يكتمل: يتوقف `AttendanceExportRenderTest` (بيئة محلية) وينفد الذاكرة عند 128M في التحميل؛ لم يُتحقق منه. يلزم CI/MariaDB ومراجعة Codex.

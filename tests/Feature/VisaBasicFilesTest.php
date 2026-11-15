@@ -183,38 +183,17 @@ class VisaBasicFilesTest extends StaffSetupTestCase
         $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
         $this->assertCount(1, $this->smtp->accepted);
 
-        // One documented change replaces the kept file; acceptance publishes it into a locked version linked to the request notice.
-        $this->propose($publicId, 2, [(int) $proposed->id], [$this->upload('pdf', 'visa-form.pdf')]);
-        $changes = app(VisaChangeRequests::class);
-        $changes->claim($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
-        $replacement = (int) $this->database->table('visa_attachments')->where('attachment_context', 'proposed')->value('id');
-        $changes->accept($this->staffSession, $publicId, $this->key(), ['expected_proposal' => 1, 'expected_version' => 2]);
-        $this->assertSame([(int) $proposed->id, $replacement], $this->ids($publicId, 3));
+        // S19: the file set is no longer part of an employee change; the upload is refused and nothing is staged or published.
+        $this->refused(fn () => $this->propose($publicId, 2, [(int) $proposed->id], [$this->upload('pdf', 'visa-form.pdf')]), 'attachments');
+        $this->assertSame(0, $this->database->table('visa_change_requests')->count());
         $this->assertSame([$base[1], (int) $proposed->id], $this->ids($publicId, 2), 'the approved version is immutable');
-        $change = $this->database->table('finance_notifications')->where('event_type', 'approved_change')->sole();
-        $this->assertSame((int) $notice->id, (int) $change->previous_notification_id);
-        $changePayload = json_decode($change->payload_snapshot, true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame(['before' => ['form.pdf', 'passport.png'], 'after' => ['passport.png', 'visa-form.pdf']], $changePayload['changes']['attachments']);
-        foreach (['ar', 'en'] as $locale) {
-            $content = app(FinanceMessage::class)->render(array_replace($changePayload, ['locale' => $locale]), 1);
-            $this->assertStringContainsString(trans('finance_mail.fields.attachments', [], $locale), $content['text']);
-            $this->assertStringContainsString('form.pdf, passport.png', $content['text']);
-            $this->assertStringContainsString('passport.png, visa-form.pdf', $content['text']);
-        }
-        $this->assertSame([(int) $proposed->id, $replacement], $this->database->table('finance_notification_attachments')
-            ->where('finance_notification_id', $change->id)->orderBy('id')->pluck('visa_attachment_id')->map(fn ($id): int => (int) $id)->all());
-        $this->assertSame(['delivered' => 1, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
-        $this->assertCount(2, $this->smtp->accepted);
-        $snapshots = $this->database->table('finance_notifications')->orderBy('id')->get()->toJson();
-        $this->assertSame(['delivered' => 0, 'failed' => 0, 'unknown' => 0], app(FinanceDelivery::class)->deliverDue(10));
-        $this->assertSame($snapshots, $this->database->table('finance_notifications')->orderBy('id')->get()->toJson());
         $this->assertSame(0, $this->database->table('visa_attachment_test_releases')->count());
         $this->assertSame(0, $this->database->table('audit_events')->where('event_type', 'visa_attachment.test_released')->count());
-
+        $replacement = (int) $proposed->id;
         // Scoped private reads: the head and the creator get the exact bytes; another employee and the Owner are refused.
         $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($otherEmployee['session'], $publicId, $replacement));
         $bytes = app(VisaAttachmentDownloads::class)->read($this->staffSession, $publicId, $replacement);
-        $this->assertSame([true, 'application/pdf'], [$bytes['unscanned'], $bytes['mime']]);
+        $this->assertTrue($bytes['unscanned']);
         $this->assertSame($this->database->table('visa_attachments')->where('id', $replacement)->value('sha256'), hash('sha256', $bytes['bytes']));
         $this->assertSame($bytes['bytes'], app(VisaAttachmentDownloads::class)->read($this->employee['session'], $publicId, $replacement)['bytes']);
         $this->assertThrowsAny(fn () => app(VisaAttachmentDownloads::class)->read($this->session, $publicId, $replacement));

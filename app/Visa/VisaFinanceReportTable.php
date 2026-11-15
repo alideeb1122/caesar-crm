@@ -34,20 +34,32 @@ final class VisaFinanceReportTable
         return array_map(fn (string $column): string => $this->t('visa_finance_report.columns.'.$column), $columns);
     }
 
+    /**
+     * A line's event (kind · part) and its references to the original and previous approvals ('' for a first approval).
+     * cells() joins both into the screen's one event column; the XLSX keeps them as two filterable columns.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function event(array $line): array
+    {
+        $references = [];
+        if ($line['original'] !== null) {
+            $references[] = $this->t('visa_finance_report.original_ref', ['at' => VisaFinanceReport::local($line['original']['at']), 'id' => $line['original']['id']]);
+            if ($line['previous']['id'] !== $line['original']['id']) {
+                $references[] = $this->t('visa_finance_report.previous_ref', ['at' => VisaFinanceReport::local($line['previous']['at']), 'id' => $line['previous']['id']]);
+            }
+        }
+
+        return [$this->t('visa_finance_report.kinds.'.$line['kind']).' · '.$this->t('visa_finance_report.parts.'.$line['part']), implode(' · ', $references)];
+    }
+
     /** @return list<array{0: string, 1: ?string}> */
     public function cells(array $line): array
     {
         $record = $line['record'];
-        $event = [$this->t('visa_finance_report.kinds.'.$line['kind']), $this->t('visa_finance_report.parts.'.$line['part'])];
-        if ($line['original'] !== null) {
-            $event[] = $this->t('visa_finance_report.original_ref', ['at' => VisaFinanceReport::local($line['original']['at']), 'id' => $line['original']['id']]);
-            if ($line['previous']['id'] !== $line['original']['id']) {
-                $event[] = $this->t('visa_finance_report.previous_ref', ['at' => VisaFinanceReport::local($line['previous']['at']), 'id' => $line['previous']['id']]);
-            }
-        }
         $none = $this->t('visa_finance_report.none');
         $cells = [
-            ['text', VisaFinanceReport::local($line['at'])], ['text', $line['public_id']], ['text', implode(' · ', $event)],
+            ['text', VisaFinanceReport::local($line['at'])], ['text', $line['public_id']], ['text', implode(' · ', array_filter($this->event($line), fn (string $part): bool => $part !== ''))],
             ...($this->withDepartment ? [['text', $this->name($record->department_ar, $record->department_en) ?? $none]] : []),
             ['text', $this->name($record->country_ar, $record->country_en) ?? $none],
             ['text', $this->name($record->visa_type_ar, $record->visa_type_en) ?? $this->name($record->service_ar, $record->service_en) ?? $this->t('visa_finance_report.other_mode')],

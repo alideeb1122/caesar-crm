@@ -28,22 +28,36 @@
     if (payment && location && method && channel && methodCell && channelCell) {
         let keepMethod = method.getAttribute('aria-invalid') === 'true';
         let keepChannel = channel.getAttribute('aria-invalid') === 'true';
-        const narrow = (select, place) => {
-            for (const option of Array.from(select.options || [])) {
-                const fits = option.value === '' || (option.dataset.locations || '').split(' ').includes(place);
-                option.hidden = !fits;
-                option.disabled = !fits;
+        // S19: the server draws one <optgroup data-location> per location with its own labels. Hidden or disabled options are
+        // not reliably hidden in every native select, so the list is rebuilt from that catalog with only the location's options.
+        const catalog = select => {
+            const groups = {};
+            for (const group of Array.from(select.querySelectorAll('optgroup[data-location]'))) {
+                groups[group.dataset.location] = Array.from(group.children).map(option => [option.value, option.textContent]);
             }
-            // A value from another location is not kept selected where it does not apply.
-            if (select.value !== '' && Array.from(select.options || []).some(option => option.value === select.value && option.disabled)) {
-                select.value = '';
-            }
+            return {groups, blank: Array.from(select.options).find(option => option.value === '') || null, place: null};
+        };
+        const methods = catalog(method);
+        const channels = catalog(channel);
+        const narrow = (select, list, place) => {
+            if (list.place === place || Object.keys(list.groups).length === 0) return;
+            const current = select.value;
+            const options = (list.groups[place] || []).map(([value, text]) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = text;
+                return option;
+            });
+            select.replaceChildren(...(list.blank ? [list.blank] : []), ...options);
+            // A value of another location is not kept selected where it does not apply.
+            select.value = options.some(option => option.value === current) ? current : '';
+            list.place = place;
         };
         const detail = () => {
             const place = payment.value === 'cash_customer' && !location.disabled ? location.value : '';
             if (place !== '') {
-                narrow(method, place);
-                narrow(channel, place);
+                narrow(method, methods, place);
+                narrow(channel, channels, place);
             }
             const methodShown = place !== '' || keepMethod;
             methodCell.hidden = !methodShown;

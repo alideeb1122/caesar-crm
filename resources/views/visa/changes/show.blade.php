@@ -103,7 +103,7 @@
                 <form method="post" data-busy-form action="{{ route('staff.visa-changes.command', ['publicId' => $item->public_id, 'command' => 'reject', 'lang' => $locale]) }}">
                     @csrf
                     {!! $hidden('reject') !!}
-                    @include('visa.reviews._select', ['command' => 'reject', 'prefix' => 'reject', 'selectFields' => \App\Visa\VisaChangeRequests::FIELDS, 'selectLabel' => $label])
+                    @include('visa.reviews._select', ['command' => 'reject', 'prefix' => 'reject', 'selectFields' => ['status', 'supplier_id'], 'selectLabel' => $label])
                     <div class="visa-request-actions"><x-vuexy-submit :label="__('visa_change_ui.reject')" :busy-label="__('visa_change_ui.working')" icon="x" /></div>
                 </form>
             </details>

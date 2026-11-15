@@ -13,7 +13,7 @@
     $groundMoney = ['sale', 'cost', 'result'];
 @endphp
 <div class="page-heading"><div><h1>{{ __('reservation_report.title') }}</h1><p>{{ __('reservation_report.help') }}</p></div></div>
-<div class="alert alert-info" role="note" data-report-basis="created_at"><i class="ti tabler-info-circle" aria-hidden="true"></i> {{ __('reservation_report.time_note') }} {{ __('reservation_report.correction_note') }}</div>
+<div class="alert alert-info" role="note" data-report-basis="created_at"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('reservation_report.time_note') }} {{ __('reservation_report.correction_note') }}</div>
 @if($filters['invalid'])
     <div class="alert alert-warning" role="status" data-report-ignored="{{ implode(' ', $filters['ignored']) }}"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('reservation_report.invalid_filters') }}
         <ul class="mb-0 mt-2">@foreach($filters['ignored'] as $field)<li>{{ __('reservation_report.ignored.'.$field) }}</li>@endforeach</ul>
@@ -122,9 +122,9 @@
             @endif
         @endforeach
         <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'pdf', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-pdf" aria-hidden="true"></i> {{ __('reservation_report.export_pdf') }}</a>
-            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'tickets-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-csv" aria-hidden="true"></i> {{ __('reservation_report.export_tickets_csv') }}</a>
-            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'ground-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-file-type-csv" aria-hidden="true"></i> {{ __('reservation_report.export_ground_csv') }}</a>
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'pdf', 'lang' => $locale] + $context) }}"><i class="ti tabler-device-floppy" aria-hidden="true"></i> {{ __('reservation_report.export_pdf') }}</a>
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'tickets-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-table" aria-hidden="true"></i> {{ __('reservation_report.export_tickets_csv') }}</a>
+            <a class="btn btn-outline-primary" href="{{ route($exportRoute, ['format' => 'ground-csv', 'lang' => $locale] + $context) }}"><i class="ti tabler-table" aria-hidden="true"></i> {{ __('reservation_report.export_ground_csv') }}</a>
         </div>
     </div>
 </section>

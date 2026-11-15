@@ -33,17 +33,10 @@
     $lines = ['custom_supplier_name' => 120, 'transport_from' => 120, 'transport_to' => 120, 'customer_name' => 200, 'phone' => 40];
     $stale = $errors->has('expected_proposal') || $errors->has('expected_version');
     $chosenName = fn (string $kind): ?object => $chosen[$kind] ?? null;
-    // Editable entry fields by subject; catalog choices are drawn above them. Every changeable field appears in exactly one group.
-    $groups = [
-        'status_notes' => ['status', ...\App\Visa\VisaVersionChange::REFUND, 'initial_notes'], 'financial' => ['payment_status', 'cash_location', 'cash_method', 'cash_channel', 'currency_code', 'sale_amount', 'cost_amount'],
-        'customer' => ['customer_type', 'customer_name', 'phone', 'submission_date'], 'travelers' => ['passports'],
-        'transport' => ['custom_supplier_name', 'transport_from', 'transport_to'],
-    ];
+    // S19: the employee changes only the status (with its refund pair) and the supplier (catalog choice above, or a custom name).
+    $groups = ['status' => ['status', ...\App\Visa\VisaVersionChange::REFUND], 'supplier' => ['custom_supplier_name']];
     // Both route values are stored exactly when the recorded service requires them; an empty pair is not part of this request.
     $hasRoute = ($context['transport_from'] ?? null) !== null || ($context['transport_to'] ?? null) !== null;
-    $routeNote = ! $isSelected('transport_from') && ! $isSelected('transport_to')
-        && ($isSelected('service_id') || ($hasRoute && ($isSelected('request_mode') || $isSelected('country_id'))));
-    $showAck = $isSelected('currency_code') || $currency_only_confirmed || $errors->has('currency_only_confirmed');
     $notice = match (true) {
         $item->base === null => 'unsupported',
         $item->active !== null && $item->active->state === 'awaiting_head' => 'awaiting_head_employee',
@@ -95,6 +88,10 @@
             <p class="mb-1"><span class="fw-medium">{{ __('visa_change_ui.head_reason') }}:</span> <span class="visa-request-notes" dir="auto">{{ $latest->decision_reason }}</span></p>
             <p class="mb-0 small">{{ __('visa_change_ui.flagged_help') }}</p>
         </div>
+        @if($selected === [])
+            {{-- S19: the head returned only fields the employee can no longer change; nothing on this form can answer that return. --}}
+            <div class="alert alert-info" role="status" data-resubmit-closed>{{ __('visa_change_ui.resubmit_closed') }}</div>
+        @endif
     @endif
 
     <form method="post" action="{{ route('staff.visa-requests.change-command', ['publicId' => $item->public_id, 'command' => $command, 'lang' => $locale]) }}" class="visa-request-form" enctype="multipart/form-data" data-visa-request-form data-visa-refund-form data-current-status="{{ $item->status }}">
@@ -156,18 +153,19 @@
                 <div class="card-body">
                     <fieldset aria-describedby="change-select-help">
                         <legend class="visually-hidden">{{ __('visa_change_ui.select_title') }}</legend>
-                        <div class="visa-request-choices mb-4">
-                            {{-- The refund pair follows the status choice; it has no checkbox of its own. --}}
-                            @foreach(array_diff(\App\Visa\VisaChangeRequests::FIELDS, \App\Visa\VisaVersionChange::REFUND) as $field)
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="change[]" value="{{ $field }}" id="change-{{ $field }}" @checked($isSelected($field))>
-                                    <label class="form-check-label" for="change-{{ $field }}">{{ $label($field) }}</label>
+                        <div class="visa-change-options mb-4">
+                            {{-- S19: two choices only. The refund pair follows the status and a custom supplier name the supplier; neither has a checkbox. --}}
+                            @foreach(['status', 'supplier_id'] as $field)
+                                <div class="form-check visa-change-option">
+                                    <input class="form-check-input" type="checkbox" name="change[]" value="{{ $field }}" id="change-{{ $field }}" @checked($isSelected($field)) aria-describedby="change-{{ $field }}-help">
+                                    <label class="form-check-label fw-medium" for="change-{{ $field }}">{{ __('visa_change_ui.choices.'.$field) }}</label>
+                                    <p class="form-text mb-0" id="change-{{ $field }}-help">{{ __('visa_change_ui.choices_help.'.$field) }}</p>
                                 </div>
                             @endforeach
                         </div>
                     </fieldset>
                     <button type="submit" name="intent" value="select" class="btn btn-outline-primary">{{ __('visa_change_ui.select_apply') }}</button>
-                    <p class="form-text mt-3 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_change_ui.files_help') }}</p>
+                    <p class="form-text mt-3 mb-0"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('visa_change_ui.scope_help') }}</p>
                 </div>
             </section>
         @endunless
@@ -231,18 +229,17 @@
                                     @endforeach
                                 </dl>
                             </noscript>
-                            @if($routeNote)<p class="form-text mb-0" id="change-route-note"><i class="ti tabler-bus" aria-hidden="true"></i> {{ __('visa_change_ui.route_not_selected') }}</p>@endif
                             @foreach($choices as $field)@include('visa.requests._error', ['field' => $field, 'target' => 'change-choices'])@endforeach
                         </div>
                     @endif
 
                     @foreach($groups as $group => $members)
                         @php($inGroup = array_values(array_intersect($members, $selected)))
-                        @continue($inGroup === [] && ! ($group === 'financial' && $showAck))
+                        @continue($inGroup === [])
                         {{-- Semantic grouping only: the same controls, names and keys as one list. --}}
                         <fieldset class="visa-change-group mb-5">
                             <legend class="h6 mb-3">{{ __('visa_change_ui.groups.'.$group) }}</legend>
-                            @if($group === 'financial')<p class="form-text mb-3">{{ __('visa_change_ui.payment_help') }}</p>@endif
+                            @if($group === 'supplier')<p class="form-text mb-3">{{ __('visa_change_ui.custom_supplier_help') }}</p>@endif
                             <div class="row g-5">
                         @foreach($inGroup as $name)
                             <div class="{{ in_array($name, ['initial_notes', 'passports'], true) ? 'col-12' : 'col-md-6' }}" @if(in_array($name, \App\Visa\VisaVersionChange::REFUND, true)) data-visa-refund-field @endif>
@@ -275,22 +272,7 @@
                                 @include('visa.requests._error', ['field' => $name])
                             </div>
                         @endforeach
-                        @if($group === 'financial' && ($isSelected('sale_amount') || $isSelected('cost_amount')))
-                            @include('visa.requests._profit', ['fixed' => array_filter([
-                                'sale_amount' => $isSelected('sale_amount') ? null : $current('sale_amount'),
-                                'cost_amount' => $isSelected('cost_amount') ? null : $current('cost_amount'),
-                                'currency_code' => $isSelected('currency_code') ? null : $current('currency_code'),
-                            ], fn (?string $fixedValue): bool => $fixedValue !== null)])
-                        @endif
                             </div>
-                    @if($group === 'financial' && $showAck)
-                        <div class="form-check mt-5">
-                            <input class="form-check-input @error('currency_only_confirmed') is-invalid @enderror" type="checkbox" name="currency_only_confirmed" value="1" id="request-currency_only_confirmed" @checked($currency_only_confirmed) aria-describedby="request-currency_only_confirmed-help request-currency_only_confirmed-error">
-                            <label class="form-check-label" for="request-currency_only_confirmed">{{ __('visa_change_ui.currency_only') }}</label>
-                            <p id="request-currency_only_confirmed-help" class="form-text mb-0">{{ __('visa_change_ui.currency_help') }}</p>
-                            @include('visa.requests._error', ['field' => 'currency_only_confirmed'])
-                        </div>
-                    @endif
                         </fieldset>
                     @endforeach
                     <div class="mt-5">
@@ -301,18 +283,11 @@
                 </div>
             </section>
 
-            @if($isSelected(\App\Visa\VisaFileCandidate::FIELD))
-                <section class="card visa-request-wide" aria-labelledby="change-files-edit-title">
-                    <div class="card-header"><h2 id="change-files-edit-title" class="h5 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('visa_request_ui.fields.attachments') }}</h2></div>
-                    <div class="card-body">
-                        @include('visa.requests._file_intake', ['files' => $resubmit ? ($item->anchor_files ?? []) : $item->files, 'keep' => $keep ?? [], 'redrawn' => $redrawn ?? false, 'note' => $notes[\App\Visa\VisaFileCandidate::FIELD] ?? null])
-                    </div>
-                </section>
-            @endif
             <section class="card visa-request-wide" aria-labelledby="change-context-title">
-                <div class="card-header"><h2 id="change-context-title" class="h5 mb-0"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __($resubmit ? 'visa_change_ui.context_anchor' : 'visa_change_ui.context') }}</h2></div>
+                {{-- Read-only context, folded by default (S19): no form control and no name, so nothing here can be submitted. --}}
+                <details class="visa-change-context">
+                <summary class="card-header"><h2 id="change-context-title" class="h5 mb-0 d-inline"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __($resubmit ? 'visa_change_ui.context_anchor' : 'visa_change_ui.context') }}</h2></summary>
                 <div class="card-body">
-                    {{-- Read-only context: no form control and no name, so nothing here can be submitted. --}}
                     <dl class="visa-request-choices mb-0">
                         @foreach(\App\Visa\VisaChangeRequests::FIELDS as $field)
                             @continue($isSelected($field) || $field === \App\Visa\VisaFileCandidate::FIELD || (! $hasRoute && in_array($field, ['transport_from', 'transport_to'], true))
@@ -321,6 +296,7 @@
                         @endforeach
                     </dl>
                 </div>
+                </details>
             </section>
         </div>
 

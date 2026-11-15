@@ -87,26 +87,81 @@ test('browser-restored payment and customer values resynchronize on pageshow wit
     assert.deepEqual([page.cell.hidden, page.location.disabled, page.location.required, page.location.value], [false, false, true, 'erbil']);
 });
 
+// A native select as the browser keeps it: real child options (only those are listed), optgroups from the server markup,
+// and a value that falls back to '' when no listed option carries it.
+class Select extends Element {
+    constructor(attributes, value, groups) {
+        super(attributes);
+        this.groups = groups;
+        this.children = [option('', 'Choose'), ...Object.values(groups).flat()];
+        this.selected = value;
+    }
+    get options() { return this.children; }
+    get value() { return this.children.some(item => item.value === this.selected) ? this.selected : ''; }
+    set value(value) { this.selected = value; }
+    querySelectorAll(selector) {
+        assert.equal(selector, 'optgroup[data-location]');
+        return Object.entries(this.groups).map(([location, children]) => ({dataset: {location}, children}));
+    }
+    replaceChildren(...children) { this.children = children; }
+}
+function option(value, textContent) { return Object.assign(new Element(), {value, textContent}); }
+
+const methodGroups = () => ({syria: [option('cash', 'Cash'), option('transfer', 'Transfer/hawala')], erbil: [option('cash', 'Cash'), option('transfer', 'Transfer/hawala')],
+    uae: [option('cash', 'UAE cash'), option('bank', 'UAE bank')]});
+const channelGroups = () => ({syria: [option('sham_cash', 'Sham Cash'), option('hawala', 'Hawala')], erbil: [option('fib', 'FIB'), option('super_qi', 'Super Qi'), option('hawala', 'Hawala')]});
+
 function renderDetail({payment = '', location = '', method = '', channel = '', invalidMethod = false} = {}) {
-    const option = (value, locations) => Object.assign(new Element(), {value, dataset: {locations}});
     const elements = {
         'request-payment_status': Object.assign(new Element(), {value: payment}),
         'request-cash_location': Object.assign(new Element(), {value: location}),
-        'request-cash_method': Object.assign(new Element({'aria-invalid': invalidMethod ? 'true' : 'false'}), {value: method,
-            options: [option('', ''), option('cash', 'syria erbil uae'), option('transfer', 'syria erbil'), option('bank', 'uae')]}),
-        'request-cash_channel': Object.assign(new Element(), {value: channel,
-            options: [option('', ''), option('sham_cash', 'syria'), option('hawala', 'syria erbil'), option('fib', 'erbil'), option('super_qi', 'erbil')]}),
+        'request-cash_method': new Select({'aria-invalid': invalidMethod ? 'true' : 'false'}, method, methodGroups()),
+        'request-cash_channel': new Select({}, channel, channelGroups()),
     };
     const cells = {'[data-cash-location]': new Element(), '[data-cash-method]': new Element(), '[data-cash-channel]': new Element()};
     const window = new EventTarget();
     runInNewContext(readFileSync(join(__dirname, '../../public/js/visa-request-payment.js'), 'utf8'), {
-        document: {getElementById: id => elements[id] ?? null, querySelector: selector => cells[selector] ?? null}, window,
+        document: {getElementById: id => elements[id] ?? null, querySelector: selector => cells[selector] ?? null, createElement: () => new Element()}, window,
     });
-    const usable = select => select.options.filter(item => item.value !== '' && !item.disabled).map(item => item.value);
+    const usable = select => select.options.filter(item => item.value !== '').map(item => item.value);
+    const labels = select => select.options.filter(item => item.value !== '').map(item => item.textContent);
     return {payment: elements['request-payment_status'], location: elements['request-cash_location'], method: elements['request-cash_method'],
-        channel: elements['request-cash_channel'], methodCell: cells['[data-cash-method]'], channelCell: cells['[data-cash-channel]'], usable};
+        channel: elements['request-cash_channel'], methodCell: cells['[data-cash-method]'], channelCell: cells['[data-cash-channel]'], usable, labels};
 }
 
+test('each location lists only its own options with its own labels, and the placeholder stays first', () => {
+    const page = renderDetail({payment: 'cash_customer'});
+    const expected = {
+        syria: [['cash', 'transfer'], ['Cash', 'Transfer/hawala'], ['sham_cash', 'hawala']],
+        erbil: [['cash', 'transfer'], ['Cash', 'Transfer/hawala'], ['fib', 'super_qi', 'hawala']],
+        uae: [['cash', 'bank'], ['UAE cash', 'UAE bank'], []],
+    };
+    for (const [place, [methods, labels, channels]] of Object.entries(expected)) {
+        page.location.change(place);
+        assert.deepEqual(page.usable(page.method), methods, place);
+        assert.deepEqual(page.labels(page.method), labels, place);
+        assert.deepEqual(page.usable(page.channel), channels, place);
+        assert.equal(page.method.options[0].value, '');
+    }
+});
+
+test('a method or channel the new location does not offer is reset; one it offers is kept', () => {
+    const page = renderDetail({payment: 'cash_customer', location: 'uae', method: 'bank'});
+    assert.equal(page.method.value, 'bank');
+    page.location.change('syria');
+    assert.equal(page.method.value, '', 'UAE bank is not a Syria method.');
+    page.method.change('cash');
+    page.location.change('uae');
+    assert.equal(page.method.value, 'cash', 'Cash is offered in the UAE too (as UAE cash).');
+    page.location.change('erbil');
+    page.method.change('transfer');
+    page.channel.change('super_qi');
+    page.location.change('syria');
+    assert.deepEqual([page.method.value, page.channel.value], ['transfer', '']);
+    page.channel.change('hawala');
+    page.location.change('erbil');
+    assert.deepEqual([page.method.value, page.channel.value], ['transfer', 'hawala'], 'Hawala is offered in both places.');
+});
 test('cash detail opens step by step and lists only the chosen location options', () => {
     const page = renderDetail();
     assert.deepEqual([page.methodCell.hidden, page.method.disabled, page.channelCell.hidden, page.channel.disabled], [true, true, true, true]);
@@ -122,7 +177,7 @@ test('cash detail opens step by step and lists only the chosen location options'
     page.location.change('erbil');
     // Sham Cash is not an Erbil channel, so it is cleared; transfer still applies.
     assert.deepEqual([page.method.value, page.channel.value], ['transfer', '']);
-    assert.deepEqual(page.usable(page.channel), ['hawala', 'fib', 'super_qi']);
+    assert.deepEqual(page.usable(page.channel), ['fib', 'super_qi', 'hawala']);
     page.location.change('uae');
     assert.deepEqual(page.usable(page.method), ['cash', 'bank']);
     assert.deepEqual([page.method.value, page.channelCell.hidden, page.channel.disabled], ['', true, true]);

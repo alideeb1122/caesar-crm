@@ -39,6 +39,7 @@ return [
     'reason' => 'Reason',
     'view' => 'View',
     'correct' => 'Correct',
+    'next' => ['new' => 'Update status or supplier', 'change_request' => 'Open update request'],
     'decide' => 'Claim or decide',
     'review' => 'Review',
     'open' => 'Open',

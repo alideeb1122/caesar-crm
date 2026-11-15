@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * The creator's operational change of an own request (VisaChangeRequests propose/resubmit). A proposal changes only the
- * fields the employee ticks; a correction only the fields the head flagged. Everything else is shown read-only and is
+ * supplier and/or status the employee ticks (S19); a correction only those the head flagged. Everything else is shown read-only and is
  * never posted as a value. The form posts to its own command route, so a lost response is retried against the same
  * command with the same key and payload whatever the request's state has become; nothing is rebuilt from the current state.
  * The same POST serves the no-JavaScript field selection and catalog picker (intent select/search/page/pick/clear/mode):
@@ -122,8 +122,9 @@ final class EmployeeVisaChangeController extends Controller
             if ($missing !== []) {
                 return $this->form($request, $shell, $item, $command, $posted + ['errors' => ['form' => [__('visa_change_ui.select_first')]]], 422, $chosen);
             }
-            // Unticked changeable fields are ignored; private snapshot keys and derived profit are passed on for explicit refusal.
-            $values = array_intersect_key($values, array_flip($selected)) + array_diff_key($values, array_flip(VisaChangeRequests::FIELDS));
+            // Unticked supplier/status values are ignored; any other posted key (a closed field, private snapshot keys, derived profit)
+            // is not on this form and is passed on for explicit refusal.
+            $values = array_intersect_key($values, array_flip($selected)) + array_diff_key($values, array_flip(VisaChangeRequests::EMPLOYEE_FIELDS));
         }
         $payload = ['expected_version' => $posted['expected_version'], 'values' => $this->submitted($values),
             'employee_note' => $posted['employee_note'], 'currency_only_confirmed' => $posted['currency_only_confirmed']];
@@ -164,19 +165,19 @@ final class EmployeeVisaChangeController extends Controller
             : $item->base !== null && ! $item->locked && ! $item->entry_open && $item->active === null;
     }
 
-    /** Editable fields: the ticked ones for a proposal, exactly the flagged ones of the latest rejected proposal for a correction. */
+    /** Editable fields (S19 supplier and status only): the ticked ones for a proposal, the flagged ones of the latest rejected proposal for a correction. */
     private function selected(object $item, string $command, array $ticked): array
     {
         if ($command === 'propose') {
-            return VisaChangeRequests::withRefund(array_diff($ticked, VisaVersionChange::REFUND));
+            return VisaChangeRequests::forEmployee(array_diff($ticked, VisaVersionChange::REFUND));
         }
         if ($item->anchor === null) {
             return [];
         }
         $latest = end($item->active->proposals);
 
-        // A status flagged before S15-VISA-FIN brings its refund pair, as the service accepts it.
-        return VisaChangeRequests::withRefund(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
+        // A status flagged before S15-VISA-FIN brings its refund pair, as the service accepts it; a field flagged before S19 stays closed.
+        return VisaChangeRequests::forEmployee(array_column(array_filter($latest->fields, fn (object $field): bool => $field->flagged), 'key'));
     }
 
     /** $values with every selected field that has no posted value filled from $from as a form string. */
