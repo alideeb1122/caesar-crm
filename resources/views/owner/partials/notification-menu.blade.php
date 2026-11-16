@@ -13,7 +13,7 @@
     {{-- Reading happens only on this explicit POST; opening the bell or the center never marks anything. --}}
     <button type="button" class="btn btn-text-secondary rounded-pill owner-notification-quick-read" aria-label="{{ __($menuCopy.'.read_all') }}" title="{{ __($menuCopy.'.read_all') }}"
         aria-describedby="{{ $menuScope }}-notifications-quick-status" data-owner-quick-read-all>
-        <i class="ti tabler-checks" aria-hidden="true"></i><span class="d-none d-xl-inline">{{ __($menuCopy.'.read_all') }}</span>
+        <i class="ti tabler-circle-check" aria-hidden="true"></i><span class="d-none d-xl-inline">{{ __($menuCopy.'.read_all') }}</span>
     </button>
     <p class="owner-notification-quick-status" id="{{ $menuScope }}-notifications-quick-status" role="status" data-owner-quick-status></p>
     <a class="btn btn-icon btn-text-secondary rounded-pill calendar-notification-bell position-relative" href="{{ route($menuScope.'.notifications.index', ['lang' => $locale]) }}"

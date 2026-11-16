@@ -2,7 +2,24 @@
 @section('content')
     <nav aria-label="{{ __('owner_workspace.breadcrumbs') }}" class="mb-4"><a href="{{ $overviewUrl }}">{{ __('owner_preview.overview') }}</a> / {{ __('owner_preview.'.$current) }}</nav>
     <div class="page-heading"><div><h1>{{ __('owner_preview.'.$current) }}</h1><p>{{ __('owner_workspace.'.$current.'_description') }}</p></div></div>
-    @if(in_array($current, ['reservations', 'transport'], true))
+    @if($current === 'reports')
+    <div class="row g-4" data-owner-reports>
+        @foreach([
+            [route('owner.visa-finance-report.index', ['lang' => $locale]), 'e-passport', 'visa_finance_report.menu', 'owner_workspace.report_visa_help'],
+            [route('owner.reservation-report.index', ['lang' => $locale]), 'plane', 'reservation_report.menu', 'owner_workspace.report_reservations_help'],
+            [route('owner.attendance.report', ['lang' => $locale]), 'calendar-stats', 'owner_workspace.report_attendance_daily', 'owner_workspace.report_attendance_daily_help'],
+            [route('owner.attendance.month', ['lang' => $locale]), 'calendar-month', 'owner_workspace.report_attendance_monthly', 'owner_workspace.report_attendance_monthly_help'],
+        ] as [$url, $icon, $title, $help])
+            <div class="col-12 col-md-6">
+                <section class="card h-100"><div class="card-body d-flex flex-column align-items-start gap-3">
+                    <span class="avatar bg-label-primary rounded"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i></span>
+                    <div><h2 class="h5 mb-2">{{ __($title) }}</h2><p class="text-body-secondary mb-0">{{ __($help) }}</p></div>
+                    <a class="btn btn-outline-primary mt-auto" href="{{ $url }}">{{ __('owner_workspace.open_report') }}<i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'left' : 'right' }} ms-2" aria-hidden="true"></i></a>
+                </div></section>
+            </div>
+        @endforeach
+    </div>
+    @elseif(in_array($current, ['reservations', 'transport'], true))
     @if($current === 'reservations')
     {{-- S-06-O1: only the air ticket list with its exceptional correction is connected; the Owner never creates tickets. --}}
     <section class="card mb-6"><div class="card-body">

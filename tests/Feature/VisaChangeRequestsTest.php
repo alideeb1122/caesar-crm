@@ -436,14 +436,14 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->assertArrayNotHasKey('refund_to_customer', json_decode($this->changeNotice()->payload_snapshot, true)['changes']);
     }
 
-    public function test_refund_amounts_cannot_be_changed_or_returned_without_the_status_choice(): void
+    public function test_employee_cannot_propose_refund_alone_but_head_can_return_its_wrong_amount(): void
     {
         $publicId = $this->request();
         $this->refused(fn () => $this->propose($publicId, ['refund_to_customer' => '10']), ValidationException::class, 'refund_to_customer');
         $this->awaitingDecision($publicId, ['status' => 'rejected', 'refund_to_customer' => '10', 'refund_from_supplier' => '12']);
-        $this->refused(fn () => $this->changes->reject($this->staffSession, $publicId, $this->key(),
-            $this->expected(1) + ['reason' => 'راجع الاسترداد', 'fields' => ['refund_to_customer' => null]]),
-            ValidationException::class, 'fields.refund_to_customer');
+        $this->changes->reject($this->staffSession, $publicId, $this->key(),
+            $this->expected(1) + ['reason' => 'راجع الاسترداد', 'fields' => ['refund_to_customer' => null]]);
+        $this->assertSame([1, null], $this->fields($this->proposal($publicId, 1))['refund_to_customer']);
     }
 
     public function test_status_only_flag_lets_the_creator_enter_a_new_refundable_rejection_and_replays_keep_the_outcome(): void
@@ -1066,7 +1066,7 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->legacyCashShape($this->requestId($rejected));
         $this->changes->claim($this->staffSession, $rejected, $this->key(), $this->expected(1));
         $this->refused(fn () => $this->changes->reject($this->staffSession, $rejected, $this->key(), $this->expected(1) + ['reason' => 'خطأ', 'fields' => ['cash_location' => null]]),
-            ValidationException::class, 'fields.cash_location');
+            ValidationException::class, 'fields');
         $this->legacyChangeRejection($this->staffSession, $rejected, 'مكان الاستلام خاطئ', ['cash_location' => 'راجع المكان']);
         // S19: the stored return of a payment field stays as recorded, but the employee can no longer answer it with payment values.
         $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]),

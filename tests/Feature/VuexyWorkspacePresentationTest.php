@@ -59,6 +59,19 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
     }
 
+    #[DataProvider('locales')]
+    public function test_owner_reports_workspace_opens_the_existing_company_reports(string $locale): void
+    {
+        $html = view('owner.workspace', $this->owner($locale, 'reports'))->render();
+        $xpath = $this->xpath($html);
+        $this->assertSame(4, $xpath->query('//main[@id="content"]//*[@data-owner-reports]//a')->length);
+        foreach (['owner.visa-finance-report.index', 'owner.reservation-report.index', 'owner.attendance.report', 'owner.attendance.month'] as $route) {
+            $url = route($route, ['lang' => $locale]);
+            $this->assertSame(1, $xpath->query('//main[@id="content"]//*[@data-owner-reports]//a[@href="'.$url.'"]')->length, $route);
+        }
+        $this->assertStringNotContainsString(e(__('owner_workspace.unconnected')), $html);
+    }
+
     private function assertWorkspaceShell(DOMXPath $xpath, string $html, string $locale, string $role, int $links): void
     {
         $this->assertSame(1, $xpath->query('//body['.$this->cls('vuexy-workspace').']')->length);
