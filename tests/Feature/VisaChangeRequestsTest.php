@@ -1068,10 +1068,11 @@ class VisaChangeRequestsTest extends StaffSetupTestCase
         $this->refused(fn () => $this->changes->reject($this->staffSession, $rejected, $this->key(), $this->expected(1) + ['reason' => 'خطأ', 'fields' => ['cash_location' => null]]),
             ValidationException::class, 'fields');
         $this->legacyChangeRejection($this->staffSession, $rejected, 'مكان الاستلام خاطئ', ['cash_location' => 'راجع المكان']);
-        // S19: the stored return of a payment field stays as recorded, but the employee can no longer answer it with payment values.
-        $this->refused(fn () => $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]),
-            ValidationException::class, 'cash_location');
+        // An old return remains answerable when the head explicitly flagged it; S19 still blocks a new employee proposal of payment fields.
+        $this->assertSame($this->outcome($rejected, 2, 'awaiting_head'),
+            $this->changes->resubmit($this->employee['session'], $rejected, $this->key(), $this->expected(1) + ['values' => ['cash_location' => 'uae']]));
         $this->assertSame([1, 'راجع المكان'], $this->fields($this->proposal($rejected, 1))['cash_location']);
+        $this->assertSame('uae', json_decode($this->proposal($rejected, 2)->proposed_snapshot, true)['cash_location']);
 
         // A new proposal on old history is judged in full: no allowance carries over to it.
         $fresh = $this->request();
