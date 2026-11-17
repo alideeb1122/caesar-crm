@@ -301,7 +301,7 @@ class TicketCreationTest extends StaffSetupTestCase
             'id' => $ticket->id, 'public_id' => $this->number(1), 'creator_user_id' => $this->staff['id'], 'department_id' => $this->staff['department'],
             'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
             'agent_rep_name' => null, 'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'supplier_id' => $this->supplier,
-            'supplier_name_snapshot' => 'مورد الطيران', 'pnr' => 'ab12Cd', 'flight_at_utc' => '2026-11-01 11:30:00.000000', 'currency' => 'USD',
+            'supplier_name_snapshot' => 'مورد الطيران', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'flight_at_utc' => '2026-11-01 11:30:00.000000', 'currency' => 'USD',
             'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only', 'total_sale_amount' => '500.000',
             'total_cost_amount' => '420.500', 'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000', 'notes' => null, 'version' => 1,
             'creation_command_id' => $ticket->creation_command_id, 'created_at' => $now, 'updated_at' => $now,
