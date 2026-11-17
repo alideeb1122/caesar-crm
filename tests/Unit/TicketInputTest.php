@@ -35,7 +35,7 @@ class TicketInputTest extends TestCase
         $this->assertSame([
             'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
             'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
-            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'supplier_id' => 7, 'currency' => 'USD',
+            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'supplier_id' => 7, 'currency' => 'USD',
             'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,
             'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000',
             'fare_mode' => 'total_only', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0,
@@ -143,6 +143,27 @@ class TicketInputTest extends TestCase
     public static function ordinaryChoices(): array
     {
         return [['issued', 'USD'], ['change', 'AED'], ['split', 'JOD'], ['issued', 'SYP'], ['change', 'IQD']];
+    }
+
+    public function test_booking_reference_is_optional_bounded_and_independent_of_the_pnr(): void
+    {
+        $normalize = fn (array $overrides): array => (new TicketInput)->normalize($this->valid($overrides));
+        // Absent, empty and blank all mean no booking reference; the PNR is never copied into it.
+        foreach ([[], ['booking_reference' => ''], ['booking_reference' => '   '], ['booking_reference' => null]] as $overrides) {
+            $this->assertSame(['ab12Cd', null], array_values(array_intersect_key($normalize($overrides), ['pnr' => 1, 'booking_reference' => 1])));
+        }
+        $result = $normalize(['pnr' => 'XY-4ABCDE', 'booking_reference' => '  774 412 ']);
+        $this->assertSame(['XY-4ABCDE', '774 412'], [$result['pnr'], $result['booking_reference']]);
+        // The same value as the PNR is kept as entered; nothing forces the two apart or together.
+        $this->assertSame('AB12CD', $normalize(['pnr' => 'AB12CD', 'booking_reference' => 'AB12CD'])['booking_reference']);
+
+        $this->assertSame('X'.str_repeat('9', 49), $normalize(['booking_reference' => 'X'.str_repeat('9', 49)])['booking_reference']);
+        $this->assertSame([__('reservation_ticket.too_long', ['max' => 50])], $this->errors($this->valid(['booking_reference' => str_repeat('9', 51)]))['booking_reference']);
+        foreach (["AB\u{202E}12", "AB\n12", ['AB12'], 12] as $bad) {
+            $this->assertSame([__('reservation_ticket.invalid')], $this->errors($this->valid(['booking_reference' => $bad]))['booking_reference']);
+        }
+        // A booking reference never satisfies the required PNR.
+        $this->assertSame([__('reservation_ticket.required')], $this->errors($this->valid(['pnr' => '', 'booking_reference' => 'AB12CD']))['pnr']);
     }
 
     public function test_server_and_unknown_fields_are_rejected_not_copied(): void
@@ -312,7 +333,7 @@ class TicketInputTest extends TestCase
         $this->assertSame([
             'operation_type' => $operation, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
             'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
-            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'supplier_id' => 7, 'currency' => 'USD',
+            'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'supplier_id' => 7, 'currency' => 'USD',
             'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,
             'refund_to_customer' => $toCustomer, 'refund_from_supplier' => $fromSupplier,
             'fare_mode' => 'total_only', 'adult_count' => 1, 'child_count' => 2, 'infant_count' => 0,

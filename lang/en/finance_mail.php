@@ -73,7 +73,7 @@ return [
         'line' => 'Fare line: :category',
         'line_value' => ':count passengers × sale :sale / cost :cost = sale :line_sale / cost :line_cost',
         'fields' => [
-            'operation_type' => 'Operation', 'passenger_name' => 'Passenger name', 'pnr' => 'PNR', 'customer_type' => 'Customer type',
+            'operation_type' => 'Operation', 'passenger_name' => 'Passenger name', 'pnr' => 'PNR', 'booking_reference' => 'Booking reference', 'customer_type' => 'Customer type',
             'customer_name' => 'Customer name', 'agent_rep_name' => 'Agency or representative', 'supplier' => 'Supplier', 'payment_status' => 'Payment',
             'cash_location' => 'Cash location', 'flight_at' => 'Flight date and time', 'currency_code' => 'Currency', 'adult_count' => 'Adults',
             'child_count' => 'Children', 'infant_count' => 'Infants', 'fare_mode' => 'Fare entry', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost',

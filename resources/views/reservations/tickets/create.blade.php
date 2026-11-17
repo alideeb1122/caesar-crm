@@ -59,6 +59,52 @@
     @if($chosen)<input type="hidden" name="supplier_id" value="{{ $chosen->id }}">@endif
 </form>
 
+@unless($ticket)
+    {{-- TKT-PDF-INTAKE: shown by reservation-ticket-pdf.js only. Its own form is never part of the ticket form: the PDF is read for
+         suggestions and nothing is filled until the employee ticks it; the ticket is still saved only by its own Save button. --}}
+    <section class="card mb-6" aria-labelledby="ticket-pdf-title" data-ticket-pdf hidden
+        data-message-reading="{{ __('reservation_ticket_pdf.reading') }}" data-message-choose="{{ __('reservation_ticket_pdf.choose_file') }}"
+        data-message-failed="{{ __('reservation_ticket_pdf.failed') }}" data-message-session="{{ __('reservation_ticket_ui.session_expired') }}"
+        data-message-applied="{{ __('reservation_ticket_pdf.applied') }}" data-message-applied-none="{{ __('reservation_ticket_pdf.applied_none') }}"
+        data-label-empty="{{ __('reservation_ticket_pdf.empty_now') }}" data-state-fill="{{ __('reservation_ticket_pdf.state_fill') }}"
+        data-confirm-departure="{{ __('reservation_ticket_pdf.confirm_departure') }}"
+        data-state-replace="{{ __('reservation_ticket_pdf.state_replace') }}" data-state-same="{{ __('reservation_ticket_pdf.state_same') }}">
+        <div class="card-body">
+            <h2 class="h5 ticket-section-title" id="ticket-pdf-title"><i class="ti tabler-folder" aria-hidden="true"></i>{{ __('reservation_ticket_pdf.title') }}</h2>
+            <p class="form-text" id="ticket-pdf-help">{{ __('reservation_ticket_pdf.help') }}</p>
+            <form id="ticket-pdf-reader" method="post" enctype="multipart/form-data" action="{{ route('staff.reservation-tickets.pdf-read', ['lang' => $locale]) }}" data-ticket-pdf-form>
+                @csrf
+                <label class="form-label" for="ticket-pdf-file">{{ __('reservation_ticket_pdf.file') }}</label>
+                <div class="ticket-search-row">
+                    <input type="file" class="form-control" id="ticket-pdf-file" name="pdf" accept=".pdf,application/pdf" aria-describedby="ticket-pdf-help ticket-pdf-status" data-ticket-pdf-file>
+                    <button type="submit" class="btn btn-outline-primary" data-ticket-pdf-read><i class="ti tabler-search" aria-hidden="true"></i>{{ __('reservation_ticket_pdf.read') }}</button>
+                </div>
+            </form>
+            <p class="form-text mb-0" id="ticket-pdf-status" role="status" aria-live="polite" data-ticket-pdf-status></p>
+            <div class="mt-3" data-ticket-pdf-preview hidden>
+                <ul class="mb-3 ps-3" data-ticket-pdf-notes></ul>
+                <h3 class="h6" id="ticket-pdf-preview-title">{{ __('reservation_ticket_pdf.preview_title') }}</h3>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" aria-labelledby="ticket-pdf-preview-title">
+                        <thead><tr>
+                            <th scope="col">{{ __('reservation_ticket_pdf.column_field') }}</th>
+                            <th scope="col">{{ __('reservation_ticket_pdf.column_pdf') }}</th>
+                            <th scope="col">{{ __('reservation_ticket_pdf.column_form') }}</th>
+                            <th scope="col">{{ __('reservation_ticket_pdf.column_use') }}</th>
+                        </tr></thead>
+                        <tbody data-ticket-pdf-rows></tbody>
+                    </table>
+                </div>
+                <ul class="form-text mb-3 ps-3" data-ticket-pdf-reminders></ul>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-primary btn-sm" data-ticket-pdf-apply><i class="ti tabler-circle-check" aria-hidden="true"></i>{{ __('reservation_ticket_pdf.apply') }}</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-ticket-pdf-dismiss><i class="ti tabler-x" aria-hidden="true"></i>{{ __('reservation_ticket_pdf.dismiss') }}</button>
+                </div>
+            </div>
+        </div>
+    </section>
+@endunless
+
 <form class="ticket-form" id="ticket-form" method="post" enctype="multipart/form-data" data-ticket-form data-saving="{{ __('reservation_ticket_ui.saving') }}"
     action="{{ $ticket ? route($ticketRoutes.'correct', ['publicId' => $ticket->public_id, 'lang' => $locale]) : route('staff.reservation-tickets.store', ['lang' => $locale]) }}">
     @csrf
@@ -141,6 +187,13 @@
                     <input type="text" class="form-control{{ $error('pnr') ? ' is-invalid' : '' }}" id="{{ $id('pnr') }}" name="pnr" value="{{ $value('pnr') }}" maxlength="50" required dir="ltr" autocomplete="off"
                         @if($error('pnr')) aria-invalid="true" aria-describedby="{{ $error('pnr') }}" @endif>
                     @if($error('pnr'))<div class="invalid-feedback" id="{{ $error('pnr') }}">{{ $bag->first('pnr') }}</div>@endif
+                </div>
+                <div>
+                    <label class="form-label" for="{{ $id('booking_reference') }}">{{ __('reservation_ticket_ui.fields.booking_reference') }}</label>
+                    <input type="text" class="form-control{{ $error('booking_reference') ? ' is-invalid' : '' }}" id="{{ $id('booking_reference') }}" name="booking_reference" value="{{ $value('booking_reference') }}" maxlength="{{ \App\Reservations\TicketInput::BOOKING_REFERENCE_MAX }}" dir="ltr" autocomplete="off"
+                        aria-describedby="{{ $described('booking_reference', 'ticket-booking-reference-help') }}" @if($error('booking_reference')) aria-invalid="true" @endif>
+                    <p class="form-text mb-0" id="ticket-booking-reference-help">{{ __('reservation_ticket_ui.booking_reference_help') }}</p>
+                    @if($error('booking_reference'))<div class="invalid-feedback" id="{{ $error('booking_reference') }}">{{ $bag->first('booking_reference') }}</div>@endif
                 </div>
                 <div>
                     <label class="form-label" for="{{ $id('flight_datetime') }}">{{ __('reservation_ticket_ui.fields.flight_datetime') }}</label>
@@ -263,4 +316,5 @@
     </div>
 </form>
 <script src="{{ asset('js/reservation-ticket-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-form.js')), 0, 12) }}" defer></script>
+@unless($ticket)<script src="{{ asset('js/reservation-ticket-pdf.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-pdf.js')), 0, 12) }}" defer></script>@endunless
 @endsection

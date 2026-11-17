@@ -104,6 +104,19 @@ class TicketFinanceMailTest extends TestCase
         $this->assertStringContainsString(trans('finance_mail.resend_notice', [], 'en'), $mail['html']);
     }
 
+    /** TKT-PDF-INTAKE: a recorded booking reference is its own row beside the PNR; notices frozen without one show no row. */
+    public function test_booking_reference_is_shown_only_when_recorded_and_its_correction_is_labelled(): void
+    {
+        $this->assertStringNotContainsString('Booking reference', app(FinanceMessage::class)->render($this->payload([], ['locale' => 'en']), 1)['text']);
+        $text = app(FinanceMessage::class)->render($this->payload(['booking_reference' => '774412'], ['locale' => 'en']), 1)['text'];
+        $this->assertStringContainsString("PNR: AB12CD\nBooking reference: 774412\n", $text);
+
+        $correction = app(FinanceMessage::class)->render($this->payload(['booking_reference' => '774412'], ['event_type' => 'approved_change', 'record_version' => 2,
+            'previous_version' => 1, 'corrected_by_user_id' => 11, 'corrected_at' => '2026-10-27 08:00:00.000000', 'reason' => 'تصحيح',
+            'changes' => ['booking_reference' => ['before' => null, 'after' => '774412']]]), 1)['text'];
+        $this->assertStringContainsString('مرجع الحجز — قبل: — / بعد: 774412', $correction);
+    }
+
     public function test_ticket_payload_with_changes_is_refused(): void
     {
         $this->expectException(RuntimeException::class);

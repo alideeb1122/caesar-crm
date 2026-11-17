@@ -102,6 +102,10 @@ final class TicketCreation
     private function payloadHash(array $values, array $inspected): string
     {
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
+        // A ticket without a booking reference keeps the digest it had before the field existed (TKT-PDF-INTAKE).
+        if ($values['booking_reference'] === null) {
+            unset($values['booking_reference']);
+        }
         $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $inspected);
         $canonical = json_encode(['ticket' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 

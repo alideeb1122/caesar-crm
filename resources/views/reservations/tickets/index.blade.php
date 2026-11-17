@@ -69,7 +69,7 @@
                                 <td>{{ __('reservation_ticket.operations.'.$row->operation_type) }}</td>
                                 <td><bdi dir="auto">{{ $row->customer_name ?? $row->agent_rep_name }}</bdi></td>
                                 <td><bdi dir="auto">{{ $row->passenger_name }}</bdi></td>
-                                <td><span dir="ltr" class="ticket-ltr">{{ $row->pnr }}</span></td>
+                                <td><span dir="ltr" class="ticket-ltr">{{ $row->pnr }}</span>@if(($row->booking_reference ?? null) !== null)<span class="d-block small text-body-secondary">{{ __('reservation_ticket_ui.columns.booking_reference') }}: <span dir="ltr" class="ticket-ltr">{{ $row->booking_reference }}</span></span>@endif</td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->flight_at_utc) }}</span></td>
                                 @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
                                 @if($corrections)

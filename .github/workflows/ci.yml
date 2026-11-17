@@ -69,6 +69,7 @@ jobs:
           php-version: '8.4'
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sqlite3, xmlreader, zip
           coverage: none
+          ini-values: memory_limit=256M
           tools: composer:2
 
       - name: Validate Composer metadata

@@ -237,7 +237,7 @@ final class ReservationReport
             ->when($filters['currency'] !== '', fn (Builder $query) => $query->where('t.currency', $filters['currency']))
             ->when($filters['operation'] !== '', fn (Builder $query) => $query->where('t.operation_type', $filters['operation']))
             ->tap(fn (Builder $query) => $this->common($query, $filters, 't', 'air_ticket_id'))
-            ->when($filters['q'] !== '', fn (Builder $query) => $this->search($query, $filters['q'], ['t.public_id', 't.pnr', 't.customer_name', 't.agent_rep_name', 't.passenger_name', 't.supplier_name_snapshot']))
+            ->when($filters['q'] !== '', fn (Builder $query) => $this->search($query, $filters['q'], ['t.public_id', 't.pnr', 't.booking_reference', 't.customer_name', 't.agent_rep_name', 't.passenger_name', 't.supplier_name_snapshot']))
             ->select(['t.id', 't.public_id', 't.operation_type', 't.customer_type', 't.customer_name', 't.agent_rep_name', 't.passenger_name', 't.pnr',
                 't.supplier_name_snapshot', 't.flight_at_utc', 't.currency', 't.total_sale_amount', 't.total_cost_amount', 't.refund_to_customer', 't.refund_from_supplier',
                 't.created_at', 'd.name_ar as department_ar', 'd.name_en as department_en', 'u.display_name_ar as creator_ar', 'u.display_name_en as creator_en',

@@ -73,7 +73,7 @@ return [
         'line' => 'سطر تسعير: :category',
         'line_value' => ':count مسافر × بيع :sale / تكلفة :cost = بيع :line_sale / تكلفة :line_cost',
         'fields' => [
-            'operation_type' => 'نوع العملية', 'passenger_name' => 'اسم المسافر', 'pnr' => 'PNR', 'customer_type' => 'نوع العميل',
+            'operation_type' => 'نوع العملية', 'passenger_name' => 'اسم المسافر', 'pnr' => 'PNR', 'booking_reference' => 'مرجع الحجز', 'customer_type' => 'نوع العميل',
             'customer_name' => 'اسم العميل', 'agent_rep_name' => 'الوكالة أو المندوب', 'supplier' => 'المورد', 'payment_status' => 'الدفع',
             'cash_location' => 'مكان النقد', 'flight_at' => 'تاريخ ووقت الرحلة', 'currency_code' => 'العملة', 'adult_count' => 'البالغون',
             'child_count' => 'الأطفال', 'infant_count' => 'الرضّع', 'fare_mode' => 'طريقة التسعير', 'sale_amount' => 'إجمالي البيع', 'cost_amount' => 'إجمالي التكلفة',

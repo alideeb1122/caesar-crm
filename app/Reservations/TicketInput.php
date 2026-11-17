@@ -41,12 +41,15 @@ final class TicketInput
 
     public const PNR_MAX = 50;
 
+    /** TKT-PDF-INTAKE: optional and independent of the PNR; VARCHAR(50) like it. */
+    public const BOOKING_REFERENCE_MAX = 50;
+
     /** TEXT column, in UTF-8 bytes. */
     public const NOTES_MAX_BYTES = 65535;
 
     public const FIELDS = [
         'operation_type', 'payment_status', 'cash_location', 'customer_type', 'customer_name', 'agent_rep_name',
-        'passenger_name', 'pnr', 'supplier_id', 'currency', 'flight_datetime', 'notes',
+        'passenger_name', 'pnr', 'booking_reference', 'supplier_id', 'currency', 'flight_datetime', 'notes',
         'fare_mode', 'adult_count', 'child_count', 'infant_count', 'total_sale_amount', 'total_cost_amount',
         'adult_unit_sale_amount', 'adult_unit_cost_amount', 'child_unit_sale_amount', 'child_unit_cost_amount',
         'infant_unit_sale_amount', 'infant_unit_cost_amount', 'refund_to_customer', 'refund_from_supplier', 'loss_confirmed',
@@ -89,6 +92,7 @@ final class TicketInput
             'agent_rep_name' => $customerType === 'cash_customer' ? null : $this->line($input, 'agent_rep_name', $customerType === 'agent_representative', self::NAME_MAX),
             'passenger_name' => $this->line($input, 'passenger_name', true, self::NAME_MAX),
             'pnr' => $this->line($input, 'pnr', true, self::PNR_MAX),
+            'booking_reference' => $this->line($input, 'booking_reference', false, self::BOOKING_REFERENCE_MAX),
             'supplier_id' => $this->id($input, 'supplier_id'),
             'currency' => $this->choice($input, 'currency', self::CURRENCIES),
             'flight_at_utc' => $this->flightAt($input, 'flight_datetime'),

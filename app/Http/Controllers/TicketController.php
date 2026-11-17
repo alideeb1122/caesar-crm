@@ -407,7 +407,8 @@ final class TicketController extends Controller
         $old = [
             'operation_type' => $ticket->operation_type, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
             'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
-            'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr, 'supplier_id' => (string) $ticket->supplier_id, 'currency' => $ticket->currency,
+            'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr, 'booking_reference' => $ticket->booking_reference,
+            'supplier_id' => (string) $ticket->supplier_id, 'currency' => $ticket->currency,
             'flight_datetime' => (new DateTimeImmutable($ticket->flight_at_utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(TicketInput::TIMEZONE))->format('Y-m-d\TH:i'),
             'notes' => $ticket->notes, 'fare_mode' => $ticket->fare_mode,
             'adult_count' => (string) $ticket->adult_count, 'child_count' => (string) $ticket->child_count, 'infant_count' => (string) $ticket->infant_count,

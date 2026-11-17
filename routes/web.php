@@ -20,6 +20,7 @@ use App\Http\Controllers\StaffLoginController;
 use App\Http\Controllers\TeamLoginController;
 use App\Http\Controllers\TicketAttachmentController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TicketPdfController;
 use App\Http\Controllers\TicketSupplierController;
 use App\Http\Controllers\VisaAdministrativeCorrectionController;
 use App\Http\Controllers\VisaAttachmentController;
@@ -116,6 +117,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('corrections', [TicketController::class, 'corrections'])->name('corrections');
             // Same purpose as the visa catalog lookup: a per-session limit on in-place picker searches, not a shared IP limit.
             Route::get('options', [TicketController::class, 'options'])->middleware('throttle:visa-options')->name('options');
+            // TKT-PDF-INTAKE: suggestions only (POST for the upload and CSRF); nothing is saved, attached or sent.
+            Route::post('pdf-suggestions', [TicketPdfController::class, 'read'])->middleware('throttle:ticket-pdf-read')->name('pdf-read');
             Route::post('/', [TicketController::class, 'store'])->name('store');
             Route::get('{publicId}', [TicketController::class, 'show'])->where('publicId', TicketController::PUBLIC_ID)->name('show');
             Route::get('{publicId}/correct', [TicketController::class, 'edit'])->where('publicId', TicketController::PUBLIC_ID)->name('edit');

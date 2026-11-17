@@ -163,7 +163,7 @@ class ReservationSchemaTest extends TestCase
                 'id' => $pk, 'public_id' => $bin(120), 'creator_user_id' => $id, 'department_id' => $id, 'operation_type' => $bin(20),
                 'payment_status' => $bin(20), 'cash_location' => $bin(20, 'YES'), 'customer_type' => $bin(30), 'agent_rep_name' => $text(190, 'YES'),
                 'customer_name' => $text(190, 'YES'), 'passenger_name' => $text(190), 'supplier_id' => $id, 'supplier_name_snapshot' => $text(190),
-                'pnr' => $text(50), 'flight_at_utc' => $time, 'currency' => ['char(3)', 'NO', 'utf8mb4_bin', ''], 'adult_count' => $id,
+                'pnr' => $text(50), 'booking_reference' => $text(50, 'YES'), 'flight_at_utc' => $time, 'currency' => ['char(3)', 'NO', 'utf8mb4_bin', ''], 'adult_count' => $id,
                 'child_count' => $id, 'infant_count' => $id, 'fare_mode' => $bin(20), 'total_sale_amount' => $money, 'total_cost_amount' => $money,
                 'refund_to_customer' => $money, 'refund_from_supplier' => $money, 'notes' => ['text', 'YES', 'utf8mb4_unicode_ci', ''],
                 'version' => $id, 'creation_command_id' => ['bigint(20) unsigned', 'YES', null, ''], 'created_at' => $time, 'updated_at' => $time,
@@ -205,6 +205,7 @@ class ReservationSchemaTest extends TestCase
                 'air_tickets_department_created_index:1' => ['department_id', 'created_at', 'id'],
                 'air_tickets_department_operation_created_index:1' => ['department_id', 'operation_type', 'created_at', 'id'],
                 'air_tickets_pnr_created_index:1' => ['pnr', 'created_at', 'id'],
+                'air_tickets_booking_reference_created_index:1' => ['booking_reference', 'created_at', 'id'],
                 'air_tickets_supplier_created_index:1' => ['supplier_id', 'created_at'],
                 'air_tickets_flight_index:1' => ['flight_at_utc', 'id'],
             ],
@@ -236,7 +237,7 @@ class ReservationSchemaTest extends TestCase
 
         $checks = array_map(fn ($check) => $check->CONSTRAINT_NAME, $this->database->select("SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('reservation_suppliers', 'air_tickets', 'ticket_fare_lines') AND CONSTRAINT_NAME LIKE 'chk\\_%' ORDER BY BINARY CONSTRAINT_NAME"));
         $this->assertSame([
-            'chk_air_tickets_agent_rep_name', 'chk_air_tickets_amounts', 'chk_air_tickets_cash_location', 'chk_air_tickets_counts',
+            'chk_air_tickets_agent_rep_name', 'chk_air_tickets_amounts', 'chk_air_tickets_booking_reference', 'chk_air_tickets_cash_location', 'chk_air_tickets_counts',
             'chk_air_tickets_currency', 'chk_air_tickets_customer_name', 'chk_air_tickets_customer_type', 'chk_air_tickets_fare_mode',
             'chk_air_tickets_notes', 'chk_air_tickets_operation_amounts', 'chk_air_tickets_operation_type', 'chk_air_tickets_passenger_name',
             'chk_air_tickets_payment_status', 'chk_air_tickets_pnr', 'chk_air_tickets_public_id', 'chk_air_tickets_supplier_name_snapshot',
@@ -282,6 +283,7 @@ class ReservationSchemaTest extends TestCase
             'maximum counts and amounts' => [['adult_count' => self::MAX_COUNT, 'child_count' => self::MAX_COUNT, 'infant_count' => self::MAX_COUNT, 'total_sale_amount' => '999999999999999.999']],
             'only an infant' => [['adult_count' => 0, 'infant_count' => 1, 'currency' => 'JOD']],
             'column-length text' => [['customer_name' => str_repeat('ع', 190), 'passenger_name' => str_repeat("\u{E9}", 190), 'pnr' => str_repeat('a', 50), 'supplier_name_snapshot' => str_repeat('م', 190), 'notes' => str_repeat('ع', 32767).'a']],
+            'booking reference beside the pnr' => [['booking_reference' => str_repeat('b', 50)]],
             'loss and later version' => [['total_sale_amount' => '1.000', 'total_cost_amount' => '2.000', 'version' => 7, 'currency' => 'AED']],
         ];
     }
@@ -318,6 +320,8 @@ class ReservationSchemaTest extends TestCase
             'blank pnr' => [['pnr' => ''], 4025],
             'null pnr' => [['pnr' => null], 1048],
             'pnr over 50 characters' => [['pnr' => $long('A', 51)], 1406],
+            'blank booking reference' => [['booking_reference' => '  '], 4025],
+            'booking reference over 50 characters' => [['booking_reference' => $long('B', 51)], 1406],
             'passenger over 190 characters' => [['passenger_name' => $long("\u{E9}", 191)], 1406],
             'blank supplier snapshot' => [['supplier_name_snapshot' => ' '], 4025],
             'public id prefix only' => [['public_id' => 'TKT-'], 4025],
@@ -366,6 +370,28 @@ class ReservationSchemaTest extends TestCase
         $this->assertRejected(fn () => $this->ticketId(['public_id' => 'TKT-1']), 1062);
         // Public IDs compare exactly; ordinary and refund records never share one.
         $this->assertRejected(fn () => $this->ticketId(array_merge(self::REFUND, ['public_id' => 'TKT-5'])), 1062);
+        // TKT-PDF-INTAKE: like the PNR, a booking reference may repeat across tickets.
+        $this->ticketId(['booking_reference' => '774412']);
+        $this->ticketId(array_merge(self::REFUND, ['booking_reference' => '774412']));
+        $this->assertSame(2, $this->database->table('air_tickets')->where('booking_reference', '774412')->count());
+    }
+
+    public function test_booking_reference_rollback_refuses_to_lose_recorded_references(): void
+    {
+        // Every ticket saved without one keeps NULL; nothing is backfilled from the PNR.
+        $legacy = $this->ticketId();
+        $this->assertNull($this->database->table('air_tickets')->where('id', $legacy)->value('booking_reference'));
+        $this->ticketId(['booking_reference' => '774412']);
+
+        $migration = require base_path('database/migrations/2026_11_17_000074_add_booking_reference_to_air_tickets.php');
+        try {
+            $migration->down();
+            $this->fail('Rollback must refuse tickets that record a booking reference.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('Refusing rollback of booking references', $error->getMessage());
+        }
+        $this->assertSame(1, $this->database->transactionLevel());
+        $this->assertSame(1, (int) $this->database->selectOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'air_tickets' AND COLUMN_NAME = 'booking_reference'")->c);
     }
 
     public function test_per_category_lines_store_exact_products_once_per_category(): void

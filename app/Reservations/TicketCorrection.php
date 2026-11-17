@@ -32,7 +32,7 @@ final class TicketCorrection
 
     /** The ticket's business fields kept in a revision snapshot; identity, ownership, version and times never change here. */
     private const SNAPSHOT_COLUMNS = ['operation_type', 'payment_status', 'cash_location', 'customer_type', 'agent_rep_name', 'customer_name',
-        'passenger_name', 'supplier_id', 'supplier_name_snapshot', 'pnr', 'flight_at_utc', 'currency', 'adult_count', 'child_count', 'infant_count',
+        'passenger_name', 'supplier_id', 'supplier_name_snapshot', 'pnr', 'booking_reference', 'flight_at_utc', 'currency', 'adult_count', 'child_count', 'infant_count',
         'fare_mode', 'total_sale_amount', 'total_cost_amount', 'refund_to_customer', 'refund_from_supplier', 'notes'];
 
     /** Joiners are valid in Arabic text; other control and format characters are refused like TicketInput does. */
@@ -203,6 +203,10 @@ final class TicketCorrection
     private function payloadHash(string $publicId, int $expectedVersion, array $values, string $reason, ?array $files): string
     {
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
+        // A correction without a booking reference keeps the digest it had before the field existed (TKT-PDF-INTAKE).
+        if ($values['booking_reference'] === null) {
+            unset($values['booking_reference']);
+        }
         $payload = ['ticket' => $publicId, 'expected_version' => $expectedVersion, 'values' => $values, 'reason' => $reason];
         if ($files !== null && ($files['remove'] !== [] || $files['files'] !== [])) {
             $payload['files'] = ['remove' => $files['remove'], 'add' => array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $files['files'])];

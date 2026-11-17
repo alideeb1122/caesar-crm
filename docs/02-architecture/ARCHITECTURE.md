@@ -1,5 +1,7 @@
 # المعمارية
 
+2026-11-17 TKT-PDF-INTAKE مرشح: داخل `app/Reservations` قارئ `TicketPdfText` (بايتات PDF ← صفوف نص مرئية، بلا قاعدة بيانات أو برنامج خارجي، بحدود ثابتة) و`TicketPdfSuggestions` (صفوف ← حقول مقترحة بقواعد تسميات وتخطيط). `TicketPdfController` يتحقق بصلاحية منشئ التذاكر قبل لمس الملف ويقرأ خارج معاملة الجلسة، ويعيد JSON فقط، ولا يستدعي TicketCreation. لا اعتماد من الوحدتين على المتحكم أو الواجهة. [البطاقة](../00-context/TKT_PDF_INTAKE.md).
+
 CAL2/CAL3 مقبول على505dcd7، General41237318689/MariaDB41237318668 SUCCESS95خطوة؛ لا نشر. CalendarEvents/CalendarChanges يستدعيان CalendarNotifications داخل معاملة النسخة/التدقيق/دفتر الأمر؛ الجمهور الحقيقي يحسبه CalendarAudience دون امتياز المراقب. CalendarInbox يملك القراءة الشخصية وإعادة تحقق التفاصيل/الروابط؛ NotificationCenter يدمج النوع للموظف، وOwner يعرض تقويماً فقط. CalendarController ينسق HTTP مع خدمات المجال، وCalendarScreens يقرأ خيارات محددة النطاق؛ الواجهة الأصليةVuexy تستعمل feed محمياً ونماذج native. لا اعتماد دائري أو SMTP/worker جديد أو ارتباط بالدوام. المخطط64 يعيد استخدام جدولي الإشعارات مع قيد مرجع النسخة والأنواع والـdepartment؛ [الأدلة والحدود](../00-context/S12_CALENDAR.md).
 
 CAL1b متحقق كوداً علىcfd17da؛ General41230427348 وMariaDB41230427180 SUCCESS94خطوة. أوامرCalendarChanges وحد الجمهور المنفصل مقبولان، ولا ربط إشعارات/HTTP/UI أو دوام بعد. [القبول والخطوة التالية](../00-context/S12_CALENDAR.md).

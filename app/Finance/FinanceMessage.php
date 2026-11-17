@@ -658,7 +658,8 @@ final class FinanceMessage
         $supplier = $record['supplier_name_'.$locale.'_snapshot'] ?? $record['supplier_name_'.$other.'_snapshot'] ?? $record['supplier_name_snapshot'] ?? null;
         $values = [
             'operation_type' => $code('operations', $record['operation_type'] ?? null), 'passenger_name' => $record['passenger_name'] ?? null,
-            'pnr' => $record['pnr'] ?? null, 'customer_type' => $code('customer_types', $record['customer_type'] ?? null),
+            'pnr' => $record['pnr'] ?? null, 'booking_reference' => $record['booking_reference'] ?? null,
+            'customer_type' => $code('customer_types', $record['customer_type'] ?? null),
             'customer_name' => $record['customer_name'] ?? null, 'agent_rep_name' => $record['agent_rep_name'] ?? null, 'supplier' => $supplier,
             'payment_status' => $code('payment_statuses', $record['payment_status'] ?? null), 'cash_location' => $code('cash_locations', $record['cash_location'] ?? null),
             'flight_at' => isset($record['flight_at_local']) ? $record['flight_at_local'].' '.$copy('ticket.damascus') : null,

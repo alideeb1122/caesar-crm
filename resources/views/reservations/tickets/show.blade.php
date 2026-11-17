@@ -39,6 +39,7 @@
         <dl class="ticket-facts">
             <div><dt>{{ __('reservation_ticket_ui.supplier_snapshot') }}</dt><dd><bdi dir="auto">{{ $ticket->supplier_name_snapshot }}</bdi></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.fields.pnr') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->pnr }}</span></dd></div>
+            <div><dt>{{ __('reservation_ticket_ui.fields.booking_reference') }}</dt><dd>@if(($ticket->booking_reference ?? null) !== null)<span dir="ltr" class="ticket-ltr">{{ $ticket->booking_reference }}</span>@else{{ __('reservation_ticket_ui.none') }}@endif</dd></div>
             <div><dt>{{ __('reservation_ticket_ui.columns.flight') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $ticket->flight_local }}</span></dd></div>
             <div><dt>{{ __('reservation_ticket_ui.created_at') }}</dt><dd><span dir="ltr" class="ticket-ltr">{{ $damascus($ticket->created_at) }}</span></dd></div>
             @if(in_array($role, ['department_head', 'owner'], true))<div><dt>{{ __('reservation_ticket_ui.columns.created_by') }}</dt><dd><bdi dir="auto">{{ $creator }}</bdi></dd></div>@endif

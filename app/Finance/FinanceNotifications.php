@@ -363,6 +363,8 @@ final class FinanceNotifications
 
         return [
             'operation_type' => $ticket->operation_type, 'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr,
+            // Revisions stored before TKT-PDF-INTAKE have no booking reference in their snapshot.
+            'booking_reference' => $ticket->booking_reference ?? null,
             'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
             'supplier_name_snapshot' => $ticket->supplier_name_snapshot, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
             'flight_at_utc' => $ticket->flight_at_utc,

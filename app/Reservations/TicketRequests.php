@@ -19,7 +19,7 @@ final class TicketRequests
     public const SEARCH_MAX = 100;
 
     private const LIST_COLUMNS = ['t.id', 't.public_id', 't.operation_type', 't.customer_type', 't.customer_name', 't.agent_rep_name', 't.passenger_name',
-        't.pnr', 't.currency', 't.flight_at_utc', 't.supplier_name_snapshot', 't.created_at', 't.creator_user_id'];
+        't.pnr', 't.booking_reference', 't.currency', 't.flight_at_utc', 't.supplier_name_snapshot', 't.created_at', 't.creator_user_id'];
 
     public function __construct(private readonly TicketCreatorAccess $access, private readonly TicketFileReadiness $readiness) {}
 
@@ -51,7 +51,7 @@ final class TicketRequests
         }
         if ($filters['q'] !== null) {
             $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-            $query->where(fn ($where) => $where->where('t.public_id', 'like', $like)->orWhere('t.pnr', 'like', $like)
+            $query->where(fn ($where) => $where->where('t.public_id', 'like', $like)->orWhere('t.pnr', 'like', $like)->orWhere('t.booking_reference', 'like', $like)
                 ->orWhere('t.customer_name', 'like', $like)->orWhere('t.agent_rep_name', 'like', $like)->orWhere('t.passenger_name', 'like', $like));
         }
 
