@@ -167,7 +167,9 @@ class TicketPdfIntakeHttpTest extends StaffSetupTestCase
         $this->enableHttp();
         $this->httpRequest('/login?lang=en')->assertOk();
         $pdf = TicketPdfFixtures::simple(TicketPdfFixtures::template(4));
+        $this->withHeaders(['Accept' => 'application/json']);
         $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file($pdf)])->assertUnauthorized()->assertJsonMissingPath('fields');
+        $this->withHeaders(['Accept' => 'text/html']);
 
         $this->signIn('employee', 'VISA');
         $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file($pdf)])->assertForbidden()
