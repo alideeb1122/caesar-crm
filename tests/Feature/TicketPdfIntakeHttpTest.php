@@ -151,7 +151,7 @@ class TicketPdfIntakeHttpTest extends StaffSetupTestCase
             [['pdf' => $this->file(TicketPdfFixtures::imageOnly())], 200, 'no_text'],
             [['pdf' => $this->file(TicketPdfFixtures::simple(TicketPdfFixtures::template(3), true))], 200, 'encrypted'],
             [['pdf' => $this->file("%PDF-1.7\n1 0 obj << /Type /Catalog")], 200, 'unreadable'],
-            [['pdf' => $this->file(TicketPdfFixtures::simple([[[40, 'Invoice 2026-0012'], [300, 'Total 120 USD']]]))], 200, 'unrecognized'],
+            [['pdf' => $this->file(TicketPdfFixtures::simple([[[[40, 'Invoice 2026-0012'], [300, 'Total 120 USD']]]]))], 200, 'unrecognized'],
         ];
         foreach ($cases as [$body, $status, $outcome]) {
             $response = $this->httpRequest(self::READ.'?lang=en', $body)->assertStatus($status)->assertJsonPath('status', $outcome);
@@ -164,15 +164,15 @@ class TicketPdfIntakeHttpTest extends StaffSetupTestCase
 
     public function test_only_reservations_ticket_creators_may_read_and_the_read_is_post_only(): void
     {
+        $this->enableHttp();
+        $this->httpRequest('/login?lang=en')->assertOk();
+        $pdf = TicketPdfFixtures::simple(TicketPdfFixtures::template(4));
+        $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file($pdf)])->assertUnauthorized()->assertJsonMissingPath('fields');
+
         $this->signIn('employee', 'VISA');
-        $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file(TicketPdfFixtures::simple(TicketPdfFixtures::template(4)))])->assertForbidden()
+        $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file($pdf)])->assertForbidden()
             ->assertJsonMissingPath('fields');
         $this->httpRequest(self::READ.'?lang=en')->assertStatus(405);
-        $this->httpRequest('/staff/logout', []);
-        // Logout rotates the CSRF token, so the framework may refuse first (419); either way the file is never read.
-        $signedOut = $this->httpRequest(self::READ.'?lang=en', ['pdf' => $this->file(TicketPdfFixtures::simple(TicketPdfFixtures::template(4)))]);
-        $this->assertContains($signedOut->getStatusCode(), [401, 419]);
-        $this->assertStringNotContainsString('ZQ-4KXQZT', (string) $signedOut->getContent());
     }
 
     public function test_booking_reference_is_optional_saved_and_found_by_exact_search_only_within_the_employee_scope(): void
