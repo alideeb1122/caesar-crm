@@ -3,6 +3,7 @@
 use App\Attendance\AttendanceMaintenance;
 use App\Attendance\AttendanceReminders;
 use App\Attendance\Exports\AttendanceExportWorker;
+use App\DepartmentFiles\DepartmentFileScans;
 use App\Identity\EligibilityHistory;
 use App\Reservations\GroundFinancePreparation;
 use App\Reservations\GroundReminders;
@@ -54,6 +55,21 @@ Artisan::command('visa:legacy-open-changes', function (): int {
     return $rows->isEmpty() ? 0 : 1;
 })->purpose('Read-only: list open change requests VisaChangeEligibility can no longer decide (S14)');
 
+// FIN-WORKSPACE (D-210): administrative file versions become usable only through a scanner verdict. With no scanner bound the
+// command reports every version as still pending and changes nothing; it is not scheduled until a real scanner is selected.
+Artisan::command('department-files:scan {--limit=20}', function (DepartmentFileScans $scans): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    $counts = $scans->run($limit);
+    $this->info('available: '.$counts['available'].', rejected: '.$counts['rejected'].', still pending: '.$counts['pending']);
+
+    return 0;
+})->purpose('Scan pending administrative file versions with the bound scanner');
+
 // Bounded, idempotent: never scans, marks files clean, opens an attempt or sends mail.
 Artisan::command('finance:prepare-ticket-notices {--limit=10}', function (TicketFinancePreparation $preparation): int {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
@@ -67,6 +83,21 @@ Artisan::command('finance:prepare-ticket-notices {--limit=10}', function (Ticket
 
     return 0;
 })->purpose('Set the due time of air ticket finance notices whose frozen files are all available');
+
+// FIN-WORKSPACE (D-210): administrative file versions become usable only through a scanner verdict. With no scanner bound the
+// command reports every version as still pending and changes nothing; it is not scheduled until a real scanner is selected.
+Artisan::command('department-files:scan {--limit=20}', function (DepartmentFileScans $scans): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-100');
+
+        return 1;
+    }
+    $counts = $scans->run($limit);
+    $this->info('available: '.$counts['available'].', rejected: '.$counts['rejected'].', still pending: '.$counts['pending']);
+
+    return 0;
+})->purpose('Scan pending administrative file versions with the bound scanner');
 
 // Bounded, idempotent: never scans, marks files clean, opens an attempt or sends mail.
 Artisan::command('finance:prepare-ground-notices {--limit=10}', function (GroundFinancePreparation $preparation): int {

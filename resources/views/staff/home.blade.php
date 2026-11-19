@@ -74,6 +74,19 @@
     </section>
 @endif
 @php
+    // Computed by FinanceInbox in the controller: unread counts, 'unavailable', or null outside active FINANCE staff.
+    $financeInbox ??= null;
+@endphp
+@if($financeInbox !== null)
+    <section class="card mb-6" aria-labelledby="finance-inbox-summary-title" data-finance-inbox-summary>
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <h2 id="finance-inbox-summary-title" class="h6 mb-0"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('finance_inbox.home_title') }}</h2>
+            <p class="mb-0 {{ $financeInbox === 'unavailable' ? 'text-warning-emphasis' : 'text-body-secondary' }}" role="status">{{ $financeInbox === 'unavailable' ? __('finance_inbox.home_unavailable') : __('finance_inbox.home_unread', $financeInbox) }}</p>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.finance-inbox.index', ['lang' => $locale] + (is_array($financeInbox) && array_sum($financeInbox) > 0 ? ['unread' => '1'] : [])) }}">{{ __('finance_inbox.home_open') }}</a>
+        </div>
+    </section>
+@endif
+@php
     // Computed by ReservationWorkspace in the controller: counts, 'unavailable', or null outside active RESERVATIONS staff.
     $reservationSummary ??= null;
 @endphp

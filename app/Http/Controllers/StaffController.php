@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Dashboards\DashboardHome;
 use App\Dashboards\ExecutiveSummary;
+use App\Finance\FinanceInbox;
+use App\Finance\FinanceWorkspaceAccess;
 use App\Identity\StaffSessions;
 use App\Notifications\NotificationCenter;
 use App\Reservations\ReservationWorkspace;
@@ -100,6 +102,8 @@ final class StaffController extends Controller
             $data['reminderSummary'] = $view === 'home' ? $this->reminderSummary($request, $data) : null;
             $data['reservationSummary'] = $view === 'home' ? $this->reservationSummary($request, $data) : null;
             $data['financeAttention'] = $view === 'home' ? $this->financeAttention($request, $data) : null;
+            $data['financeInbox'] = $view === 'home' ? $this->financeInbox($request, $data) : null;
+            $data['financeUnread'] = is_array($data['financeInbox']) ? $data['financeInbox'] : null;
             $data['dashboard'] = $view === 'home' ? $this->executiveSummary($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
@@ -149,6 +153,27 @@ final class StaffController extends Controller
             throw $error;
         } catch (Throwable $error) {
             Log::warning('reservation_workspace_summary_unavailable', ['exception' => $error::class]);
+
+            return 'unavailable';
+        }
+    }
+
+    /**
+     * FIN-WORKSPACE: unread Finance inbox counts, read through FinanceInbox's own fresh Finance check; null for every other
+     * role or department. A read failure yields 'unavailable', never a missing count shown as zero.
+     */
+    private function financeInbox(Request $request, array $data): array|string|null
+    {
+        if (($data['department']->code ?? null) !== FinanceWorkspaceAccess::DEPARTMENT || ($data['department']->status ?? null) !== 'active'
+            || ! in_array($data['role'], FinanceWorkspaceAccess::ROLES, true)) {
+            return null;
+        }
+        try {
+            return app(FinanceInbox::class)->unread($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('finance_inbox_summary_unavailable', ['exception' => $error::class]);
 
             return 'unavailable';
         }

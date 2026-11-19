@@ -62,7 +62,7 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     public static function pages(): array
     {
         $cases = [];
-        foreach (['visa', 'reservations', 'transport', 'hr', 'reports', 'announcements', 'assignments', 'files', 'audit', 'conversations', 'notifications', 'settings'] as $page) {
+        foreach (['visa', 'reservations', 'transport', 'hr', 'reports', 'announcements', 'assignments', 'audit', 'conversations', 'notifications', 'settings'] as $page) {
             foreach (['ar', 'en'] as $locale) {
                 $cases[$page.'-'.$locale] = [$page, $locale];
             }
@@ -77,6 +77,8 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
         $this->httpRequest('/owner/workspace/reservations')->assertRedirect(route('login', ['lang' => 'ar']));
         $this->signInHttp();
         $this->httpRequest('/owner/workspace/employees?lang=en')->assertRedirect(route('owner.accounts', ['lang' => 'en']));
+        // FIN-WORKSPACE: the files entry is the real read-only department files page now.
+        $this->httpRequest('/owner/workspace/files?lang=en')->assertRedirect(route('owner.department-files.index', ['lang' => 'en']));
         $this->httpRequest('/owner/workspace/sessions')->assertNotFound();
         $this->httpRequest('/owner/workspace/reservations', [])->assertStatus(405);
     }

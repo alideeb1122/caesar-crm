@@ -67,6 +67,16 @@ return [
             'report' => false,
         ],
 
+        // FIN-WORKSPACE administrative files: private bytes under server keys, never served or linked directly.
+        'department_files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/department-files-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

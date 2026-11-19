@@ -532,7 +532,7 @@ final class FinanceMessage
      * language, then to the stored ID, never to a current name; a payload without a locale is Arabic. Later attempts are
      * labelled as a resend of the same event.
      *
-     * @return array{locale: string, subject: string, html: string, text: string}
+     * @return array{locale: string, subject: string, html: string, text: string, sections?: array}
      */
     public function render(array $payload, int $attempt): array
     {
@@ -610,7 +610,17 @@ final class FinanceMessage
         }
 
         return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
-            'text' => implode("\n", [...$text, '', $copy('automatic')])];
+            'text' => implode("\n", [...$text, '', $copy('automatic')]), 'sections' => $this->sections($view, $copy)];
+    }
+
+    /**
+     * FIN-WORKSPACE: the same labelled sections as the message, for the read-only Finance inbox screen. Built from the
+     * view data above, so the screen never shows a value or label that the mail itself would not.
+     */
+    private function sections(array $view, Closure $copy): array
+    {
+        return ['title' => $view['title'], 'context_title' => $copy($view['contextTitle'] ?? 'approval_title'), 'context' => $view['approval'],
+            'record_title' => $copy($view['recordTitle'] ?? 'record_title'), 'rows' => $view['rows'], 'changes' => $view['changes'], 'unscanned' => $view['unscanned']];
     }
 
     /**
@@ -637,7 +647,7 @@ final class FinanceMessage
      * The air ticket creation notice (D-091) from its frozen payload only: creation context instead of an approval (there is
      * none), the full saved values with the ordinary or refund result, per-category lines when stored, and the frozen files.
      *
-     * @return array{locale: string, subject: string, html: string, text: string}
+     * @return array{locale: string, subject: string, html: string, text: string, sections: array}
      */
     private function renderTicket(array $payload, int $attempt): array
     {
@@ -744,7 +754,7 @@ final class FinanceMessage
         }
 
         return ['locale' => $locale, 'subject' => $subject, 'html' => view('mail.finance', $view)->render(),
-            'text' => implode("\n", [...$text, $copy('automatic')])];
+            'text' => implode("\n", [...$text, $copy('automatic')]), 'sections' => $this->sections($view, $copy)];
     }
 
     /**

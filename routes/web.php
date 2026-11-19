@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\AttendanceExportController;
+use App\Http\Controllers\DepartmentFileController;
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
 use App\Http\Controllers\FinanceDeliveryController;
+use App\Http\Controllers\FinanceInboxController;
 use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OnlyOfficeController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
@@ -162,6 +165,25 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}', [FinanceDeliveryController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::post('{id}/retry', [FinanceManualRetryController::class, 'head'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
         });
+        // FIN-WORKSPACE: the Finance department's read-only handoff inbox; the only POST is the reader's own read mark.
+        Route::prefix('finance/inbox')->name('finance-inbox.')->group(function (): void {
+            Route::get('/', [FinanceInboxController::class, 'index'])->name('index');
+            Route::get('visa', [FinanceInboxController::class, 'visa'])->name('visa');
+            Route::get('tickets', [FinanceInboxController::class, 'tickets'])->name('tickets');
+            Route::post('read-all', [FinanceInboxController::class, 'readAll'])->name('read-all');
+            Route::get('{id}', [FinanceInboxController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+        });
+        // FIN-WORKSPACE administrative files: own files for every Finance account, read-only team files for the head (POST, CSRF).
+        Route::prefix('finance/files')->name('finance-files.')->group(function (): void {
+            Route::get('/', [DepartmentFileController::class, 'index'])->name('index');
+            Route::post('folders', [DepartmentFileController::class, 'createFolder'])->name('folders.store');
+            Route::post('/', [DepartmentFileController::class, 'upload'])->name('store');
+            Route::post('blank', [DepartmentFileController::class, 'blank'])->name('blank');
+            Route::get('{id}', [DepartmentFileController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::post('{id}/versions', [DepartmentFileController::class, 'uploadVersion'])->where('id', '[1-9][0-9]{0,17}')->name('versions.store');
+            Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'download'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
+            Route::get('{id}/edit', [DepartmentFileController::class, 'edit'])->where('id', '[1-9][0-9]{0,17}')->name('edit');
+        });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');
             Route::get('{publicId}', [VisaReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
@@ -184,6 +206,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('{publicId}', [VisaAdministrativeCorrectionController::class, 'update'])->where('publicId', 'VIS-[0-9]{6,20}')->name('update');
         });
     });
+    // FIN-WORKSPACE ONLYOFFICE Document Server calls: signed, short-lived, JWT-verified by OnlyOfficeEditor; no browser session or CSRF.
+    Route::prefix('integrations/onlyoffice')->name('department-files.onlyoffice.')->middleware('signed')
+        ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])->group(function (): void {
+            Route::get('documents/{session}', [OnlyOfficeController::class, 'document'])->where('session', '[1-9][0-9]{0,17}')->name('document');
+            Route::post('callback/{session}', [OnlyOfficeController::class, 'callback'])->where('session', '[1-9][0-9]{0,17}')->name('callback');
+        });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
         Route::get('login', [TeamLoginController::class, 'legacy'])->name('login');
         Route::post('login', [TeamLoginController::class, 'start']);
@@ -239,6 +267,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('visa/admin-corrections')->name('visa-admin-corrections.')->group(function (): void {
             Route::get('{publicId}', [VisaAdministrativeCorrectionController::class, 'ownerEdit'])->where('publicId', 'VIS-[0-9]{6,20}')->name('edit');
             Route::post('{publicId}', [VisaAdministrativeCorrectionController::class, 'ownerUpdate'])->where('publicId', 'VIS-[0-9]{6,20}')->name('update');
+        });
+        // FIN-WORKSPACE: the Owner reads every department's administrative files, versions and audit; nothing is changed here.
+        Route::prefix('department-files')->name('department-files.')->group(function (): void {
+            Route::get('/', [DepartmentFileController::class, 'ownerIndex'])->name('index');
+            Route::get('{id}', [DepartmentFileController::class, 'ownerShow'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'ownerDownload'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
         });
         // S15-VISA-FIN: the Owner's read-only company visa financial report.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'owner'])->name('visa-finance-report.index');

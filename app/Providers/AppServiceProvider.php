@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\DepartmentFiles\DepartmentFileScanner;
+use App\DepartmentFiles\UnavailableDepartmentFileScanner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // FIN-WORKSPACE: no malware scanner is selected yet, so administrative files get no verdict and stay unusable (D-210).
+        $this->app->bindIf(DepartmentFileScanner::class, UnavailableDepartmentFileScanner::class);
     }
 
     /**
