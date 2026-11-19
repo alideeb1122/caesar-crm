@@ -111,7 +111,7 @@ class FinanceInboxHttpTest extends StaffSetupTestCase
             'creator_user_id' => $this->accounts['visa_employee']['id'], 'created_at' => '2026-11-18 09:00:00.000000', 'files' => [],
             'record' => ['operation_type' => 'issued', 'passenger_name' => 'مسافر', 'pnr' => $pnr, 'booking_reference' => $booking, 'customer_type' => 'cash_customer',
                 'customer_name' => $customer, 'supplier_name_snapshot' => 'مورد', 'payment_status' => 'installment', 'flight_at_local' => '2026-12-01 13:00',
-                'currency_code' => 'EUR', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only',
+                'currency_code' => 'AED', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only',
                 'sale_amount' => '300.000', 'cost_amount' => '250.000', 'refund_from_supplier' => '0.000', 'refund_to_customer' => '0.000', 'result_amount' => '50.000'],
             'display' => ['department' => ['ar' => 'الحجوزات', 'en' => 'Reservations']], 'locale' => 'ar'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
@@ -138,7 +138,7 @@ class FinanceInboxHttpTest extends StaffSetupTestCase
                 'country_id' => $country, 'visa_type_id' => $type, 'country_name_ar_snapshot' => 'الأردن', 'visa_type_name_ar_snapshot' => 'سياحية',
                 'requires_transport_route_snapshot' => 0, 'payment_status' => 'cash_customer', 'cash_location' => null, 'customer_type' => 'regular_customer', 'customer_name' => $customer,
                 'submission_date' => '2026-11-18', 'status' => 'submitted', 'preparation_status' => 'preparing', 'currency_code' => 'USD',
-                'sale_amount' => '120.000', 'cost_amount' => '90.000', 'initial_notes' => null, 'current_version' => 1,
+                'sale_amount' => '120.000', 'cost_amount' => '90.000', 'initial_notes' => 'طلب تجريبي لصندوق المالية', 'current_version' => 1,
             ] + $times);
             $this->database->table('visa_request_versions')->insert([
                 'visa_request_id' => $request, 'version_number' => 1, 'approved_snapshot' => '{"request_mode":"visa"}', 'traveler_passports_snapshot' => '["N1234567"]',
@@ -161,7 +161,7 @@ class FinanceInboxHttpTest extends StaffSetupTestCase
                 'public_id' => $publicId, 'creator_user_id' => $this->accounts['visa_employee']['id'], 'department_id' => $this->ids['reservations'], 'operation_type' => 'issued',
                 'payment_status' => 'installment', 'cash_location' => null, 'customer_type' => 'cash_customer', 'agent_rep_name' => null, 'customer_name' => $customer,
                 'passenger_name' => 'مسافر', 'supplier_id' => $supplier, 'supplier_name_snapshot' => 'مورد', 'pnr' => $pnr, 'booking_reference' => $booking,
-                'flight_at_utc' => '2026-12-01 10:00:00', 'currency' => 'EUR', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only',
+                'flight_at_utc' => '2026-12-01 10:00:00', 'currency' => 'AED', 'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only',
                 'total_sale_amount' => '300.000', 'total_cost_amount' => '250.000', 'refund_to_customer' => '0.000', 'refund_from_supplier' => '0.000', 'notes' => null, 'version' => 1,
             ] + $times);
         }
@@ -193,7 +193,7 @@ class FinanceInboxHttpTest extends StaffSetupTestCase
             ->assertSee(route('staff.finance-inbox.tickets', ['lang' => 'ar']), false)->assertSee(route('staff.attendance.index', ['lang' => 'ar']), false)
             ->assertSee(route('staff.calendar.index', ['lang' => 'ar']), false)->assertSee(__('finance_inbox.home_unread', ['visa' => 2, 'tickets' => 2]));
         $all = $this->httpRequest('/staff/finance/inbox?lang=ar')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        foreach (['VIS-000301', 'VIS-000302', 'TKT-FIN-1', 'TKT-FIN-2', 'PNR111', 'BOOK-AAA', '120.000 USD', '300.000 EUR',
+        foreach (['VIS-000301', 'VIS-000302', 'TKT-FIN-1', 'TKT-FIN-2', 'PNR111', 'BOOK-AAA', '120.000 USD', '300.000 AED',
             __('finance_delivery.statuses.delivered'), __('finance_delivery.statuses.failed_attention'), __('finance_delivery.statuses.unknown'), __('finance_delivery.statuses.waiting_files')] as $expected) {
             $all->assertSee($expected);
         }

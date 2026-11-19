@@ -149,10 +149,11 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
     public function test_employees_keep_their_own_files_head_reads_the_team_and_scan_gates_every_download(): void
     {
         $this->signIn('ahmad');
-        $reports = $this->folder('تقارير');
+        $folderName = 'كشوف أحمد الخاصة';
+        $reports = $this->folder($folderName);
         $november = $this->folder('نوفمبر', $reports);
         $this->httpRequest('/staff/finance/files/folders', ['name' => 'عميق', 'parent_id' => (string) $november, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('parent_id');
-        $this->httpRequest('/staff/finance/files/folders', ['name' => 'تقارير', 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('name');
+        $this->httpRequest('/staff/finance/files/folders', ['name' => $folderName, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('name');
         $file = $this->upload($november, 'كشف الصندوق');
         $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $november, 'lang' => 'ar',
             'file' => UploadedFile::fake()->create('tool.exe', 4, 'application/octet-stream')])->assertStatus(303)->assertSessionHasErrors('file');
@@ -179,7 +180,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
 
         // Another employee sees nothing of Ahmad's, directly or by ID.
         $this->signIn('sara');
-        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertDontSee('كشف الصندوق')->assertDontSee('تقارير');
+        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertDontSee('كشف الصندوق')->assertDontSee($folderName);
         $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertNotFound();
         $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertNotFound();
         $this->httpRequest("/staff/finance/files?lang=ar&folder=$november")->assertNotFound();
