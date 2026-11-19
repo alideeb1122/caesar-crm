@@ -197,7 +197,11 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
         $this->httpRequest('/staff/finance/files/folders', ['name' => 'داخل مجلد أحمد', 'parent_id' => (string) $reports, 'lang' => 'ar'])->assertSessionHasErrors('parent_id');
         $this->assertSame(3, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
-        $this->assertGreaterThanOrEqual(3, $this->database->table('audit_events')->where('event_type', 'department_file.downloaded')->count());
+        $this->assertSame(
+            [$this->accounts['ahmad']['id'], $this->accounts['head']['id']],
+            $this->database->table('audit_events')->where('event_type', 'department_file.downloaded')->where('subject_id', $file)
+                ->orderBy('id')->pluck('actor_user_id')->map(fn ($id): int => (int) $id)->all()
+        );
     }
 
     public function test_other_departments_hr_and_transferred_accounts_get_nothing_while_the_owner_reads_by_department(): void

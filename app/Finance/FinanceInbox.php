@@ -78,9 +78,12 @@ final class FinanceInbox
             $query = $this->entries($viewer, $module);
             if ($filters['q'] !== '') {
                 $like = '%'.addcslashes($filters['q'], '\\%_').'%';
-                $query->where(fn (Builder $search) => $search->where('vr.public_id', 'like', $like)->orWhere('vr.customer_name', 'like', $like)
+                // Visa public IDs use ascii_bin. Arabic terms still search all Unicode columns.
+                $ascii = preg_match('/[^\x00-\x7F]/', $filters['q']) === 0;
+                $query->where(fn (Builder $search) => $search->where('vr.customer_name', 'like', $like)
                     ->orWhere('t.public_id', 'like', $like)->orWhere('t.customer_name', 'like', $like)
-                    ->orWhere('t.pnr', 'like', $like)->orWhere('t.booking_reference', 'like', $like));
+                    ->orWhere('t.pnr', 'like', $like)->orWhere('t.booking_reference', 'like', $like)
+                    ->when($ascii, fn (Builder $match) => $match->orWhere('vr.public_id', 'like', $like)));
             }
             if ($filters['state'] !== '') {
                 $query->whereIn('n.status', self::STATES[$filters['state']]);
