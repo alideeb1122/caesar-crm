@@ -175,7 +175,7 @@ class FinanceReportsHttpTest extends StaffSetupTestCase
         $weekly = $this->history('/staff/finance/reports?lang=ar&type=weekly&date=2026-09-22', ['week-38-a.pdf', 'week-38-b.pdf'], ['daily-29.pdf', 'current-week.pdf', 'september.pdf']);
         $this->assertStringContainsString(e(__('finance_reports.periods.weekly', ['start' => '2026-09-19', 'end' => '2026-09-25'])), $weekly);
         $this->assertLessThan(strpos($weekly, 'week-38-a.pdf'), strpos($weekly, 'week-38-b.pdf'), 'The newest upload for the week comes first.');
-        $this->history('/staff/finance/reports?lang=en&date=2026-09-29', ['daily-29.pdf', 'september.pdf'], ['week-38-a.pdf', 'week-38-b.pdf', 'current-week.pdf']);
+        $this->history('/staff/finance/reports?lang=en&date=2026-09-29', ['daily-29.pdf', 'september.pdf', 'current-week.pdf'], ['week-38-a.pdf', 'week-38-b.pdf']);
         $this->history('/staff/finance/reports?lang=ar&type=monthly&date=2026-09-10', ['september.pdf'], ['week-38-b.pdf', 'daily-29.pdf']);
         $this->httpRequest('/staff/finance/reports?lang=ar&type=bogus')->assertOk()->assertSee(__('finance_reports.invalid_filters'));
 

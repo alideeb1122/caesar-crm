@@ -109,10 +109,26 @@ class VisaPendingUploadsTest extends TestCase
 
     public function test_size_limit_is_ten_mebibytes_measured_on_the_real_bytes(): void
     {
-        $limit = self::bytes('pdf').str_repeat('0', VisaPendingUploads::MAX_BYTES - strlen(self::bytes('pdf')));
-        $this->assertSame(VisaPendingUploads::MAX_BYTES, $this->uploads->inspect([$this->file('max.pdf', $limit)])[0]['size_bytes']);
-        $this->rejected([$this->file('big.pdf', $limit.'0')], 'attachments.0');
+        $max = $this->sizedPdf('max.pdf', VisaPendingUploads::MAX_BYTES);
+        $big = $this->sizedPdf('big.pdf', VisaPendingUploads::MAX_BYTES + 1);
+        $this->assertSame(VisaPendingUploads::MAX_BYTES, $this->uploads->inspect([$max])[0]['size_bytes']);
+        $this->rejected([$big], 'attachments.0');
         $this->rejected([$this->file('empty.pdf', '')], 'attachments.0');
+    }
+
+    private function sizedPdf(string $name, int $size): UploadedFile
+    {
+        // Grow the on-disk fixture without allocating a full-size PHP string.
+        $file = $this->file($name, self::bytes('pdf'));
+        $handle = fopen($file->getPathname(), 'r+b');
+        $this->assertIsResource($handle);
+        try {
+            $this->assertTrue(ftruncate($handle, $size));
+        } finally {
+            fclose($handle);
+        }
+
+        return $file;
     }
 
     public static function invalidSets(): array
