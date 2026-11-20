@@ -28,6 +28,8 @@
         array_splice($workspaceNavigation, -1, 0, [['visa-finance-report', 'chart-bar', route('owner.visa-finance-report.index', ['lang' => $locale]), __('visa_finance_report.menu')]]);
         // S18-RES-REPORTS A: the read-only company reservations report (tickets and ground).
         array_splice($workspaceNavigation, -1, 0, [['reservation-report', 'chart-bar', route('owner.reservation-report.index', ['lang' => $locale]), __('reservation_report.menu')]]);
+        // FIN-REPORTS: the explicit Finance entry opens the read-only Finance reports by period.
+        array_splice($workspaceNavigation, -1, 0, [['finance-reports', 'chart-donut', route('owner.finance-reports.index', ['lang' => $locale]), __('finance_reports.owner_menu')]]);
     }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">

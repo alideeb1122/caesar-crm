@@ -8,6 +8,7 @@ use App\Http\Controllers\FinanceDeliveryController;
 use App\Http\Controllers\FinanceInboxController;
 use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
+use App\Http\Controllers\FinanceReportController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
@@ -184,6 +185,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'download'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
             Route::get('{id}/edit', [DepartmentFileController::class, 'edit'])->where('id', '[1-9][0-9]{0,17}')->name('edit');
         });
+        // FIN-REPORTS: official Finance reports shared by the Finance group (upload, history, download); POST with CSRF.
+        Route::prefix('finance/reports')->name('finance-reports.')->group(function (): void {
+            Route::get('/', [FinanceReportController::class, 'index'])->name('index');
+            Route::post('/', [FinanceReportController::class, 'store'])->name('store');
+            Route::get('{id}/download', [FinanceReportController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')->name('download');
+        });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');
             Route::get('{publicId}', [VisaReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
@@ -273,6 +280,11 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('/', [DepartmentFileController::class, 'ownerIndex'])->name('index');
             Route::get('{id}', [DepartmentFileController::class, 'ownerShow'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'ownerDownload'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
+        });
+        // FIN-REPORTS: the Owner browses and downloads Finance reports by period; no upload route exists here.
+        Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {
+            Route::get('/', [FinanceReportController::class, 'ownerIndex'])->name('index');
+            Route::get('{id}/download', [FinanceReportController::class, 'ownerDownload'])->where('id', '[1-9][0-9]{0,17}')->name('download');
         });
         // S15-VISA-FIN: the Owner's read-only company visa financial report.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'owner'])->name('visa-finance-report.index');

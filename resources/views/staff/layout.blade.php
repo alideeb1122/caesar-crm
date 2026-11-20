@@ -92,6 +92,8 @@
             @endforeach
             {{-- Presentation only: DepartmentFileAccess independently re-checks the Finance account and each file's scope. --}}
             <li class="menu-item {{ request()->routeIs('staff.finance-files.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-files.index', ['lang' => $locale]) }}" title="{{ __('department_files.menu') }}" @if(request()->routeIs('staff.finance-files.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-folder" aria-hidden="true"></i><div>{{ __('department_files.menu') }}</div></a></li>
+            {{-- Presentation only: FinanceReports independently re-checks the Finance account on every read, upload and download. --}}
+            <li class="menu-item {{ request()->routeIs('staff.finance-reports.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-reports.index', ['lang' => $locale]) }}" title="{{ __('finance_reports.menu') }}" @if(request()->routeIs('staff.finance-reports.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-chart-bar" aria-hidden="true"></i><div>{{ __('finance_reports.menu') }}</div></a></li>
         @endif
         @if($visaRequestsLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-requests.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-requests.index', ['lang' => $locale]) }}" title="{{ __('visa_request_ui.menu') }}" @if(request()->routeIs('staff.visa-requests.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_request_ui.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'visa_returned'])</a></li>

@@ -1,5 +1,7 @@
 # المعمارية
 
+2026-11-20 FIN-REPORTS مرشح: داخل `app/Finance` `FinanceReportPeriod` (تطبيع الفترة، نقي بلا قاعدة) و`FinanceReports` (الرفع والقوائم والتنزيل) فوق `FinanceWorkspaceAccess` و`OwnerSessions`، ويستعمل `DepartmentFileIntake::inspectUpload` للتحقق فقط دون تخزين الملفات الإدارية أو ماسحها. `FinanceReportController` يربط مسارات المالية والأونر. لا اعتماد من الملفات الإدارية على التقارير. [البطاقة](../00-context/FIN_REPORTS.md).
+
 2026-11-19 FIN-WORKSPACE مرشح: `App\Finance\FinanceWorkspaceAccess` حد صلاحية قسم المالية، و`FinanceInbox` قراءة فقط فوق `finance_notifications` وتعيد استعمال `FinanceMessage::render` (مفتاح `sections` إضافي) دون أي اعتماد على المرسل أو الإعادة. وحدة مستقلة `app/DepartmentFiles`: `DepartmentFileAccess` (السياسة)، `DepartmentFileIntake` (تحقق D-210 والتخزين الخاص)، `DepartmentFiles` (المجلدات والإصدارات والقراءات)، `DepartmentFileScans` فوق الواجهة `DepartmentFileScanner` (الافتراضي بلا حكم)، و`OnlyOfficeEditor`/`OnlyOfficeJwt` للتكامل المعطّل افتراضياً. الاتجاه: الوحدة تعتمد على Finance وIdentity فقط، ولا يعتمد عليها أي وحدة أخرى. [البطاقة](../00-context/FIN_WORKSPACE.md).
 
 2026-11-17 TKT-PDF-INTAKE مرشح: داخل `app/Reservations` قارئ `TicketPdfText` (بايتات PDF ← صفوف نص مرئية، بلا قاعدة بيانات أو برنامج خارجي، بحدود ثابتة) و`TicketPdfSuggestions` (صفوف ← حقول مقترحة بقواعد تسميات وتخطيط). `TicketPdfController` يتحقق بصلاحية منشئ التذاكر قبل لمس الملف ويقرأ خارج معاملة الجلسة، ويعيد JSON فقط، ولا يستدعي TicketCreation. لا اعتماد من الوحدتين على المتحكم أو الواجهة. [البطاقة](../00-context/TKT_PDF_INTAKE.md).

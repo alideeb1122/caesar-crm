@@ -1,5 +1,9 @@
 # نقطة الاستئناف الحالية
 
+## 2026-11-20: FIN-REPORTS بانتظار مراجعة Codex
+
+فرق محلي غير ملتزم على `5ef6c24`: تقارير المالية الرسمية، ترحيل 077، وتحديث `mariadb-contract.yml`. التالي: مراجعة Codex، ثم CI/MariaDB، ثم قرار المالك بأول تفعيل حي مع العلم بأن التقارير غير مفحوصة بخلاف الملفات الإدارية. [FIN_REPORTS.md](FIN_REPORTS.md).
+
 ## 2026-11-19: FIN-WORKSPACE بانتظار مراجعة Codex
 
 فرق محلي غير ملتزم في `D:\caesar-crm-finance-workspace` على `653fff83`، بالشرائح الأربع وترحيلي 075/076. التالي: مراجعة Codex، وتحديث `mariadb-contract.yml`، ثم CI/MariaDB، ثم قرارات المالك في [FIN_WORKSPACE.md](FIN_WORKSPACE.md) (ملفات رئيس المالية، الماسح، فحص ONLYOFFICE الحي). لا نشر ولا ترحيل حي.

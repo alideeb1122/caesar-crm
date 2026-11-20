@@ -77,6 +77,17 @@ return [
             'report' => false,
         ],
 
+        // FIN-REPORTS official Finance reports: fixed daily/, weekly/ and monthly/ directories under one private root, server
+        // keys only, never served or linked directly.
+        'finance_reports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/finance-reports-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
