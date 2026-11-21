@@ -174,8 +174,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('read-all', [FinanceInboxController::class, 'readAll'])->name('read-all');
             Route::get('{id}', [FinanceInboxController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
         });
-        // FIN-WORKSPACE administrative files: own files for every Finance account, read-only team files for the head (POST, CSRF).
-        Route::prefix('finance/files')->name('finance-files.')->group(function (): void {
+        // Administrative files (FIN-WORKSPACE, DEPARTMENT-FILES-EXPANSION): own files for every eligible account of an allowed
+        // department, read-only team files for its head (POST, CSRF). DepartmentFileAccess decides; the URL names no department.
+        Route::prefix('files')->name('department-files.')->group(function (): void {
             Route::get('/', [DepartmentFileController::class, 'index'])->name('index');
             Route::post('folders', [DepartmentFileController::class, 'createFolder'])->name('folders.store');
             Route::post('/', [DepartmentFileController::class, 'upload'])->name('store');
@@ -185,6 +186,10 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'download'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
             Route::get('{id}/edit', [DepartmentFileController::class, 'edit'])->where('id', '[1-9][0-9]{0,17}')->name('edit');
         });
+        // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
+        // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
+        Route::match(['get', 'post'], 'finance/files/{path?}', [DepartmentFileController::class, 'legacyFinance'])
+            ->where('path', '[0-9a-z/]{1,80}')->name('finance-files.legacy');
         // FIN-REPORTS: official Finance reports shared by the Finance group (upload, history, download); POST with CSRF.
         Route::prefix('finance/reports')->name('finance-reports.')->group(function (): void {
             Route::get('/', [FinanceReportController::class, 'index'])->name('index');

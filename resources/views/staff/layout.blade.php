@@ -16,6 +16,8 @@
     $ticketLink = in_array($role ?? null, ['employee', 'department_head'], true) && ($department->code ?? null) === 'RESERVATIONS' && ($department->status ?? null) === 'active';
     // Presentation only: FinanceWorkspaceAccess independently re-checks the active FINANCE employee or head on every read.
     $financeLink = in_array($role ?? null, \App\Finance\FinanceWorkspaceAccess::ROLES, true) && ($department->code ?? null) === \App\Finance\FinanceWorkspaceAccess::DEPARTMENT && ($department->status ?? null) === 'active';
+    // Presentation only: DepartmentFileAccess independently re-checks the account's role, department and each file's scope.
+    $departmentFilesLink = \App\DepartmentFiles\DepartmentFileAccess::eligible($role ?? null, $department ?? null);
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
     if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*') || request()->routeIs('staff.attendance-hr.*')) {
@@ -52,6 +54,9 @@
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach
+        @if($departmentFilesLink)
+            <li class="menu-item {{ request()->routeIs('staff.department-files.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.department-files.index', ['lang' => $locale]) }}" title="{{ __('department_files.menu') }}" @if(request()->routeIs('staff.department-files.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-folder" aria-hidden="true"></i><div>{{ __('department_files.menu') }}</div></a></li>
+        @endif
         @if($visaCatalogLink)
             <li class="menu-item {{ request()->routeIs('staff.visa-catalog.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.visa-catalog.index', ['kind' => 'country', 'lang' => $locale]) }}" title="{{ __('visa_catalog.catalog_title') }}" @if(request()->routeIs('staff.visa-catalog.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-e-passport" aria-hidden="true"></i><div>{{ __('visa_catalog.catalog_title') }}</div></a></li>
         @endif
@@ -90,8 +95,6 @@
                 @php($financeActive = request()->routeIs('staff.finance-inbox.'.$page))
                 <li class="menu-item {{ $financeActive ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-inbox.'.$page, ['lang' => $locale]) }}" title="{{ __('finance_inbox.'.$label) }}" @if($financeActive) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __('finance_inbox.'.$label) }}</div>@if($count !== null && ($financeUnread[$count] ?? 0) > 0)<span class="badge bg-label-primary ms-auto">{{ $financeUnread[$count] }}</span>@endif</a></li>
             @endforeach
-            {{-- Presentation only: DepartmentFileAccess independently re-checks the Finance account and each file's scope. --}}
-            <li class="menu-item {{ request()->routeIs('staff.finance-files.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-files.index', ['lang' => $locale]) }}" title="{{ __('department_files.menu') }}" @if(request()->routeIs('staff.finance-files.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-folder" aria-hidden="true"></i><div>{{ __('department_files.menu') }}</div></a></li>
             {{-- Presentation only: FinanceReports independently re-checks the Finance account on every read, upload and download. --}}
             <li class="menu-item {{ request()->routeIs('staff.finance-reports.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-reports.index', ['lang' => $locale]) }}" title="{{ __('finance_reports.menu') }}" @if(request()->routeIs('staff.finance-reports.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-chart-bar" aria-hidden="true"></i><div>{{ __('finance_reports.menu') }}</div></a></li>
         @endif

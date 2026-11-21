@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
- * FIN-WORKSPACE administrative file screens. DepartmentFiles and OnlyOfficeEditor authorize every read and command through
+ * Administrative file screens (FIN-WORKSPACE, DEPARTMENT-FILES-EXPANSION). DepartmentFiles and OnlyOfficeEditor authorize every read and command through
  * DepartmentFileAccess; this controller validates the route shape, maps outcomes and serves private bytes as attachments.
  */
 final class DepartmentFileController extends Controller
@@ -42,11 +42,11 @@ final class DepartmentFileController extends Controller
             $page = is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/', $page) === 1 ? (int) $page : 1;
             $workspace = $this->files->workspace($request->session(), $folder, $page);
             abort_if($workspace['missing'], 404, '', self::NO_STORE);
-            $workspace['files']->withPath(route('staff.finance-files.index'))->appends(['lang' => $shell['locale']] + ($folder === null ? [] : ['folder' => $folder]));
+            $workspace['files']->withPath(route('staff.department-files.index'))->appends(['lang' => $shell['locale']] + ($folder === null ? [] : ['folder' => $folder]));
 
             return response()->view('finance.files.index', $shell + $workspace + [
                 'editorEnabled' => $this->editor->enabled(), 'unscannedMode' => $this->files->unscannedMode(),
-                'catalogLanguageUrl' => route('staff.finance-files.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'] + ($folder === null ? [] : ['folder' => $folder])),
+                'catalogLanguageUrl' => route('staff.department-files.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'] + ($folder === null ? [] : ['folder' => $folder])),
             ], 200, self::NO_STORE);
         });
     }
@@ -64,18 +64,18 @@ final class DepartmentFileController extends Controller
                 'unscannedMode' => $this->files->unscannedMode(),
                 'canEdit' => $detail['canChange'] && $latest !== null && in_array($latest->state, ['available', 'unscanned'], true) && $this->editor->supports($latest->mime_type),
                 'editorWaiting' => $detail['canChange'] && $latest !== null && $latest->state === 'pending_scan' && $this->editor->supports($latest->mime_type),
-                'catalogLanguageUrl' => route('staff.finance-files.show', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
+                'catalogLanguageUrl' => route('staff.department-files.show', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
             ], 200, self::NO_STORE);
         });
     }
 
     public function createFolder(Request $request): RedirectResponse|Response
     {
-        return $this->command($request, route('staff.finance-files.index', ['lang' => $this->locale($request)]),
+        return $this->command($request, route('staff.department-files.index', ['lang' => $this->locale($request)]),
             function () use ($request): array {
                 $id = $this->files->createFolder($request->session(), $request->only(['name', 'parent_id']));
 
-                return [route('staff.finance-files.index', ['lang' => $this->locale($request), 'folder' => $id]), __('department_files.folder_created')];
+                return [route('staff.department-files.index', ['lang' => $this->locale($request), 'folder' => $id]), __('department_files.folder_created')];
             });
     }
 
@@ -84,7 +84,7 @@ final class DepartmentFileController extends Controller
         return $this->command($request, $this->back($request), function () use ($request): array {
             $id = $this->files->upload($request->session(), $request->only(['folder_id', 'title']), $request->file('file'));
 
-            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.uploaded_unscanned' : 'department_files.uploaded')];
+            return [route('staff.department-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.uploaded_unscanned' : 'department_files.uploaded')];
         });
     }
 
@@ -96,13 +96,13 @@ final class DepartmentFileController extends Controller
             }
             $id = $this->files->createBlank($request->session(), $request->only(['folder_id', 'title', 'kind']));
 
-            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.blank_created_unscanned' : 'department_files.blank_created')];
+            return [route('staff.department-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.blank_created_unscanned' : 'department_files.blank_created')];
         });
     }
 
     public function uploadVersion(Request $request, string $id): RedirectResponse|Response
     {
-        $target = route('staff.finance-files.show', ['id' => (int) $id, 'lang' => $this->locale($request)]);
+        $target = route('staff.department-files.show', ['id' => (int) $id, 'lang' => $this->locale($request)]);
 
         return $this->command($request, $target, function () use ($request, $id, $target): array {
             $this->files->uploadVersion($request->session(), (int) $id, $request->file('file'));
@@ -122,9 +122,17 @@ final class DepartmentFileController extends Controller
             $editor = $this->editor->open($request->session(), (int) $id, $shell['locale']);
 
             return response()->view('finance.files.editor', $shell + $editor + [
-                'catalogLanguageUrl' => route('staff.finance-files.edit', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
+                'catalogLanguageUrl' => route('staff.department-files.edit', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
             ], 200, self::NO_STORE);
         });
+    }
+
+    /** The earlier /staff/finance/files address: the same path and query under /staff/files, without reading anything here. */
+    public function legacyFinance(Request $request, ?string $path = null): RedirectResponse
+    {
+        $query = $request->getQueryString();
+
+        return redirect()->to(url('staff/files'.($path === null ? '' : '/'.$path)).($query === null ? '' : '?'.$query), 308);
     }
 
     public function ownerIndex(Request $request): Response|RedirectResponse
@@ -188,7 +196,7 @@ final class DepartmentFileController extends Controller
         }
     }
 
-    /** Session rejection goes to sign-in, an account outside Finance gets the branded 403, a failure the static 503. */
+    /** Session rejection goes to sign-in, an account outside the allowed departments gets the branded 403, a failure the static 503. */
     private function read(Request $request, callable $page): Response|RedirectResponse
     {
         $shell = [];
@@ -264,7 +272,7 @@ final class DepartmentFileController extends Controller
     {
         $folder = $request->input('folder_id');
 
-        return route('staff.finance-files.index', ['lang' => $this->locale($request)] + (is_string($folder) && preg_match('/\A[1-9][0-9]{0,17}\z/', $folder) === 1 ? ['folder' => (int) $folder] : []));
+        return route('staff.department-files.index', ['lang' => $this->locale($request)] + (is_string($folder) && preg_match('/\A[1-9][0-9]{0,17}\z/', $folder) === 1 ? ['folder' => (int) $folder] : []));
     }
 
     private function shell(Request $request): array

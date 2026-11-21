@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * FIN-WORKSPACE ONLYOFFICE editing (D-210), off unless configured with an HTTPS server URL and a JWT secret after the live
- * check. Only the file's creator, still a current Finance member, opens the editor, and only on the file's newest version once
+ * check. Only the file's creator, still a current member of its department, opens the editor, and only on the file's newest version once
  * it is usable (clean, or unscanned under the Staging exception of D-282). The Document Server reaches CRM through signed
  * URLs bound to one editor session; every fetch and callback is JWT-verified, from the body or either supported header, and
  * rechecks the opener's account, file scope and session state. CRM saves on close (status 2), at most one version per

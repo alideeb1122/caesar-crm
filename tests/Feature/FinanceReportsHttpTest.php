@@ -132,7 +132,7 @@ class FinanceReportsHttpTest extends StaffSetupTestCase
     {
         $this->signIn('ahmad');
         $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee(route('staff.finance-reports.index', ['lang' => 'ar']), false)
-            ->assertSee(route('staff.finance-files.index', ['lang' => 'ar']), false);
+            ->assertSee(route('staff.department-files.index', ['lang' => 'ar']), false);
         $this->upload('daily', '2026-09-29', 'daily-29.pdf');
         $this->upload('weekly', '2026-09-23', 'week-38-a.pdf', 'first');
         $this->signIn('head');

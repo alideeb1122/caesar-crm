@@ -2,9 +2,9 @@
 
 return [
     'menu' => 'Administrative files',
-    'title' => 'Finance administrative files',
-    'help' => 'Your reports and files inside Finance. An employee sees only their own files; the department head reads the team\'s files without changing them.',
-    'help_head' => 'You read the Finance team\'s files only, and change only your own files.',
+    'title' => 'Administrative files — :department',
+    'help' => 'Your reports and files inside :department. An employee sees only their own files; the department head reads the team\'s files without changing them.',
+    'help_head' => 'You read the :department team\'s files only, and change only your own files.',
     'owner_title' => 'Department administrative files',
     'owner_help' => 'Every department\'s files grouped by department, with creator, versions and audit history. Read only.',
     'folders' => 'Folders',
@@ -80,7 +80,7 @@ return [
     'system' => 'System',
     'utc_note' => 'Times are UTC.',
     'forbidden_title' => 'No access',
-    'forbidden' => 'This space is only for accounts of the active Finance department.',
+    'forbidden' => 'This space is only for employees and heads of the active departments covered by administrative files.',
     'change_forbidden' => 'Only the file\'s creator can change it.',
     'go_home' => 'Home',
     'save_failed' => 'The file could not be saved now. Nothing was saved; try again.',

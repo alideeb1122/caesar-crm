@@ -136,7 +136,8 @@ class GroundPresentationTest extends TestCase
             $this->assertStringContainsString($text, $html);
         }
         // No file link, download, correction, reminder or arrival action exists on the detail.
-        $this->assertDoesNotMatchRegularExpression('/(href|action)="[^"]*(files|download|correct|remind|arrival)/', $html);
+        // The shared administrative files entry of the staff menu is not a detail action.
+        $this->assertDoesNotMatchRegularExpression('/(href|action)="[^"]*(files|download|correct|remind|arrival)/', str_replace('href="'.e(route('staff.department-files.index', ['lang' => $locale])).'"', '', $html));
         $this->assertStringNotContainsString('<form method="post"', $html);
     }
 

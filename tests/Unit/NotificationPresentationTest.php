@@ -194,7 +194,7 @@ class NotificationPresentationTest extends TestCase
                 $this->assertStringContainsString($time, $html, $key);
             }
             $this->assertSame($link, str_contains($html, e(route('staff.notifications.index', ['lang' => $locale, 'type' => 'ground_trip']))), $key);
-            $this->assertDoesNotMatchRegularExpression('/(href|action)="[^"]*(files|download|correct|remind|arrival)/', $html, $key);
+            $this->assertDoesNotMatchRegularExpression('/(href|action)="[^"]*(files|download|correct|remind|arrival)/', str_replace('href="'.e(route('staff.department-files.index', ['lang' => $locale])).'"', '', $html), $key);
             $this->assertStringNotContainsString('<form method="post"', $html, $key);
         }
         // The Owner reads the state without a link to a personal inbox it does not have.

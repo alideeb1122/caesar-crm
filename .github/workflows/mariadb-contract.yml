@@ -95,35 +95,42 @@ jobs:
           php vendor/bin/phpunit --filter='AttendanceExportHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='AttendanceExportViewTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
-      - name: Verify isolated administrative file unscanned marker migration
+      - name: Verify isolated HR file creator migration
         run: |
           php artisan migrate:rollback --step=1 --force --no-interaction
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND COLUMN_NAME = \"unscanned_at\"")->fetchColumn() !== 1) { exit(1); }'
+          php artisan migrate --force --no-interaction
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
+
+      - name: Verify isolated administrative file unscanned marker migration
+        run: |
+          php artisan migrate:rollback --step=2 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 77 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND COLUMN_NAME = \"unscanned_at\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND CONSTRAINT_NAME = \"chk_department_file_versions_unscanned\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_versions\", \"finance_reports\")")->fetchColumn() !== 2) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND COLUMN_NAME = \"unscanned_at\" AND IS_NULLABLE = \"YES\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND CONSTRAINT_NAME = \"chk_department_file_versions_unscanned\"")->fetchColumn() !== 1) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND COLUMN_NAME = \"unscanned_at\" AND IS_NULLABLE = \"YES\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = \"department_file_versions\" AND CONSTRAINT_NAME = \"chk_department_file_versions_unscanned\"")->fetchColumn() !== 1) { exit(1); }'
           php vendor/bin/phpunit --filter='DepartmentFilesSchemaTest|DepartmentFilesHttpTest|FinanceReportsHttpTest|FinanceInboxHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated Finance reports migration
         run: |
-          php artisan migrate:rollback --step=2 --force --no-interaction
+          php artisan migrate:rollback --step=3 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 76 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"finance_reports\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_folders\", \"department_files\", \"department_file_versions\", \"department_file_edit_sessions\", \"finance_inbox_reads\")")->fetchColumn() !== 5) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"finance_reports\"")->fetchColumn() !== 1) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \"finance_reports\"")->fetchColumn() !== 1) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceReportsHttpTest|FinanceInboxHttpTest|DepartmentFilesHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated Finance and administrative files migrations
         run: |
-          php artisan migrate:rollback --step=3 --force --no-interaction
+          php artisan migrate:rollback --step=4 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 75 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_folders\", \"department_files\", \"department_file_versions\", \"department_file_edit_sessions\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"finance_inbox_reads\")")->fetchColumn() !== 1) { exit(1); }'
           php artisan migrate:rollback --step=1 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 74 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_folders\", \"department_files\", \"department_file_versions\", \"department_file_edit_sessions\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"finance_inbox_reads\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_folders\", \"department_files\", \"department_file_versions\", \"department_file_edit_sessions\")")->fetchColumn() !== 4 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"finance_inbox_reads\")")->fetchColumn() !== 1) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"department_file_folders\", \"department_files\", \"department_file_versions\", \"department_file_edit_sessions\")")->fetchColumn() !== 4 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"finance_inbox_reads\")")->fetchColumn() !== 1) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceInboxHttpTest|DepartmentFilesSchemaTest|DepartmentFilesHttpTest|FinanceAttendanceTest|FinanceCalendarTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify booking reference migration and ticket intake
         run: |
-          php artisan migrate:rollback --step=5 --force --no-interaction
+          php artisan migrate:rollback --step=6 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $present = (int) $pdo->query("SELECT COUNT(*) FROM migrations WHERE migration = \"2026_11_17_000074_add_booking_reference_to_air_tickets\"")->fetchColumn(); $column = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"air_tickets\" AND COLUMN_NAME = \"booking_reference\"")->fetchColumn(); if ($present !== 0 || $column !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 73) { exit(1); }'
           php artisan migrate --force --no-interaction
           php vendor/bin/phpunit --filter='ReservationSchemaTest|TicketPdfIntakeHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
@@ -131,24 +138,24 @@ jobs:
       - name: Verify isolated visa refund amounts rollback and recreation
         run: |
           php vendor/bin/phpunit --filter='VisaChangeRequestsTest|VisaAdministrativeCorrectionTest|FinanceMailPresentationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
-          php artisan migrate:rollback --step=6 --force --no-interaction
+          php artisan migrate:rollback --step=7 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"refund_to_customer\", \"refund_from_supplier\") AND IS_NULLABLE = \"YES\" AND NUMERIC_PRECISION = 18 AND NUMERIC_SCALE = 3")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_refund\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 72) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"refund_to_customer\", \"refund_from_supplier\") AND IS_NULLABLE = \"YES\" AND NUMERIC_PRECISION = 18 AND NUMERIC_SCALE = 3")->fetchColumn() !== 2 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_refund\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"refund_to_customer\", \"refund_from_supplier\") AND IS_NULLABLE = \"YES\" AND NUMERIC_PRECISION = 18 AND NUMERIC_SCALE = 3")->fetchColumn() !== 2 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_refund\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaChangeRequestsTest|VisaRequestSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa cash detail rollback and recreation
         run: |
           php vendor/bin/phpunit --filter='VisaRequestSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
-          php artisan migrate:rollback --step=7 --force --no-interaction
+          php artisan migrate:rollback --step=8 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"cash_method\", \"cash_channel\") AND IS_NULLABLE = \"YES\" AND COLLATION_NAME = \"ascii_bin\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"cash_location\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 71) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"cash_method\", \"cash_channel\") AND IS_NULLABLE = \"YES\" AND COLLATION_NAME = \"ascii_bin\"")->fetchColumn() !== 2 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"cash_location\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME IN (\"cash_method\", \"cash_channel\") AND IS_NULLABLE = \"YES\" AND COLLATION_NAME = \"ascii_bin\"")->fetchColumn() !== 2 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_detail\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"cash_location\"")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaRequestSchemaTest|VisaRequestInputTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance export requests rollback and recreation
         run: |
-          php artisan migrate:rollback --step=8 --force --no-interaction
+          php artisan migrate:rollback --step=9 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 70 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_export_requests\", \"attendance_export_files\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"attendance_export_request_id\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"attendance_eligibility_activation\"")->fetchColumn() !== 1) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $counts = ["migration_records" => (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn(), "application_tables" => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn(), "export_rows" => (int) $pdo->query("SELECT COUNT(*) FROM attendance_export_requests")->fetchColumn() + (int) $pdo->query("SELECT COUNT(*) FROM attendance_export_files")->fetchColumn()]; if ($counts !== ["migration_records" => 77, "application_tables" => 73, "export_rows" => 0]) { fwrite(STDERR, json_encode($counts).PHP_EOL); exit(1); }'
@@ -163,7 +170,7 @@ jobs:
 
       - name: Verify isolated attendance eligibility history rollback and recreation
         run: |
-          php artisan migrate:rollback --step=9 --force --no-interaction
+          php artisan migrate:rollback --step=10 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 69 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_eligibility_activation\", \"attendance_user_eligibility_changes\", \"attendance_department_status_changes\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_reminder_settings\", \"attendance_missing_checkin_alerts\")")->fetchColumn() !== 2) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $counts = ["migration_records" => (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn(), "application_tables" => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn()]; if ($counts !== ["migration_records" => 77, "application_tables" => 73]) { fwrite(STDERR, json_encode($counts).PHP_EOL); exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM attendance_eligibility_activation")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM attendance_eligibility_activation WHERE id = 1 AND activated_at IS NULL AND audit_event_id IS NULL")->fetchColumn() !== 1 || (int) $pdo->query("SELECT COUNT(*) FROM attendance_user_eligibility_changes")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM attendance_department_status_changes")->fetchColumn() !== 0) { exit(1); }'
@@ -171,22 +178,22 @@ jobs:
 
       - name: Verify isolated attendance reminders rollback and recreation
         run: |
-          php artisan migrate:rollback --step=10 --force --no-interaction
+          php artisan migrate:rollback --step=11 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 68 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_reminder_settings\", \"attendance_missing_checkin_alerts\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"attendance_missing_checkin_id\"")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_reminder_settings\", \"attendance_missing_checkin_alerts\")")->fetchColumn() !== 2) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_reminder_settings\", \"attendance_missing_checkin_alerts\")")->fetchColumn() !== 2) { exit(1); }'
           php vendor/bin/phpunit --filter='Attendance(ReminderSchema|Reminders|Inbox|NotificationSchema)Test|DashboardAttendanceTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
       - name: Verify isolated attendance exceptions rollback and recreation
         run: |
-          php artisan migrate:rollback --step=11 --force --no-interaction
+          php artisan migrate:rollback --step=12 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 67 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_calendar_exceptions\", \"attendance_exception_departments\", \"attendance_exception_users\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn() !== 73) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn() !== 73) { exit(1); }'
           php vendor/bin/phpunit --filter='Attendance(ExceptionInput|Exceptions|ExceptionHttp)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance notices rollback and recreation
         run: |
-          php artisan migrate:rollback --step=12 --force --no-interaction
+          php artisan migrate:rollback --step=13 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 66 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME IN (\"attendance_user_id\", \"attendance_adjustment_id\", \"attendance_event_id\", \"attendance_event_type\", \"attendance_event_source\")")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND ((TABLE_NAME = \"attendance_adjustments\" AND INDEX_NAME = \"attendance_adjustments_notice_unique\") OR (TABLE_NAME = \"attendance_events\" AND INDEX_NAME = \"attendance_events_notice_unique\"))")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $counts = ["migration_records" => (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn(), "application_tables" => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME <> \"migrations\"")->fetchColumn()]; if ($counts !== ["migration_records" => 77, "application_tables" => 73]) { fwrite(STDERR, json_encode($counts).PHP_EOL); exit(1); }'
@@ -194,18 +201,18 @@ jobs:
 
       - name: Verify isolated attendance HR adjustments rollback and recreation
         run: |
-          php artisan migrate:rollback --step=13 --force --no-interaction
+          php artisan migrate:rollback --step=14 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 65 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_hr_locks\", \"attendance_session_anchors\", \"attendance_adjustments\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp|ReminderSchema|Reminders|Month|EligibilityHistory|EligibilityRead|ReminderHttp|ReportHttp|ReportView)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated attendance rollback and recreation
         run: |
-          php artisan migrate:rollback --step=14 --force --no-interaction
+          php artisan migrate:rollback --step=15 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 64 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"attendance_events\", \"attendance_sessions\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='Attendance(WorkDate|Schema|Clock|Access|Reads|Http|AdjustmentSchema|Corrections|CorrectionsRace|Maintenance|HrHttp|NotificationSchema|Notices|Inbox|ExceptionInput|Exceptions|ExceptionHttp|ReminderSchema|Reminders|Month|EligibilityHistory|EligibilityRead|ReminderHttp|ReportHttp|ReportView)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify shared calendar creation and visibility on migrated MariaDB
@@ -213,23 +220,23 @@ jobs:
 
       - name: Verify isolated calendar rollback and recreation
         run: |
-          php artisan migrate:rollback --step=17 --force --no-interaction
+          php artisan migrate:rollback --step=18 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME LIKE \"calendar\\_%\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 61) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated calendar audience boundary rollback and recreation
         run: |
-          php artisan migrate:rollback --step=16 --force --no-interaction
+          php artisan migrate:rollback --step=17 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 62 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"calendar_events\" AND COLUMN_NAME = \"audience_department_id\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME LIKE \"calendar\\_%\"")->fetchColumn() !== 4) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='Calendar(Input|Range|Events|Schema|Changes|Notifications|NotificationSchema|Inbox|Http)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated calendar notification rollback and recreation
         run: |
-          php artisan migrate:rollback --step=15 --force --no-interaction
+          php artisan migrate:rollback --step=16 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 63 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"calendar_event_revision_id\"")->fetchColumn() !== 0 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"department_id\" AND IS_NULLABLE = \"NO\"")->fetchColumn() !== 1) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php artisan migrate --force --no-interaction
@@ -282,89 +289,89 @@ jobs:
 
       - name: Verify isolated ticket attachment test releases rollback and recreation
         run: |
-          php artisan migrate:rollback --step=18 --force --no-interaction
+          php artisan migrate:rollback --step=19 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"ticket_attachment_test_releases\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"reservation_attachments\", \"air_tickets\", \"visa_attachment_test_releases\", \"ground_trip_reminders\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 60) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"ticket_attachment_test_releases\"")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND CONSTRAINT_NAME = \"chk_ticket_attachment_test_releases_sha256\"")->fetchColumn() !== 1) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"ticket_attachment_test_releases\"")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND CONSTRAINT_NAME = \"chk_ticket_attachment_test_releases_sha256\"")->fetchColumn() !== 1) { exit(1); }'
           php vendor/bin/phpunit --filter='TicketTestRelease(Http)?Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketCorrectionTest|TicketRequestHttpTest|VisaBasicFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated ground trip reminder notifications rollback and recreation
         run: |
-          php artisan migrate:rollback --step=19 --force --no-interaction
+          php artisan migrate:rollback --step=20 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND ((TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"ground_trip_reminder_id\") OR (TABLE_NAME = \"user_notifications\" AND COLUMN_NAME = \"acknowledged_at\"))")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND CONSTRAINT_NAME IN (\"chk_notification_events_reminder_reference\", \"chk_notification_events_reminder_state\", \"chk_user_notifications_acknowledged_time\")")->fetchColumn() !== 0) { exit(1); } $kinds = (string) $pdo->query("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND CONSTRAINT_NAME = \"chk_notification_events_kind_source\"")->fetchColumn(); if (strpos($kinds, "ground_trip_reminder") !== false || strpos($kinds, "reservations") === false) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"ground_trip_reminders\", \"notification_events\", \"user_notifications\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 59) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest|FinanceAlertsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='GroundReminderSchemaTest|GroundRemindersTest|NotificationCenterHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated ground trip reminders rollback and recreation
         run: |
-          php artisan migrate:rollback --step=20 --force --no-interaction
+          php artisan migrate:rollback --step=21 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"ground_trip_reminders\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"notification_events\" AND COLUMN_NAME = \"ground_trip_reminder_id\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"ground_transport_orders\", \"finance_notifications\", \"notification_events\", \"user_notifications\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 58) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='GroundReminderSchemaTest|GroundRemindersTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='GroundCreationTest|GroundFinanceSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated ground finance references rollback and recreation
         run: |
-          php artisan migrate:rollback --step=21 --force --no-interaction
+          php artisan migrate:rollback --step=22 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND COLUMN_NAME = \"ground_transport_order_id\" AND TABLE_NAME IN (\"finance_notifications\", \"reservation_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"reservation_attachments\" AND COLUMN_NAME = \"air_ticket_id\" AND IS_NULLABLE = \"NO\"")->fetchColumn() !== 1) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"ground_transport_orders\", \"ground_sequences\", \"reservation_attachments\", \"finance_notifications\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 57) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='GroundFinanceSchemaTest|GroundFinanceTest|GroundCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='ReservationAttachmentsSchemaTest|FinanceNotificationSchemaTest|TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated ground transport rollback and recreation
         run: |
-          php artisan migrate:rollback --step=24 --force --no-interaction
+          php artisan migrate:rollback --step=25 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"ground_transport_orders\", \"ground_sequences\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"reservation_revisions\", \"air_tickets\", \"ticket_sequences\", \"reservation_suppliers\", \"command_attempts\")")->fetchColumn() !== 5) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 54) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); } if ((string) $pdo->query("SELECT next_value FROM ground_sequences WHERE id = 1")->fetchColumn() !== "1") { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); } if ((string) $pdo->query("SELECT next_value FROM ground_sequences WHERE id = 1")->fetchColumn() !== "1") { exit(1); }'
           php vendor/bin/phpunit --filter='GroundInputTest|GroundSchemaTest|GroundNumbersTest|GroundCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated reservation revisions rollback and recreation
         run: |
-          php artisan migrate:rollback --step=25 --force --no-interaction
+          php artisan migrate:rollback --step=26 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"reservation_revisions\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"air_tickets\", \"command_attempts\", \"finance_notifications\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 53) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='TicketRevisionSchemaTest|TicketCorrectionTest|TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated air ticket finance references rollback and recreation
         run: |
-          php artisan migrate:rollback --step=26 --force --no-interaction
+          php artisan migrate:rollback --step=27 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND ((TABLE_NAME = \"finance_notifications\" AND COLUMN_NAME = \"air_ticket_id\") OR (TABLE_NAME = \"finance_notification_attachments\" AND COLUMN_NAME = \"reservation_attachment_id\"))")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND IS_NULLABLE = \"NO\" AND ((TABLE_NAME = \"finance_notifications\" AND COLUMN_NAME = \"visa_request_id\") OR (TABLE_NAME = \"finance_notification_attachments\" AND COLUMN_NAME = \"visa_attachment_id\"))")->fetchColumn() !== 2) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 52) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='TicketCreationTest|FinanceNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated reservation attachments rollback and recreation
         run: |
-          php artisan migrate:rollback --step=27 --force --no-interaction
+          php artisan migrate:rollback --step=28 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"reservation_attachments\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"reservation_suppliers\", \"air_tickets\", \"ticket_fare_lines\", \"ticket_sequences\", \"command_attempts\")")->fetchColumn() !== 5) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 51) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='ReservationAttachmentsSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
       - name: Verify isolated ticket create rollback and recreation
         run: |
-          php artisan migrate:rollback --step=30 --force --no-interaction
+          php artisan migrate:rollback --step=31 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"ticket_sequences\", \"reservation_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"air_tickets\" AND COLUMN_NAME = \"creation_command_id\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"reservation_suppliers\", \"air_tickets\", \"ticket_fare_lines\", \"command_attempts\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 48) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated reservation rollback
         run: |
-          php artisan migrate:rollback --step=33 --force --no-interaction
+          php artisan migrate:rollback --step=34 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"reservation_suppliers\", \"air_tickets\", \"ticket_fare_lines\", \"ticket_sequences\", \"reservation_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_attachment_test_releases\", \"users\", \"departments\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 45) { exit(1); }'
 
       - name: Recreate reservation schema after isolated rollback
         run: |
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='ReservationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify MariaDB contract and identity constraints
@@ -441,104 +448,104 @@ jobs:
 
       - name: Verify isolated basic visa files rollback and recreation
         run: |
-          php artisan migrate:rollback --step=35 --force --no-interaction
+          php artisan migrate:rollback --step=36 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_attachment_test_releases\"")->fetchColumn() !== 0) { exit(1); } if (strpos((string) $pdo->query("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND CONSTRAINT_NAME = \"chk_visa_attachments_context\"")->fetchColumn(), "proposed") !== false) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_attachments\", \"user_notifications\", \"users\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 43) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaBasicFilesSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated user notification rollback and recreation
         run: |
-          php artisan migrate:rollback --step=36 --force --no-interaction
+          php artisan migrate:rollback --step=37 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"user_notifications\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"notification_events\", \"finance_delivery_attempts\", \"users\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 42) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated notification event rollback and recreation
         run: |
-          php artisan migrate:rollback --step=37 --force --no-interaction
+          php artisan migrate:rollback --step=38 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"notification_events\", \"user_notifications\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_manual_retries\", \"finance_delivery_attempts\", \"finance_notifications\", \"departments\", \"users\")")->fetchColumn() !== 5) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 41) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceAlertSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated finance manual retry rollback and recreation
         run: |
-          php artisan migrate:rollback --step=38 --force --no-interaction
+          php artisan migrate:rollback --step=39 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"finance_manual_retries\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_delivery_attempts\", \"finance_recipients\", \"users\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 40) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceManualRetrySchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated finance delivery attempt rollback and recreation
         run: |
-          php artisan migrate:rollback --step=39 --force --no-interaction
+          php artisan migrate:rollback --step=40 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"finance_manual_retries\"")->fetchColumn() !== 0) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"finance_delivery_attempts\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_notifications\", \"finance_recipients\", \"finance_notification_attachments\", \"users\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_change_proposals\" AND COLUMN_NAME = \"employee_note\"")->fetchColumn() !== 1) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 39) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceDeliveryAttemptsSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa change note rollback and recreation
         run: |
-          php artisan migrate:rollback --step=40 --force --no-interaction
+          php artisan migrate:rollback --step=41 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_change_proposals\" AND COLUMN_NAME = \"employee_note\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_change_proposals\" AND CONSTRAINT_NAME = \"chk_visa_change_proposals_employee_note\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_change_proposals\", \"finance_notifications\", \"finance_recipients\", \"finance_notification_attachments\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 38) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaChangeNoteSchemaTest|VisaChangeRequestsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated finance notification rollback and recreation
         run: |
-          php artisan migrate:rollback --step=43 --force --no-interaction
+          php artisan migrate:rollback --step=44 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_notifications\", \"finance_recipients\", \"finance_notification_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_routes\", \"visa_requests\", \"visa_request_versions\", \"visa_attachments\", \"departments\", \"users\")")->fetchColumn() !== 6) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 35) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated finance recipient rollback and recreation
         run: |
-          php artisan migrate:rollback --step=44 --force --no-interaction
+          php artisan migrate:rollback --step=45 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"finance_notifications\", \"finance_recipients\", \"finance_notification_attachments\")")->fetchColumn() !== 0) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"finance_routes\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_active_review_guards\", \"command_attempts\", \"audit_events\", \"departments\", \"users\")")->fetchColumn() !== 5) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 34) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='FinanceRoutesSchemaTest|FinanceRoutesTest|FinanceRoutesHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa review rollback and recreation
         run: |
-          php artisan migrate:rollback --step=49 --force --no-interaction
+          php artisan migrate:rollback --step=50 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_entry_correction_rounds\", \"visa_change_requests\", \"visa_change_proposals\", \"visa_review_fields\", \"visa_active_review_guards\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_requests\", \"visa_request_versions\", \"users\")")->fetchColumn() !== 3) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"cash_location\"")->fetchColumn() !== 1) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 29) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaReviewSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated cash location rollback and recreation
         run: |
-          php artisan migrate:rollback --step=50 --force --no-interaction
+          php artisan migrate:rollback --step=51 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND ((CONSTRAINT_NAME = \"chk_visa_requests_payment_status\" AND CHECK_CLAUSE LIKE \"%cash_customer%\" AND CHECK_CLAUSE LIKE \"%installment%\") OR (CONSTRAINT_NAME = \"chk_visa_requests_customer_type\" AND CHECK_CLAUSE LIKE \"%regular_customer%\" AND CHECK_CLAUSE LIKE \"%agent_representative%\"))")->fetchColumn() !== 2) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"cash_location\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND CONSTRAINT_NAME = \"chk_visa_requests_cash_location\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"visa_requests\" AND ((CONSTRAINT_NAME = \"chk_visa_requests_payment_status\" AND CHECK_CLAUSE NOT LIKE \"%on_account%\") OR (CONSTRAINT_NAME = \"chk_visa_requests_customer_type\" AND CHECK_CLAUSE NOT LIKE \"%agency%\"))")->fetchColumn() !== 2) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 28) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaRequestSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaRequestCreateSchemaTest|VisaRequestNumbersTest|VisaPendingUploadsTest|VisaRequestCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='EmployeeVisaRequestsTest|VisaRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa create backend rollback and recreation
         run: |
-          php artisan migrate:rollback --step=56 --force --no-interaction
+          php artisan migrate:rollback --step=57 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"command_attempts\", \"visa_request_sequences\", \"visa_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"crm_ci_test\" AND ((TABLE_NAME = \"visa_requests\" AND COLUMN_NAME = \"preparation_status\") OR (TABLE_NAME = \"visa_state_transitions\" AND COLUMN_NAME = \"command_id\"))")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_requests\", \"visa_travelers\", \"visa_request_versions\", \"visa_state_transitions\", \"account_code_sequences\")")->fetchColumn() !== 5) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 22) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); } if ((string) $pdo->query("SELECT next_value FROM visa_request_sequences WHERE id = 1")->fetchColumn() !== "1") { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); } if ((string) $pdo->query("SELECT next_value FROM visa_request_sequences WHERE id = 1")->fetchColumn() !== "1") { exit(1); }'
           php vendor/bin/phpunit --filter='VisaRequestCreateSchemaTest|VisaRequestNumbersTest|VisaPendingUploadsTest|VisaRequestCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='EmployeeVisaRequestsTest|VisaRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa request rollback and recreation
         run: |
-          php artisan migrate:rollback --step=60 --force --no-interaction
+          php artisan migrate:rollback --step=61 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_requests\", \"visa_travelers\", \"visa_request_versions\", \"visa_state_transitions\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"command_attempts\", \"visa_request_sequences\", \"visa_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_countries\", \"visa_suppliers\", \"visa_types\", \"visa_services\")")->fetchColumn() !== 4) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 18) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaRequestSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify restricted staff email on migrated MariaDB
@@ -552,22 +559,22 @@ jobs:
 
       - name: Verify isolated visa catalog rollback and recreation
         run: |
-          php artisan migrate:rollback --step=64 --force --no-interaction
+          php artisan migrate:rollback --step=65 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"visa_countries\", \"visa_suppliers\", \"visa_types\", \"visa_services\", \"visa_requests\", \"visa_travelers\", \"visa_request_versions\", \"visa_state_transitions\", \"command_attempts\", \"visa_request_sequences\", \"visa_attachments\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\", \"owner_bootstrap\", \"outbox_events\", \"recovery_email_changes\", \"user_totp_credentials\", \"recovery_codes\", \"user_sessions\", \"audit_events\", \"user_status_changes\", \"password_reset_tokens\")")->fetchColumn() !== 13) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 14) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 78) { exit(1); }'
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 79) { exit(1); }'
           php vendor/bin/phpunit --filter='VisaCatalogSchemaTest|VisaCatalogManagementTest|VisaCatalogHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated password-reset-token rollback and recreation
         run: |
-          php artisan migrate:rollback --step=65 --force --no-interaction
+          php artisan migrate:rollback --step=66 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"password_reset_tokens\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"user_status_changes\", \"audit_events\", \"outbox_events\", \"users\")")->fetchColumn() !== 4) { exit(1); }'
           php artisan migrate --force --no-interaction
           php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated status-history and audit rollback and recreation
         run: |
-          php artisan migrate:rollback --step=66 --force --no-interaction
+          php artisan migrate:rollback --step=67 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"password_reset_tokens\"")->fetchColumn() !== 0) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"user_status_changes\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"audit_events\"")->fetchColumn() !== 1) { exit(1); }'
           php artisan migrate:rollback --step=1 --force --no-interaction
@@ -577,7 +584,7 @@ jobs:
 
       - name: Verify isolated user-sessions rollback and recreation
         run: |
-          php artisan migrate:rollback --step=68 --force --no-interaction
+          php artisan migrate:rollback --step=69 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"audit_events\", \"user_status_changes\")")->fetchColumn() !== 0) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"user_sessions\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"users\", \"user_totp_credentials\", \"recovery_codes\")")->fetchColumn() !== 3) { exit(1); }'
           php artisan migrate --force --no-interaction
@@ -585,7 +592,7 @@ jobs:
 
       - name: Verify isolated TOTP and recovery-code rollback and recreation
         run: |
-          php artisan migrate:rollback --step=70 --force --no-interaction
+          php artisan migrate:rollback --step=71 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"user_sessions\"")->fetchColumn() !== 0) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"user_totp_credentials\", \"recovery_codes\")")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"users\", \"owner_bootstrap\", \"outbox_events\", \"recovery_email_changes\")")->fetchColumn() !== 4) { exit(1); }'
           php artisan migrate --force --no-interaction
@@ -593,21 +600,21 @@ jobs:
 
       - name: Verify isolated email and outbox rollback and recreation
         run: |
-          php artisan migrate:rollback --step=72 --force --no-interaction
+          php artisan migrate:rollback --step=73 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"recovery_email_changes\", \"outbox_events\")")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php vendor/bin/phpunit --filter='FirstOwnerEmailVerificationTest|FirstOwnerEmailDeliveryTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify open bootstrap guard rollback and recreation
         run: |
-          php artisan migrate:rollback --step=73 --force --no-interaction
+          php artisan migrate:rollback --step=74 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"owner_bootstrap\"")->fetchColumn() !== 0) { exit(1); }'
           php artisan migrate --force --no-interaction
           php vendor/bin/phpunit --filter=FirstOwnerBootstrapTest --fail-on-skipped --fail-on-warning
 
       - name: Verify isolated initialization rollback
         run: |
-          php artisan migrate:rollback --step=74 --force --no-interaction
+          php artisan migrate:rollback --step=75 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["account_code_sequences", "departments", "roles", "users"]) { exit(1); }'
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $count = $pdo->query("SELECT COUNT(*) FROM account_code_sequences")->fetchColumn(); if ((int) $count !== 0) { exit(1); }'
 
@@ -618,7 +625,7 @@ jobs:
 
       - name: Verify isolated account-code table rollback
         run: |
-          php artisan migrate:rollback --step=75 --force --no-interaction
+          php artisan migrate:rollback --step=76 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles", "users"]) { exit(1); }'
 
       - name: Recreate account-code table and counters
@@ -628,7 +635,7 @@ jobs:
 
       - name: Verify isolated users rollback
         run: |
-          php artisan migrate:rollback --step=76 --force --no-interaction
+          php artisan migrate:rollback --step=77 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $tables = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"departments\", \"roles\", \"users\", \"account_code_sequences\") ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN); if ($tables !== ["departments", "roles"]) { exit(1); }'
 
       - name: Recreate users after isolated rollback

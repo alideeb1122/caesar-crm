@@ -151,7 +151,7 @@ final class DepartmentFileIntake
     }
 
     /**
-     * A blank DOCX or XLSX package for "create within Finance", written to a temporary file. PPTX has no blank template: a
+     * A blank DOCX or XLSX package for "create within the department", written to a temporary file. PPTX has no blank template: a
      * valid empty presentation needs a full master, layout and theme set, so presentations are uploaded instead.
      */
     public function blank(string $mime): string

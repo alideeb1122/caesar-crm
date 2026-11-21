@@ -21,7 +21,8 @@ use Tests\Support\StaffSetupTestCase;
 use ZipArchive;
 
 /**
- * FIN-WORKSPACE slice 3 and FIN-ADMIN-FILES over real HTTP and MariaDB: Finance administrative files with a synthetic scanner
+ * FIN-WORKSPACE slice 3, FIN-ADMIN-FILES and DEPARTMENT-FILES-EXPANSION over real HTTP and MariaDB: the administrative files of
+ * Finance, Visa, Reservations and HR employees (and the Visa, Reservations and Finance heads), with a synthetic scanner
  * and a faked ONLYOFFICE Document Server. Proves own-file scope in lists, direct opens, downloads, editor sessions and
  * callbacks, the head's read-only team view, the Owner's grouped read-only view, scan-before-access by default, the Staging
  * unscanned exception (D-282), both token header conventions, retryable and refused saves, and stale-save protection. No
@@ -238,14 +239,14 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
 
     private function folder(string $name, ?int $parent = null): int
     {
-        $this->httpRequest('/staff/finance/files/folders', ['name' => $name, 'lang' => 'ar'] + ($parent === null ? [] : ['parent_id' => (string) $parent]))->assertStatus(303);
+        $this->httpRequest('/staff/files/folders', ['name' => $name, 'lang' => 'ar'] + ($parent === null ? [] : ['parent_id' => (string) $parent]))->assertStatus(303);
 
         return (int) $this->database->table('department_file_folders')->where('name', $name)->value('id');
     }
 
     private function upload(int $folder, string $title, ?UploadedFile $file = null): int
     {
-        $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $folder, 'title' => $title, 'lang' => 'ar', 'file' => $file ?? $this->pdf()])->assertStatus(303);
+        $this->httpRequest('/staff/files', ['folder_id' => (string) $folder, 'title' => $title, 'lang' => 'ar', 'file' => $file ?? $this->pdf()])->assertStatus(303);
 
         return (int) $this->database->table('department_files')->where('title', $title)->value('id');
     }
@@ -261,50 +262,50 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $folderName = 'كشوف أحمد الخاصة';
         $reports = $this->folder($folderName);
         $november = $this->folder('نوفمبر', $reports);
-        $this->httpRequest('/staff/finance/files/folders', ['name' => 'عميق', 'parent_id' => (string) $november, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('parent_id');
-        $this->httpRequest('/staff/finance/files/folders', ['name' => $folderName, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('name');
+        $this->httpRequest('/staff/files/folders', ['name' => 'عميق', 'parent_id' => (string) $november, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('parent_id');
+        $this->httpRequest('/staff/files/folders', ['name' => $folderName, 'lang' => 'ar'])->assertStatus(303)->assertSessionHasErrors('name');
         $file = $this->upload($november, 'كشف الصندوق');
-        $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $november, 'lang' => 'ar',
+        $this->httpRequest('/staff/files', ['folder_id' => (string) $november, 'lang' => 'ar',
             'file' => UploadedFile::fake()->create('tool.exe', 4, 'application/octet-stream')])->assertStatus(303)->assertSessionHasErrors('file');
         $v1 = $this->versionId($file, 1);
         $this->assertSame(['pending_scan', null], [(string) $this->database->table('department_file_versions')->where('id', $v1)->value('scan_status'),
             $this->database->table('department_files')->where('id', $file)->value('current_version_id')]);
-        $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$file/versions/$v1?lang=ar")->assertNotFound();
 
         $this->assertSame(['available' => 1, 'rejected' => 0, 'pending' => 0], app(DepartmentFileScans::class)->run(10));
         $this->assertSame($v1, (int) $this->database->table('department_files')->where('id', $file)->value('current_version_id'));
-        $download = $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertOk();
+        $download = $this->httpRequest("/staff/files/$file/versions/$v1?lang=ar")->assertOk();
         $download->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
 
         // A new version waits for its scan; an infected one is rejected and the current clean version stays.
-        $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf('v2.pdf', 'two')])->assertStatus(303);
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf('v2.pdf', 'two')])->assertStatus(303);
         self::$verdict = 'infected';
         $this->assertSame(['available' => 0, 'rejected' => 1, 'pending' => 0], app(DepartmentFileScans::class)->run(10));
         $this->assertSame($v1, (int) $this->database->table('department_files')->where('id', $file)->value('current_version_id'));
-        $this->httpRequest('/staff/finance/files/'.$file.'/versions/'.$this->versionId($file, 2).'?lang=ar')->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf('v3.pdf', 'three')])->assertStatus(303);
+        $this->httpRequest('/staff/files/'.$file.'/versions/'.$this->versionId($file, 2).'?lang=ar')->assertNotFound();
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf('v3.pdf', 'three')])->assertStatus(303);
         self::$verdict = null;
         $this->assertSame(['available' => 0, 'rejected' => 0, 'pending' => 1], app(DepartmentFileScans::class)->run(10), 'No verdict keeps it pending.');
 
         // Another employee sees nothing of Ahmad's, directly or by ID.
         $this->signIn('sara');
-        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertDontSee('كشف الصندوق')->assertDontSee($folderName);
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertNotFound();
-        $this->httpRequest("/staff/finance/files?lang=ar&folder=$november")->assertNotFound();
-        $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $november, 'title' => 'دخيل', 'lang' => 'ar', 'file' => $this->pdf()])->assertStatus(303)->assertSessionHasErrors('folder_id');
-        $this->assertGreaterThanOrEqual(400, $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->getStatusCode());
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('كشف الصندوق')->assertDontSee($folderName);
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$file/versions/$v1?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files?lang=ar&folder=$november")->assertNotFound();
+        $this->httpRequest('/staff/files', ['folder_id' => (string) $november, 'title' => 'دخيل', 'lang' => 'ar', 'file' => $this->pdf()])->assertStatus(303)->assertSessionHasErrors('folder_id');
+        $this->assertGreaterThanOrEqual(400, $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->getStatusCode());
         $this->assertSame(3, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
 
         // The head reads and downloads team files but never adds a version to them.
         $this->signIn('head');
-        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertSee('كشف الصندوق');
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.read_only'))
-            ->assertDontSee('action="'.route('staff.finance-files.versions.store', ['id' => $file]).'"', false);
-        $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertOk();
-        $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
-        $this->httpRequest('/staff/finance/files/folders', ['name' => 'داخل مجلد أحمد', 'parent_id' => (string) $reports, 'lang' => 'ar'])->assertSessionHasErrors('parent_id');
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertSee('كشف الصندوق');
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.read_only'))
+            ->assertDontSee('action="'.route('staff.department-files.versions.store', ['id' => $file]).'"', false);
+        $this->httpRequest("/staff/files/$file/versions/$v1?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
+        $this->httpRequest('/staff/files/folders', ['name' => 'داخل مجلد أحمد', 'parent_id' => (string) $reports, 'lang' => 'ar'])->assertSessionHasErrors('parent_id');
         $this->assertSame(3, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
         $this->assertSame(
             [$this->accounts['ahmad']['id'], $this->accounts['head']['id']],
@@ -313,33 +314,190 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         );
     }
 
-    public function test_other_departments_hr_and_transferred_accounts_get_nothing_while_the_owner_reads_by_department(): void
+    public function test_other_departments_and_transferred_accounts_cannot_read_finance_files_while_the_owner_can(): void
     {
         $this->signIn('ahmad');
-        $file = $this->upload($this->folder('ملفاتي'), 'تسوية');
+        $folder = $this->folder('ملفاتي');
+        $file = $this->upload($folder, 'تسوية');
         app(DepartmentFileScans::class)->run(10);
         $v1 = $this->versionId($file, 1);
-        foreach (['visa_head', 'visa_employee', 'hr'] as $account) {
+        // Visa members have their own space now, but nothing of Finance: not by list, folder ID, file ID, download or command.
+        foreach (['visa_head', 'visa_employee'] as $account) {
             $this->signIn($account);
-            $this->httpRequest('/staff?lang=ar')->assertOk()->assertDontSee(route('staff.finance-files.index', ['lang' => 'ar']), false);
-            $this->httpRequest('/staff/finance/files?lang=ar')->assertForbidden();
-            $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertForbidden();
-            $this->httpRequest("/staff/finance/files/$file/versions/$v1?lang=ar")->assertNotFound();
+            $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('تسوية')->assertDontSee('ملفاتي');
+            $this->assertCrossDepartmentDenied($file, $v1, $folder);
         }
+        app(Departments::class)->activateForOwner($this->session, $this->ids['hr'], ['reason' => 'تفعيل قسم الموارد']);
+        $this->signIn('hr');
+        $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee(route('staff.department-files.index', ['lang' => 'ar']), false);
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('تسوية');
+        $this->assertCrossDepartmentDenied($file, $v1, $folder);
         $this->signIn('owner');
         $this->httpRequest('/owner/department-files?lang=ar')->assertOk()->assertSee('تسوية')->assertSee('المالية');
         $this->httpRequest("/owner/department-files/$file?lang=ar")->assertOk()->assertSee(__('department_files.audit_events.department_file.created'))
             ->assertSee(__('department_files.audit_events.department_file.version_scanned'));
         $this->httpRequest("/owner/department-files/$file/versions/$v1?lang=ar")->assertOk();
         $this->httpRequest('/owner/workspace/files?lang=ar')->assertRedirect(route('owner.department-files.index', ['lang' => 'ar']));
-        $this->httpRequest('/staff/finance/files?lang=ar')->assertRedirect();
+        $this->httpRequest('/staff/files?lang=ar')->assertRedirect();
 
-        // Moving Ahmad out of Finance ends his access at once; the file stays in Finance for the head.
+        // Moving Ahmad to Visa ends his Finance access at once; the file stays in Finance for the head.
         $this->database->table('users')->where('id', $this->accounts['ahmad']['id'])->update(['current_department_id' => $this->staff['department']]);
         $this->signIn('ahmad');
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertForbidden();
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('تسوية');
+        $this->assertCrossDepartmentDenied($file, $v1, $folder);
         $this->signIn('head');
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee('تسوية');
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee('تسوية');
+        $this->assertSame($this->ids['finance'], (int) $this->database->table('department_files')->where('id', $file)->value('department_id'));
+    }
+
+    public function test_visa_reservations_and_hr_members_get_their_own_department_files_with_the_finance_rules(): void
+    {
+        $this->editorOn();
+        $this->ids['reservations'] = app(Departments::class)->createForOwner($this->session, ['code' => 'RESERVATIONS', 'name_ar' => 'الحجوزات', 'name_en' => 'Reservations', 'display_order' => 3]);
+        $this->accounts['res_head'] = $this->member('department_head', 'res-head@example.test', $this->ids['reservations']);
+        app(Departments::class)->activateForOwner($this->session, $this->ids['reservations'], ['reason' => 'تفعيل قسم الحجوزات']);
+        $this->accounts['res_employee'] = $this->member('employee', 'res-employee@example.test', $this->ids['reservations']);
+        app(Departments::class)->activateForOwner($this->session, $this->ids['hr'], ['reason' => 'تفعيل قسم الموارد']);
+        $this->accounts['hr_employee'] = $this->member('employee', 'hr-employee@example.test', $this->ids['hr']);
+        $this->accounts['hr_employee2'] = $this->member('employee', 'hr-employee2@example.test', $this->ids['hr']);
+
+        // Each employee creates, uploads, versions and edits their own files; the menu entry is shown and active, in Arabic and English.
+        $own = [];
+        foreach (['visa_employee' => 'فيزا', 'res_employee' => 'حجوزات', 'hr_employee' => 'موارد'] as $account => $name) {
+            $this->signIn($account);
+            $this->httpRequest('/staff?lang=ar')->assertOk()->assertSee(route('staff.department-files.index', ['lang' => 'ar']), false);
+            $this->assertMatchesRegularExpression('~<li class="menu-item active"><a class="menu-link" href="'.preg_quote(route('staff.department-files.index', ['lang' => 'en']), '~').'" title="Administrative files"\s+aria-current="page"~',
+                (string) $this->httpRequest('/staff/files?lang=en')->assertOk()->getContent());
+            $folder = $this->folder("مجلد $name");
+            $file = $this->upload($folder, "ملف $name");
+            $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf("$name-2.pdf", 'two')])->assertStatus(303);
+            $this->httpRequest('/staff/files/blank', ['folder_id' => (string) $folder, 'title' => "مستند $name", 'kind' => 'docx', 'lang' => 'ar'])->assertStatus(303);
+            $own[$account] = ['folder' => $folder, 'file' => $file, 'doc' => (int) $this->database->table('department_files')->where('title', "مستند $name")->value('id')];
+        }
+        app(DepartmentFileScans::class)->run(20);
+        foreach ($own as $account => $ids) {
+            $this->assertSame([[1, 'upload', 'available', false], [2, 'upload', 'available', false]], $this->versionRows($ids['file']));
+            $own[$account]['v1'] = $this->versionId($ids['file'], 1);
+        }
+        foreach (['visa_employee' => $this->staff['department'], 'res_employee' => $this->ids['reservations'], 'hr_employee' => $this->ids['hr']] as $account => $department) {
+            $this->assertSame([$department, 'employee'], [(int) $this->database->table('department_files')->where('id', $own[$account]['file'])->value('department_id'),
+                (string) $this->database->table('department_files')->where('id', $own[$account]['file'])->value('creator_role_key')]);
+        }
+
+        // The creator's editor save is rechecked against the account's current department membership.
+        $this->signIn('visa_employee');
+        $this->httpRequest('/staff/files/'.$own['visa_employee']['doc'].'/edit?lang=ar')->assertOk();
+        $edit = $this->activeSession($own['visa_employee']['doc']);
+        $this->fetchDocument($this->documentUrl($edit), $this->headerToken('AuthorizationJwt', ['url' => $this->documentUrl($edit)]))->assertOk();
+        Http::fake([self::SERVER.'/*' => Http::response($this->edited(DepartmentFileIntake::DOCX, 'visa edit'), 200)]);
+        $this->serverCallback($edit, ['status' => 2, 'url' => self::SERVER.'/cache/visa.docx'])->assertOk()->assertExactJson(['error' => 0]);
+        $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $own['visa_employee']['doc'])->count());
+
+        // Another employee of the same department, an HR officer and other departments cannot read these files.
+        $this->signIn('hr_employee2');
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('ملف موارد')->assertDontSee('مجلد موارد');
+        $this->assertCrossDepartmentDenied($own['hr_employee']['file'], $own['hr_employee']['v1'], $own['hr_employee']['folder']);
+        $this->signIn('hr');
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('ملف موارد');
+        $this->assertCrossDepartmentDenied($own['hr_employee']['file'], $own['hr_employee']['v1'], $own['hr_employee']['folder']);
+        $hrFolder = $this->folder('مجلد مسؤول الموارد');
+        $hrFile = $this->upload($hrFolder, 'ملف مسؤول الموارد');
+        $hrRow = $this->database->table('department_files')->where('id', $hrFile)->first();
+        $this->assertSame([$this->ids['hr'], 'hr'], [(int) $hrRow->department_id, $hrRow->creator_role_key]);
+        app(DepartmentFileScans::class)->run(10);
+        $hrVersion = $this->versionId($hrFile, 1);
+        $this->httpRequest("/staff/files/$hrFile?lang=ar")->assertOk()->assertSee('ملف مسؤول الموارد');
+        $this->httpRequest("/staff/files/$hrFile/versions/$hrVersion?lang=ar")->assertOk();
+        $this->signIn('hr_employee');
+        $this->assertCrossDepartmentDenied($hrFile, $hrVersion, $hrFolder);
+        foreach (['visa_head' => ['res_employee', 'hr_employee'], 'res_head' => ['visa_employee', 'hr_employee'], 'res_employee' => ['visa_employee'], 'head' => ['visa_employee', 'res_employee', 'hr_employee']] as $reader => $others) {
+            $this->signIn($reader);
+            foreach ($others as $other) {
+                $this->assertCrossDepartmentDenied($own[$other]['file'], $own[$other]['v1'], $own[$other]['folder'], $own[$other]['doc']);
+            }
+        }
+
+        // Each head reads and downloads the own department's team files read-only, and edits only their own.
+        foreach (['visa_head' => 'visa_employee', 'res_head' => 'res_employee'] as $head => $employee) {
+            $this->signIn($head);
+            ['file' => $file, 'v1' => $v1, 'folder' => $folder, 'doc' => $doc] = $own[$employee];
+            $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertSee((string) $this->database->table('department_files')->where('id', $file)->value('title'));
+            $this->httpRequest("/staff/files?lang=ar&folder=$folder")->assertOk();
+            $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.read_only'))
+                ->assertDontSee('action="'.route('staff.department-files.versions.store', ['id' => $file]).'"', false);
+            $this->httpRequest("/staff/files/$file/versions/$v1?lang=ar")->assertOk();
+            $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
+            $this->assertContains($this->httpRequest("/staff/files/$doc/edit?lang=ar")->getStatusCode(), [403, 404]);
+            $this->httpRequest('/staff/files', ['folder_id' => (string) $folder, 'title' => 'دخيل رئيس', 'lang' => 'ar', 'file' => $this->pdf()])->assertStatus(303)->assertSessionHasErrors('folder_id');
+            $mine = $this->upload($this->folder("مجلد $head"), "ملف $head");
+            $this->httpRequest("/staff/files/$mine/versions", ['lang' => 'ar', 'file' => $this->pdf('head-2.pdf', 'head two')])->assertStatus(303);
+            $this->assertSame([2, 'department_head'], [$this->database->table('department_file_versions')->where('department_file_id', $mine)->count(),
+                (string) $this->database->table('department_files')->where('id', $mine)->value('creator_role_key')]);
+            $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
+        }
+        $this->assertSame(0, $this->database->table('department_files')->where('title', 'دخيل رئيس')->count());
+
+        // The Owner reads every department grouped, filtered by department and creator, and changes nothing.
+        $this->signIn('owner');
+        $this->httpRequest('/owner/department-files?lang=ar')->assertOk()->assertSee('ملف فيزا')->assertSee('ملف حجوزات')->assertSee('ملف موارد')->assertSee('الحجوزات');
+        $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['reservations'])->assertOk()->assertSee('ملف حجوزات')->assertDontSee('ملف فيزا')->assertDontSee('ملف موارد');
+        $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['reservations'].'&creator='.$this->accounts['res_head']['id'])->assertOk()
+            ->assertSee('ملف res_head')->assertDontSee('ملف حجوزات');
+        $this->httpRequest('/owner/department-files/'.$own['hr_employee']['file'].'/versions/'.$own['hr_employee']['v1'].'?lang=ar')->assertOk();
+        $this->httpRequest('/staff/files/'.$own['hr_employee']['file'].'/versions', ['lang' => 'ar', 'file' => $this->pdf()])->assertRedirect();
+
+        // A transfer or a suspension ends the old access at once; the files stay with their original departments.
+        $this->database->table('users')->where('id', $this->accounts['visa_employee']['id'])->update(['current_department_id' => $this->ids['reservations']]);
+        $this->signIn('visa_employee');
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('ملف فيزا');
+        $this->assertCrossDepartmentDenied($own['visa_employee']['file'], $own['visa_employee']['v1'], $own['visa_employee']['folder'], $own['visa_employee']['doc']);
+        $this->signIn('visa_head');
+        $this->httpRequest('/staff/files/'.$own['visa_employee']['file'].'?lang=ar')->assertOk()->assertSee('ملف فيزا');
+        $this->signIn('res_employee');
+        $this->database->table('users')->where('id', $this->accounts['res_employee']['id'])->update(['status' => 'suspended']);
+        $this->httpRequest('/staff/files/'.$own['res_employee']['file'].'?lang=ar')->assertRedirect();
+        $this->httpRequest('/staff/files/'.$own['res_employee']['file'].'/versions/'.$own['res_employee']['v1'].'?lang=ar')->assertRedirect();
+        $this->assertSame([$this->staff['department'], $this->ids['reservations']], [
+            (int) $this->database->table('department_files')->where('id', $own['visa_employee']['file'])->value('department_id'),
+            (int) $this->database->table('department_files')->where('id', $own['res_employee']['file'])->value('department_id')]);
+    }
+
+    public function test_earlier_finance_addresses_redirect_to_the_shared_files_and_finance_only_spaces_stay_finance_only(): void
+    {
+        $this->signIn('ahmad');
+        $this->httpRequest('/staff/finance/files?lang=en&folder=12')->assertStatus(308)->assertHeader('Location', url('/staff/files').'?lang=en&folder=12');
+        $this->httpRequest('/staff/finance/files/7/versions/9?lang=ar')->assertStatus(308)->assertHeader('Location', url('/staff/files/7/versions/9').'?lang=ar');
+        $this->httpRequest('/staff/finance/files/folders', ['name' => 'قديم', 'lang' => 'ar'])->assertStatus(308)->assertHeader('Location', url('/staff/files/folders'));
+        $this->assertSame(0, $this->database->table('department_file_folders')->count(), 'The legacy address itself writes nothing.');
+        $folder = $this->folder('عبر العنوان الجديد');
+        $file = $this->upload($folder, 'كشف قديم');
+        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertStatus(308)->assertHeader('Location', url("/staff/files/$file").'?lang=ar');
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee('كشف قديم');
+        $this->httpRequest('/staff/finance/inbox?lang=ar')->assertOk();
+        $this->httpRequest('/staff/finance/reports?lang=ar')->assertOk();
+
+        // The legacy address grants nothing either: another department is redirected and then scoped as usual.
+        $this->signIn('visa_employee');
+        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertStatus(308);
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertNotFound();
+        $this->httpRequest('/staff?lang=ar')->assertOk()->assertDontSee(route('staff.finance-inbox.index', ['lang' => 'ar']), false)
+            ->assertDontSee(route('staff.finance-reports.index', ['lang' => 'ar']), false);
+        $this->assertGreaterThanOrEqual(403, $this->httpRequest('/staff/finance/inbox?lang=ar')->getStatusCode());
+        $this->assertGreaterThanOrEqual(403, $this->httpRequest('/staff/finance/reports?lang=ar')->getStatusCode());
+    }
+
+    /** The signed-in staff account reaches none of a file outside its scope: list folder, detail, download, upload target, new version or editor. */
+    private function assertCrossDepartmentDenied(int $file, int $version, int $folder, ?int $document = null): void
+    {
+        $count = $this->database->table('department_file_versions')->where('department_file_id', $file)->count();
+        $this->httpRequest("/staff/files?lang=ar&folder=$folder")->assertNotFound();
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$file/versions/$version?lang=ar")->assertNotFound();
+        $this->httpRequest('/staff/files', ['folder_id' => (string) $folder, 'title' => 'دخيل', 'lang' => 'ar', 'file' => $this->pdf()])->assertStatus(303)->assertSessionHasErrors('folder_id');
+        $this->assertGreaterThanOrEqual(400, $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->getStatusCode());
+        $this->assertContains($this->httpRequest('/staff/files/'.($document ?? $file).'/edit?lang=ar')->getStatusCode(), [403, 404]);
+        $this->assertSame($count, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
+        $this->assertSame(0, $this->database->table('department_files')->where('title', 'دخيل')->count());
     }
 
     public function test_onlyoffice_session_document_and_callback_are_signed_scoped_and_save_once(): void
@@ -347,12 +505,12 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->editorOn();
         $this->signIn('ahmad');
         $folder = $this->folder('مستندات');
-        $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'ميزانية', 'kind' => 'xlsx', 'lang' => 'ar'])->assertStatus(303);
+        $this->httpRequest('/staff/files/blank', ['folder_id' => (string) $folder, 'title' => 'ميزانية', 'kind' => 'xlsx', 'lang' => 'ar'])->assertStatus(303);
         $file = (int) $this->database->table('department_files')->where('title', 'ميزانية')->value('id');
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertForbidden();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertForbidden();
         app(DepartmentFileScans::class)->run(10);
-        $page = $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk()->assertSee(self::SERVER.'/web-apps/apps/api/documents/api.js', false);
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $page = $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk()->assertSee(self::SERVER.'/web-apps/apps/api/documents/api.js', false);
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $this->assertSame(1, $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->count(), 'Reopening joins the active session.');
         $edit = $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->first();
         $this->assertStringContainsString(OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, $page->getContent(), 'The key handed to the shared server is namespaced.');
@@ -372,7 +530,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         // The other employee cannot open Ahmad's editor; the head neither.
         foreach (['sara', 'head'] as $account) {
             $this->signIn($account);
-            $this->assertContains($this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->getStatusCode(), [403, 404]);
+            $this->assertContains($this->httpRequest("/staff/files/$file/edit?lang=ar")->getStatusCode(), [403, 404]);
         }
         $this->assertSame(1, $this->database->table('department_file_edit_sessions')->count());
 
@@ -387,14 +545,14 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         // A new session whose callback names another host is refused without a version, and the refusal is never answered 0.
         app(DepartmentFileScans::class)->run(10);
         $this->signIn('ahmad');
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $second = $this->activeSession($file);
         $this->serverCallback($second, ['status' => 2, 'url' => 'https://evil.example.test/out.xlsx'])->assertStatus(500)->assertExactJson(['error' => 1]);
         $this->assertSame(['failed', 'editor_result_refused'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $second->id)->value('state'),
             (string) $this->database->table('department_file_edit_sessions')->where('id', $second->id)->value('safe_error_code')]);
         $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
         $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'department_file.editor_save_failed')->where('subject_id', $file)->count());
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_result_refused'));
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_result_refused'));
     }
 
     public function test_onlyoffice_header_conventions_retryable_fetches_and_stale_saves(): void
@@ -402,10 +560,10 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->editorOn();
         $this->signIn('ahmad');
         $folder = $this->folder('تقارير');
-        $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'محضر', 'kind' => 'docx', 'lang' => 'ar'])->assertStatus(303);
+        $this->httpRequest('/staff/files/blank', ['folder_id' => (string) $folder, 'title' => 'محضر', 'kind' => 'docx', 'lang' => 'ar'])->assertStatus(303);
         $file = (int) $this->database->table('department_files')->where('title', 'محضر')->value('id');
         app(DepartmentFileScans::class)->run(10);
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $edit = $this->activeSession($file);
         $document = $this->documentUrl($edit);
 
@@ -440,31 +598,31 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->serverCallback($edit, ['status' => 2], $save)->assertOk()->assertExactJson(['error' => 0]);
         $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'pending_scan', false]], $this->versionRows($file));
         $this->assertTrue(Storage::disk(DepartmentFileIntake::DISK)->exists((string) $this->database->table('department_file_versions')->where('department_file_id', $file)->where('version_number', 1)->value('storage_key')), 'The earlier version keeps its bytes.');
-        $this->httpRequest("/staff/finance/files/$file/versions/".$this->versionId($file, 1).'?lang=ar')->assertOk();
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertForbidden();
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_waiting'));
+        $this->httpRequest("/staff/files/$file/versions/".$this->versionId($file, 1).'?lang=ar')->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertForbidden();
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_waiting'));
 
         // A save whose base is no longer the newest version is refused, so it never replaces the newer upload.
         app(DepartmentFileScans::class)->run(10);
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $stale = $this->activeSession($file);
         $this->assertSame($this->versionId($file, 2), (int) $stale->base_version_id, 'The editor opens the newest version.');
-        $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->officeUpload(DepartmentFileIntake::DOCX, 'v3.docx', 'uploaded meanwhile')])->assertStatus(303);
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->officeUpload(DepartmentFileIntake::DOCX, 'v3.docx', 'uploaded meanwhile')])->assertStatus(303);
         $this->replies = [Http::response($this->edited(DepartmentFileIntake::DOCX, 'stale'), 200)];
         $this->serverCallback($stale, ['status' => 2, 'url' => self::SERVER.'/cache/stale.docx'])->assertStatus(500)->assertExactJson(['error' => 1]);
         $this->assertSame(['failed', 'editor_conflict'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $stale->id)->value('state'),
             (string) $this->database->table('department_file_edit_sessions')->where('id', $stale->id)->value('safe_error_code')]);
         $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'available', false], [3, 'upload', 'pending_scan', false]], $this->versionRows($file));
         $this->serverCallback($stale, ['status' => 2, 'url' => self::SERVER.'/cache/stale.docx'])->assertStatus(500)->assertExactJson(['error' => 1]);
-        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_conflict'));
+        $this->httpRequest("/staff/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_conflict'));
 
         // An expired session serves no document, and reopening replaces it instead of joining it.
         app(DepartmentFileScans::class)->run(10);
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $old = $this->activeSession($file);
         $this->database->table('department_file_edit_sessions')->where('id', $old->id)->update(['opened_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 3 HOUR'), 'expires_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 HOUR')]);
         $this->fetchDocument($this->documentUrl($old), $this->headerToken('AuthorizationJwt', ['url' => $this->documentUrl($old)]))->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/edit?lang=ar")->assertOk();
         $this->assertSame(['closed', 'replaced'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $old->id)->value('state'),
             (string) $this->database->table('department_file_edit_sessions')->where('id', $old->id)->value('safe_error_code')]);
 
@@ -487,37 +645,37 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $folder = $this->folder('ملفات التجربة');
         $before = $this->upload($folder, 'قبل الاستثناء');
         $this->assertSame([[1, 'upload', 'pending_scan', false]], $this->versionRows($before));
-        $this->httpRequest("/staff/finance/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
+        $this->httpRequest("/staff/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
 
         // On Staging with the exception: new uploads are usable, labelled unscanned; the earlier pending one stays closed.
         $this->staging = true;
         $this->signIn('ahmad');
-        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertSee(__('department_files.unscanned_note'));
-        $this->httpRequest("/staff/finance/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
-        $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $folder, 'title' => 'بعد الاستثناء', 'lang' => 'ar', 'file' => $this->pdf('after.pdf', 'after')])
+        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertSee(__('department_files.unscanned_note'));
+        $this->httpRequest("/staff/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
+        $this->httpRequest('/staff/files', ['folder_id' => (string) $folder, 'title' => 'بعد الاستثناء', 'lang' => 'ar', 'file' => $this->pdf('after.pdf', 'after')])
             ->assertStatus(303)->assertSessionHas('status', __('department_files.uploaded_unscanned'));
         $after = (int) $this->database->table('department_files')->where('title', 'بعد الاستثناء')->value('id');
         $v1 = $this->versionId($after, 1);
         $this->assertSame([[1, 'upload', 'pending_scan', true]], $this->versionRows($after), 'No scan verdict is written; only the unscanned marker.');
         $this->assertNull($this->database->table('department_file_versions')->where('id', $v1)->value('scanned_at'));
         $this->assertNull($this->database->table('department_files')->where('id', $after)->value('current_version_id'), 'The clean current version stays scanner-owned.');
-        $download = $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $download = $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
-        $this->httpRequest("/staff/finance/files/$after?lang=ar")->assertOk()->assertSee(__('department_files.states.unscanned'))->assertSee(__('department_files.unscanned_label'));
-        $this->httpRequest("/staff/finance/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf('after-2.pdf', 'after two')])->assertStatus(303);
+        $this->httpRequest("/staff/files/$after?lang=ar")->assertOk()->assertSee(__('department_files.states.unscanned'))->assertSee(__('department_files.unscanned_label'));
+        $this->httpRequest("/staff/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf('after-2.pdf', 'after two')])->assertStatus(303);
         $v2 = $this->versionId($after, 2);
         // A version a scanner rejected is never served, even though it was stored unscanned; the earlier one stays.
         $this->database->table('department_file_versions')->where('id', $v2)->update(['scan_status' => 'rejected', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)')]);
-        $this->httpRequest("/staff/finance/files/$after/versions/$v2?lang=ar")->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$after/versions/$v2?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertOk();
 
         // Scope is unchanged: another employee gets nothing, the head and the Owner read it labelled unscanned.
         $this->signIn('sara');
-        $this->httpRequest("/staff/finance/files/$after?lang=ar")->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$after?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertNotFound();
         $this->signIn('head');
-        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
-        $this->httpRequest("/staff/finance/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
+        $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
+        $this->httpRequest("/staff/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
         $this->signIn('owner');
         $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['finance'].'&creator='.$this->accounts['ahmad']['id'])->assertOk()
             ->assertSee('بعد الاستثناء')->assertSee(__('department_files.states.unscanned'));
@@ -529,10 +687,10 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         // A blank document opens in the editor unscanned; the save on close becomes a new unscanned version and v1 stays.
         $this->editorOn();
         $this->signIn('ahmad');
-        $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'جدول تجريبي', 'kind' => 'xlsx', 'lang' => 'ar'])
+        $this->httpRequest('/staff/files/blank', ['folder_id' => (string) $folder, 'title' => 'جدول تجريبي', 'kind' => 'xlsx', 'lang' => 'ar'])
             ->assertStatus(303)->assertSessionHas('status', __('department_files.blank_created_unscanned'));
         $sheet = (int) $this->database->table('department_files')->where('title', 'جدول تجريبي')->value('id');
-        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertOk()->assertSee(__('department_files.editor_unscanned'));
+        $this->httpRequest("/staff/files/$sheet/edit?lang=ar")->assertOk()->assertSee(__('department_files.editor_unscanned'));
         $edit = $this->activeSession($sheet);
         $document = $this->documentUrl($edit);
         $this->assertStringStartsWith('https://'.self::STAGE.'/integrations/onlyoffice/documents/', $document);
@@ -541,18 +699,18 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->serverCallback($edit, ['status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'], $this->headerToken('AuthorizationJwt',
             ['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx']))->assertOk()->assertExactJson(['error' => 0]);
         $this->assertSame([[1, 'blank', 'pending_scan', true], [2, 'onlyoffice', 'pending_scan', true]], $this->versionRows($sheet));
-        $this->httpRequest("/staff/finance/files/$sheet/versions/".$this->versionId($sheet, 1).'?lang=ar')->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
-        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$sheet/versions/".$this->versionId($sheet, 1).'?lang=ar')->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
+        $this->httpRequest("/staff/files/$sheet/edit?lang=ar")->assertOk();
         $this->assertSame($this->versionId($sheet, 2), (int) $this->activeSession($sheet)->base_version_id, 'The next edit starts from the saved version.');
 
         // Switching the exception off closes every unscanned version again; a later real verdict still decides them.
         config()->set('department_files.unscanned_staging', false);
-        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertNotFound();
-        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertForbidden();
-        $this->httpRequest("/staff/finance/files/$sheet?lang=ar")->assertOk()->assertSee(__('department_files.states.pending_scan'))->assertDontSee(__('department_files.states.unscanned'));
+        $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/files/$sheet/edit?lang=ar")->assertForbidden();
+        $this->httpRequest("/staff/files/$sheet?lang=ar")->assertOk()->assertSee(__('department_files.states.pending_scan'))->assertDontSee(__('department_files.states.unscanned'));
         $this->assertSame(['available' => 4, 'rejected' => 0, 'pending' => 0], app(DepartmentFileScans::class)->run(10));
         $this->assertSame($v1, (int) $this->database->table('department_files')->where('id', $after)->value('current_version_id'));
-        $clean = $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk();
+        $clean = $this->httpRequest("/staff/files/$after/versions/$v1?lang=ar")->assertOk();
         $this->assertNull($clean->headers->get('X-Caesar-File-Scan'), 'A scanned version is no longer labelled unscanned.');
         $this->assertTrue($this->database->table('department_file_versions')->where('id', $v1)->whereNotNull('unscanned_at')->exists(), 'The history of the unscanned period stays.');
     }

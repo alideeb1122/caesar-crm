@@ -65,7 +65,7 @@ class FinanceReportViewsTest extends TestCase
         $this->assertStringNotContainsString('<b>المالية</b>', $html);
         $this->assertStringContainsString(e(__('finance_reports.not_scanned')), $html);
         $this->assertStringContainsString('href="'.e(route('staff.finance-reports.index', ['lang' => $locale])).'"', $html, 'The sidebar lists the reports area.');
-        $this->assertStringContainsString('href="'.e(route('staff.finance-files.index', ['lang' => $locale])).'"', $html, 'Administrative files stay their own entry.');
+        $this->assertStringContainsString('href="'.e(route('staff.department-files.index', ['lang' => $locale])).'"', $html, 'Administrative files stay their own entry.');
         $this->assertLessThan(strpos($html, 'week-v1.pdf'), strpos($html, 'week-v2.pdf'), 'The newest upload for a period comes first.');
     }
 

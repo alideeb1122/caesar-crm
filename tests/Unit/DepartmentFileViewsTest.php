@@ -67,15 +67,15 @@ class DepartmentFileViewsTest extends TestCase
     {
         $page = fn (string $role, int $viewer, bool $unscanned = false): string => view('finance.files.index', $this->shell($role, $viewer) + [
             'folders' => $this->folders(), 'current' => null, 'editorEnabled' => false, 'missing' => false, 'unscannedMode' => $unscanned,
-            'files' => new LengthAwarePaginator([$this->fileRow()], 1, 25, 1, ['path' => '/staff/finance/files']),
+            'files' => new LengthAwarePaginator([$this->fileRow()], 1, 25, 1, ['path' => '/staff/files']),
         ])->render();
         $employee = $page('employee', 5);
         $this->assertStringNotContainsString('<b>شهرية</b>', $employee);
         $this->assertStringContainsString('<option value="2" >'.e('تقارير <b>شهرية</b> / نوفمبر').'</option>', $employee);
         $this->assertStringNotContainsString('<option value="3"', $employee, 'Another member\'s folder is never an upload target.');
         $this->assertStringContainsString('enctype="multipart/form-data"', $employee);
-        $this->assertStringNotContainsString(route('staff.finance-files.blank'), $employee, 'No blank document without the editor.');
-        $this->assertStringContainsString(route('staff.finance-files.index', ['lang' => 'ar']), $employee);
+        $this->assertStringNotContainsString(route('staff.department-files.blank'), $employee, 'No blank document without the editor.');
+        $this->assertStringContainsString(route('staff.department-files.index', ['lang' => 'ar']), $employee);
         $this->assertStringContainsString(e(__('department_files.states.available')), $employee);
         $this->assertStringContainsString(e(__('department_files.scan_note')), $employee);
         $this->assertStringNotContainsString(e(__('department_files.unscanned_note')), $employee, 'The default screen never claims the Staging mode.');
@@ -83,7 +83,7 @@ class DepartmentFileViewsTest extends TestCase
         $head = $page('department_head', 99);
         $this->assertStringContainsString('— سارة', $head);
         $this->assertStringNotContainsString('name="folder_id"', $head, 'A head without folders of their own has no upload target.');
-        $this->assertStringContainsString(e(__('department_files.help_head')), $head);
+        $this->assertStringContainsString(e(__('department_files.help_head', ['department' => 'المالية'])), $head);
 
         $staging = $page('employee', 5, true);
         $this->assertStringContainsString(e(__('department_files.unscanned_note')), $staging);
@@ -94,9 +94,9 @@ class DepartmentFileViewsTest extends TestCase
     {
         $html = $this->detail('department_head', 99, []);
         $this->assertStringContainsString(e(__('department_files.read_only')), $html);
-        $this->assertStringContainsString(route('staff.finance-files.download', ['id' => 40, 'version' => 71, 'lang' => 'ar']), $html);
+        $this->assertStringContainsString(route('staff.department-files.download', ['id' => 40, 'version' => 71, 'lang' => 'ar']), $html);
         $this->assertStringNotContainsString('/versions/72', $html, 'A pending version has no download link.');
-        $this->assertStringNotContainsString('action="'.route('staff.finance-files.versions.store', ['id' => 40]).'"', $html);
+        $this->assertStringNotContainsString('action="'.route('staff.department-files.versions.store', ['id' => 40]).'"', $html);
         $this->assertStringNotContainsString('/edit', $html);
         $this->assertStringContainsString(e(__('department_files.pending_note')), $html);
     }
@@ -106,12 +106,12 @@ class DepartmentFileViewsTest extends TestCase
         $versions = [$this->version(74, 4, 'unscanned'), $this->version(73, 3, 'rejected'), $this->version(72, 2, 'pending_scan'), $this->version(71, 1, 'available')];
         $html = $this->detail('employee', 5, ['file' => $this->fileRow(['state' => 'unscanned', 'usable_version_number' => 4, 'latest_version_number' => 4]),
             'versions' => $versions, 'latest' => $versions[0], 'canChange' => true, 'canEdit' => false, 'unscannedMode' => true]);
-        $this->assertStringContainsString(route('staff.finance-files.download', ['id' => 40, 'version' => 74, 'lang' => 'ar']), $html);
+        $this->assertStringContainsString(route('staff.department-files.download', ['id' => 40, 'version' => 74, 'lang' => 'ar']), $html);
         $this->assertStringContainsString(e(__('department_files.unscanned_label')), $html);
         $this->assertStringContainsString(e(__('department_files.states.unscanned')), $html);
         $this->assertStringContainsString(e(__('department_files.unscanned_download')), $html);
         $this->assertStringContainsString(e(__('department_files.unscanned_note')), $html);
-        $this->assertStringContainsString(route('staff.finance-files.download', ['id' => 40, 'version' => 71, 'lang' => 'ar']), $html, 'Earlier clean versions stay downloadable.');
+        $this->assertStringContainsString(route('staff.department-files.download', ['id' => 40, 'version' => 71, 'lang' => 'ar']), $html, 'Earlier clean versions stay downloadable.');
         foreach ([73, 72] as $closed) {
             $this->assertStringNotContainsString("/versions/$closed", $html, 'A rejected or waiting version is never linked.');
         }
@@ -123,12 +123,12 @@ class DepartmentFileViewsTest extends TestCase
     {
         $failure = (object) ['state' => 'failed', 'safe_error_code' => 'editor_conflict', 'closed_at' => '2026-11-19 10:00:00'];
         $editable = $this->detail('employee', 5, ['canChange' => true, 'canEdit' => true, 'lastEditFailure' => $failure]);
-        $this->assertStringContainsString(route('staff.finance-files.edit', ['id' => 40, 'lang' => 'ar']), $editable);
+        $this->assertStringContainsString(route('staff.department-files.edit', ['id' => 40, 'lang' => 'ar']), $editable);
         $this->assertStringContainsString(e(__('department_files.editor_failures.editor_conflict')), $editable);
-        $this->assertStringContainsString('action="'.route('staff.finance-files.versions.store', ['id' => 40]).'"', $editable);
+        $this->assertStringContainsString('action="'.route('staff.department-files.versions.store', ['id' => 40]).'"', $editable);
 
         $waiting = $this->detail('employee', 5, ['canChange' => true, 'canEdit' => false, 'editorWaiting' => true]);
-        $this->assertStringNotContainsString(route('staff.finance-files.edit', ['id' => 40, 'lang' => 'ar']), $waiting);
+        $this->assertStringNotContainsString(route('staff.department-files.edit', ['id' => 40, 'lang' => 'ar']), $waiting);
         $this->assertStringContainsString(e(__('department_files.editor_waiting')), $waiting);
         foreach (['editor_save_error', 'editor_result_refused', 'editor_save_not_authorized', 'editor_conflict'] as $code) {
             foreach (['ar', 'en'] as $locale) {

@@ -9,7 +9,7 @@
     <h1><bdi>{{ $file->title }}</bdi></h1>
     <p><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $file->folder_name }}</bdi> — {{ ($locale === 'ar' ? $file->owner_name_ar : $file->owner_name_en) ?: $file->owner_name_ar }}</p>
 </div></div>
-<a class="btn btn-sm btn-label-secondary mb-4" href="{{ route('staff.finance-files.index', ['lang' => $locale, 'folder' => $file->folder_id]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i> {{ __('department_files.back') }}</a>
+<a class="btn btn-sm btn-label-secondary mb-4" href="{{ route('staff.department-files.index', ['lang' => $locale, 'folder' => $file->folder_id]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i> {{ __('department_files.back') }}</a>
 @if(session('status'))
     <div class="alert alert-success" role="status"><i class="ti tabler-circle-check" aria-hidden="true"></i> {{ session('status') }}</div>
 @endif
@@ -26,16 +26,16 @@
     <div class="alert alert-danger" role="status"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('department_files.editor_failures.'.$lastEditFailure->safe_error_code) }}</div>
 @endif
 @if($canEdit)
-    <p><a class="btn btn-primary" href="{{ route('staff.finance-files.edit', ['id' => $file->id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i> {{ __('department_files.open_editor') }}</a></p>
+    <p><a class="btn btn-primary" href="{{ route('staff.department-files.edit', ['id' => $file->id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i> {{ __('department_files.open_editor') }}</a></p>
 @elseif($editorWaiting ?? false)
     <p class="text-body-secondary">{{ __('department_files.editor_waiting') }}</p>
 @endif
-@include('finance.files._versions', ['downloadRoute' => 'staff.finance-files.download'])
+@include('finance.files._versions', ['downloadRoute' => 'staff.department-files.download'])
 @if($canChange)
     <section class="card mb-6" aria-labelledby="department-version-title">
         <div class="card-header"><h2 id="department-version-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.new_version') }}</h2></div>
         <div class="card-body">
-            <form method="post" action="{{ route('staff.finance-files.versions.store', ['id' => $file->id]) }}" enctype="multipart/form-data" class="d-grid gap-3">
+            <form method="post" action="{{ route('staff.department-files.versions.store', ['id' => $file->id]) }}" enctype="multipart/form-data" class="d-grid gap-3">
                 @csrf
                 <input type="hidden" name="lang" value="{{ $locale }}">
                 <div><label class="form-label" for="version-file">{{ __('department_files.file') }}</label><input class="form-control" id="version-file" name="file" type="file" required accept=".docx,.xlsx,.pptx,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="version-file-help"><p id="version-file-help" class="form-text mb-0">{{ __('department_files.file_help') }}</p></div>

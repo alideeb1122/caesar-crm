@@ -1,7 +1,8 @@
 @extends('staff.layout')
-{{-- FIN-WORKSPACE files. DepartmentFiles scopes every list and command; forms only ever name the viewer's own folders. --}}
+{{-- Administrative files of the viewer's department. DepartmentFiles scopes every list and command; forms only ever name the viewer's own folders. --}}
 @php
-    $catalogTitle = __('department_files.title');
+    $departmentName = (string) (($locale === 'ar' ? $department->name_ar : $department->name_en) ?: $department->name_ar);
+    $catalogTitle = __('department_files.title', ['department' => $departmentName]);
     $own = $folders->where('owner_user_id', $viewer->id);
     $roots = $own->whereNull('parent_id');
     $label = fn (object $folder): string => $folder->parent_id === null ? $folder->name : (($folders->firstWhere('id', $folder->parent_id)->name ?? '').' / '.$folder->name);
@@ -11,7 +12,7 @@
 @endphp
 @section('content')
 @include('finance.delivery._assets')
-<div class="page-heading"><div><h1>{{ __('department_files.title') }}</h1><p>{{ $viewer->role === 'department_head' ? __('department_files.help_head') : __('department_files.help') }}</p></div></div>
+<div class="page-heading"><div><h1>{{ $catalogTitle }}</h1><p>{{ __($viewer->role === 'department_head' ? 'department_files.help_head' : 'department_files.help', ['department' => $departmentName]) }}</p></div></div>
 @if(session('status'))
     <div class="alert alert-success" role="status"><i class="ti tabler-circle-check" aria-hidden="true"></i> {{ session('status') }}</div>
 @endif
@@ -29,17 +30,17 @@
             <div class="card-header"><h2 id="department-folders-title" class="h5 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('department_files.folders') }}</h2></div>
             <div class="card-body">
                 <ul class="list-unstyled mb-4">
-                    <li><a href="{{ route('staff.finance-files.index', ['lang' => $locale]) }}" @if($current === null) aria-current="page" class="fw-semibold" @endif>{{ __('department_files.all_files') }}</a></li>
+                    <li><a href="{{ route('staff.department-files.index', ['lang' => $locale]) }}" @if($current === null) aria-current="page" class="fw-semibold" @endif>{{ __('department_files.all_files') }}</a></li>
                     @forelse($folders as $folder)
                         <li @class(['ms-4' => $folder->parent_id !== null])>
-                            <a href="{{ route('staff.finance-files.index', ['lang' => $locale, 'folder' => $folder->id]) }}" @if($current?->id === $folder->id) aria-current="page" class="fw-semibold" @endif><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $folder->name }}</bdi></a>
+                            <a href="{{ route('staff.department-files.index', ['lang' => $locale, 'folder' => $folder->id]) }}" @if($current?->id === $folder->id) aria-current="page" class="fw-semibold" @endif><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $folder->name }}</bdi></a>
                             @if($viewer->role === 'department_head' && (int) $folder->owner_user_id !== $viewer->id)<span class="small text-body-secondary">— {{ $ownerName($folder) }}</span>@endif
                         </li>
                     @empty
                         <li class="text-body-secondary">{{ __('department_files.no_folders') }}</li>
                     @endforelse
                 </ul>
-                <form method="post" action="{{ route('staff.finance-files.folders.store') }}" class="d-grid gap-3">
+                <form method="post" action="{{ route('staff.department-files.folders.store') }}" class="d-grid gap-3">
                     @csrf
                     <input type="hidden" name="lang" value="{{ $locale }}">
                     <h3 class="h6 mb-0">{{ __('department_files.new_folder') }}</h3>
@@ -54,13 +55,13 @@
     <div class="col-lg-8">
         <section class="card mb-6" aria-labelledby="department-files-title">
             <div class="card-header"><h2 id="department-files-title" class="h5 mb-0"><i class="ti tabler-folder" aria-hidden="true"></i> {{ $current === null ? __('department_files.all_files') : $current->name }}</h2></div>
-            <div class="card-body">@include('finance.files._table', ['showRoute' => 'staff.finance-files.show', 'withDepartment' => false])</div>
+            <div class="card-body">@include('finance.files._table', ['showRoute' => 'staff.department-files.show', 'withDepartment' => false])</div>
         </section>
         @if($own->isNotEmpty())
             <section class="card mb-6" aria-labelledby="department-upload-title">
                 <div class="card-header"><h2 id="department-upload-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.upload_title') }}</h2></div>
                 <div class="card-body">
-                    <form method="post" action="{{ route('staff.finance-files.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
+                    <form method="post" action="{{ route('staff.department-files.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
                         @csrf
                         <input type="hidden" name="lang" value="{{ $locale }}">
                         <div><label class="form-label" for="upload-folder">{{ __('department_files.folder') }}</label>
@@ -75,7 +76,7 @@
                 <section class="card mb-6" aria-labelledby="department-blank-title">
                     <div class="card-header"><h2 id="department-blank-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.blank_title') }}</h2></div>
                     <div class="card-body">
-                        <form method="post" action="{{ route('staff.finance-files.blank') }}" class="d-grid gap-3">
+                        <form method="post" action="{{ route('staff.department-files.blank') }}" class="d-grid gap-3">
                             @csrf
                             <input type="hidden" name="lang" value="{{ $locale }}">
                             <div><label class="form-label" for="blank-folder">{{ __('department_files.folder') }}</label>
