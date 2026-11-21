@@ -265,7 +265,7 @@ final class DepartmentFileController extends Controller
             'Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox", 'Referrer-Policy' => 'no-referrer',
             ...($file->unscanned ? ['X-Caesar-File-Scan' => 'unscanned'] : []),
-        ]);
+        ])->setPrivate();
     }
 
     private function back(Request $request): string

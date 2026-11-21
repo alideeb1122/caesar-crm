@@ -27,7 +27,7 @@ final class OnlyOfficeController extends Controller
         $file = $this->editor->document((int) $session, $this->tokenHeaders($request), $request->getBaseUrl().$request->getPathInfo());
         abort_if($file === null, 404);
 
-        return response()->download($file->path, $file->name, ['Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
+        return response()->download($file->path, $file->name, ['Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
     }
 
     /**
