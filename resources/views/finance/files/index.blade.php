@@ -18,7 +18,11 @@
 @if($errors->any())
     <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
 @endif
-<p class="small text-body-secondary">{{ __('department_files.scan_note') }}</p>
+@if($unscannedMode ?? false)
+    <div class="alert alert-warning" role="note"><i class="ti tabler-alert-triangle" aria-hidden="true"></i> {{ __('department_files.unscanned_note') }}</div>
+@else
+    <p class="small text-body-secondary">{{ __('department_files.scan_note') }}</p>
+@endif
 <div class="row g-6">
     <div class="col-lg-4">
         <section class="card mb-6" aria-labelledby="department-folders-title">

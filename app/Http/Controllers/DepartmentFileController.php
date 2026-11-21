@@ -45,7 +45,7 @@ final class DepartmentFileController extends Controller
             $workspace['files']->withPath(route('staff.finance-files.index'))->appends(['lang' => $shell['locale']] + ($folder === null ? [] : ['folder' => $folder]));
 
             return response()->view('finance.files.index', $shell + $workspace + [
-                'editorEnabled' => $this->editor->enabled(),
+                'editorEnabled' => $this->editor->enabled(), 'unscannedMode' => $this->files->unscannedMode(),
                 'catalogLanguageUrl' => route('staff.finance-files.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'] + ($folder === null ? [] : ['folder' => $folder])),
             ], 200, self::NO_STORE);
         });
@@ -57,8 +57,13 @@ final class DepartmentFileController extends Controller
             $detail = $this->files->detail($request->session(), (int) $id);
             abort_if($detail === null, 404, '', self::NO_STORE);
 
+            // The editor opens only the newest version, once it is usable (OnlyOfficeEditor::open decides again under lock).
+            $latest = $detail['latest'];
+
             return response()->view('finance.files.show', $shell + $detail + [
-                'canEdit' => $detail['canChange'] && $detail['file']->current_version_id !== null && $this->editor->supports($detail['file']->current_mime_type),
+                'unscannedMode' => $this->files->unscannedMode(),
+                'canEdit' => $detail['canChange'] && $latest !== null && in_array($latest->state, ['available', 'unscanned'], true) && $this->editor->supports($latest->mime_type),
+                'editorWaiting' => $detail['canChange'] && $latest !== null && $latest->state === 'pending_scan' && $this->editor->supports($latest->mime_type),
                 'catalogLanguageUrl' => route('staff.finance-files.show', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
             ], 200, self::NO_STORE);
         });
@@ -79,7 +84,7 @@ final class DepartmentFileController extends Controller
         return $this->command($request, $this->back($request), function () use ($request): array {
             $id = $this->files->upload($request->session(), $request->only(['folder_id', 'title']), $request->file('file'));
 
-            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __('department_files.uploaded')];
+            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.uploaded_unscanned' : 'department_files.uploaded')];
         });
     }
 
@@ -91,7 +96,7 @@ final class DepartmentFileController extends Controller
             }
             $id = $this->files->createBlank($request->session(), $request->only(['folder_id', 'title', 'kind']));
 
-            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __('department_files.blank_created')];
+            return [route('staff.finance-files.show', ['id' => $id, 'lang' => $this->locale($request)]), __($this->files->unscannedMode() ? 'department_files.blank_created_unscanned' : 'department_files.blank_created')];
         });
     }
 
@@ -102,7 +107,7 @@ final class DepartmentFileController extends Controller
         return $this->command($request, $target, function () use ($request, $id, $target): array {
             $this->files->uploadVersion($request->session(), (int) $id, $request->file('file'));
 
-            return [$target, __('department_files.version_uploaded')];
+            return [$target, __($this->files->unscannedMode() ? 'department_files.version_uploaded_unscanned' : 'department_files.version_uploaded')];
         });
     }
 
@@ -127,10 +132,18 @@ final class DepartmentFileController extends Controller
         return $this->ownerRead($request, function (array $shell) use ($request): Response {
             $page = $request->query('page');
             $page = is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/', $page) === 1 ? (int) $page : 1;
-            $files = $this->files->ownerOverview($request->session(), $page)->withPath(route('owner.department-files.index'))->appends(['lang' => $shell['locale']]);
+            $filters = [];
+            foreach (['department', 'creator'] as $name) {
+                $value = $request->query($name);
+                if (is_string($value) && preg_match('/\A[1-9][0-9]{0,17}\z/', $value) === 1) {
+                    $filters[$name] = (int) $value;
+                }
+            }
+            $overview = $this->files->ownerOverview($request->session(), $page, $filters['department'] ?? null, $filters['creator'] ?? null);
+            $overview['files']->withPath(route('owner.department-files.index'))->appends(['lang' => $shell['locale']] + $filters);
 
-            return response()->view('owner.department-files', $shell + ['files' => $files, 'pageTitle' => __('department_files.owner_title'),
-                'languageUrl' => route('owner.department-files.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'] + ($page > 1 ? ['page' => $page] : []))], 200, self::NO_STORE);
+            return response()->view('owner.department-files', $shell + $overview + ['filters' => $filters, 'pageTitle' => __('department_files.owner_title'),
+                'languageUrl' => route('owner.department-files.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'] + $filters + ($page > 1 ? ['page' => $page] : []))], 200, self::NO_STORE);
         });
     }
 
@@ -140,7 +153,7 @@ final class DepartmentFileController extends Controller
             $detail = $this->files->ownerDetail($request->session(), (int) $id);
             abort_if($detail === null, 404, '', self::NO_STORE);
 
-            return response()->view('owner.department-file-show', $shell + $detail + ['pageTitle' => $detail['file']->title,
+            return response()->view('owner.department-file-show', $shell + $detail + ['pageTitle' => $detail['file']->title, 'unscannedMode' => $this->files->unscannedMode(),
                 'languageUrl' => route('owner.department-files.show', ['id' => (int) $id, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'])], 200, self::NO_STORE);
         });
     }
@@ -224,7 +237,10 @@ final class DepartmentFileController extends Controller
         }
     }
 
-    /** Private bytes as an attachment, never cached or sniffed; every refusal is a plain 404 that reveals nothing. */
+    /**
+     * Private bytes as an attachment, never cached or sniffed; every refusal is a plain 404 that reveals nothing. A version
+     * served through the Staging exception is labelled unscanned in the response as on the screen.
+     */
     private function serve(Request $request, callable $read): BinaryFileResponse|RedirectResponse
     {
         app()->setLocale($this->locale($request));
@@ -240,6 +256,7 @@ final class DepartmentFileController extends Controller
         return response()->download($file->path, $file->original_name, [
             'Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox", 'Referrer-Policy' => 'no-referrer',
+            ...($file->unscanned ? ['X-Caesar-File-Scan' => 'unscanned'] : []),
         ]);
     }
 

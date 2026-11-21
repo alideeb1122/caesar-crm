@@ -17,8 +17,9 @@ use Throwable;
 /**
  * FIN-WORKSPACE administrative files: simple folders (a root folder and one level of subfolders), files with immutable
  * versions, and their reads. Every command and read goes through DepartmentFileAccess; a version becomes usable only after
- * DepartmentFileScans records a clean verdict. Bytes are validated and staged before the transaction and removed again if
- * the transaction fails, so a refused or failed save never leaves an orphan row or file.
+ * DepartmentFileScans records a clean verdict, or, under the Staging exception only, when it was stored unscanned
+ * (DepartmentFileReadiness). Bytes are validated and staged before the transaction and removed again if the transaction
+ * fails, so a refused or failed save never leaves an orphan row or file.
  */
 final class DepartmentFiles
 {
@@ -27,9 +28,19 @@ final class DepartmentFiles
     public const BLANK = ['docx' => DepartmentFileIntake::DOCX, 'xlsx' => DepartmentFileIntake::XLSX];
 
     private const VERSION_COLUMNS = ['v.id', 'v.department_file_id', 'v.version_number', 'v.source', 'v.original_name', 'v.mime_type', 'v.size_bytes',
-        'v.scan_status', 'v.scanned_at', 'v.created_at', 'v.created_by_user_id', 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en'];
+        'v.scan_status', 'v.scanned_at', 'v.unscanned_at', 'v.created_at', 'v.created_by_user_id', 'u.display_name_ar as creator_name_ar', 'u.display_name_en as creator_name_en'];
 
-    public function __construct(private readonly DepartmentFileAccess $access, private readonly DepartmentFileIntake $intake) {}
+    public function __construct(
+        private readonly DepartmentFileAccess $access,
+        private readonly DepartmentFileIntake $intake,
+        private readonly DepartmentFileReadiness $readiness,
+    ) {}
+
+    /** Whether new versions are stored unscanned and usable now (the Staging exception); screens and messages say so. */
+    public function unscannedMode(): bool
+    {
+        return $this->readiness->unscannedActive();
+    }
 
     /** The viewer's folders, the selected folder and its files (or the latest visible files when none is selected). */
     public function workspace(Session $session, ?int $folderId, int $page): array
@@ -43,9 +54,9 @@ final class DepartmentFiles
             if ($folderId !== null && $current === null) {
                 return ['viewer' => $viewer, 'missing' => true];
             }
-            $files = $this->files($this->access->visibleFiles($this->database()->table('department_files as f'), $viewer))
+            $files = $this->withState($this->files($this->access->visibleFiles($this->database()->table('department_files as f'), $viewer))
                 ->when($current !== null, fn (Builder $query) => $query->where('f.folder_id', $current->id))
-                ->paginate(self::PER_PAGE, ['*'], 'page', $page);
+                ->paginate(self::PER_PAGE, ['*'], 'page', $page));
 
             return ['viewer' => $viewer, 'missing' => false, 'folders' => $folders, 'current' => $current, 'files' => $files];
         });
@@ -140,19 +151,32 @@ final class DepartmentFiles
         }
     }
 
-    /** One visible file with all its versions; null when it does not exist or is out of scope. */
+    /**
+     * One visible file with all its versions; null when it does not exist or is out of scope. For the creator, the newest
+     * version (the only one the editor may open) and the last editor session that ended without a save are named too.
+     */
     public function detail(Session $session, int $fileId): ?array
     {
         return $this->access->asStaff($session, function (object $viewer) use ($fileId): ?array {
             $file = $this->files($this->access->visibleFiles($this->database()->table('department_files as f'), $viewer))->where('f.id', $fileId)->first();
+            if ($file === null) {
+                return null;
+            }
+            $this->state($file);
+            $versions = $this->versions($fileId);
+            $canChange = $this->access->canChange($viewer, $file);
+            $edit = $canChange ? $this->database()->table('department_file_edit_sessions')->where('department_file_id', $fileId)->where('state', '<>', 'active')
+                ->orderByDesc('id')->first(['state', 'safe_error_code', 'closed_at']) : null;
 
-            return $file === null ? null : ['file' => $file, 'versions' => $this->versions($fileId), 'canChange' => $this->access->canChange($viewer, $file), 'viewer' => $viewer];
+            return ['file' => $file, 'versions' => $versions, 'canChange' => $canChange, 'viewer' => $viewer, 'latest' => $versions[0] ?? null,
+                'lastEditFailure' => $edit !== null && $edit->state === 'failed' ? $edit : null];
         });
     }
 
     /**
-     * One clean, intact version of a visible file for download, after recording the access; null otherwise. A version that is
-     * still pending, was rejected or whose stored copy no longer matches its hash is never served.
+     * One usable, intact version of a visible file for download, after recording the access; null otherwise. A version that
+     * still waits for its scan (outside the Staging exception), was rejected or whose stored copy no longer matches its hash
+     * is never served. The result says when the version is unscanned.
      */
     public function download(Session $session, int $fileId, int $versionId): ?object
     {
@@ -160,13 +184,27 @@ final class DepartmentFiles
             $this->access->visibleFiles($this->database()->table('department_files as f'), $viewer)->where('f.id', $fileId), $versionId, $viewer));
     }
 
-    /** The Owner's company view: every file, newest first within each department's display order. */
-    public function ownerOverview(Session $session, int $page): LengthAwarePaginator
+    /**
+     * The Owner's company view: every file, newest first within each department's display order, optionally narrowed to one
+     * department and one creator. The filter choices list only departments and creators that have files.
+     */
+    public function ownerOverview(Session $session, int $page, ?int $departmentId = null, ?int $creatorId = null): array
     {
-        return $this->access->asOwner($session, fn (): LengthAwarePaginator => $this->files($this->database()->table('department_files as f'))
-            ->join('departments as dep', 'dep.id', '=', 'f.department_id')->addSelect(['dep.name_ar as department_name_ar', 'dep.name_en as department_name_en'])
-            ->reorder()->orderBy('dep.display_order')->orderBy('dep.id')->orderByDesc('f.updated_at')->orderByDesc('f.id')
-            ->paginate(self::PER_PAGE, ['*'], 'page', $page));
+        return $this->access->asOwner($session, function () use ($page, $departmentId, $creatorId): array {
+            $files = $this->withState($this->files($this->database()->table('department_files as f'))
+                ->join('departments as dep', 'dep.id', '=', 'f.department_id')->addSelect(['dep.name_ar as department_name_ar', 'dep.name_en as department_name_en'])
+                ->when($departmentId !== null, fn (Builder $query) => $query->where('f.department_id', $departmentId))
+                ->when($creatorId !== null, fn (Builder $query) => $query->where('f.owner_user_id', $creatorId))
+                ->reorder()->orderBy('dep.display_order')->orderBy('dep.id')->orderByDesc('f.updated_at')->orderByDesc('f.id')
+                ->paginate(self::PER_PAGE, ['*'], 'page', $page));
+            $departments = $this->database()->table('departments as dep')->whereExists(fn (Builder $query) => $query->from('department_files as df')->whereColumn('df.department_id', 'dep.id'))
+                ->orderBy('dep.display_order')->orderBy('dep.id')->get(['dep.id', 'dep.name_ar', 'dep.name_en']);
+            $creators = $this->database()->table('users as u')->whereExists(fn (Builder $query) => $query->from('department_files as df')->whereColumn('df.owner_user_id', 'u.id')
+                ->when($departmentId !== null, fn (Builder $inner) => $inner->where('df.department_id', $departmentId)))
+                ->orderBy('u.display_name_ar')->orderBy('u.id')->get(['u.id', 'u.display_name_ar', 'u.display_name_en']);
+
+            return ['files' => $files, 'departments' => $departments, 'creators' => $creators];
+        });
     }
 
     /** One file for the Owner with versions and its audit history; null when unknown. */
@@ -178,6 +216,7 @@ final class DepartmentFiles
             if ($file === null) {
                 return null;
             }
+            $this->state($file);
             $audit = $this->database()->table('audit_events as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_user_id')
                 ->where('a.subject_type', DepartmentFileAudit::SUBJECT)->where('a.subject_id', $fileId)
                 ->orderByDesc('a.occurred_at')->orderByDesc('a.id')->limit(200)
@@ -223,19 +262,24 @@ final class DepartmentFiles
         }
     }
 
-    /** Inserts one pending_scan version of a locked file and its audit row; returns the version ID. */
+    /**
+     * Inserts one pending_scan version of a locked file and its audit row; returns the version ID. Under the active Staging
+     * exception the version is marked unscanned at its creation (never later), which is what makes it usable before a scan.
+     */
     public function addVersion(object $actor, object $file, int $number, array $inspected, string $key, string $source, ?int $sessionId): int
     {
         $database = $this->database();
         $now = $this->now();
+        $unscanned = $this->readiness->unscannedActive();
         $id = (int) $database->table('department_file_versions')->insertGetId([
             'department_file_id' => $file->id, 'version_number' => $number, 'created_by_user_id' => $actor->id, 'source' => $source, 'edit_session_id' => $sessionId,
             'storage_key' => $key, 'original_name' => $inspected['original_name'], 'mime_type' => $inspected['mime_type'], 'size_bytes' => $inspected['size_bytes'],
-            'sha256' => $inspected['sha256'], 'scan_status' => 'pending_scan', 'scanned_at' => null, 'created_at' => $now,
+            'sha256' => $inspected['sha256'], 'scan_status' => 'pending_scan', 'scanned_at' => null, 'unscanned_at' => $unscanned ? $now : null, 'created_at' => $now,
         ]);
         $database->table('department_files')->where('id', $file->id)->update(['updated_at' => $now]);
         DepartmentFileAudit::record($actor, 'version_added', (int) $file->id, (int) $file->department_id, [
             'version' => $number, 'source' => $source, 'name' => $inspected['original_name'], 'size_bytes' => $inspected['size_bytes'], 'sha256' => $inspected['sha256'],
+            ...($unscanned ? ['unscanned' => true] : []),
         ], $now);
 
         return $id;
@@ -244,19 +288,25 @@ final class DepartmentFiles
     private function servable(Builder $file, int $versionId, object $actor): ?object
     {
         $row = $file->first(['f.id', 'f.department_id', 'f.owner_user_id']);
-        $version = $row === null ? null : $this->database()->table('department_file_versions')->where('department_file_id', $row->id)->where('id', $versionId)
-            ->where('scan_status', 'available')->first(['id', 'version_number', 'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256']);
+        $version = $row === null ? null : $this->readiness->whereUsable($this->database()->table('department_file_versions as v'), 'v')->where('v.department_file_id', $row->id)
+            ->where('v.id', $versionId)->first(['v.id', 'v.version_number', 'v.storage_key', 'v.original_name', 'v.mime_type', 'v.size_bytes', 'v.sha256', 'v.scan_status', 'v.unscanned_at']);
         if ($version === null || ! $this->intake->intact($version)) {
             return null;
         }
-        DepartmentFileAudit::record($actor, 'downloaded', (int) $row->id, (int) $row->department_id, ['version' => (int) $version->version_number], $this->now());
+        $unscanned = $this->readiness->unscanned($version);
+        DepartmentFileAudit::record($actor, 'downloaded', (int) $row->id, (int) $row->department_id, ['version' => (int) $version->version_number,
+            ...($unscanned ? ['unscanned' => true] : [])], $this->now());
         $version->path = $this->intake->path($version->storage_key);
-        unset($version->storage_key, $version->sha256);
+        $version->unscanned = $unscanned;
+        unset($version->storage_key, $version->sha256, $version->scan_status, $version->unscanned_at);
 
         return $version;
     }
 
-    /** File list columns with the creator, the folder and the current (clean) and latest versions; never a storage key. */
+    /**
+     * File list columns with the creator, the folder, the current clean version (scanner-owned), the newest usable version
+     * and the latest version; pending_versions counts versions still waiting for a scan. Never a storage key.
+     */
     private function files(Builder $files): Builder
     {
         return $files->join('users as c', 'c.id', '=', 'f.owner_user_id')->join('department_file_folders as fo', 'fo.id', '=', 'f.folder_id')
@@ -265,14 +315,41 @@ final class DepartmentFiles
                 'c.display_name_ar as owner_name_ar', 'c.display_name_en as owner_name_en', 'fo.name as folder_name',
                 'cv.version_number as current_version_number', 'cv.mime_type as current_mime_type'])
             ->selectSub(fn (Builder $query) => $query->from('department_file_versions as lv')->whereColumn('lv.department_file_id', 'f.id')->selectRaw('MAX(lv.version_number)'), 'latest_version_number')
-            ->selectSub(fn (Builder $query) => $query->from('department_file_versions as pv')->whereColumn('pv.department_file_id', 'f.id')->where('pv.scan_status', 'pending_scan')->selectRaw('COUNT(*)'), 'pending_versions')
+            ->selectSub(fn (Builder $query) => $this->readiness->whereUsable($query->from('department_file_versions as uv'), 'uv')->whereColumn('uv.department_file_id', 'f.id')
+                ->selectRaw('MAX(uv.version_number)'), 'usable_version_number')
+            ->selectSub(fn (Builder $query) => $query->from('department_file_versions as pv')->whereColumn('pv.department_file_id', 'f.id')->where('pv.scan_status', 'pending_scan')
+                ->when($this->readiness->unscannedActive(), fn (Builder $waiting) => $waiting->whereNull('pv.unscanned_at'))->selectRaw('COUNT(*)'), 'pending_versions')
             ->orderByDesc('f.updated_at')->orderByDesc('f.id');
     }
 
+    /** Every version, newest first, each with its display state (available, unscanned, pending_scan or rejected). */
     private function versions(int $fileId): array
     {
         return $this->database()->table('department_file_versions as v')->join('users as u', 'u.id', '=', 'v.created_by_user_id')
-            ->where('v.department_file_id', $fileId)->orderByDesc('v.version_number')->get(self::VERSION_COLUMNS)->all();
+            ->where('v.department_file_id', $fileId)->orderByDesc('v.version_number')->get(self::VERSION_COLUMNS)
+            ->each(fn (object $version) => $version->state = $this->readiness->state($version))->all();
+    }
+
+    private function withState(LengthAwarePaginator $files): LengthAwarePaginator
+    {
+        $files->getCollection()->each(fn (object $file) => $this->state($file));
+
+        return $files;
+    }
+
+    /**
+     * A file row's display state from its newest usable version: available when that is the clean current version, unscanned
+     * when it is newer than any clean one (Staging exception), else pending_scan while a version waits, or none.
+     */
+    private function state(object $file): void
+    {
+        $usable = $file->usable_version_number === null ? null : (int) $file->usable_version_number;
+        $file->state = match (true) {
+            $usable !== null && $usable === (int) $file->current_version_number => 'available',
+            $usable !== null => 'unscanned',
+            (int) $file->pending_versions > 0 => 'pending_scan',
+            default => 'none',
+        };
     }
 
     private function fileInput(array $input, bool $blank = false): array

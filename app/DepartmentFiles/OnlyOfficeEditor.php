@@ -9,18 +9,25 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
-use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 /**
- * FIN-WORKSPACE ONLYOFFICE editing (D-210), off unless configured with a server URL and a JWT secret after the live check.
- * Only the file's creator, still a current Finance member, opens the editor, and only on a clean current version. The Document
- * Server reaches CRM through short-lived signed URLs bound to one editor session; every fetch and callback is JWT-verified and
- * rechecks the opener's account, file scope and session state. A save becomes a new pending_scan version once per session.
+ * FIN-WORKSPACE ONLYOFFICE editing (D-210), off unless configured with an HTTPS server URL and a JWT secret after the live
+ * check. Only the file's creator, still a current Finance member, opens the editor, and only on the file's newest version once
+ * it is usable (clean, or unscanned under the Staging exception of D-282). The Document Server reaches CRM through signed
+ * URLs bound to one editor session; every fetch and callback is JWT-verified, from the body or either supported header, and
+ * rechecks the opener's account, file scope and session state. CRM saves on close (status 2), at most one version per
+ * session, and only when the session's base is still the newest version; a save that is not stored is never acknowledged.
  */
 final class OnlyOfficeEditor
 {
+    /**
+     * Prefixes every document key CRM hands to the shared Document Server, so CRM keys can never meet another application's
+     * keys (the legacy attendance keys start with "af") on the same server.
+     */
+    public const KEY_PREFIX = 'crm-df-';
+
     private const TYPES = [
         DepartmentFileIntake::DOCX => ['docx', 'word'], DepartmentFileIntake::XLSX => ['xlsx', 'cell'], DepartmentFileIntake::PPTX => ['pptx', 'slide'],
     ];
@@ -29,6 +36,7 @@ final class OnlyOfficeEditor
         private readonly DepartmentFileAccess $access,
         private readonly DepartmentFileIntake $intake,
         private readonly DepartmentFiles $files,
+        private readonly DepartmentFileReadiness $readiness,
     ) {}
 
     public function enabled(): bool
@@ -36,8 +44,8 @@ final class OnlyOfficeEditor
         $server = config('department_files.onlyoffice.server_url');
         $secret = config('department_files.onlyoffice.jwt_secret');
 
-        return config('department_files.onlyoffice.enabled') === true && is_string($server) && in_array(parse_url($server, PHP_URL_SCHEME), ['https', 'http'], true)
-            && is_string(parse_url($server, PHP_URL_HOST)) && is_string($secret) && strlen($secret) >= 32;
+        return config('department_files.onlyoffice.enabled') === true && is_string($server) && parse_url($server, PHP_URL_SCHEME) === 'https'
+            && is_string(parse_url($server, PHP_URL_HOST)) && parse_url($server, PHP_URL_USER) === null && is_string($secret) && strlen($secret) >= 32;
     }
 
     public function supports(?string $mime): bool
@@ -45,7 +53,7 @@ final class OnlyOfficeEditor
         return $this->enabled() && isset(self::TYPES[$mime]);
     }
 
-    /** The signed editor configuration for the creator's own clean current version, joining an open session of it. */
+    /** The signed editor configuration for the creator's own newest usable version, joining an open session of it. */
     public function open(Session $session, int $fileId, string $locale): array
     {
         if (! $this->enabled()) {
@@ -59,14 +67,15 @@ final class OnlyOfficeEditor
                 throw new NotFoundHttpException;
             }
             $this->access->change($viewer, $file);
-            $version = $file->current_version_id === null ? null : $database->table('department_file_versions')->where('id', $file->current_version_id)
-                ->where('scan_status', 'available')->first();
-            if ($version === null || ! isset(self::TYPES[$version->mime_type]) || ! $this->intake->intact($version)) {
+            // The newest version only: editing an older one while a newer upload waits would let the save replace it.
+            $version = $database->table('department_file_versions')->where('department_file_id', $file->id)->orderByDesc('version_number')->first();
+            if ($version === null || ! isset(self::TYPES[$version->mime_type]) || ! $this->readiness->usable($version) || ! $this->intake->intact($version)) {
                 throw new AuthorizationException(__('department_files.editor_not_ready'));
             }
-            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now, UTC_TIMESTAMP(6) + INTERVAL ? MINUTE AS until', [(int) config('department_files.onlyoffice.session_minutes')]);
+            $minutes = (int) config('department_files.onlyoffice.session_minutes');
+            $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now, UTC_TIMESTAMP(6) + INTERVAL ? MINUTE AS until', [$minutes]);
             $open = $database->table('department_file_edit_sessions')->where('department_file_id', $file->id)->where('state', 'active')->lockForUpdate()->first();
-            if ($open !== null && ((int) $open->base_version_id !== (int) $version->id || (int) $open->opened_by_user_id !== $viewer->id)) {
+            if ($open !== null && ((int) $open->base_version_id !== (int) $version->id || (int) $open->opened_by_user_id !== $viewer->id || $open->expires_at <= $now->now)) {
                 $database->table('department_file_edit_sessions')->where('id', $open->id)->update(['state' => 'closed', 'closed_at' => $now->now, 'safe_error_code' => 'replaced']);
                 $open = null;
             }
@@ -81,44 +90,52 @@ final class OnlyOfficeEditor
                 $database->table('department_file_edit_sessions')->where('id', $open->id)->update(['expires_at' => $now->until]);
             }
             $user = $database->table('users')->where('id', $viewer->id)->first(['display_name_ar', 'display_name_en']);
-            $expires = now()->addMinutes((int) config('department_files.onlyoffice.session_minutes'));
             [$extension, $type] = self::TYPES[$version->mime_type];
             $config = [
                 'documentType' => $type,
                 'document' => [
-                    'fileType' => $extension, 'key' => $open->document_key, 'title' => $file->title.'.'.$extension,
-                    'url' => URL::temporarySignedRoute('department-files.onlyoffice.document', $expires, ['session' => $open->id]),
+                    'fileType' => $extension, 'key' => self::KEY_PREFIX.$open->document_key, 'title' => $file->title.'.'.$extension,
+                    'url' => URL::temporarySignedRoute('department-files.onlyoffice.document', now()->addMinutes(max(1, (int) config('department_files.onlyoffice.source_minutes', 10))), ['session' => $open->id]),
                     'permissions' => ['edit' => true, 'download' => true, 'print' => true, 'comment' => false, 'review' => false],
                 ],
                 'editorConfig' => [
                     'mode' => 'edit', 'lang' => $locale,
-                    'callbackUrl' => URL::temporarySignedRoute('department-files.onlyoffice.callback', $expires->copy()->addDay(), ['session' => $open->id]),
+                    'callbackUrl' => URL::temporarySignedRoute('department-files.onlyoffice.callback', now()->addMinutes($minutes)->addDay(), ['session' => $open->id]),
                     'user' => ['id' => (string) $viewer->id, 'name' => ($locale === 'ar' ? $user->display_name_ar : $user->display_name_en) ?: $user->display_name_ar],
+                    // Save on close (status 2) only; no force save, so no intermediate version is ever written.
                     'customization' => ['forcesave' => false],
                 ],
             ];
             $config['token'] = OnlyOfficeJwt::encode($config, $this->secret());
 
-            return ['config' => $config, 'api' => rtrim((string) config('department_files.onlyoffice.server_url'), '/').'/web-apps/apps/api/documents/api.js', 'file' => $file];
+            return ['config' => $config, 'api' => rtrim((string) config('department_files.onlyoffice.server_url'), '/').'/web-apps/apps/api/documents/api.js',
+                'file' => $file, 'version' => $version, 'unscanned' => $this->readiness->unscanned($version)];
         });
     }
 
-    /** The base version's private path for the Document Server fetch, or null when the call, session or scope is not valid now. */
-    public function document(int $sessionId, #[SensitiveParameter] ?string $authorization): ?object
+    /**
+     * The base version's private path for the Document Server fetch, or null when the call, session or scope is not valid now.
+     * The header token is required; a URL it names must be this session's document path.
+     */
+    public function document(int $sessionId, array $headers, string $path): ?object
     {
-        if (! $this->enabled() || $this->token($authorization) === null) {
+        $token = $this->enabled() ? OnlyOfficeJwt::fromHeaders($headers, $this->secret()) : null;
+        $signed = $token === null ? null : ($token['url'] ?? null);
+        if ($token === null || ($signed !== null && (! is_string($signed) || parse_url($signed, PHP_URL_PATH) !== $path))) {
             return null;
         }
         $opener = DB::connection('mariadb')->table('department_file_edit_sessions')->where('id', $sessionId)->value('opened_by_user_id');
         try {
             return $opener === null ? null : $this->access->asAccount((int) $opener, function (object $viewer) use ($sessionId): ?object {
                 [$file, $edit] = $this->locked($sessionId);
-                if ($edit === null || $edit->state !== 'active' || ! $this->access->canChange($viewer, $file)) {
+                $database = DB::connection('mariadb');
+                if ($edit === null || $edit->state !== 'active' || $edit->expires_at <= $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now
+                    || ! $this->access->canChange($viewer, $file)) {
                     return null;
                 }
-                $version = DB::connection('mariadb')->table('department_file_versions')->where('id', $edit->base_version_id)->where('scan_status', 'available')->first();
+                $version = $database->table('department_file_versions')->where('id', $edit->base_version_id)->first();
 
-                return $version !== null && $this->intake->intact($version) ? (object) ['path' => $this->intake->path($version->storage_key),
+                return $version !== null && $this->readiness->usable($version) && $this->intake->intact($version) ? (object) ['path' => $this->intake->path($version->storage_key),
                     'name' => $version->original_name, 'mime_type' => $version->mime_type, 'size_bytes' => (int) $version->size_bytes] : null;
             });
         } catch (AuthorizationException) {
@@ -127,70 +144,95 @@ final class OnlyOfficeEditor
     }
 
     /**
-     * One Document Server callback. Returns false only for a call that is not authentic for this session (the server then
-     * reports an error); every authentic call is acknowledged, including a refused or repeated save, which never retries into
-     * a second version. A save is fetched only from the configured server, inspected as the same office kind and staged
-     * before the opener's account, the file scope and the still-active session are rechecked under lock.
+     * One Document Server callback: 'forbidden' for a call that is not authentic for this session, 'accepted' when CRM has
+     * what the call reported (including a repeated save of this session), or 'not_saved' when a save was reported but no
+     * version was stored now. The Document Server keeps the edit and retries a 'not_saved' answer, so a fetch or database
+     * failure stays retryable while the session is active; a refused, conflicting or unauthorized save ends the session.
      */
-    public function callback(int $sessionId, array $body, #[SensitiveParameter] ?string $authorization): bool
+    public function callback(int $sessionId, array $body, array $headers): string
     {
-        $data = $this->enabled() ? $this->callbackData($body, $authorization) : null;
+        $data = $this->enabled() ? $this->callbackData($body, $headers) : null;
         $edit = DB::connection('mariadb')->table('department_file_edit_sessions')->where('id', $sessionId)->first();
-        if ($data === null || $edit === null || ! is_string($data['key'] ?? null) || ! hash_equals($edit->document_key, $data['key'])) {
-            return false;
-        }
-        $status = $data['status'] ?? null;
-        if (in_array($status, [3, 4, 7], true)) {
-            $this->finish($sessionId, $status === 4 ? 'closed' : 'failed', $status === 4 ? null : 'editor_save_error');
-        } elseif ($status === 2 && $edit->state === 'active') {
-            $this->save($edit, $data['url'] ?? null);
+        if ($data === null || $edit === null || ! is_string($data['key'] ?? null) || ! hash_equals(self::KEY_PREFIX.$edit->document_key, $data['key'])) {
+            return 'forbidden';
         }
 
-        return true;
+        return match ($data['status'] ?? null) {
+            2 => $edit->state === 'saved' ? 'accepted' : ($edit->state === 'active' ? $this->save($edit, $data['url'] ?? null) : 'not_saved'),
+            3 => $this->finish($edit, 'failed', 'editor_save_error'),
+            4 => $this->finish($edit, 'closed', null),
+            // Force save is not enabled (status 6), and a force save error (7) does not end the session: the save on close
+            // still follows with the whole document. Status 1 reports connections only.
+            default => 'accepted',
+        };
     }
 
-    private function save(object $edit, mixed $url): void
+    /** A status 2 save of an active session: 'accepted' once a version is stored (or the bytes are unchanged), else 'not_saved'. */
+    private function save(object $edit, mixed $url): string
     {
-        $base = DB::connection('mariadb')->table('department_file_versions')->where('id', $edit->base_version_id)->first(['original_name', 'mime_type']);
-        $path = is_string($url) && $this->fromServer($url) ? $this->fetch($url) : null;
+        $base = DB::connection('mariadb')->table('department_file_versions')->where('id', $edit->base_version_id)->first(['version_number', 'original_name', 'mime_type', 'sha256']);
         $extension = self::TYPES[$base->mime_type][0] ?? null;
-        $inspected = $path === null || $extension === null ? null
-            : $this->intake->inspectPath($path, pathinfo($base->original_name, PATHINFO_FILENAME).'.'.$extension, $base->mime_type);
-        if ($inspected === null) {
-            $path === null || @unlink($path);
-            $this->finish((int) $edit->id, 'failed', 'editor_result_refused');
-
-            return;
+        if (! is_string($url) || ! $this->fromServer($url) || $extension === null) {
+            return $this->refuse($edit, 'editor_result_refused');
+        }
+        $path = $this->fetch($url);
+        if (! is_string($path)) {
+            // A network or server failure keeps the session active: the Document Server retries and the next call fetches again.
+            return $path === 'size' ? $this->refuse($edit, 'editor_result_refused') : 'not_saved';
         }
         try {
+            $inspected = $this->intake->inspectPath($path, pathinfo($base->original_name, PATHINFO_FILENAME).'.'.$extension, $base->mime_type);
+            if ($inspected === null) {
+                return $this->refuse($edit, 'editor_result_refused');
+            }
+            if (hash_equals($base->sha256, $inspected['sha256'])) {
+                return $this->finish($edit, 'closed', null);
+            }
             $key = $this->intake->stage($inspected);
+        } catch (Throwable $error) {
+            Log::warning('department_file_editor_stage_failed', ['exception' => $error::class]);
+
+            return 'not_saved';
         } finally {
             @unlink($path);
         }
         try {
-            $saved = $this->access->asAccount((int) $edit->opened_by_user_id, function (object $viewer) use ($edit, $inspected, $key): bool {
+            $outcome = $this->access->asAccount((int) $edit->opened_by_user_id, function (object $viewer) use ($edit, $base, $inspected, $key): string {
                 [$file, $locked] = $this->locked((int) $edit->id);
-                if ($locked === null || $locked->state !== 'active' || ! $this->access->canChange($viewer, $file)) {
-                    return false;
+                if ($locked === null || $locked->state !== 'active') {
+                    return $locked?->state === 'saved' ? 'saved_before' : 'ended';
+                }
+                if (! $this->access->canChange($viewer, $file)) {
+                    return 'editor_save_not_authorized';
                 }
                 $database = DB::connection('mariadb');
-                $number = (int) $database->table('department_file_versions')->where('department_file_id', $file->id)->max('version_number') + 1;
-                $this->files->addVersion($viewer, $file, $number, $inspected, $key, 'onlyoffice', (int) $locked->id);
-                $database->table('department_file_edit_sessions')->where('id', $locked->id)
-                    ->update(['state' => 'saved', 'closed_at' => $database->raw('UTC_TIMESTAMP(6)')]);
+                $latest = (int) $database->table('department_file_versions')->where('department_file_id', $file->id)->max('version_number');
+                if ($latest !== (int) $base->version_number) {
+                    return 'editor_conflict';
+                }
+                $this->files->addVersion($viewer, $file, $latest + 1, $inspected, $key, 'onlyoffice', (int) $locked->id);
+                $database->table('department_file_edit_sessions')->where('id', $locked->id)->update(['state' => 'saved', 'closed_at' => $database->raw('UTC_TIMESTAMP(6)')]);
 
-                return true;
+                return 'saved';
             });
         } catch (AuthorizationException) {
-            $saved = false;
+            $outcome = 'editor_save_not_authorized';
         } catch (Throwable $error) {
-            $this->intake->discardAfterFailure($key, $error);
-        }
-        if (! $saved) {
-            // The opener lost access or the session ended: the edit is not published as anyone's version.
+            Log::warning('department_file_editor_save_failed', ['exception' => $error::class]);
             $this->intake->discard($key);
-            $this->finish((int) $edit->id, 'failed', 'editor_save_not_authorized');
+
+            return 'not_saved';
         }
+        if ($outcome === 'saved') {
+            return 'accepted';
+        }
+        $this->intake->discard($key);
+
+        return match ($outcome) {
+            'saved_before' => 'accepted',
+            'ended' => 'not_saved',
+            default => $this->refuse($edit, $outcome),
+        };
     }
 
     /** The file and session rows under lock, file first (the command lock order). */
@@ -204,50 +246,68 @@ final class OnlyOfficeEditor
         return [$file, $edit];
     }
 
-    private function finish(int $sessionId, string $state, ?string $code): void
+    /** Ends an active session; returns 'accepted' (the reported close or failure is recorded). */
+    private function finish(object $edit, string $state, ?string $code): string
     {
-        DB::connection('mariadb')->table('department_file_edit_sessions')->where('id', $sessionId)->where('state', 'active')
+        DB::connection('mariadb')->table('department_file_edit_sessions')->where('id', $edit->id)->where('state', 'active')
             ->update(['state' => $state, 'closed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'safe_error_code' => $code]);
+
+        return 'accepted';
     }
 
-    /** The body token (or the header token's payload) verified with the shared secret; an unsigned body is never trusted. */
-    private function callbackData(array $body, ?string $authorization): ?array
+    /** Ends an active session whose save cannot be stored, with an audit row; the save is never acknowledged. */
+    private function refuse(object $edit, string $code): string
     {
-        if (is_string($body['token'] ?? null)) {
-            return OnlyOfficeJwt::decode($body['token'], $this->secret());
+        $database = DB::connection('mariadb');
+        $database->transaction(function () use ($database, $edit, $code): void {
+            $ended = $database->table('department_file_edit_sessions')->where('id', $edit->id)->where('state', 'active')
+                ->update(['state' => 'failed', 'closed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'safe_error_code' => $code]);
+            if ($ended === 1) {
+                $file = $database->table('department_files')->where('id', $edit->department_file_id)->first(['id', 'department_id']);
+                $number = $database->table('department_file_versions')->where('id', $edit->base_version_id)->value('version_number');
+                DepartmentFileAudit::record(null, 'editor_save_failed', (int) $file->id, (int) $file->department_id, ['version' => (int) $number, 'reason' => $code],
+                    $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now);
+            }
+        }, 3);
+
+        return 'not_saved';
+    }
+
+    /** The body token, or the header token's payload, verified with the shared secret; an unsigned body is never trusted. */
+    private function callbackData(array $body, array $headers): ?array
+    {
+        if (array_key_exists('token', $body)) {
+            return is_string($body['token']) ? OnlyOfficeJwt::decode($body['token'], $this->secret()) : null;
         }
-        $header = $this->token($authorization);
 
-        return is_array($header['payload'] ?? null) ? $header['payload'] : null;
+        return OnlyOfficeJwt::fromHeaders($headers, $this->secret());
     }
 
-    private function token(?string $authorization): ?array
-    {
-        return is_string($authorization) && str_starts_with($authorization, 'Bearer ') ? OnlyOfficeJwt::decode(substr($authorization, 7), $this->secret()) : null;
-    }
-
-    /** Only the configured Document Server's own scheme, host and port may hand back an edited file. */
-    private function fromServer(string $url): bool
+    /** Only the configured Document Server's own HTTPS scheme, host and port may hand back an edited file. */
+    public function fromServer(string $url): bool
     {
         $server = parse_url((string) config('department_files.onlyoffice.server_url'));
         $target = parse_url($url);
 
-        return is_array($server) && is_array($target) && ($target['scheme'] ?? null) === ($server['scheme'] ?? null)
-            && strtolower((string) ($target['host'] ?? '')) === strtolower((string) ($server['host'] ?? '')) && ($target['port'] ?? null) === ($server['port'] ?? null)
-            && ! isset($target['user']) && ! isset($target['pass']);
+        return is_array($server) && is_array($target) && ($target['scheme'] ?? null) === 'https' && ($server['scheme'] ?? null) === 'https'
+            && strtolower((string) ($target['host'] ?? '')) === strtolower((string) ($server['host'] ?? '')) && ($target['host'] ?? '') !== ''
+            && ($target['port'] ?? 443) === ($server['port'] ?? 443) && ! isset($target['user']) && ! isset($target['pass']);
     }
 
-    /** Downloads the edited file to a temporary path, refusing redirects and anything above the size limit. */
-    private function fetch(string $url): ?string
+    /**
+     * Downloads the edited file to a temporary path, refusing redirects and anything above the size limit. Returns the path,
+     * 'size' when the file is too large (a refusal) or 'failed' for a network or server error (retryable).
+     */
+    private function fetch(string $url): string
     {
         $path = tempnam(sys_get_temp_dir(), 'crm-office-');
         $out = $path === false ? false : fopen($path, 'wb');
         if ($out === false) {
-            return null;
+            return 'failed';
         }
         try {
             $response = Http::timeout(30)->withOptions(['allow_redirects' => false, 'stream' => true])->get($url);
-            if (! $response->successful()) {
+            if ($response->status() !== 200) {
                 throw new RuntimeException('editor_fetch_status');
             }
             $stream = $response->toPsrResponse()->getBody();
@@ -255,19 +315,22 @@ final class OnlyOfficeEditor
             while (! $stream->eof()) {
                 $chunk = $stream->read(1048576);
                 $written += strlen($chunk);
-                if ($written > (int) config('department_files.max_bytes') || fwrite($out, $chunk) === false) {
+                if ($written > (int) config('department_files.max_bytes')) {
                     throw new RuntimeException('editor_fetch_size');
+                }
+                if (fwrite($out, $chunk) === false) {
+                    throw new RuntimeException('editor_fetch_write');
                 }
             }
             fclose($out);
 
             return $path;
         } catch (Throwable $error) {
-            Log::warning('department_file_editor_fetch_failed', ['exception' => $error::class]);
+            Log::warning('department_file_editor_fetch_failed', ['exception' => $error::class, 'reason' => $error instanceof RuntimeException ? $error->getMessage() : null]);
             is_resource($out) && fclose($out);
             @unlink($path);
 
-            return null;
+            return $error instanceof RuntimeException && $error->getMessage() === 'editor_fetch_size' ? 'size' : 'failed';
         }
     }
 

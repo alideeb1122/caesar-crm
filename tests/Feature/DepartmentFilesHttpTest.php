@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\DepartmentFiles\DepartmentFileIntake;
 use App\DepartmentFiles\DepartmentFileScanner;
 use App\DepartmentFiles\DepartmentFileScans;
+use App\DepartmentFiles\OnlyOfficeEditor;
 use App\DepartmentFiles\OnlyOfficeJwt;
 use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
@@ -15,13 +16,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\StaffSetupTestCase;
 use ZipArchive;
 
 /**
- * FIN-WORKSPACE slice 3 over real HTTP and MariaDB: Finance administrative files with a synthetic scanner and a faked
- * ONLYOFFICE Document Server. Proves own-file scope in lists, direct opens, downloads, editor sessions and callbacks, the
- * head's read-only team view, the Owner's grouped read-only view, and scan-before-access. No real scanner or editor is used.
+ * FIN-WORKSPACE slice 3 and FIN-ADMIN-FILES over real HTTP and MariaDB: Finance administrative files with a synthetic scanner
+ * and a faked ONLYOFFICE Document Server. Proves own-file scope in lists, direct opens, downloads, editor sessions and
+ * callbacks, the head's read-only team view, the Owner's grouped read-only view, scan-before-access by default, the Staging
+ * unscanned exception (D-282), both token header conventions, retryable and refused saves, and stale-save protection. No
+ * real scanner or editor is used.
  */
 class DepartmentFilesHttpTest extends StaffSetupTestCase
 {
@@ -29,11 +33,18 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
 
     private const SERVER = 'https://docs.example.test';
 
+    private const STAGE = 'stage.example.test';
+
     private array $accounts = [];
 
     private array $ids = [];
 
     private ?string $signedIn = null;
+
+    private bool $staging = false;
+
+    /** Queued Document Server replies for the edited-file fetch, consumed in order. */
+    private array $replies = [];
 
     public static ?string $verdict = 'clean';
 
@@ -105,18 +116,116 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
     private function signIn(string $account): void
     {
         $this->enableHttp();
+        if ($this->staging) {
+            $this->stagingHttp();
+        }
         if ($this->signedIn !== null) {
             $this->httpRequest($this->signedIn === 'owner' ? '/owner/logout' : '/staff/logout', []);
         }
         $this->signedIn = $account;
         if ($account === 'owner') {
-            $this->signInHttp();
+            // signInHttp() would reset the environment to local; the same two requests keep the Staging host when it is on.
+            $this->httpRequest('/login')->assertOk();
+            $this->httpRequest('/login', ['account_code' => $this->credentials['account_code'], 'password' => $this->password, 'remember' => '0'])
+                ->assertRedirect(route('owner.home', ['lang' => 'ar']));
 
             return;
         }
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->accounts[$account]['account_code'], 'password' => self::PASSWORD])
             ->assertRedirect(route('staff.home', ['lang' => 'ar']));
+    }
+
+    /** The Staging HTTP guard as on the host (same settings as VisaBasicFilesTest::http), with the D-282 exception on. */
+    private function stagingHttp(): void
+    {
+        $this->app->instance('env', 'staging');
+        config()->set('department_files.unscanned_staging', true);
+        config()->set('onboarding.staging_http_enabled', true);
+        config()->set('onboarding.staging_host', self::STAGE);
+        config()->set('app.url', 'https://'.self::STAGE);
+        config()->set('session.secure', true);
+        config()->set('session.domain', null);
+        config()->set('session.same_site', 'lax');
+        app('url')->forceRootUrl('https://'.self::STAGE);
+        app('url')->forceScheme('https');
+        $this->withServerVariables(['HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1']);
+    }
+
+    private function editorOn(): void
+    {
+        config()->set('department_files.onlyoffice', ['enabled' => true, 'server_url' => self::SERVER, 'jwt_secret' => self::SECRET, 'session_minutes' => 60]);
+    }
+
+    /** Office bytes of $mime that differ from the blank template (a saved edit). */
+    private function edited(string $mime, string $marker): string
+    {
+        $path = app(DepartmentFileIntake::class)->blank($mime);
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $zip->addFromString(...($mime === DepartmentFileIntake::XLSX
+            ? ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>'.$marker.'</t></is></c></row></sheetData></worksheet>']
+            : ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'.$marker.'</w:t></w:r></w:p></w:body></w:document>']));
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        @unlink($path);
+
+        return $bytes;
+    }
+
+    private function officeUpload(string $mime, string $name, string $marker): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'dfh-office-');
+        file_put_contents($path, $this->edited($mime, $marker));
+
+        return new UploadedFile($path, $name, $mime, UPLOAD_ERR_OK, true);
+    }
+
+    private function activeSession(int $file): object
+    {
+        return $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->where('state', 'active')->sole();
+    }
+
+    private function documentUrl(object $edit): string
+    {
+        return URL::temporarySignedRoute('department-files.onlyoffice.document', now()->addMinutes(10), ['session' => $edit->id]);
+    }
+
+    /** One Document Server GET of the session's document with exactly $headers (no header left from an earlier call). */
+    private function fetchDocument(string $url, array $headers): TestResponse
+    {
+        $this->flushHeaders();
+        $response = $this->withHeaders($headers)->get($url);
+        $this->flushHeaders();
+
+        return $response;
+    }
+
+    /**
+     * One Document Server callback for $edit: signed in the body ('token'), or, with $headers, as the plain JSON body the
+     * server sends beside its header token.
+     */
+    private function serverCallback(object $edit, array $data, array $headers = []): TestResponse
+    {
+        $url = URL::temporarySignedRoute('department-files.onlyoffice.callback', now()->addMinutes(10), ['session' => $edit->id]);
+        $body = ['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key] + $data;
+        $this->flushHeaders();
+        $response = $this->withHeaders($headers)->postJson($url, $headers === [] ? ['token' => OnlyOfficeJwt::encode($body, self::SECRET)] : $body);
+        $this->flushHeaders();
+
+        return $response;
+    }
+
+    private function headerToken(string $name, array $payload, string $prefix = 'Bearer '): array
+    {
+        return [$name => $prefix.OnlyOfficeJwt::encode(['payload' => $payload], self::SECRET)];
+    }
+
+    private function versionRows(int $file): array
+    {
+        return $this->database->table('department_file_versions')->where('department_file_id', $file)->orderBy('version_number')
+            ->get(['version_number', 'source', 'scan_status', 'unscanned_at'])
+            ->map(fn (object $row): array => [(int) $row->version_number, $row->source, $row->scan_status, $row->unscanned_at !== null])->all();
     }
 
     private function pdf(string $name = 'statement.pdf', string $marker = 'one'): UploadedFile
@@ -235,7 +344,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
 
     public function test_onlyoffice_session_document_and_callback_are_signed_scoped_and_save_once(): void
     {
-        config()->set('department_files.onlyoffice', ['enabled' => true, 'server_url' => self::SERVER, 'jwt_secret' => self::SECRET, 'session_minutes' => 60]);
+        $this->editorOn();
         $this->signIn('ahmad');
         $folder = $this->folder('مستندات');
         $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'ميزانية', 'kind' => 'xlsx', 'lang' => 'ar'])->assertStatus(303);
@@ -246,17 +355,19 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
         $this->assertSame(1, $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->count(), 'Reopening joins the active session.');
         $edit = $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->first();
-        $this->assertStringContainsString($edit->document_key, $page->getContent());
+        $this->assertStringContainsString(OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, $page->getContent(), 'The key handed to the shared server is namespaced.');
         $this->assertStringNotContainsString(self::SECRET, $page->getContent());
 
-        $document = URL::temporarySignedRoute('department-files.onlyoffice.document', now()->addMinutes(10), ['session' => $edit->id]);
+        $document = $this->documentUrl($edit);
         $callback = URL::temporarySignedRoute('department-files.onlyoffice.callback', now()->addMinutes(10), ['session' => $edit->id]);
-        $bearer = ['Authorization' => 'Bearer '.OnlyOfficeJwt::encode(['payload' => ['url' => $document]], self::SECRET)];
-        $this->get($document)->assertNotFound();
-        $this->withHeaders($bearer)->get(route('department-files.onlyoffice.document', ['session' => $edit->id]))->assertForbidden();
-        $this->withHeaders($bearer)->get($document)->assertOk();
-        $this->postJson($callback, ['key' => $edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'])->assertForbidden()->assertJson(['error' => 1]);
-        $this->postJson($callback, ['token' => OnlyOfficeJwt::encode(['key' => str_repeat('0', 40), 'status' => 2, 'url' => self::SERVER.'/x'], self::SECRET)])->assertJson(['error' => 1]);
+        $bearer = $this->headerToken('Authorization', ['url' => $document]);
+        $this->fetchDocument($document, [])->assertNotFound();
+        $this->fetchDocument(route('department-files.onlyoffice.document', ['session' => $edit->id]), $bearer)->assertForbidden();
+        $this->fetchDocument($document, $bearer)->assertOk();
+        $this->postJson($callback, ['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'])->assertForbidden()->assertJson(['error' => 1]);
+        $this->postJson($callback, ['token' => OnlyOfficeJwt::encode(['key' => OnlyOfficeEditor::KEY_PREFIX.str_repeat('0', 40), 'status' => 2, 'url' => self::SERVER.'/x'], self::SECRET)])->assertForbidden();
+        $this->postJson($callback, ['token' => OnlyOfficeJwt::encode(['key' => $edit->document_key, 'status' => 2, 'url' => self::SERVER.'/x'], self::SECRET)])
+            ->assertForbidden()->assertJson(['error' => 1]);
 
         // The other employee cannot open Ahmad's editor; the head neither.
         foreach (['sara', 'head'] as $account) {
@@ -265,26 +376,184 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         }
         $this->assertSame(1, $this->database->table('department_file_edit_sessions')->count());
 
-        $edited = app(DepartmentFileIntake::class)->blank(DepartmentFileIntake::XLSX);
-        Http::fake([self::SERVER.'/*' => Http::response(file_get_contents($edited), 200), '*' => Http::response('nope', 500)]);
-        @unlink($edited);
-        $save = ['token' => OnlyOfficeJwt::encode(['key' => $edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'], self::SECRET)];
+        Http::fake([self::SERVER.'/*' => Http::response($this->edited(DepartmentFileIntake::XLSX, 'edit one'), 200), '*' => Http::response('nope', 500)]);
+        $save = ['token' => OnlyOfficeJwt::encode(['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'], self::SECRET)];
         $this->postJson($callback, $save)->assertOk()->assertExactJson(['error' => 0]);
         $this->postJson($callback, $save)->assertOk()->assertExactJson(['error' => 0]);
-        $versions = $this->database->table('department_file_versions')->where('department_file_id', $file)->orderBy('version_number')->get(['version_number', 'source', 'scan_status', 'edit_session_id']);
-        $this->assertSame([[1, 'blank', 'available', null], [2, 'onlyoffice', 'pending_scan', (int) $edit->id]],
-            $versions->map(fn (object $row): array => [(int) $row->version_number, $row->source, $row->scan_status, $row->edit_session_id === null ? null : (int) $row->edit_session_id])->all());
+        $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'pending_scan', false]], $this->versionRows($file), 'One version per session, waiting for its scan by default.');
+        $this->assertSame((int) $edit->id, (int) $this->database->table('department_file_versions')->where('department_file_id', $file)->where('version_number', 2)->value('edit_session_id'));
         $this->assertSame('saved', $this->database->table('department_file_edit_sessions')->where('id', $edit->id)->value('state'));
 
-        // A new session whose callback names another host is refused without a version.
+        // A new session whose callback names another host is refused without a version, and the refusal is never answered 0.
         app(DepartmentFileScans::class)->run(10);
         $this->signIn('ahmad');
         $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
-        $second = $this->database->table('department_file_edit_sessions')->where('department_file_id', $file)->where('state', 'active')->first();
-        $this->postJson(URL::temporarySignedRoute('department-files.onlyoffice.callback', now()->addMinutes(10), ['session' => $second->id]),
-            ['token' => OnlyOfficeJwt::encode(['key' => $second->document_key, 'status' => 2, 'url' => 'https://evil.example.test/out.xlsx'], self::SECRET)])->assertExactJson(['error' => 0]);
+        $second = $this->activeSession($file);
+        $this->serverCallback($second, ['status' => 2, 'url' => 'https://evil.example.test/out.xlsx'])->assertStatus(500)->assertExactJson(['error' => 1]);
         $this->assertSame(['failed', 'editor_result_refused'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $second->id)->value('state'),
             (string) $this->database->table('department_file_edit_sessions')->where('id', $second->id)->value('safe_error_code')]);
         $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
+        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'department_file.editor_save_failed')->where('subject_id', $file)->count());
+        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_result_refused'));
+    }
+
+    public function test_onlyoffice_header_conventions_retryable_fetches_and_stale_saves(): void
+    {
+        $this->editorOn();
+        $this->signIn('ahmad');
+        $folder = $this->folder('تقارير');
+        $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'محضر', 'kind' => 'docx', 'lang' => 'ar'])->assertStatus(303);
+        $file = (int) $this->database->table('department_files')->where('title', 'محضر')->value('id');
+        app(DepartmentFileScans::class)->run(10);
+        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $edit = $this->activeSession($file);
+        $document = $this->documentUrl($edit);
+
+        // The source fetch needs a valid token in either header; one that names another session's document is refused.
+        $this->fetchDocument($document, $this->headerToken('AuthorizationJwt', ['url' => $document]))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->fetchDocument($document, $this->headerToken('AuthorizationJwt', ['url' => $document], ''))->assertOk();
+        $this->fetchDocument($document, $this->headerToken('Authorization', ['url' => $document]))->assertOk();
+        $this->fetchDocument($document, $this->headerToken('AuthorizationJwt', []))->assertOk();
+        $this->fetchDocument($document, ['Authorization' => 'Basic '.base64_encode('proxy:secret')])->assertNotFound();
+        $this->fetchDocument($document, $this->headerToken('AuthorizationJwt', ['url' => route('department-files.onlyoffice.document', ['session' => $edit->id + 1])]))->assertNotFound();
+        $this->fetchDocument($document, ['AuthorizationJwt' => 'Bearer '.OnlyOfficeJwt::encode(['payload' => ['url' => $document]], str_repeat('w', 48))])->assertNotFound();
+
+        // Header-only callbacks: the plain body is trusted only through the verified header payload.
+        $signed = fn (int $status, array $extra = []): array => $this->headerToken('AuthorizationJwt', ['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => $status] + $extra);
+        $this->serverCallback($edit, ['status' => 1], $signed(1))->assertOk()->assertExactJson(['error' => 0]);
+        $this->serverCallback($edit, ['status' => 4], $signed(1))->assertOk();
+        $this->assertSame('active', $this->database->table('department_file_edit_sessions')->where('id', $edit->id)->value('state'), 'The unsigned body status 4 is ignored; the signed status is 1.');
+        $this->serverCallback($edit, ['status' => 7], $signed(7))->assertOk()->assertExactJson(['error' => 0]);
+        $this->serverCallback($edit, ['status' => 6, 'url' => self::SERVER.'/cache/force.docx'], $signed(6, ['url' => self::SERVER.'/cache/force.docx']))->assertOk();
+        $this->assertSame(['active', 1], [(string) $this->database->table('department_file_edit_sessions')->where('id', $edit->id)->value('state'),
+            $this->database->table('department_file_versions')->where('department_file_id', $file)->count()], 'A force-save error or force save neither ends the session nor writes a version.');
+        $this->serverCallback($edit, ['status' => 2], $this->headerToken('Authorization', ['key' => OnlyOfficeEditor::KEY_PREFIX.str_repeat('1', 40), 'status' => 2]))->assertForbidden();
+
+        // A failed fetch is not acknowledged and keeps the session; the server's retry then stores exactly one version.
+        Http::fake([self::SERVER.'/*' => fn () => array_shift($this->replies) ?? Http::response('no reply queued', 500), '*' => Http::response('nope', 500)]);
+        $this->replies = [Http::response('busy', 503), Http::response($this->edited(DepartmentFileIntake::DOCX, 'retry'), 200)];
+        $save = $signed(2, ['url' => self::SERVER.'/cache/out.docx']);
+        $this->serverCallback($edit, ['status' => 2], $save)->assertStatus(500)->assertExactJson(['error' => 1]);
+        $this->assertSame(['active', null, 1], [(string) $this->database->table('department_file_edit_sessions')->where('id', $edit->id)->value('state'),
+            $this->database->table('department_file_edit_sessions')->where('id', $edit->id)->value('safe_error_code'), $this->database->table('department_file_versions')->where('department_file_id', $file)->count()]);
+        $this->serverCallback($edit, ['status' => 2], $save)->assertOk()->assertExactJson(['error' => 0]);
+        $this->serverCallback($edit, ['status' => 2], $save)->assertOk()->assertExactJson(['error' => 0]);
+        $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'pending_scan', false]], $this->versionRows($file));
+        $this->assertTrue(Storage::disk(DepartmentFileIntake::DISK)->exists((string) $this->database->table('department_file_versions')->where('department_file_id', $file)->where('version_number', 1)->value('storage_key')), 'The earlier version keeps its bytes.');
+        $this->httpRequest("/staff/finance/files/$file/versions/".$this->versionId($file, 1).'?lang=ar')->assertOk();
+        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertForbidden();
+        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_waiting'));
+
+        // A save whose base is no longer the newest version is refused, so it never replaces the newer upload.
+        app(DepartmentFileScans::class)->run(10);
+        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $stale = $this->activeSession($file);
+        $this->assertSame($this->versionId($file, 2), (int) $stale->base_version_id, 'The editor opens the newest version.');
+        $this->httpRequest("/staff/finance/files/$file/versions", ['lang' => 'ar', 'file' => $this->officeUpload(DepartmentFileIntake::DOCX, 'v3.docx', 'uploaded meanwhile')])->assertStatus(303);
+        $this->replies = [Http::response($this->edited(DepartmentFileIntake::DOCX, 'stale'), 200)];
+        $this->serverCallback($stale, ['status' => 2, 'url' => self::SERVER.'/cache/stale.docx'])->assertStatus(500)->assertExactJson(['error' => 1]);
+        $this->assertSame(['failed', 'editor_conflict'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $stale->id)->value('state'),
+            (string) $this->database->table('department_file_edit_sessions')->where('id', $stale->id)->value('safe_error_code')]);
+        $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'available', false], [3, 'upload', 'pending_scan', false]], $this->versionRows($file));
+        $this->serverCallback($stale, ['status' => 2, 'url' => self::SERVER.'/cache/stale.docx'])->assertStatus(500)->assertExactJson(['error' => 1]);
+        $this->httpRequest("/staff/finance/files/$file?lang=ar")->assertOk()->assertSee(__('department_files.editor_failures.editor_conflict'));
+
+        // An expired session serves no document, and reopening replaces it instead of joining it.
+        app(DepartmentFileScans::class)->run(10);
+        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $old = $this->activeSession($file);
+        $this->database->table('department_file_edit_sessions')->where('id', $old->id)->update(['opened_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 3 HOUR'), 'expires_at' => DB::raw('UTC_TIMESTAMP(6) - INTERVAL 1 HOUR')]);
+        $this->fetchDocument($this->documentUrl($old), $this->headerToken('AuthorizationJwt', ['url' => $this->documentUrl($old)]))->assertNotFound();
+        $this->httpRequest("/staff/finance/files/$file/edit?lang=ar")->assertOk();
+        $this->assertSame(['closed', 'replaced'], [(string) $this->database->table('department_file_edit_sessions')->where('id', $old->id)->value('state'),
+            (string) $this->database->table('department_file_edit_sessions')->where('id', $old->id)->value('safe_error_code')]);
+
+        // The opener moved out of Finance: the save is refused and not acknowledged.
+        $fresh = $this->activeSession($file);
+        $this->database->table('users')->where('id', $this->accounts['ahmad']['id'])->update(['current_department_id' => $this->staff['department']]);
+        $this->replies = [Http::response($this->edited(DepartmentFileIntake::DOCX, 'after transfer'), 200)];
+        $this->serverCallback($fresh, ['status' => 2, 'url' => self::SERVER.'/cache/late.docx'])->assertStatus(500)->assertExactJson(['error' => 1]);
+        $this->assertSame('editor_save_not_authorized', (string) $this->database->table('department_file_edit_sessions')->where('id', $fresh->id)->value('safe_error_code'));
+        $this->assertSame(3, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
+        $this->assertEqualsCanonicalizing($this->database->table('department_file_versions')->pluck('storage_key')->all(), Storage::disk(DepartmentFileIntake::DISK)->allFiles(),
+            'No staged bytes are left behind by refused or retried saves.');
+    }
+
+    public function test_staging_exception_opens_only_new_versions_as_unscanned_and_is_closed_by_default(): void
+    {
+        // Off Staging (the default local test host) the flag changes nothing: a new version stays behind the scan.
+        config()->set('department_files.unscanned_staging', true);
+        $this->signIn('ahmad');
+        $folder = $this->folder('ملفات التجربة');
+        $before = $this->upload($folder, 'قبل الاستثناء');
+        $this->assertSame([[1, 'upload', 'pending_scan', false]], $this->versionRows($before));
+        $this->httpRequest("/staff/finance/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
+
+        // On Staging with the exception: new uploads are usable, labelled unscanned; the earlier pending one stays closed.
+        $this->staging = true;
+        $this->signIn('ahmad');
+        $this->httpRequest('/staff/finance/files?lang=ar')->assertOk()->assertSee(__('department_files.unscanned_note'));
+        $this->httpRequest("/staff/finance/files/$before/versions/".$this->versionId($before, 1).'?lang=ar')->assertNotFound();
+        $this->httpRequest('/staff/finance/files', ['folder_id' => (string) $folder, 'title' => 'بعد الاستثناء', 'lang' => 'ar', 'file' => $this->pdf('after.pdf', 'after')])
+            ->assertStatus(303)->assertSessionHas('status', __('department_files.uploaded_unscanned'));
+        $after = (int) $this->database->table('department_files')->where('title', 'بعد الاستثناء')->value('id');
+        $v1 = $this->versionId($after, 1);
+        $this->assertSame([[1, 'upload', 'pending_scan', true]], $this->versionRows($after), 'No scan verdict is written; only the unscanned marker.');
+        $this->assertNull($this->database->table('department_file_versions')->where('id', $v1)->value('scanned_at'));
+        $this->assertNull($this->database->table('department_files')->where('id', $after)->value('current_version_id'), 'The clean current version stays scanner-owned.');
+        $download = $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
+        $this->httpRequest("/staff/finance/files/$after?lang=ar")->assertOk()->assertSee(__('department_files.states.unscanned'))->assertSee(__('department_files.unscanned_label'));
+        $this->httpRequest("/staff/finance/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf('after-2.pdf', 'after two')])->assertStatus(303);
+        $v2 = $this->versionId($after, 2);
+        // A version a scanner rejected is never served, even though it was stored unscanned; the earlier one stays.
+        $this->database->table('department_file_versions')->where('id', $v2)->update(['scan_status' => 'rejected', 'scanned_at' => DB::raw('UTC_TIMESTAMP(6)')]);
+        $this->httpRequest("/staff/finance/files/$after/versions/$v2?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk();
+
+        // Scope is unchanged: another employee gets nothing, the head and the Owner read it labelled unscanned.
+        $this->signIn('sara');
+        $this->httpRequest("/staff/finance/files/$after?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertNotFound();
+        $this->signIn('head');
+        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
+        $this->httpRequest("/staff/finance/files/$after/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertForbidden();
+        $this->signIn('owner');
+        $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['finance'].'&creator='.$this->accounts['ahmad']['id'])->assertOk()
+            ->assertSee('بعد الاستثناء')->assertSee(__('department_files.states.unscanned'));
+        $this->httpRequest('/owner/department-files?lang=ar&creator='.$this->accounts['sara']['id'])->assertOk()->assertDontSee('بعد الاستثناء');
+        $this->httpRequest("/owner/department-files/$after/versions/$v1?lang=ar")->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
+        $this->assertTrue((bool) json_decode((string) $this->database->table('audit_events')->where('event_type', 'department_file.downloaded')->where('subject_id', $after)
+            ->orderByDesc('id')->value('after_json'), true)['unscanned']);
+
+        // A blank document opens in the editor unscanned; the save on close becomes a new unscanned version and v1 stays.
+        $this->editorOn();
+        $this->signIn('ahmad');
+        $this->httpRequest('/staff/finance/files/blank', ['folder_id' => (string) $folder, 'title' => 'جدول تجريبي', 'kind' => 'xlsx', 'lang' => 'ar'])
+            ->assertStatus(303)->assertSessionHas('status', __('department_files.blank_created_unscanned'));
+        $sheet = (int) $this->database->table('department_files')->where('title', 'جدول تجريبي')->value('id');
+        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertOk()->assertSee(__('department_files.editor_unscanned'));
+        $edit = $this->activeSession($sheet);
+        $document = $this->documentUrl($edit);
+        $this->assertStringStartsWith('https://'.self::STAGE.'/integrations/onlyoffice/documents/', $document);
+        $this->fetchDocument($document, $this->headerToken('AuthorizationJwt', ['url' => $document]))->assertOk();
+        Http::fake([self::SERVER.'/*' => Http::response($this->edited(DepartmentFileIntake::XLSX, 'staging edit'), 200)]);
+        $this->serverCallback($edit, ['status' => 2, 'url' => self::SERVER.'/cache/out.xlsx'], $this->headerToken('AuthorizationJwt',
+            ['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => 2, 'url' => self::SERVER.'/cache/out.xlsx']))->assertOk()->assertExactJson(['error' => 0]);
+        $this->assertSame([[1, 'blank', 'pending_scan', true], [2, 'onlyoffice', 'pending_scan', true]], $this->versionRows($sheet));
+        $this->httpRequest("/staff/finance/files/$sheet/versions/".$this->versionId($sheet, 1).'?lang=ar')->assertOk()->assertHeader('X-Caesar-File-Scan', 'unscanned');
+        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertOk();
+        $this->assertSame($this->versionId($sheet, 2), (int) $this->activeSession($sheet)->base_version_id, 'The next edit starts from the saved version.');
+
+        // Switching the exception off closes every unscanned version again; a later real verdict still decides them.
+        config()->set('department_files.unscanned_staging', false);
+        $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertNotFound();
+        $this->httpRequest("/staff/finance/files/$sheet/edit?lang=ar")->assertForbidden();
+        $this->httpRequest("/staff/finance/files/$sheet?lang=ar")->assertOk()->assertSee(__('department_files.states.pending_scan'))->assertDontSee(__('department_files.states.unscanned'));
+        $this->assertSame(['available' => 4, 'rejected' => 0, 'pending' => 0], app(DepartmentFileScans::class)->run(10));
+        $this->assertSame($v1, (int) $this->database->table('department_files')->where('id', $after)->value('current_version_id'));
+        $clean = $this->httpRequest("/staff/finance/files/$after/versions/$v1?lang=ar")->assertOk();
+        $this->assertNull($clean->headers->get('X-Caesar-File-Scan'), 'A scanned version is no longer labelled unscanned.');
+        $this->assertTrue($this->database->table('department_file_versions')->where('id', $v1)->whereNotNull('unscanned_at')->exists(), 'The history of the unscanned period stays.');
     }
 }

@@ -122,4 +122,24 @@ class DepartmentFilesSchemaTest extends StaffSetupTestCase
         $this->refused(fn () => $this->database->table('finance_inbox_reads')->insert(['user_id' => $this->staff['id'], 'finance_notification_id' => 999999999, 'read_at' => self::AT]), 1452);
 
     }
+
+    public function test_unscanned_marker_belongs_to_the_inserted_row_and_refuses_rollback_once_used(): void
+    {
+        // FIN-ADMIN-FILES migration 078 (D-282): the marker is the creation time or nothing, and never a scan verdict.
+        $this->assertTrue($this->database->getSchemaBuilder()->hasColumn('department_file_versions', 'unscanned_at'));
+        $file = $this->file($this->staff['id'], $this->folder($this->staff['id']));
+        $this->refused(fn () => $this->database->table('department_file_versions')->insert($this->version($file, 1, ['unscanned_at' => '2026-11-19 09:00:00.000000'])), 4025);
+        $marked = (int) $this->database->table('department_file_versions')->insertGetId($this->version($file, 1, ['unscanned_at' => self::AT]));
+        $this->assertSame('pending_scan', $this->database->table('department_file_versions')->where('id', $marked)->value('scan_status'));
+        $this->database->table('department_file_versions')->where('id', $marked)->update(['scan_status' => 'rejected', 'scanned_at' => self::AT]);
+        $this->database->table('department_file_versions')->insert($this->version($file, 2));
+        $migration = require base_path('database/migrations/2026_11_20_000078_add_unscanned_at_to_department_file_versions.php');
+        try {
+            $migration->down();
+            $this->fail('Versions stored unscanned must not lose their marker.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('Refusing rollback', $error->getMessage());
+        }
+        $this->assertTrue($this->database->getSchemaBuilder()->hasColumn('department_file_versions', 'unscanned_at'));
+    }
 }

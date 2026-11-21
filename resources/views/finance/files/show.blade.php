@@ -19,11 +19,16 @@
 @if(! $canChange)
     <div class="alert alert-info" role="note"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('department_files.read_only') }}</div>
 @endif
-@if($file->current_version_id !== null && (int) $file->pending_versions > 0)
+@if(in_array($file->state, ['available', 'unscanned'], true) && (int) $file->pending_versions > 0)
     <div class="alert alert-warning" role="status">{{ __('department_files.pending_note') }}</div>
+@endif
+@if($lastEditFailure ?? null)
+    <div class="alert alert-danger" role="status"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('department_files.editor_failures.'.$lastEditFailure->safe_error_code) }}</div>
 @endif
 @if($canEdit)
     <p><a class="btn btn-primary" href="{{ route('staff.finance-files.edit', ['id' => $file->id, 'lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i> {{ __('department_files.open_editor') }}</a></p>
+@elseif($editorWaiting ?? false)
+    <p class="text-body-secondary">{{ __('department_files.editor_waiting') }}</p>
 @endif
 @include('finance.files._versions', ['downloadRoute' => 'staff.finance-files.download'])
 @if($canChange)

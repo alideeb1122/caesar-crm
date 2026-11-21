@@ -19,9 +19,9 @@
                     @if($withDepartment)<td data-label="{{ __('department_files.columns.department') }}">{{ $name($row->department_name_ar, $row->department_name_en) }}</td>@endif
                     <td data-label="{{ __('department_files.columns.folder') }}"><bdi>{{ $row->folder_name }}</bdi></td>
                     <td data-label="{{ __('department_files.columns.owner') }}">{{ $name($row->owner_name_ar, $row->owner_name_en) }}</td>
-                    <td data-label="{{ __('department_files.columns.version') }}">{{ $row->current_version_number ?? '—' }} / {{ $row->latest_version_number }}</td>
-                    <td data-label="{{ __('department_files.columns.state') }}">@include('finance.files._state', ['state' => $row->current_version_id !== null ? 'available' : ((int) $row->pending_versions > 0 ? 'pending_scan' : 'none')])
-                        @if($row->current_version_id !== null && (int) $row->pending_versions > 0)<span class="d-block small text-body-secondary">{{ __('department_files.states.pending_scan') }}</span>@endif</td>
+                    <td data-label="{{ __('department_files.columns.version') }}">{{ $row->usable_version_number ?? '—' }} / {{ $row->latest_version_number }}</td>
+                    <td data-label="{{ __('department_files.columns.state') }}">@include('finance.files._state', ['state' => $row->state])
+                        @if(in_array($row->state, ['available', 'unscanned'], true) && (int) $row->pending_versions > 0)<span class="d-block small text-body-secondary">{{ __('department_files.states.pending_scan') }}</span>@endif</td>
                     <td data-label="{{ __('department_files.columns.updated') }}"><time dir="ltr" datetime="{{ str_replace(' ', 'T', $time($row->updated_at)) }}Z">{{ $time($row->updated_at) }}</time></td>
                     <td data-label="{{ __('department_files.columns.details') }}"><a class="btn btn-sm btn-outline-primary" href="{{ route($showRoute, ['id' => $row->id, 'lang' => $locale]) }}"><i class="ti tabler-eye" aria-hidden="true"></i> {{ __('department_files.view') }}</a></td>
                 </tr>
