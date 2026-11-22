@@ -3,6 +3,7 @@
 use App\Attendance\AttendanceMaintenance;
 use App\Attendance\AttendanceReminders;
 use App\Attendance\Exports\AttendanceExportWorker;
+use App\Calendar\GoogleMeet\GoogleMeetSync;
 use App\DepartmentFiles\DepartmentFileScans;
 use App\Identity\EligibilityHistory;
 use App\Reservations\GroundFinancePreparation;
@@ -30,6 +31,8 @@ Schedule::command('attendance:close-overdue --limit=25')->everyMinute()->environ
 Schedule::command('attendance:missing-checkin --limit=25')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 // Manual attendance exports: request leases already prevent a double attempt; the mutex only skips an overlapping run.
 Schedule::command('attendance:exports --limit=5')->everyMinute()->environments(['staging'])->withoutOverlapping(20);
+// CAL-GOOGLE-MEET: link claims already prevent a double Google call; the mutex only skips an overlapping run.
+Schedule::command('calendar:google-meet-sync --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
 
 // Pre-deploy check, read-only, same name as under D-255. S14 lets an open change on a never-locked version be decided again, so
 // only open change requests that VisaChangeEligibility still refuses are stranded: an unlocked current version after a lock,
@@ -185,6 +188,20 @@ Artisan::command('attendance:exports {--limit=5}', function (AttendanceExportWor
 
     return $counts['errors'] === 0 ? 0 : 1;
 })->purpose('Prepare queued manual attendance exports and remove expired export files');
+
+// CAL-GOOGLE-MEET: bounded retries of due meeting links outside any calendar transaction; a disabled environment changes nothing.
+Artisan::command('calendar:google-meet-sync {--limit=10}', function (GoogleMeetSync $sync): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 50]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-50');
+
+        return 1;
+    }
+    $counts = $sync->due($limit);
+    $this->info('synced: '.$counts['synced'].', still pending: '.$counts['pending'].', stopped: '.$counts['failed'].', skipped: '.$counts['skipped']);
+
+    return 0;
+})->purpose('Create, update or cancel the Google Meet events of due calendar meetings');
 
 // ATT5: explicit, idempotent operator activation of the dated eligibility history; never scheduled or run by a migration.
 // It snapshots the state at its own instant only, never an earlier day. Refused outside local, testing and staging.

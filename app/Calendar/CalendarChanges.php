@@ -2,6 +2,7 @@
 
 namespace App\Calendar;
 
+use App\Calendar\GoogleMeet\GoogleMeetLinks;
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ final class CalendarChanges
         private readonly CalendarAudience $audience,
         private readonly UserSessionRows $digests,
         private readonly CalendarNotifications $notifications,
+        private readonly GoogleMeetLinks $meets,
     ) {}
 
     /** $command: idempotency_key, expected_version, event (the full CalendarInput payload) and an optional reason. */
@@ -206,6 +208,8 @@ final class CalendarChanges
         $snapshot = $this->writeCurrentEvent($change, $now);
         $revisionId = $this->appendRevision($change, $commandId, $snapshot, $now);
         $this->recordAudit($change, $now);
+        // The same Google event follows the new version (schedule, title or cancellation) after the commit.
+        $this->meets->record((int) $change['event']->id, $change['draft']['label'] ?? $change['event']->label, $change['expected'] + 1, $now);
         $this->notifications->record($revisionId, $change['action'], $change['viewer']->id, $this->audience->recipients((int) $change['event']->id), $previous, $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event_revision', 'result_id' => $revisionId, 'completed_at' => $now,

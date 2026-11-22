@@ -2,6 +2,7 @@
 
 namespace App\Calendar;
 
+use App\Calendar\GoogleMeet\GoogleMeetLinks;
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ final class CalendarEvents
         private readonly CalendarAudience $audience,
         private readonly UserSessionRows $digests,
         private readonly CalendarNotifications $notifications,
+        private readonly GoogleMeetLinks $meets,
     ) {}
 
     public function createForStaff(Session $session, string $key, array $input): array
@@ -98,6 +100,8 @@ final class CalendarEvents
             ], JSON_THROW_ON_ERROR),
             'result' => 'success', 'occurred_at' => $now,
         ]);
+        // A meeting only notes its pending Google link here; Google is called after the commit (GoogleMeetSync).
+        $this->meets->record($eventId, $draft['label'], 1, $now);
         $this->notifications->record($revisionId, 'created', $viewer->id, $this->audience->recipients($eventId), [], $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event', 'result_id' => $eventId, 'completed_at' => $now,

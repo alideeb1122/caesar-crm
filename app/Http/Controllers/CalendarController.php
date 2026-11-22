@@ -7,6 +7,8 @@ use App\Calendar\CalendarEvents;
 use App\Calendar\CalendarFeed;
 use App\Calendar\CalendarInput;
 use App\Calendar\CalendarScreens;
+use App\Calendar\GoogleMeet\GoogleMeetLinks;
+use App\Calendar\GoogleMeet\GoogleMeetSync;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use DateTimeImmutable;
@@ -37,7 +39,7 @@ final class CalendarController extends Controller
     private const HEADERS = ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'];
 
     /** The purchased view colours per label (Vuexy bg-label-*); presentation only. */
-    public const COLORS = ['business' => 'primary', 'administrative' => 'info', 'occasion' => 'success', 'other' => 'secondary'];
+    public const COLORS = ['business' => 'primary', 'administrative' => 'info', 'occasion' => 'success', 'other' => 'secondary', 'meeting' => 'warning'];
 
     public function __construct(
         private readonly StaffSessions $sessions,
@@ -150,6 +152,7 @@ final class CalendarController extends Controller
                 'audience' => $shell['viewer']->role === 'department_head' ? 'departments' : 'company',
                 'department_ids' => $shell['viewer']->role === 'department_head' ? [$shell['viewer']->department_id] : [], 'user_ids' => [],
                 'all_day' => '0', 'start_date' => $date, 'end_date' => $date, 'starts_at' => $date.'T09:00', 'ends_at' => $date.'T10:00',
+                'start_now' => '0',
             ]);
         });
     }
@@ -163,10 +166,36 @@ final class CalendarController extends Controller
             $key = $request->input('idempotency_key');
             $key = is_string($key) ? $key : '';
             $events = app(CalendarEvents::class);
+            $draft = $this->startNow($request, $key, $this->draft($request));
 
-            return $owner ? $events->createForOwner($request->session(), $key, $this->draft($request))
-                : $events->createForStaff($request->session(), $key, $this->draft($request));
+            return $owner ? $events->createForOwner($request->session(), $key, $draft)
+                : $events->createForStaff($request->session(), $key, $draft);
         }, 'calendar_ui.created');
+    }
+
+    /**
+     * CAL-GOOGLE-MEET "start now" for a timed appointment: the start is the current Damascus minute and the chosen duration is
+     * kept (one hour when none is valid). The minute is remembered per attempt key, so a retried submission replays the same
+     * appointment instead of conflicting with a later minute.
+     */
+    private function startNow(Request $request, string $key, array $draft): array
+    {
+        if ($request->input('start_now') !== '1' || ($draft['all_day'] ?? null) !== '0') {
+            return $draft;
+        }
+        $remembered = $request->session()->get('calendar_start_now');
+        $start = is_array($remembered) && ($remembered['key'] ?? null) === $key && is_string($remembered['at'] ?? null)
+            ? $remembered['at'] : (new DateTimeImmutable('now', new DateTimeZone(CalendarInput::TIMEZONE)))->format('Y-m-d\TH:i');
+        $request->session()->put('calendar_start_now', ['key' => $key, 'at' => $start]);
+        $zone = new DateTimeZone(CalendarInput::TIMEZONE);
+        $from = is_string($draft['starts_at'] ?? null) ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $draft['starts_at'], $zone) : false;
+        $until = is_string($draft['ends_at'] ?? null) ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $draft['ends_at'], $zone) : false;
+        $minutes = $from !== false && $until !== false ? intdiv($until->getTimestamp() - $from->getTimestamp(), 60) : 0;
+        $minutes = $minutes > 0 && $minutes <= 1440 ? $minutes : 60;
+        $draft['starts_at'] = $start;
+        $draft['ends_at'] = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $start, $zone)->modify('+'.$minutes.' minutes')->format('Y-m-d\TH:i');
+
+        return $draft;
     }
 
     public function show(Request $request, string $id): Response|RedirectResponse
@@ -176,7 +205,9 @@ final class CalendarController extends Controller
             $manageable = property_exists($event, 'department_ids');
 
             return $this->view('calendar.show', $shell + [
-                'event' => $event, 'manageable' => $manageable && $event->status === 'active',
+                // The link state is read only after detail() authorized this viewer; the feed and lists never carry it.
+                'event' => $event, 'meet' => app(GoogleMeetLinks::class)->forEvent((int) $event->id),
+                'manageable' => $manageable && $event->status === 'active',
                 'chosen' => $manageable ? $this->screens->chosen($request->session(), $shell['asOwner'], $event->department_ids, $event->user_ids) : null,
                 'cancelKey' => is_string($request->old('idempotency_key')) ? $request->old('idempotency_key') : $this->key(),
                 'cancelVersion' => is_string($request->old('expected_version')) ? $request->old('expected_version') : (string) $event->version,
@@ -343,8 +374,23 @@ final class CalendarController extends Controller
             return redirect()->to($back, 303)->withErrors(['command' => [__('calendar_ui.command_failed')]])->withInput($input);
         }
 
+        $this->syncMeet((int) $result['id']);
+
         return redirect()->route($this->routes($request).'show', ['id' => $result['id'], 'lang' => $locale], 303)
             ->with('status', __($result['replayed'] ? 'calendar_ui.replayed' : $done));
+    }
+
+    /**
+     * One Google attempt after the calendar transaction committed, so a meeting link is usually ready on the next page. A
+     * Google failure never undoes or hides the saved appointment; the scheduled calendar:google-meet-sync retries it.
+     */
+    private function syncMeet(int $id): void
+    {
+        try {
+            app(GoogleMeetSync::class)->process($id);
+        } catch (Throwable $error) {
+            Log::warning('google_meet_sync_unavailable', ['exception' => $error::class]);
+        }
     }
 
     private function detail(Request $request, array $shell, int $id): object

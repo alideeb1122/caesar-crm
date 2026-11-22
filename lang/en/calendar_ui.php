@@ -14,7 +14,7 @@ return [
     'month_field' => 'Month containing',
     'label' => 'Label',
     'all_labels' => 'All labels',
-    'labels' => ['business' => 'Business', 'administrative' => 'Administrative', 'occasion' => 'Occasion', 'other' => 'Other'],
+    'labels' => ['business' => 'Business', 'administrative' => 'Administrative', 'occasion' => 'Occasion', 'other' => 'Other', 'meeting' => 'Meeting'],
     'apply' => 'Show',
     'previous_month' => 'Previous month',
     'next_month' => 'Next month',

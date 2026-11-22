@@ -17,7 +17,8 @@ final class CalendarInput
     /** Event times are entered and read in Damascus time, as everywhere else in the CRM. */
     public const TIMEZONE = 'Asia/Damascus';
 
-    public const LABELS = ['business', 'administrative', 'occasion', 'other'];
+    /** 'meeting' (CAL-GOOGLE-MEET) gets a generated Google Meet link while Google Meet is configured. */
+    public const LABELS = ['business', 'administrative', 'occasion', 'other', 'meeting'];
 
     public const AUDIENCES = ['company', 'departments', 'users'];
 

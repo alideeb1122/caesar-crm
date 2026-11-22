@@ -69,6 +69,13 @@
                     <div class="col-sm-6"><label class="form-label" for="calendar-{{ $field }}">{{ __('calendar_ui.fields.'.$field) }}</label>
                         <input class="form-control{{ $invalid($field) }}" id="calendar-{{ $field }}" type="datetime-local" name="{{ $field }}" value="{{ $values[$field] }}" dir="ltr" @if($errors->has($field)) aria-invalid="true" aria-describedby="calendar-{{ $field }}-error" @endif>{!! $error($field) !!}</div>
                 @endforeach
+                @unless($editing)
+                    <div class="col-12"><div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="start_now" id="calendar-start-now" value="1" @checked(($values['start_now'] ?? '0') === '1') aria-describedby="calendar-start-now-help">
+                        <label class="form-check-label" for="calendar-start-now">{{ __('google_meet.start_now') }}</label>
+                        <div class="form-text" id="calendar-start-now-help">{{ __('google_meet.start_now_hint') }}</div>
+                    </div></div>
+                @endunless
             </div>
             <div class="mb-4">
                 <label class="form-label" for="calendar-location">{{ __('calendar_ui.fields.location') }}</label>

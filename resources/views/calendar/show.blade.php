@@ -35,6 +35,17 @@
             @if($event->location !== null)<dt>{{ __('calendar_ui.location') }}</dt><dd dir="auto">{{ $event->location }}</dd>@endif
             @if($event->description !== null)<dt>{{ __('calendar_ui.description') }}</dt><dd class="calendar-description" dir="auto">{{ $event->description }}</dd>@endif
             @if($event->url !== null)<dt>{{ __('calendar_ui.link') }}</dt><dd><a href="{{ $event->url }}" target="_blank" rel="noopener noreferrer" dir="ltr" class="calendar-url">{{ $event->url }}</a> <span class="text-body-secondary small">({{ __('calendar_ui.link_note') }})</span></dd>@endif
+            @if($meet !== null)
+                {{-- CAL-GOOGLE-MEET: only this authorized view offers the verified link, and never once the meeting is cancelled. --}}
+                <dt>{{ __('google_meet.link_title') }}</dt>
+                <dd data-google-meet>
+                    @if($cancelled){{ __('google_meet.link_cancelled') }}
+                    @elseif($meet->meet_url !== null)<a class="btn btn-sm btn-success" href="{{ $meet->meet_url }}" target="_blank" rel="noopener noreferrer"><i class="ti tabler-messages" aria-hidden="true"></i> {{ __('google_meet.join') }}</a> <span class="text-body-secondary small">({{ __('google_meet.join_note') }})</span>
+                    @elseif($meet->state === 'failed'){{ __('google_meet.link_stopped') }}
+                    @elseif($meet->last_error !== null){{ __('google_meet.link_failed') }}
+                    @else{{ __('google_meet.link_pending') }}@endif
+                </dd>
+            @endif
             <dt>{{ __('calendar_ui.audience') }}</dt><dd>{{ __('calendar_ui.audiences.'.$event->audience) }}</dd>
             @if($chosen !== null && $event->audience !== 'company')
                 <dt>{{ __('calendar_ui.recipients') }}</dt>

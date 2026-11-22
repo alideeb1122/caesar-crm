@@ -14,7 +14,7 @@ return [
     'month_field' => 'الشهر الذي يتضمن',
     'label' => 'التصنيف',
     'all_labels' => 'كل التصنيفات',
-    'labels' => ['business' => 'عمل', 'administrative' => 'إداري', 'occasion' => 'مناسبة', 'other' => 'أخرى'],
+    'labels' => ['business' => 'عمل', 'administrative' => 'إداري', 'occasion' => 'مناسبة', 'other' => 'أخرى', 'meeting' => 'اجتماع'],
     'apply' => 'عرض',
     'previous_month' => 'الشهر السابق',
     'next_month' => 'الشهر التالي',

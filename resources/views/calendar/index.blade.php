@@ -15,6 +15,7 @@
 @include('calendar.partials.assets', ['withCalendar' => true])
 <div class="page-heading">
     <div><h1>{{ __('calendar_ui.title') }}</h1><p>{{ __('calendar_ui.help.'.$role) }}</p></div>
+    @if($asOwner)<a class="btn btn-outline-secondary" href="{{ route('owner.calendar.google-meet.show', ['lang' => $locale]) }}"><i class="ti tabler-plug-connected" aria-hidden="true"></i> {{ __('google_meet.owner_link') }}</a>@endif
 </div>
 <div class="card app-calendar-wrapper">
     <div class="row g-0">
