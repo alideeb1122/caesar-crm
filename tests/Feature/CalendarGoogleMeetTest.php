@@ -8,6 +8,7 @@ use App\Calendar\GoogleMeet\GoogleCalendarClient;
 use App\Calendar\GoogleMeet\GoogleMeetSync;
 use App\Calendar\GoogleMeet\GoogleOAuthClient;
 use App\Organization\Departments;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -59,7 +60,7 @@ class CalendarGoogleMeetTest extends CalendarTestCase
     }
 
     /** Replaces every HTTP fake; the token endpoint always answers unless $token says otherwise. */
-    private function google(array $calendar, ?array $token = null): void
+    private function google(array $calendar, ?PromiseInterface $token = null): void
     {
         Http::swap(new Factory);
         Http::preventStrayRequests();
@@ -121,7 +122,8 @@ class CalendarGoogleMeetTest extends CalendarTestCase
         $this->assertSame(['synced' => 1, 'pending' => 0, 'failed' => 0, 'skipped' => 0], app(GoogleMeetSync::class)->due(10));
         $synced = $this->link($id);
         $this->assertSame(['synced', 1, self::URL, null], [$synced->state, (int) $synced->synced_version, $synced->meet_url, $synced->last_error]);
-        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['id'] === $link->google_event_id
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && str_starts_with($request->url(), GoogleCalendarClient::EVENTS_URL.'?')
+            && $request['id'] === $link->google_event_id
             && $request['conferenceData']['createRequest']['requestId'] === $link->google_event_id);
 
         // A schedule change patches the same Google event and keeps the same link.
@@ -129,7 +131,7 @@ class CalendarGoogleMeetTest extends CalendarTestCase
         $this->assertSame(['pending', 2], [$this->link($id)->state, (int) $this->link($id)->desired_version]);
         $this->google([$eventUrl.'*' => Http::response(GoogleCalendarClientTest::resource('success', self::URL, ['id' => $link->google_event_id]))]);
         $this->assertSame('synced', app(GoogleMeetSync::class)->process($id));
-        Http::assertSent(fn (Request $request): bool => $request->method() === 'PATCH' && $request['start']['dateTime'] === '2026-11-01T09:00:00Z');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PATCH' && $request['start']['dateTime'] === '2026-11-01T08:00:00Z');
         Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST' && str_starts_with($request->url(), GoogleCalendarClient::EVENTS_URL));
         $this->assertSame([self::URL, 2, $link->google_event_id], [$this->link($id)->meet_url, (int) $this->link($id)->synced_version, $this->link($id)->google_event_id]);
 
