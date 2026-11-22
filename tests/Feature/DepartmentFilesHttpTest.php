@@ -465,7 +465,12 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
     public function test_earlier_finance_addresses_redirect_to_the_shared_files_and_finance_only_spaces_stay_finance_only(): void
     {
         $this->signIn('ahmad');
-        $this->httpRequest('/staff/finance/files?lang=en&folder=12')->assertStatus(308)->assertHeader('Location', url('/staff/files').'?lang=en&folder=12');
+        $location = $this->httpRequest('/staff/finance/files?lang=en&folder=12')->assertStatus(308)->headers->get('Location');
+        $this->assertIsString($location);
+        [$destination, $query] = array_pad(explode('?', $location, 2), 2, '');
+        $this->assertSame(url('/staff/files'), $destination);
+        parse_str($query, $parameters);
+        $this->assertEquals(['lang' => 'en', 'folder' => '12'], $parameters);
         $this->httpRequest('/staff/finance/files/7/versions/9?lang=ar')->assertStatus(308)->assertHeader('Location', url('/staff/files/7/versions/9').'?lang=ar');
         $this->httpRequest('/staff/finance/files/folders', ['name' => 'قديم', 'lang' => 'ar'])->assertStatus(308)->assertHeader('Location', url('/staff/files/folders'));
         $this->assertSame(0, $this->database->table('department_file_folders')->count(), 'The legacy address itself writes nothing.');
