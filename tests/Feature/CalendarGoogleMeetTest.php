@@ -54,9 +54,10 @@ class CalendarGoogleMeetTest extends CalendarTestCase
     private function connect(): void
     {
         $owner = (int) $this->database->table('users')->where('account_code', $this->credentials['account_code'])->value('id');
+        $now = $this->database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $this->database->table('google_meet_connections')->insert(['id' => 1, 'google_subject' => '1234567890', 'organizer_email' => 'meetings@example.test',
             'refresh_token_encrypted' => Crypt::encryptString('placeholder-refresh'), 'scopes' => 'openid email '.GoogleOAuthClient::CALENDAR_SCOPE,
-            'connected_by_user_id' => $owner, 'connected_at' => '2026-11-22 08:00:00', 'updated_at' => '2026-11-22 08:00:00']);
+            'connected_by_user_id' => $owner, 'connected_at' => $now, 'updated_at' => $now]);
     }
 
     /** Replaces every HTTP fake; the token endpoint always answers unless $token says otherwise. */
@@ -80,7 +81,7 @@ class CalendarGoogleMeetTest extends CalendarTestCase
     private function change(int $id, string $key, int $version, array $event = []): array
     {
         return app(CalendarChanges::class)->updateForStaff($this->staffSession, $id, ['idempotency_key' => str_repeat($key, 32),
-            'expected_version' => (string) $version, 'event' => $this->draft(['label' => 'meeting'] + $event)]);
+            'expected_version' => (string) $version, 'event' => $this->draft($event + ['label' => 'meeting'])]);
     }
 
     private function staffHttp(string $role): void
