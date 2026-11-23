@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+ VISA-PASSPORT-READER regression harness: the minimal real DOM shape visa-request-travelers.js and visa-passport-reader.js
+ expect (traveler list already "enhanced", one empty traveler field, the reader panel with its real data-assets pointing at
+ the shipped PDF.js/Tesseract.js files). It is driven by tests/browser/visa-passport-reader/run.cjs through the file
+ input's native change event, exactly as a user choosing a file would, and reads back the same DOM a user would see.
+ Not shipped: served locally only by server.cjs for this regression test, never bundled or deployed.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VISA-PASSPORT-READER harness</title>
+</head>
+<body>
+<div data-visa-request-travelers>
+    <select data-traveler-count><option value="1" selected>1</option></select>
+</div>
+<div>
+    <input type="text" id="request-passport-1" value="">
+</div>
+<div data-passport-reader hidden
+    data-assets='{"pdf":"/ui/passport-reader/pdfjs-6.5.438/pdf.min.js","pdfWorker":"/ui/passport-reader/pdfjs-6.5.438/pdf.worker.min.js","pdfWasm":"/ui/passport-reader/pdfjs-6.5.438/wasm/","ocr":"/ui/passport-reader/tesseract-7.0.0/tesseract.min.js","ocrWorker":"/ui/passport-reader/tesseract-7.0.0/worker.min.js","ocrCore":"/ui/passport-reader/tesseract-7.0.0/tesseract-core-simd-lstm.wasm.js","ocrLang":"/ui/passport-reader/tesseract-7.0.0"}'
+    data-messages='{"traveler":"Traveler :number","reading":"OUTCOME:reading","found":"OUTCOME:found","same":"OUTCOME:same","use":"Use","replace":"Replace","empty":"Empty","duplicate":"OUTCOME:duplicate","applied":"OUTCOME:applied","changed":"OUTCOME:changed","cancelled":"OUTCOME:cancelled","none":"OUTCOME:none","unverified":"OUTCOME:unverified","many":"OUTCOME:many","too_large":"OUTCOME:too_large","unsupported":"OUTCOME:unsupported","pixels":"OUTCOME:pixels","pages":"OUTCOME:pages","encrypted":"OUTCOME:encrypted","damaged":"OUTCOME:damaged","timeout":"OUTCOME:timeout","unavailable":"OUTCOME:unavailable"}'>
+    <select data-passport-reader-traveler></select>
+    <input type="file" data-passport-reader-file>
+    <p data-passport-reader-status></p>
+    <div data-passport-reader-result hidden>
+        <span data-passport-reader-number></span>
+        <span data-passport-reader-current></span>
+        <p data-passport-reader-note></p>
+        <button type="button" data-passport-reader-apply></button>
+        <button type="button" data-passport-reader-dismiss>Dismiss</button>
+    </div>
+</div>
+<script src="/js/visa-passport-reader.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
     $invalid = fn (string $field): string => $errors->has($field) ? 'true' : 'false';
     $describe = fn (string $field, bool $help = false): string => trim(($help ? 'request-'.$field.'-help ' : '').'request-'.$field.'-error');
     $choiceFields = ['request_mode', ...array_values($fields)];
+    $passportReaderAssets = \App\Visa\PassportReaderAssets::urls();
     $messages = [
         'errorsTitle' => __('visa_request_ui.errors_title'), 'fixErrors' => __('visa_request_ui.fix_errors'), 'uncertain' => __('visa_request_ui.uncertain'),
         'session' => __('visa_request_ui.session_expired'), 'tooLarge' => __('visa_request_ui.too_large'), 'forbidden' => __('visa_request.forbidden'),
@@ -154,6 +155,7 @@
                         </select>
                         <div class="row g-4" data-traveler-fields></div>
                         <p class="form-text">{{ __('visa_request_ui.traveler_help') }}</p>
+                        @include('visa.requests._passport_reader')
                     </div>
                     <div data-passport-native>
                     <label class="form-label" for="request-passport_lines"><i class="ti tabler-e-passport" aria-hidden="true"></i> {{ __('visa_request_ui.fields.passport_lines') }}</label>
@@ -282,5 +284,7 @@
 <script src="{{ asset('js/visa-request-form.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-form.js')), 0, 12) }}" defer></script>
 <script src="{{ asset('js/visa-request-choices.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-choices.js')), 0, 12) }}" defer></script>
 <script src="{{ asset('js/visa-request-travelers.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-travelers.js')), 0, 12) }}" defer></script>
+{{-- After the traveler fields exist; the reader's heavy libraries load only when a file is chosen. --}}
+@if($passportReaderAssets !== null)<script src="{{ asset('js/visa-passport-reader.js').'?v='.substr(hash_file('sha256', public_path('js/visa-passport-reader.js')), 0, 12) }}" defer></script>@endif
 <script src="{{ asset('js/visa-request-payment.js').'?v='.substr(hash_file('sha256', public_path('js/visa-request-payment.js')), 0, 12) }}" defer></script>
 @endsection

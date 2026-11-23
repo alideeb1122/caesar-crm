@@ -103,9 +103,29 @@ jobs:
       - name: Test Owner form feedback and polling requests
         run: node --test tests/js/*.test.cjs
 
+  visa-passport-browser:
+    name: Visa passport browser gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/passport-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.65.1
+          node "$RUNNER_TEMP/passport-browser/node_modules/playwright-core/cli.js" install --with-deps chromium
+
+      - name: Exercise local passport extraction with synthetic files
+        env:
+          BROWSER_CHANNEL: chromium
+        run: PLAYWRIGHT_CORE="$RUNNER_TEMP/passport-browser/node_modules/playwright-core" node tests/browser/visa-passport-reader/run.cjs
+
   bundle:
     name: Build production bundle (no deployment)
-    needs: [secrets, php]
+    needs: [secrets, php, visa-passport-browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

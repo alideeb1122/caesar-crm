@@ -1010,3 +1010,34 @@
         transition: none;
     }
 }
+
+/* VISA-PASSPORT-READER: the optional on-device reader below the traveler fields; logical sides keep RTL and LTR alike. */
+.visa-passport-reader {
+    border: 1px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    padding: .75rem 1rem;
+}
+
+.visa-passport-reader-result dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .25rem 1rem;
+}
+
+.visa-passport-reader-result dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.visa-passport-reader-number {
+    font-family: var(--bs-font-monospace);
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+}
+
+@media (max-width: 575.98px) {
+    .visa-passport-reader-result dl {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
