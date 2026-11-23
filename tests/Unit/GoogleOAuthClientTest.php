@@ -83,7 +83,7 @@ class GoogleOAuthClientTest extends TestCase
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         $this->assertSame([
             'client_id' => self::CLIENT, 'redirect_uri' => 'https://staging.example.test/owner/calendar/google-meet/callback',
-            'response_type' => 'code', 'scope' => 'openid email https://www.googleapis.com/auth/calendar.events.owned',
+            'response_type' => 'code', 'scope' => 'openid email https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/meetings.space.settings',
             'access_type' => 'offline', 'prompt' => 'consent', 'include_granted_scopes' => 'false', 'login_hint' => 'meetings@example.test',
             'state' => 'state-value', 'code_challenge' => 'challenge-value', 'code_challenge_method' => 'S256',
         ], $query);

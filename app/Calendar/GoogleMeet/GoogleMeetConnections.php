@@ -103,6 +103,18 @@ final class GoogleMeetConnections
             'pending' => (int) ($events['pending'] ?? 0), 'failed' => (int) ($events['failed'] ?? 0)];
     }
 
+    public function supportsDirectJoin(): bool
+    {
+        if (! $this->oauth->configured()) {
+            return false;
+        }
+        $row = DB::connection('mariadb')->table('google_meet_connections')->where('id', 1)
+            ->first(['organizer_email', 'reauth_required_at', 'scopes']);
+
+        return $row !== null && $this->matches($row) && $row->reauth_required_at === null
+            && in_array(GoogleOAuthClient::SETTINGS_SCOPE, explode(' ', $row->scopes), true);
+    }
+
     /** The refresh token of a usable connection for the configured organizer. */
     public function refreshToken(): string
     {

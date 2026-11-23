@@ -50,6 +50,14 @@
                 </select>
                 {!! $error('label') !!}
             </div>
+            @if(!$editing && $role === 'owner')
+                <div class="form-check mb-4">
+                    <input class="form-check-input{{ $invalid('direct_join') }}" type="checkbox" name="direct_join" id="calendar-direct_join" value="1" @checked(old('direct_join') === '1') aria-describedby="{{ $describe('direct_join', 'calendar-direct-join-help') }}">
+                    <label class="form-check-label" for="calendar-direct_join">{{ __('google_meet.direct_join') }}</label>
+                    <div class="form-text" id="calendar-direct-join-help">{{ __('google_meet.direct_join_hint') }}</div>
+                    {!! str_replace('invalid-feedback', 'invalid-feedback d-block', $error('direct_join')) !!}
+                </div>
+            @endif
             <fieldset class="mb-4" id="calendar-all_day" aria-describedby="{{ $describe('all_day', 'calendar-period-help') }}">
                 <legend class="form-label">{{ __('calendar_ui.fields.all_day') }}</legend>
                 @foreach(['0' => 'timed', '1' => 'all_day_option'] as $value => $text)

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'direct_join' => 'Join directly with the link',
+    'direct_join_hint' => 'For meetings only. Anyone who gets the link can join, including if it is forwarded.',
+    'direct_join_unavailable' => 'Choose Meeting and reconnect Google with permission to manage Meet access.',
     'title' => 'Google Meet connection',
     'owner_link' => 'Google Meet connection',
     'state_title' => 'Meetings organizer account',

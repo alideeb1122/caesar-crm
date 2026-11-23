@@ -17,7 +17,7 @@ final class GoogleMeetLinks
     public function __construct(private readonly GoogleOAuthClient $oauth) {}
 
     /** Called after the calendar row holds $version; $label is the label of that version. */
-    public function record(int $eventId, string $label, int $version, string $now): void
+    public function record(int $eventId, string $label, int $version, string $now, bool $directJoin = false): void
     {
         $database = DB::connection('mariadb');
         $row = $database->table('google_meet_events')->where('calendar_event_id', $eventId)->lockForUpdate()->first(['calendar_event_id']);
@@ -35,7 +35,7 @@ final class GoogleMeetLinks
         if ($label === self::LABEL && $this->oauth->configured()) {
             $database->table('google_meet_events')->insert([
                 'calendar_event_id' => $eventId, 'google_event_id' => 'caesar'.bin2hex(random_bytes(16)), 'desired_version' => $version,
-                'state' => 'pending', 'attempts' => 0, 'next_attempt_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+                'state' => 'pending', 'attempts' => 0, 'direct_join' => $directJoin, 'next_attempt_at' => $now, 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
     }

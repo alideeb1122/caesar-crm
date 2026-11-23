@@ -24,7 +24,9 @@ final class GoogleOAuthClient
     /** Events on calendars the organizer owns, plus the minimal identity needed to verify the organizer. */
     public const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
 
-    public const SCOPES = ['openid', 'email', self::CALENDAR_SCOPE];
+    public const SETTINGS_SCOPE = 'https://www.googleapis.com/auth/meetings.space.settings';
+
+    public const SCOPES = ['openid', 'email', self::CALENDAR_SCOPE, self::SETTINGS_SCOPE];
 
     public const CALLBACK_PATH = '/owner/calendar/google-meet/callback';
 

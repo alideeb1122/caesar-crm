@@ -168,7 +168,7 @@ final class CalendarController extends Controller
             $events = app(CalendarEvents::class);
             $draft = $this->startNow($request, $key, $this->draft($request));
 
-            return $owner ? $events->createForOwner($request->session(), $key, $draft)
+            return $owner ? $events->createForOwner($request->session(), $key, $draft, $request->input('direct_join') === '1')
                 : $events->createForStaff($request->session(), $key, $draft);
         }, 'calendar_ui.created');
     }

@@ -59,7 +59,7 @@ class GoogleMeetConnectionHttpTest extends ActiveOwnerTestCase
         $this->assertStringStartsWith(GoogleOAuthClient::AUTHORIZE_URL.'?', $location);
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
         $this->assertSame(self::CALLBACK, $query['redirect_uri']);
-        $this->assertSame('openid email '.GoogleOAuthClient::CALENDAR_SCOPE, $query['scope']);
+        $this->assertSame(implode(' ', GoogleOAuthClient::SCOPES), $query['scope']);
         $this->assertSame(1, preg_match('/\A[0-9a-f]{64}\z/', $query['state']));
 
         return $query['state'];

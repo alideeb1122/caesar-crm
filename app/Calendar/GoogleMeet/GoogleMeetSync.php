@@ -68,6 +68,9 @@ final class GoogleMeetSync
             } else {
                 $result = $link->remote_created_at === null ? $this->calendar->create($access, $link->google_event_id, $event)
                     : $this->calendar->update($access, $link->google_event_id, $event);
+                if ((bool) $link->direct_join && $result['meet_url'] !== null) {
+                    $this->calendar->enableDirectJoin($access, $result['meet_url']);
+                }
             }
         } catch (GoogleMeetFailure $failure) {
             Log::warning('google_meet_sync_failed', ['event' => $eventId, 'reason' => $failure->reason, 'status' => $failure->status]);

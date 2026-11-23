@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'direct_join' => 'دخول مباشر بالرابط',
+    'direct_join_hint' => 'للاجتماعات فقط. أي شخص معه الرابط يقدر يدخل حتى لو وصله من مشارك.',
+    'direct_join_unavailable' => 'اختَر نوع اجتماع وأعد ربط حساب Google بصلاحية إدارة دخول Meet.',
     'title' => 'ربط Google Meet',
     'owner_link' => 'ربط Google Meet',
     'state_title' => 'حساب منظّم الاجتماعات',

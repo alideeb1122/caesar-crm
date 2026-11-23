@@ -82,6 +82,22 @@ class GoogleCalendarClientTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_direct_join_requires_google_to_confirm_open_access_for_the_same_space(): void
+    {
+        $spaces = 'https://meet.googleapis.com/v2/spaces/';
+        $space = ['name' => 'spaces/testSpaceId', 'meetingCode' => 'abc-defg-hij'];
+        $settings = Http::sequence()->push($space + ['config' => ['accessType' => 'OPEN']])
+            ->push($space + ['config' => ['accessType' => 'TRUSTED']]);
+        Http::fake([$spaces.'abc-defg-hij' => Http::response($space), $spaces.'testSpaceId?*' => $settings]);
+        $client = new GoogleCalendarClient;
+        $url = 'https://meet.google.com/abc-defg-hij';
+        $client->enableDirectJoin('placeholder-access', $url);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PATCH'
+            && $request->url() === $spaces.'testSpaceId?updateMask=config.accessType'
+            && $request->data() === ['config' => ['accessType' => 'OPEN']]);
+        $this->assertSame('invalid_response', $this->reason(fn () => $client->enableDirectJoin('placeholder-access', $url)));
+    }
+
     public function test_all_day_meetings_end_on_googles_exclusive_next_day(): void
     {
         Http::fake([self::EVENT_URL.'*' => Http::response(self::resource())]);

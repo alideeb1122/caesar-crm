@@ -62,6 +62,27 @@ final class GoogleCalendarClient
         }
     }
 
+    public function enableDirectJoin(#[SensitiveParameter] string $token, string $meetUrl): void
+    {
+        if (preg_match(self::MEET_URL, $meetUrl) !== 1) {
+            throw new GoogleMeetFailure('invalid_response');
+        }
+        $code = basename($meetUrl);
+        $endpoint = 'https://meet.googleapis.com/v2/';
+        $space = $this->resource($this->send(fn () => $this->http($token)->get($endpoint.'spaces/'.$code)));
+        $name = $space['name'] ?? null;
+        if (! is_string($name) || preg_match('~\Aspaces/[A-Za-z0-9_-]{1,128}\z~', $name) !== 1 || ($space['meetingCode'] ?? null) !== $code) {
+            throw new GoogleMeetFailure('invalid_response');
+        }
+
+        $updated = $this->resource($this->send(fn () => $this->http($token)->patch(
+            $endpoint.$name.'?updateMask=config.accessType', ['config' => ['accessType' => 'OPEN']],
+        )));
+        if (($updated['name'] ?? null) !== $name || ($updated['config']['accessType'] ?? null) !== 'OPEN') {
+            throw new GoogleMeetFailure('invalid_response');
+        }
+    }
+
     /** Google ends an all-day event on the exclusive next day; CRM all-day ends are inclusive. Times are sent in UTC. */
     private function body(object $event): array
     {

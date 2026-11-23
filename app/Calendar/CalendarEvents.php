@@ -2,6 +2,7 @@
 
 namespace App\Calendar;
 
+use App\Calendar\GoogleMeet\GoogleMeetConnections;
 use App\Calendar\GoogleMeet\GoogleMeetLinks;
 use App\Identity\UserSessionRows;
 use Illuminate\Contracts\Session\Session;
@@ -21,6 +22,7 @@ final class CalendarEvents
         private readonly UserSessionRows $digests,
         private readonly CalendarNotifications $notifications,
         private readonly GoogleMeetLinks $meets,
+        private readonly GoogleMeetConnections $meetConnection,
     ) {}
 
     public function createForStaff(Session $session, string $key, array $input): array
@@ -28,22 +30,28 @@ final class CalendarEvents
         return $this->access->asStaff($session, fn (object $viewer): array => $this->create($viewer, $key, $input));
     }
 
-    public function createForOwner(Session $session, string $key, array $input): array
+    public function createForOwner(Session $session, string $key, array $input, bool $directJoin = false): array
     {
-        return $this->access->asOwner($session, fn (object $viewer): array => $this->create($viewer, $key, $input));
+        return $this->access->asOwner($session, fn (object $viewer): array => $this->create($viewer, $key, $input, $directJoin));
     }
 
-    private function create(object $viewer, string $key, array $input): array
+    private function create(object $viewer, string $key, array $input, bool $directJoin = false): array
     {
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $key) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('calendar.idempotency_invalid')]]);
         }
         $draft = $this->input->normalize($input);
         $this->access->publish($viewer, $draft);
+        if ($directJoin) {
+            $draft['direct_join'] = true;
+        }
         $hash = $this->digests->digest('caesar:command:'.self::COMMAND.':v1', json_encode($draft, JSON_THROW_ON_ERROR));
         $prior = $this->prior($viewer, $key, $hash);
         if ($prior !== null) {
             return $prior;
+        }
+        if ($directJoin && ($draft['label'] !== GoogleMeetLinks::LABEL || ! $this->meetConnection->supportsDirectJoin())) {
+            throw ValidationException::withMessages(['direct_join' => [__('google_meet.direct_join_unavailable')]]);
         }
         $this->audience->requireAudience($viewer, $draft);
 
@@ -78,7 +86,7 @@ final class CalendarEvents
             'actor_user_id' => $viewer->id, 'command_type' => self::COMMAND, 'scope_key' => 'new',
             'idempotency_key' => $identity['key'], 'payload_hash' => $identity['hash'], 'state' => 'processing', 'created_at' => $now,
         ]);
-        $eventId = (int) $database->table('calendar_events')->insertGetId(array_diff_key($draft, ['department_ids' => true, 'user_ids' => true]) + [
+        $eventId = (int) $database->table('calendar_events')->insertGetId(array_diff_key($draft, ['department_ids' => true, 'user_ids' => true, 'direct_join' => true]) + [
             'creator_user_id' => $viewer->id, 'creator_role' => $viewer->role,
             'owner_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
             'audience_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
@@ -101,7 +109,7 @@ final class CalendarEvents
             'result' => 'success', 'occurred_at' => $now,
         ]);
         // A meeting only notes its pending Google link here; Google is called after the commit (GoogleMeetSync).
-        $this->meets->record($eventId, $draft['label'], 1, $now);
+        $this->meets->record($eventId, $draft['label'], 1, $now, $draft['direct_join'] ?? false);
         $this->notifications->record($revisionId, 'created', $viewer->id, $this->audience->recipients($eventId), [], $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event', 'result_id' => $eventId, 'completed_at' => $now,

@@ -206,6 +206,46 @@ class CalendarGoogleMeetTest extends CalendarTestCase
         $this->assertSame(['pending', 0, null], [$this->link($id)->state, (int) $this->link($id)->attempts, $this->link($id)->last_error]);
     }
 
+    public function test_owner_can_enable_direct_join_and_link_waits_for_google_to_confirm_it(): void
+    {
+        $this->publisher();
+        $this->connect();
+        $events = app(CalendarEvents::class);
+        $draft = $this->draft(['label' => 'meeting']);
+        try {
+            $events->createForOwner($this->session, str_repeat('a', 32), $draft, true);
+            $this->fail('Direct join requires an additional Google grant.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('direct_join', $error->errors());
+        }
+        $this->database->table('google_meet_connections')->update(['scopes' => implode(' ', GoogleOAuthClient::SCOPES)]);
+        $id = $events->createForOwner($this->session, str_repeat('a', 32), $draft, true)['id'];
+        $link = $this->link($id);
+        $this->assertSame(1, (int) $link->direct_join);
+        $event = GoogleCalendarClientTest::resource('success', self::URL, ['id' => $link->google_event_id]);
+        $spaces = 'https://meet.googleapis.com/v2/spaces/';
+        $space = ['name' => 'spaces/testSpaceId', 'meetingCode' => 'abc-defg-hij'];
+        $this->google([
+            GoogleCalendarClient::EVENTS_URL.'*' => Http::response($event),
+            $spaces.'abc-defg-hij' => Http::response($space),
+            $spaces.'testSpaceId?*' => Http::response([], 503),
+        ]);
+        $this->assertSame('pending', app(GoogleMeetSync::class)->process($id));
+        $this->assertNull($this->link($id)->meet_url);
+
+        $this->due($id);
+        $this->google([
+            GoogleCalendarClient::EVENTS_URL.'*' => Http::response($event),
+            $spaces.'abc-defg-hij' => Http::response($space),
+            $spaces.'testSpaceId?*' => Http::response($space + ['config' => ['accessType' => 'OPEN']]),
+        ]);
+        $this->assertSame('synced', app(GoogleMeetSync::class)->process($id));
+        $this->assertSame(self::URL, $this->link($id)->meet_url);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PATCH'
+            && $request->url() === $spaces.'testSpaceId?updateMask=config.accessType'
+            && $request->data() === ['config' => ['accessType' => 'OPEN']]);
+    }
+
     public function test_non_meetings_and_disabled_environments_never_create_a_link(): void
     {
         $this->publisher();
