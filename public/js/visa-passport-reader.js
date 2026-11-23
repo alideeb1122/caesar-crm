@@ -3,7 +3,8 @@
  * The chosen JPEG/PNG photo or PDF is read in this browser only, with the self-hosted PDF.js and Tesseract.js files named in
  * the panel's data-assets: nothing is uploaded, stored, cached or attached, and the file control has no name, so the request
  * form never posts it. A number is offered only when exactly one standard two-line TD3 machine zone passes all of its check
- * digits and structure; it is written only into the chosen traveler's existing field, and only when the employee applies it.
+ * digits and structure and no other zone read closely fails them; it is exactly that zone's document number, written only
+ * into the chosen traveler's existing field, and only when the employee applies it.
  * Without this file, an asset, or a capable browser, the panel stays hidden or says so, and manual entry is unchanged.
  */
 (function (root) {
@@ -21,6 +22,18 @@
      * The last, tightest tier also asks Tesseract to assume one uniform text block instead of segmenting a whole page.
      */
     var CROP_TIERS = [{ top: 0, mode: null }, { top: 0.45, mode: null }, { top: 0.75, mode: '6' }];
+    /**
+     * A photo taken from further away puts small machine zones anywhere in the frame (a booklet above a plain table has
+     * them barely past the middle), where the fixed slices see their lines but are too coarse to read them. Every line
+     * those slices saw that looks like a zone line, away from any zone they verified, becomes a candidate (OCR lines are
+     * first split where a word gap exceeds `gap` line heights, as side-by-side pages can be read as one line). Nearby lines
+     * are merged into one region and at most `regions` regions per page are re-read, each cropped closely, enlarged until a
+     * zone line spans about `lineWidth` pixels (at most `zoom` times the fixed slices' limit, within the canvas edge bound) and turned level by the
+     * skew of the baselines Tesseract measured (at most `tilt` radians). A re-read is held to the same strict checks and
+     * only adds evidence: a second zone found this way, or one read there that still fails its checks, makes the whole
+     * reading ambiguous rather than being skipped.
+     */
+    var SEARCH = { regions: 4, lineWidth: 1400, zoom: 4, tilt: 0.2, gap: 3 };
 
     /** ICAO 9303 check digit: 0-9 as is, A-Z as 10-35, '<' as 0, weights 7-3-1, modulo 10. */
     function checkDigit(text) {
@@ -76,14 +89,17 @@
         return ok && /^[A-Z0-9]{6,9}$/.test(shown) ? shown : null;
     }
 
+    function compact(line) {
+        return String(line).toUpperCase().replace(/\s+/g, '');
+    }
+
     /**
      * Adds every verified pair among consecutive non-empty lines to the found map (keyed by the whole verified line 2, so the
-     * same zone read twice counts once) and returns how many machine-zone-shaped pairs failed verification.
+     * same zone read twice counts once) and returns how many machine-zone-shaped pairs failed verification. Both lines of
+     * each verified pair are also added to the optional `verified` set.
      */
-    function collect(lines, found) {
-        var clean = (Array.isArray(lines) ? lines : []).map(function (line) {
-            return String(line).toUpperCase().replace(/\s+/g, '');
-        }).filter(function (line) { return line !== ''; });
+    function collect(lines, found, verified) {
+        var clean = (Array.isArray(lines) ? lines : []).map(compact).filter(function (line) { return line !== ''; });
         var refused = 0;
         for (var index = 0; index + 1 < clean.length; index++) {
             if (clean[index].charAt(0) !== 'P' || clean[index].length < 40 || clean[index + 1].length < 40) {
@@ -94,18 +110,134 @@
                 refused += 1;
             } else {
                 found.set(clean[index + 1], number);
+                if (verified) {
+                    verified.add(clean[index]).add(clean[index + 1]);
+                }
             }
         }
         return refused;
     }
 
-    /** Exactly one verified zone is a suggestion; none or several is never one. */
-    function decide(found, refused) {
+    /**
+     * A line of text the OCR placed on the page that could be one line of a machine zone it misread: long, from the zone's
+     * alphabet only, with a filler run (line 1 always separates surname and given names with one) or a few fillers. Merely
+     * a place to look again, never a reading.
+     */
+    function zoneLike(text) {
+        var line = compact(text);
+        return line.length >= 20 && /^[A-Z0-9<]+$/.test(line) && (line.indexOf('<<') !== -1 || (line.match(/</g) || []).length >= 3);
+    }
+
+    /**
+     * One OCR line (Tesseract's line JSON) as boxes in picture pixels, each with the line's baseline slope, split where the
+     * gap between two words exceeds SEARCH.gap line heights: two pages or booklets side by side can be read as one line.
+     */
+    function segments(line) {
+        var box = line.bbox;
+        var base = line.baseline || {};
+        var slope = base.x1 > base.x0 ? (base.y1 - base.y0) / (base.x1 - base.x0) : 0;
+        var gap = SEARCH.gap * Math.max(1, box.y1 - box.y0);
+        var words = (line.words || []).filter(function (word) { return word && word.bbox; });
+        if (!words.length) {
+            return [{ text: String(line.text || ''), left: box.x0, top: box.y0, right: box.x1, bottom: box.y1, slope: slope }];
+        }
+        var parts = [];
+        words.forEach(function (word) {
+            var last = parts[parts.length - 1];
+            if (!last || word.bbox.x0 - last.right > gap) {
+                parts.push({ text: String(word.text || ''), left: word.bbox.x0, top: word.bbox.y0, right: word.bbox.x1, bottom: word.bbox.y1, slope: slope });
+                return;
+            }
+            last.text += ' ' + String(word.text || '');
+            last.left = Math.min(last.left, word.bbox.x0);
+            last.top = Math.min(last.top, word.bbox.y0);
+            last.right = Math.max(last.right, word.bbox.x1);
+            last.bottom = Math.max(last.bottom, word.bbox.y1);
+        });
+        return parts;
+    }
+
+    /** Two boxes (in page pixels) on one zone: overlapping across by half the narrower one, at most 3 line heights apart. */
+    function sameZone(a, b) {
+        var across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        var apart = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+        var line = Math.max(1, Math.min(a.bottom - a.top, b.bottom - b.top));
+        return across >= Math.min(a.right - a.left, b.right - b.left) / 2 && apart <= 3 * line;
+    }
+
+    /**
+     * Candidate regions, in fractions of the page, from the lines (boxes in page pixels, each with its baseline slope) that
+     * looked like a zone line, leaving out any on a zone already verified there (`settled`). Lines of one zone are merged,
+     * widest first so a broken-up line joins its whole neighbour. A line read only in part (OCR often drops a long filler
+     * run, or reads it as fewer fillers, which only overstates the pitch) still bounds its zone's character pitch from
+     * above, so the narrowest pitch of a zone's lines is used; both TD3 lines start at the zone's left edge with 44
+     * characters, so each region reaches right to that full estimated length. It is widened by a margin of line heights so the other
+     * line of its zone and a tilted line's ends stay inside, and carries its lines' mean skew (bounded by SEARCH.tilt) so it
+     * can be drawn level. Regions holding the most lines come first; at most SEARCH.regions.
+     */
+    function candidates(boxes, settled, width, height) {
+        var zones = [];
+        boxes.filter(function (box) {
+            return zoneLike(box.text) && !settled.some(function (done) { return sameZone(done, box); });
+        }).sort(function (a, b) { return (b.right - b.left) - (a.right - a.left); }).forEach(function (box) {
+            var pitch = (box.right - box.left) / compact(box.text).length;
+            var zone = zones.find(function (other) { return sameZone(other, box); });
+            if (!zone) {
+                zones.push({ left: box.left, right: box.right, top: box.top, bottom: box.bottom, line: box.bottom - box.top, pitch: pitch, slope: box.slope || 0, lines: 1 });
+                return;
+            }
+            zone.left = Math.min(zone.left, box.left);
+            zone.right = Math.max(zone.right, box.right);
+            zone.top = Math.min(zone.top, box.top);
+            zone.bottom = Math.max(zone.bottom, box.bottom);
+            zone.line = Math.min(zone.line, box.bottom - box.top);
+            zone.pitch = Math.min(zone.pitch, pitch);
+            zone.slope = (zone.slope * zone.lines + (box.slope || 0)) / (zone.lines + 1);
+            zone.lines += 1;
+        });
+        return zones.sort(function (a, b) { return b.lines - a.lines; }).slice(0, SEARCH.regions).map(function (zone) {
+            var line = Math.max(1, zone.line);
+            var span = Math.max(zone.right - zone.left, 44 * zone.pitch, 1);
+            var left = Math.max(0, zone.left - 2 * line);
+            var top = Math.max(0, zone.top - 3 * line);
+            var right = Math.min(width, zone.left + span + 2 * line);
+            var bottom = Math.min(height, zone.bottom + 3 * line);
+            var angle = Math.max(-SEARCH.tilt, Math.min(SEARCH.tilt, Math.atan(zone.slope)));
+            return { left: left / width, top: top / height, width: (right - left) / width, height: (bottom - top) / height, line: span / width, angle: angle };
+        });
+    }
+
+    /**
+     * Canvas scale for one region of a page of the given size: at most `cap` (the page kind's own enlargement limit) for a
+     * fixed slice, or for a candidate enough to make its zone line about SEARCH.lineWidth pixels wide, at most SEARCH.zoom
+     * times `cap`; always within the canvas edge bound.
+     */
+    function regionScale(region, width, height, cap) {
+        var wanted = region.line ? Math.min(cap * SEARCH.zoom, SEARCH.lineWidth / (region.line * width)) : cap;
+        return Math.min(wanted, LIMITS.edge / Math.max(region.width * width, region.height * height));
+    }
+
+    /**
+     * Exactly one verified zone is a suggestion; none or several is never one. `competing` counts other places where a
+     * machine-zone-shaped pair was read but did not verify even when looked at closely: with one verified zone, that is
+     * another passport that cannot be ruled out, so no number is suggested either.
+     */
+    function decide(found, refused, competing) {
         var numbers = Array.from(found.values());
-        if (numbers.length === 1) {
+        if (numbers.length === 1 && !competing) {
             return { status: 'found', number: numbers[0] };
         }
-        return { status: numbers.length > 1 ? 'many' : (refused > 0 ? 'unverified' : 'none') };
+        return { status: numbers.length > 0 ? 'many' : (refused > 0 ? 'unverified' : 'none') };
+    }
+
+    /** Puts the centre of a region (fractions of a page drawn `width` × `height`) on the canvas centre, turned level. */
+    function place(context, picture, region, width, height) {
+        // The corners a turn brings in from outside the page are plain white, like a quiet zone, never transparent black.
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, picture.width, picture.height);
+        context.translate(picture.width / 2, picture.height / 2);
+        context.rotate(-(region.angle || 0));
+        context.translate(-(region.left + region.width / 2) * width, -(region.top + region.height / 2) * height);
     }
 
     /** The real file kind from its first bytes; the name and the browser's type are never trusted. */
@@ -203,7 +335,10 @@
             element.height = 0;
         };
 
-        /** Recognizes MRZ characters only; `mode` is a Tesseract page segmentation mode, or null for its default. */
+        /**
+         * Recognizes MRZ characters only; `mode` is a Tesseract page segmentation mode, or null for its default. Resolves to
+         * the text lines and the line boxes (see segments) in picture pixels.
+         */
         var recognize = function (job, picture, mode) {
             if (!job.ocr) {
                 job.ocr = job.guard(loadTesseract()).then(function (library) {
@@ -223,40 +358,86 @@
             }
             return job.guard(job.ocr.then(function (worker) {
                 return worker.setParameters({ tessedit_char_whitelist: MRZ_CHARS, user_defined_dpi: '300', tessedit_pageseg_mode: mode || '3' })
-                    .then(function () { return worker.recognize(picture); });
+                    .then(function () { return worker.recognize(picture, {}, { text: true, blocks: true }); });
             })).then(function (result) {
-                return String(result && result.data && result.data.text || '').split(/\r\n|\r|\n/);
+                var data = result && result.data || {};
+                var boxes = [];
+                (data.blocks || []).forEach(function (block) {
+                    (block.paragraphs || []).forEach(function (paragraph) {
+                        (paragraph.lines || []).forEach(function (line) {
+                            if (line && line.bbox) {
+                                boxes = boxes.concat(segments(line));
+                            }
+                        });
+                    });
+                });
+                return { lines: String(data.text || '').split(/\r\n|\r|\n/), boxes: boxes };
             });
         };
 
         /**
-         * Runs the shared crop tiers against one page image, mutating `found` and returning how many machine-zone-shaped
-         * pairs across every tried tier failed verification. Stops at the first tier that reads any such pair.
+         * Reads one page image of the given size into `found`; resolves to how many machine-zone-shaped pairs failed
+         * verification (`refused`) and how many candidate regions still held only such failing pairs when looked at closely
+         * (`competing`). The fixed slices run first and stop at the first one that verifies a zone; then every candidate
+         * region from lines they saw away from a verified zone is re-read, so a second zone is never skipped.
+         * `render(region)` draws a region (fractions of the page) onto a new canvas at regionScale.
          */
-        var tieredRecognize = function (job, found, renderTier) {
-            var refused = 0;
-            return CROP_TIERS.reduce(function (chain, tier) {
-                return chain.then(function () {
-                    if (found.size > 0) {
-                        return null;
-                    }
-                    return renderTier(tier).then(function (picture) {
-                        return recognize(job, picture, tier.mode).then(function (lines) {
-                            release(picture);
-                            refused += collect(lines, found);
-                        });
+        var readPage = function (job, found, size, render) {
+            var outcome = { refused: 0, competing: 0 };
+            var verified = new Set();
+            var seen = [];
+            var read = function (region, mode) {
+                return render(region).then(function (picture) {
+                    return recognize(job, picture, mode).then(function (result) {
+                        var x = region.width * size.width / picture.width;
+                        var y = region.height * size.height / picture.height;
+                        release(picture);
+                        var mine = new Set();
+                        var failed = collect(result.lines, found, mine);
+                        outcome.refused += failed;
+                        mine.forEach(function (line) { verified.add(line); });
+                        return {
+                            doubt: failed > 0 && mine.size === 0,
+                            // Unrotated regions only (the fixed slices): their picture maps straight back onto the page.
+                            boxes: result.boxes.map(function (box) {
+                                return {
+                                    text: box.text, slope: box.slope, left: region.left * size.width + box.left * x, right: region.left * size.width + box.right * x,
+                                    top: region.top * size.height + box.top * y, bottom: region.top * size.height + box.bottom * y
+                                };
+                            })
+                        };
                     });
                 });
-            }, Promise.resolve()).then(function () { return refused; });
+            };
+            var each = function (list, work) {
+                return list.reduce(function (chain, item) { return chain.then(function () { return work(item); }); }, Promise.resolve());
+            };
+            return each(CROP_TIERS, function (tier) {
+                return found.size > 0 ? null : read({ left: 0, top: tier.top, width: 1, height: 1 - tier.top }, tier.mode).then(function (result) {
+                    seen = seen.concat(result.boxes);
+                });
+            }).then(function () {
+                var settled = seen.filter(function (box) { return verified.has(compact(box.text)); });
+                return each(candidates(seen, settled, size.width, size.height), function (region) {
+                    return read(region, '6').then(function (result) { outcome.competing += result.doubt ? 1 : 0; });
+                });
+            }).then(function () { return outcome; });
         };
 
-        /** The lower slice of a decoded photo at the given tier, scaled up to the pixel bound for that slice alone. */
-        var imageTier = function (bitmap) {
-            return function (tier) {
-                var height = bitmap.height * (1 - tier.top);
-                var scale = Math.min(1, LIMITS.edge / Math.max(bitmap.width, height));
-                var picture = canvas(bitmap.width * scale, height * scale);
-                picture.getContext('2d').drawImage(bitmap, 0, bitmap.height * tier.top, bitmap.width, height, 0, 0, picture.width, picture.height);
+        /** One region of a decoded photo; a fixed slice is never enlarged beyond the photo's own pixels. */
+        var imageRegion = function (bitmap) {
+            return function (region) {
+                var scale = regionScale(region, bitmap.width, bitmap.height, 1);
+                var picture = canvas(region.width * bitmap.width * scale, region.height * bitmap.height * scale);
+                var context = picture.getContext('2d');
+                context.imageSmoothingQuality = 'high';
+                if (region.angle) {
+                    place(context, picture, region, bitmap.width * scale, bitmap.height * scale);
+                    context.drawImage(bitmap, 0, 0, bitmap.width * scale, bitmap.height * scale);
+                } else {
+                    context.drawImage(bitmap, region.left * bitmap.width, region.top * bitmap.height, region.width * bitmap.width,
+                        region.height * bitmap.height, 0, 0, picture.width, picture.height);
+                }
                 return Promise.resolve(picture);
             };
         };
@@ -271,7 +452,9 @@
             }
             return job.own(win.createImageBitmap(file), function (bitmap) { bitmap.close(); }).then(function (bitmap) {
                 var found = new Map();
-                return tieredRecognize(job, found, imageTier(bitmap)).then(function (refused) { return decide(found, refused); });
+                return readPage(job, found, { width: bitmap.width, height: bitmap.height }, imageRegion(bitmap)).then(function (page) {
+                    return decide(found, page.refused, page.competing);
+                });
             });
         };
 
@@ -313,6 +496,7 @@
                     var numbers = Array.from({ length: pdf.numPages }, function (unused, index) { return index + 1; });
                     var found = new Map();
                     var refused = 0;
+                    var competing = 0;
                     var each = function (pages, work) {
                         return pages.reduce(function (chain, number) {
                             return chain.then(function () {
@@ -321,20 +505,17 @@
                         }, Promise.resolve());
                     };
                     /**
-                     * One tier of one page, rendered directly at the resolution that tier needs: the canvas is only the
-                     * cropped slice's own size, and the full-page viewport is shifted up so just that lower slice lands on
-                     * it. A full page is never rendered at a tight tier's higher resolution, so no oversized canvas exists
-                     * even momentarily.
+                     * One region of one page, rendered directly at the resolution that region needs: the canvas is only the
+                     * region's own size, and the full-page viewport is shifted so just that region lands on it. A full page
+                     * is never rendered at a tight region's higher resolution, so no oversized canvas exists even
+                     * momentarily.
                      */
-                    var pageTier = function (page) {
-                        return function (tier) {
-                            var base = page.getViewport({ scale: 1 });
-                            var height = base.height * (1 - tier.top);
-                            var scale = Math.min(4, LIMITS.edge / Math.max(base.width, height));
+                    var pageRegion = function (page, base) {
+                        var draw = function (region, scale) {
                             var viewport = page.getViewport({ scale: scale });
-                            var picture = canvas(viewport.width, height * scale);
+                            var picture = canvas(region.width * viewport.width, region.height * viewport.height);
                             var context = picture.getContext('2d');
-                            context.translate(0, -(viewport.height - picture.height));
+                            context.translate(-region.left * viewport.width, -region.top * viewport.height);
                             var render = page.render({ canvas: picture, canvasContext: context, viewport: viewport, annotationMode: library.AnnotationMode.DISABLE, background: '#ffffff' });
                             return job.guard(render.promise).then(function () { return picture; }, function (error) {
                                 render.cancel();
@@ -342,12 +523,34 @@
                                 throw error;
                             });
                         };
+                        return function (region) {
+                            var scale = regionScale(region, base.width, base.height, 4);
+                            if (!region.line) {
+                                return draw(region, scale);
+                            }
+                            // PDF.js enlarges a scanned image without smoothing, which turns small letters into blocks, so a
+                            // candidate is drawn at no more than the scale of the first, whole-page slice, then enlarged
+                            // smoothly and turned level on a canvas, as a photo is.
+                            var drawn = Math.min(scale, regionScale({ left: 0, top: 0, width: 1, height: 1 }, base.width, base.height, 4));
+                            return draw(region, drawn).then(function (part) {
+                                var picture = canvas(part.width * scale / drawn, part.height * scale / drawn);
+                                var context = picture.getContext('2d');
+                                context.imageSmoothingQuality = 'high';
+                                place(context, picture, { left: 0, top: 0, width: 1, height: 1, angle: region.angle }, picture.width, picture.height);
+                                context.drawImage(part, 0, 0, picture.width, picture.height);
+                                release(part);
+                                return picture;
+                            });
+                        };
                     };
                     var ocrPages = [];
                     return each(numbers, function (page, number) {
                         return job.guard(page.getTextContent()).then(function (content) {
                             var pageFound = new Map();
-                            refused += collect(pageLines(content), pageFound);
+                            var unreadableZones = collect(pageLines(content), pageFound);
+                            refused += unreadableZones;
+                            // A PDF text layer can contain a second passport even when its check digits fail.
+                            competing += unreadableZones;
                             if (!pageFound.size) {
                                 ocrPages.push(number);
                             }
@@ -359,12 +562,14 @@
                         }
                         return each(ocrPages, function (page) {
                             var pageFound = new Map();
-                            return tieredRecognize(job, pageFound, pageTier(page)).then(function (pageRefused) {
-                                refused += pageRefused;
+                            var base = page.getViewport({ scale: 1 });
+                            return readPage(job, pageFound, { width: base.width, height: base.height }, pageRegion(page, base)).then(function (result) {
+                                refused += result.refused;
+                                competing += result.competing;
                                 pageFound.forEach(function (value, key) { found.set(key, value); });
                             });
                         });
-                    }).then(function () { return decide(found, refused); });
+                    }).then(function () { return decide(found, refused, competing); });
                 });
             });
         };
@@ -619,7 +824,8 @@
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
-            LIMITS: LIMITS, checkDigit: checkDigit, td3: td3, collect: collect, decide: decide, sniff: sniff, imageSize: imageSize,
+            LIMITS: LIMITS, SEARCH: SEARCH, checkDigit: checkDigit, td3: td3, collect: collect, zoneLike: zoneLike, segments: segments, candidates: candidates,
+            regionScale: regionScale, decide: decide, sniff: sniff, imageSize: imageSize,
             createEngine: createEngine, createJob: createJob, capable: capable, format: format, init: init
         };
     } else if (root.document) {

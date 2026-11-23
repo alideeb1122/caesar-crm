@@ -22,12 +22,20 @@ const CASES = [
     { file: 'text-export.pdf', expect: 'found', note: 'text-layer PDF export' },
     { file: 'text-wrong-check-digit.pdf', expect: 'unverified', note: 'text PDF, broken check digit' },
     { file: 'text-two-passports.pdf', expect: 'many', note: 'ambiguous text PDF, two passports' },
+    { file: 'text-competing-passports.pdf', expect: 'many', note: 'text PDF with one valid and one unverified passport zone' },
     { file: 'mixed-two-passports.pdf', expect: 'many', note: 'different passports in text and scanned PDF pages' },
     { file: 'text-four-pages.pdf', expect: 'pages', note: 'text PDF over the 3-page bound' },
     { file: 'photo-wrong-check-digit.png', expect: 'unverified', note: 'straight photo, broken check digit' },
     { file: 'photo-open-passport.png', expect: 'found', note: 'straight open-passport photo, OCR path' },
     { file: 'photo-tilted.jpg', expect: 'found', note: 'tilted, slightly blurred photo, OCR path' },
     { file: 'scan-image-only.pdf', expect: 'found', note: 'image-only (scanned) PDF, OCR fallback path' },
+    { file: 'photo-distant-booklet.jpg', expect: 'found', note: 'distant booklet, small machine zone ~62% down above plain table' },
+    { file: 'photo-distant-tilted-numeric.jpg', expect: 'found', number: PEOPLE.numeric.number,
+        note: 'distant tilted booklet, nine-digit machine number while the printed number shows a leading N' },
+    { file: 'photo-distant-wrong-check-digit.jpg', expect: 'unverified', note: 'distant booklet, broken check digit' },
+    { file: 'photo-two-booklets.jpg', expect: 'many', note: 'two distant booklets in one photo, competing machine zones' },
+    { file: 'scan-two-photo-pages.pdf', expect: 'found', number: PEOPLE.numeric.number,
+        note: 'two-page image-only PDF, visa page then distant tilted data page' },
 ];
 
 async function waitFor(page, predicate, timeoutMs) {
@@ -57,9 +65,11 @@ async function runCase(page, origin, testCase) {
     const field = page.locator('#request-passport-1');
     assert.equal(await field.inputValue(), '', 'reading must not fill the field');
     if (testCase.expect === 'found') {
-        assert.equal(number, PEOPLE.first.number, 'preview must show the exact synthetic number');
+        // Exactly the verified machine-zone number: never a printed variant of it, never a prefix added by convention.
+        const expected = testCase.number || PEOPLE.first.number;
+        assert.equal(number, expected, 'preview must show the exact synthetic number');
         await page.locator('[data-passport-reader-apply]').click();
-        assert.equal(await field.inputValue(), PEOPLE.first.number, 'confirming must fill the field');
+        assert.equal(await field.inputValue(), expected, 'confirming must fill the field');
     } else {
         assert.equal(resultHidden, true, 'rejected reads must not offer a number');
     }

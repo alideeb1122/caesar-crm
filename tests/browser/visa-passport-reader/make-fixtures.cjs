@@ -2,7 +2,7 @@
 
 /*
  * VISA-PASSPORT-READER: regenerates the synthetic fixtures in tests/Fixtures/visa-passport-reader with a local Chromium-family
- * browser. Local developer tool, not part of CI; it reads nothing but this repository and writes only the fixture folder.
+ * browser. Pass a scratch output directory to regenerate fixtures without replacing the checked-in snapshots.
  *
  *   PLAYWRIGHT_CORE=<path to an installed playwright-core> [BROWSER_CHANNEL=msedge] node tests/browser/visa-passport-reader/make-fixtures.cjs
  */
@@ -12,7 +12,7 @@ const { join, resolve } = require('node:path');
 const { mrz, PEOPLE } = require('./synthetic.cjs');
 
 const ROOT = resolve(__dirname, '../../..');
-const OUT = join(ROOT, 'tests/Fixtures/visa-passport-reader');
+const OUT = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'tests/Fixtures/visa-passport-reader');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const FONT = 'data:font/ttf;base64,' + readFileSync(join(ROOT, 'public/ui/vuexy/brand/IBMPlexSansArabic-Regular.ttf')).toString('base64');
 
@@ -63,6 +63,25 @@ function photoHtml(person, tilt = 0) {
         </div></div>`;
 }
 
+/**
+ * A phone photo taken from further away: one or more open booklets small in a portrait frame, their machine zones only
+ * about 62% of the way down because the lower part of the photo is plain table, slightly tilted, at a messaging-app size.
+ */
+function distantHtml(people, { tilt = 0, visaOnly = false } = {}) {
+    const books = people.map(({ person, labelNumber }) => `<div class="book">
+            <div class="visa"><h2>VISAS · تأشيرات</h2><p>SPECIMEN PAGE — NOT A REAL DOCUMENT</p><p>صفحة اختبار اصطناعية</p></div>
+            ${visaOnly ? '' : `<div class="fold"></div>${dataPage(person, { labelNumber })}`}
+        </div>`).join('');
+    return `<!doctype html><meta charset="utf-8"><style>${PHOTO_CSS}
+        body { background: #7b6853; }
+        .stage { width: 1500px; height: 2000px; position: relative; overflow: hidden;
+            background: radial-gradient(ellipse at 50% 30%, #8a7660, #6f5d49 70%); }
+        .row { position: absolute; left: 0; right: 0; top: 600px; display: flex; justify-content: center; gap: 40px;
+            transform: rotate(${tilt}deg); transform-origin: 50% 40%; }
+        .book { flex: none; zoom: ${people.length > 1 ? 0.34 : 0.42}; box-shadow: 0 30px 60px rgba(0,0,0,.35); }</style>
+        <div class="stage"><div class="row">${books}</div></div>`;
+}
+
 /** A4 PDF pages whose machine zone is real PDF text in an embedded OFL font (as a browser's "Save as PDF" export makes). */
 function textPdfHtml(pages) {
     return `<!doctype html><meta charset="utf-8"><style>
@@ -106,6 +125,7 @@ async function main() {
         await pdf(textPdfHtml([dataPage(PEOPLE.first)]), 'text-export.pdf');
         await pdf(textPdfHtml([dataPage({ ...PEOPLE.first, wrongNumberDigit: true })]), 'text-wrong-check-digit.pdf');
         await pdf(textPdfHtml([dataPage(PEOPLE.first) + dataPage(PEOPLE.second)]), 'text-two-passports.pdf');
+        await pdf(textPdfHtml([dataPage(PEOPLE.first) + dataPage({ ...PEOPLE.second, wrongNumberDigit: true })]), 'text-competing-passports.pdf');
         await pdf(textPdfHtml([1, 2, 3, 4].map(() => '<p>Blank synthetic page</p>')), 'text-four-pages.pdf');
 
         // A flatbed scan: the same straight page as one PNG covering the sheet and no text object at all (unlike a
@@ -113,6 +133,24 @@ async function main() {
         const scan = `data:image/png;base64,${straight.toString('base64')}`;
         await pdf(`<!doctype html><style>@page { size: A4; margin: 0; } body { margin: 0; } img { width: 210mm; height: 297mm; object-fit: contain; display: block; }</style><img src="${scan}">`, 'scan-image-only.pdf');
         await pdf(`<!doctype html><style>@page { size: A4; margin: 0; } body { margin: 0; } .scan { break-before: page; width: 210mm; height: 297mm; object-fit: contain; display: block; }</style>${textPdfHtml([dataPage(PEOPLE.second)])}<img class="scan" src="${scan}">`, 'mixed-two-passports.pdf');
+
+        await page.setViewportSize({ width: 1500, height: 2000 });
+        const distant = async (people, options, name) => {
+            await page.setContent(distantHtml(people, options));
+            const shot = await page.locator('.stage').screenshot({ type: 'jpeg', quality: 80 });
+            if (name) {
+                writeFileSync(join(OUT, name), shot);
+            }
+            return shot;
+        };
+        await distant([{ person: PEOPLE.first }], {}, 'photo-distant-booklet.jpg');
+        const far = await distant([{ person: PEOPLE.numeric, labelNumber: PEOPLE.numeric.printed }], { tilt: -2.5 }, 'photo-distant-tilted-numeric.jpg');
+        await distant([{ person: { ...PEOPLE.first, wrongNumberDigit: true } }], {}, 'photo-distant-wrong-check-digit.jpg');
+        await distant([{ person: PEOPLE.first }, { person: PEOPLE.second }], {}, 'photo-two-booklets.jpg');
+        // Two photographed pages saved as one image-only PDF: a visa page first, the distant tilted data page second.
+        const visaPage = await distant([{ person: PEOPLE.first }], { visaOnly: true });
+        const sheet = shot => `<img class="scan" src="data:image/jpeg;base64,${shot.toString('base64')}">`;
+        await pdf(`<!doctype html><style>@page { size: A4; margin: 0; } body { margin: 0; } .scan { break-after: page; width: 210mm; height: 297mm; object-fit: contain; display: block; } .scan:last-child { break-after: auto; }</style>${sheet(visaPage)}${sheet(far)}`, 'scan-two-photo-pages.pdf');
     } finally {
         await browser.close();
     }

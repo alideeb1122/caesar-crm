@@ -32,6 +32,8 @@ function mrz({ number, surname, given, birth, sex, expiry, wrongNumberDigit = fa
 const PEOPLE = {
     first: { number: 'N01234565', surname: 'SPECIMEN', given: 'TESTA', birth: '900214', sex: 'M', expiry: '310630' },
     second: { number: 'N07654321', surname: 'SAMPLE', given: 'DEMOB', birth: '850907', sex: 'F', expiry: '290115' },
+    // A machine zone whose document number is nine digits only, while the printed data page shows it with a leading N.
+    numeric: { number: '004817263', printed: 'N004817263', surname: 'EXAMPLE', given: 'TESTC', birth: '920511', sex: 'F', expiry: '330228' },
 };
 
 module.exports = { digit, mrz, PEOPLE };
