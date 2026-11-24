@@ -240,6 +240,48 @@
         context.translate(-(region.left + region.width / 2) * width, -(region.top + region.height / 2) * height);
     }
 
+    function contrastThreshold(histogram, total, sum) {
+        var darkCount = 0;
+        var darkSum = 0;
+        var best = 0;
+        var cutoff = null;
+        for (var level = 0; level < histogram.length; level++) {
+            darkCount += histogram[level];
+            darkSum += level * histogram[level];
+            var lightCount = total - darkCount;
+            if (darkCount && lightCount) {
+                var distance = darkSum / darkCount - (sum - darkSum) / lightCount;
+                var separation = darkCount * lightCount * distance * distance;
+                if (separation > best) {
+                    best = separation;
+                    cutoff = level;
+                }
+            }
+        }
+        return cutoff;
+    }
+
+    function boostScanContrast(context, picture) {
+        var image = context.getImageData(0, 0, picture.width, picture.height);
+        var pixels = image.data;
+        var histogram = new Uint32Array(256);
+        var sum = 0;
+        for (var i = 0; i < pixels.length; i += 4) {
+            var gray = (77 * pixels[i] + 150 * pixels[i + 1] + 29 * pixels[i + 2]) >> 8;
+            pixels[i] = gray;
+            histogram[gray] += 1;
+            sum += gray;
+        }
+        var cutoff = contrastThreshold(histogram, pixels.length / 4, sum);
+        if (cutoff === null) {
+            return;
+        }
+        for (var j = 0; j < pixels.length; j += 4) {
+            pixels[j] = pixels[j + 1] = pixels[j + 2] = pixels[j] <= cutoff ? 0 : 255;
+        }
+        context.putImageData(image, 0, 0);
+    }
+
     /** The real file kind from its first bytes; the name and the browser's type are never trusted. */
     function sniff(bytes) {
         if (bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
@@ -418,11 +460,15 @@
                     if (first.verified || !size.retryCandidate) {
                         return first.doubt;
                     }
-                    // A scan can lose thin strokes when PDF rasterization is followed by deskew. Retry once with
-                    // a different raster sample, without a second rotation. Both reads use the same checksums.
+                    // Thin strokes in PDF scans can disappear after resampling. Try direct rendering and, if
+                    // needed, a high-contrast deskewed crop. A retry never changes the checksum rules.
                     var direct = Object.assign({}, region, { angle: 0, directPdf: true });
                     return read(direct, '6').then(function (retry) {
-                        return !retry.verified && (first.doubt || retry.doubt);
+                        if (retry.verified || (!first.doubt && !retry.doubt)) {
+                            return false;
+                        }
+                        var contrast = Object.assign({}, region, { contrastPdf: true });
+                        return read(contrast, '6').then(function (last) { return !last.verified; });
                     });
                 });
             };
@@ -553,6 +599,9 @@
                                 place(context, picture, { left: 0, top: 0, width: 1, height: 1, angle: region.angle }, picture.width, picture.height);
                                 context.drawImage(part, 0, 0, picture.width, picture.height);
                                 release(part);
+                                if (region.contrastPdf) {
+                                    boostScanContrast(context, picture);
+                                }
                                 return picture;
                             });
                         };
