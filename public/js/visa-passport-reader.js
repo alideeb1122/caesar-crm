@@ -397,6 +397,7 @@
                         outcome.refused += failed;
                         mine.forEach(function (line) { verified.add(line); });
                         return {
+                            verified: mine.size > 0,
                             doubt: failed > 0 && mine.size === 0,
                             // Unrotated regions only (the fixed slices): their picture maps straight back onto the page.
                             boxes: result.boxes.map(function (box) {
@@ -412,6 +413,19 @@
             var each = function (list, work) {
                 return list.reduce(function (chain, item) { return chain.then(function () { return work(item); }); }, Promise.resolve());
             };
+            var readCandidate = function (region) {
+                return read(region, '6').then(function (first) {
+                    if (first.verified || !size.retryCandidate) {
+                        return first.doubt;
+                    }
+                    // A scan can lose thin strokes when PDF rasterization is followed by deskew. Retry once with
+                    // a different raster sample, without a second rotation. Both reads use the same checksums.
+                    var direct = Object.assign({}, region, { angle: 0, directPdf: true });
+                    return read(direct, '6').then(function (retry) {
+                        return !retry.verified && (first.doubt || retry.doubt);
+                    });
+                });
+            };
             return each(CROP_TIERS, function (tier) {
                 return found.size > 0 ? null : read({ left: 0, top: tier.top, width: 1, height: 1 - tier.top }, tier.mode).then(function (result) {
                     seen = seen.concat(result.boxes);
@@ -419,7 +433,7 @@
             }).then(function () {
                 var settled = seen.filter(function (box) { return verified.has(compact(box.text)); });
                 return each(candidates(seen, settled, size.width, size.height), function (region) {
-                    return read(region, '6').then(function (result) { outcome.competing += result.doubt ? 1 : 0; });
+                    return readCandidate(region).then(function (doubt) { outcome.competing += doubt ? 1 : 0; });
                 });
             }).then(function () { return outcome; });
         };
@@ -525,7 +539,7 @@
                         };
                         return function (region) {
                             var scale = regionScale(region, base.width, base.height, 4);
-                            if (!region.line) {
+                            if (!region.line || region.directPdf) {
                                 return draw(region, scale);
                             }
                             // PDF.js enlarges a scanned image without smoothing, which turns small letters into blocks, so a
@@ -563,7 +577,7 @@
                         return each(ocrPages, function (page) {
                             var pageFound = new Map();
                             var base = page.getViewport({ scale: 1 });
-                            return readPage(job, pageFound, { width: base.width, height: base.height }, pageRegion(page, base)).then(function (result) {
+                            return readPage(job, pageFound, { width: base.width, height: base.height, retryCandidate: true }, pageRegion(page, base)).then(function (result) {
                                 refused += result.refused;
                                 competing += result.competing;
                                 pageFound.forEach(function (value, key) { found.set(key, value); });

@@ -95,12 +95,30 @@ async function main() {
             return route.continue();
         });
         const page = await context.newPage();
+        // Only this fixture runner sees OCR output; every uploaded file here is synthetic.
+        await page.addInitScript(() => {
+            const NativeWorker = window.Worker;
+            window.syntheticOcrAttempts = [];
+            window.Worker = class extends NativeWorker {
+                constructor(url, options) {
+                    super(url, options);
+                    if (String(url).includes('/tesseract-')) {
+                        this.addEventListener('message', ({ data: reply }) => {
+                            if (reply.action === 'recognize' && reply.status === 'resolve') {
+                                window.syntheticOcrAttempts.push(String(reply.data.text ?? '').trim().slice(0, 320));
+                            }
+                        });
+                    }
+                }
+            };
+        });
         for (const testCase of CASES) {
             let outcome;
             try {
                 outcome = await runCase(page, origin, testCase);
             } catch (error) {
                 console.log('FAIL', testCase.file, '-', testCase.note, '- threw:', error.message);
+                console.log('Synthetic OCR attempts:', JSON.stringify(await page.evaluate(() => window.syntheticOcrAttempts)));
                 failures += 1;
                 continue;
             }
