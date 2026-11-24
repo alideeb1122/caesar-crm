@@ -64,10 +64,11 @@ async function runCase(page, origin, testCase) {
     const outcome = status === 'OUTCOME:found' || status === 'OUTCOME:same' ? 'found' : status.replace(/^OUTCOME:/, '');
     const field = page.locator('#request-passport-1');
     assert.equal(await field.inputValue(), '', 'reading must not fill the field');
+    assert.equal(outcome, testCase.expect, `reader returned ${status}; preview: ${number ?? '(none)'}`);
     if (testCase.expect === 'found') {
         // Exactly the verified machine-zone number: never a printed variant of it, never a prefix added by convention.
         const expected = testCase.number || PEOPLE.first.number;
-        assert.equal(number, expected, 'preview must show the exact synthetic number');
+        assert.equal(number, expected, `synthetic preview: expected ${expected}, got ${number ?? '(none)'}`);
         await page.locator('[data-passport-reader-apply]').click();
         assert.equal(await field.inputValue(), expected, 'confirming must fill the field');
     } else {
