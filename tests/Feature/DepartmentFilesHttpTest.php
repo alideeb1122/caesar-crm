@@ -393,13 +393,11 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->serverCallback($edit, ['status' => 2, 'url' => self::SERVER.'/cache/visa.docx'])->assertOk()->assertExactJson(['error' => 0]);
         $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $own['visa_employee']['doc'])->count());
 
-        // Another employee of the same department, an HR officer and other departments cannot read these files.
+        // Employees cannot read each other's files, even in HR.
         $this->signIn('hr_employee2');
         $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('ملف موارد')->assertDontSee('مجلد موارد');
         $this->assertCrossDepartmentDenied($own['hr_employee']['file'], $own['hr_employee']['v1'], $own['hr_employee']['folder']);
         $this->signIn('hr');
-        $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('ملف موارد');
-        $this->assertCrossDepartmentDenied($own['hr_employee']['file'], $own['hr_employee']['v1'], $own['hr_employee']['folder']);
         $hrFolder = $this->folder('مجلد مسؤول الموارد');
         $hrFile = $this->upload($hrFolder, 'ملف مسؤول الموارد');
         $hrRow = $this->database->table('department_files')->where('id', $hrFile)->first();
@@ -410,7 +408,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->httpRequest("/staff/files/$hrFile/versions/$hrVersion?lang=ar")->assertOk();
         $this->signIn('hr_employee');
         $this->assertCrossDepartmentDenied($hrFile, $hrVersion, $hrFolder);
-        foreach (['visa_head' => ['res_employee', 'hr_employee'], 'res_head' => ['visa_employee', 'hr_employee'], 'res_employee' => ['visa_employee'], 'head' => ['visa_employee', 'res_employee', 'hr_employee']] as $reader => $others) {
+        foreach (['visa_head' => ['res_employee', 'hr_employee'], 'res_head' => ['visa_employee', 'hr_employee'], 'hr' => ['visa_employee', 'res_employee'], 'res_employee' => ['visa_employee'], 'head' => ['visa_employee', 'res_employee', 'hr_employee']] as $reader => $others) {
             $this->signIn($reader);
             foreach ($others as $other) {
                 $this->assertCrossDepartmentDenied($own[$other]['file'], $own[$other]['v1'], $own[$other]['folder'], $own[$other]['doc']);
@@ -418,7 +416,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         }
 
         // Each head reads and downloads the own department's team files read-only, and edits only their own.
-        foreach (['visa_head' => 'visa_employee', 'res_head' => 'res_employee'] as $head => $employee) {
+        foreach (['visa_head' => 'visa_employee', 'res_head' => 'res_employee', 'hr' => 'hr_employee'] as $head => $employee) {
             $this->signIn($head);
             ['file' => $file, 'v1' => $v1, 'folder' => $folder, 'doc' => $doc] = $own[$employee];
             $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertSee((string) $this->database->table('department_files')->where('id', $file)->value('title'));
@@ -431,7 +429,7 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
             $this->httpRequest('/staff/files', ['folder_id' => (string) $folder, 'title' => 'دخيل رئيس', 'lang' => 'ar', 'file' => $this->pdf()])->assertStatus(303)->assertSessionHasErrors('folder_id');
             $mine = $this->upload($this->folder("مجلد $head"), "ملف $head");
             $this->httpRequest("/staff/files/$mine/versions", ['lang' => 'ar', 'file' => $this->pdf('head-2.pdf', 'head two')])->assertStatus(303);
-            $this->assertSame([2, 'department_head'], [$this->database->table('department_file_versions')->where('department_file_id', $mine)->count(),
+            $this->assertSame([2, $head === 'hr' ? 'hr' : 'department_head'], [$this->database->table('department_file_versions')->where('department_file_id', $mine)->count(),
                 (string) $this->database->table('department_files')->where('id', $mine)->value('creator_role_key')]);
             $this->assertSame(2, $this->database->table('department_file_versions')->where('department_file_id', $file)->count());
         }
@@ -439,7 +437,8 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
 
         // The Owner reads every department grouped, filtered by department and creator, and changes nothing.
         $this->signIn('owner');
-        $this->httpRequest('/owner/department-files?lang=ar')->assertOk()->assertSee('ملف فيزا')->assertSee('ملف حجوزات')->assertSee('ملف موارد')->assertSee('الحجوزات');
+        $this->httpRequest('/owner/department-files?lang=ar')->assertOk()->assertSee('ملف فيزا')
+            ->assertSeeInOrder(['الحجوزات</h2>', 'ملف حجوزات', 'الموارد</h2>', 'ملف موارد'], false);
         $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['reservations'])->assertOk()->assertSee('ملف حجوزات')->assertDontSee('ملف فيزا')->assertDontSee('ملف موارد');
         $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['reservations'].'&creator='.$this->accounts['res_head']['id'])->assertOk()
             ->assertSee('ملف res_head')->assertDontSee('ملف حجوزات');
@@ -460,6 +459,53 @@ class DepartmentFilesHttpTest extends StaffSetupTestCase
         $this->assertSame([$this->staff['department'], $this->ids['reservations']], [
             (int) $this->database->table('department_files')->where('id', $own['visa_employee']['file'])->value('department_id'),
             (int) $this->database->table('department_files')->where('id', $own['res_employee']['file'])->value('department_id')]);
+    }
+
+    public function test_hr_officer_versions_and_edits_own_files_while_other_heads_and_the_owner_only_read(): void
+    {
+        $this->editorOn();
+        app(Departments::class)->activateForOwner($this->session, $this->ids['hr'], ['reason' => 'تفعيل قسم الموارد']);
+
+        // The HR officer uploads, adds a version, creates a blank sheet and saves it through the editor, all as their own.
+        $this->signIn('hr');
+        $this->assertMatchesRegularExpression('~<li class="menu-item active"><a class="menu-link" href="'.preg_quote(route('staff.department-files.index', ['lang' => 'en']), '~').'" title="Administrative files"\s+aria-current="page"~',
+            (string) $this->httpRequest('/staff/files?lang=en')->assertOk()->getContent());
+        $folder = $this->folder('سياسات الموارد');
+        $file = $this->upload($folder, 'لائحة الإجازات');
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf('leave-2.pdf', 'two')])->assertStatus(303);
+        $this->httpRequest('/staff/files/blank', ['folder_id' => (string) $folder, 'title' => 'نموذج تقييم', 'kind' => 'xlsx', 'lang' => 'ar'])->assertStatus(303);
+        $doc = (int) $this->database->table('department_files')->where('title', 'نموذج تقييم')->value('id');
+        app(DepartmentFileScans::class)->run(10);
+        $this->assertSame([[1, 'upload', 'available', false], [2, 'upload', 'available', false]], $this->versionRows($file));
+        $this->httpRequest("/staff/files/$doc?lang=ar")->assertOk()->assertDontSee(__('department_files.read_only'))
+            ->assertSee(route('staff.department-files.edit', ['id' => $doc, 'lang' => 'ar']), false);
+        $this->httpRequest("/staff/files/$doc/edit?lang=ar")->assertOk();
+        $edit = $this->activeSession($doc);
+        $this->fetchDocument($this->documentUrl($edit), $this->headerToken('AuthorizationJwt', ['url' => $this->documentUrl($edit)]))->assertOk();
+        Http::fake([self::SERVER.'/*' => Http::response($this->edited(DepartmentFileIntake::XLSX, 'hr edit'), 200)]);
+        $this->serverCallback($edit, ['status' => 2, 'url' => self::SERVER.'/cache/hr.xlsx'])->assertOk()->assertExactJson(['error' => 0]);
+        $this->assertSame([[1, 'blank', 'available', false], [2, 'onlyoffice', 'pending_scan', false]], $this->versionRows($doc));
+        $this->assertSame(['hr', 'hr'], $this->database->table('department_files')->whereIn('id', [$file, $doc])->orderBy('id')->pluck('creator_role_key')->all());
+        $v1 = $this->versionId($file, 1);
+
+        // Heads of other departments reach nothing of HR; the Owner reads it under HR with its creator and changes nothing.
+        foreach (['head', 'visa_head'] as $reader) {
+            $this->signIn($reader);
+            $this->httpRequest('/staff/files?lang=ar')->assertOk()->assertDontSee('لائحة الإجازات');
+            $this->assertCrossDepartmentDenied($file, $v1, $folder, $doc);
+        }
+        $this->signIn('owner');
+        $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['hr'])->assertOk()->assertSee('لائحة الإجازات')->assertSee('نموذج تقييم')
+            ->assertSee('عضو hr@example.test')->assertDontSee('action="'.route('staff.department-files.store').'"', false);
+        $this->httpRequest('/owner/department-files?lang=ar&department='.$this->ids['finance'])->assertOk()->assertDontSee('لائحة الإجازات');
+        $this->httpRequest("/owner/department-files/$file?lang=ar")->assertOk()->assertSee('عضو hr@example.test')
+            ->assertDontSee('action="'.route('staff.department-files.versions.store', ['id' => $file]).'"', false);
+        $this->httpRequest("/owner/department-files/$file/versions/$v1?lang=ar")->assertOk();
+        $this->httpRequest("/staff/files/$file/versions", ['lang' => 'ar', 'file' => $this->pdf()])->assertRedirect();
+        $this->httpRequest("/staff/files/$doc/edit?lang=ar")->assertRedirect();
+        $this->assertSame([2, 2], [$this->database->table('department_file_versions')->where('department_file_id', $file)->count(),
+            $this->database->table('department_file_versions')->where('department_file_id', $doc)->count()]);
+        $this->assertSame(1, $this->database->table('department_file_edit_sessions')->where('department_file_id', $doc)->count());
     }
 
     public function test_earlier_finance_addresses_redirect_to_the_shared_files_and_finance_only_spaces_stay_finance_only(): void

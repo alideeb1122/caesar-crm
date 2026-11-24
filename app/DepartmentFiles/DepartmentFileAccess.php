@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Administrative file policy (FIN-WORKSPACE, DEPARTMENT-FILES-EXPANSION), narrow and separate from the HR/Owner administrative
  * space of D-058/D-204..D-209 and from the Finance inbox and reports. Employees and HR officers manage only their own files in their
- * current department. Department heads also read their team's files. The Owner
+ * current department. Department heads, including HR under D-191, also read their team's files. The Owner
  * reads every department's files and history and changes nothing. A transferred or demoted account loses access at once; its
  * files stay in their original department. Every rule is applied to the root query before any detail is read, and again by
  * each command under the file row lock.
@@ -81,12 +81,17 @@ final class DepartmentFileAccess
             && (in_array($role, ['employee', 'department_head'], true) || ($role === 'hr' && $code === 'HR'));
     }
 
+    public static function readsTeam(string $role): bool
+    {
+        return in_array($role, ['department_head', 'hr'], true);
+    }
+
     /** Restricts department_files (alias f) to what a staff viewer may read. */
     public function visibleFiles(Builder $files, object $viewer): Builder
     {
         $files->where('f.department_id', $viewer->department_id);
 
-        return $viewer->role === 'department_head' ? $files : $files->where('f.owner_user_id', $viewer->id);
+        return self::readsTeam($viewer->role) ? $files : $files->where('f.owner_user_id', $viewer->id);
     }
 
     /** Restricts department_file_folders (alias d) the same way: a head sees the team's folders, an employee their own. */
@@ -94,7 +99,7 @@ final class DepartmentFileAccess
     {
         $folders->where('d.department_id', $viewer->department_id);
 
-        return $viewer->role === 'department_head' ? $folders : $folders->where('d.owner_user_id', $viewer->id);
+        return self::readsTeam($viewer->role) ? $folders : $folders->where('d.owner_user_id', $viewer->id);
     }
 
     /** Only the creator, still in the file's department, changes a file; a head reads team files but never edits them. */

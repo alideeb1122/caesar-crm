@@ -12,7 +12,8 @@
 @endphp
 @section('content')
 @include('finance.delivery._assets')
-<div class="page-heading"><div><h1>{{ $catalogTitle }}</h1><p>{{ __($viewer->role === 'department_head' ? 'department_files.help_head' : 'department_files.help', ['department' => $departmentName]) }}</p></div></div>
+@php($readsTeam = \App\DepartmentFiles\DepartmentFileAccess::readsTeam($viewer->role))
+<div class="page-heading"><div><h1>{{ $catalogTitle }}</h1><p>{{ __($readsTeam ? 'department_files.help_head' : 'department_files.help', ['department' => $departmentName]) }}</p></div></div>
 @if(session('status'))
     <div class="alert alert-success" role="status"><i class="ti tabler-circle-check" aria-hidden="true"></i> {{ session('status') }}</div>
 @endif
@@ -34,7 +35,7 @@
                     @forelse($folders as $folder)
                         <li @class(['ms-4' => $folder->parent_id !== null])>
                             <a href="{{ route('staff.department-files.index', ['lang' => $locale, 'folder' => $folder->id]) }}" @if($current?->id === $folder->id) aria-current="page" class="fw-semibold" @endif><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $folder->name }}</bdi></a>
-                            @if($viewer->role === 'department_head' && (int) $folder->owner_user_id !== $viewer->id)<span class="small text-body-secondary">— {{ $ownerName($folder) }}</span>@endif
+                            @if($readsTeam && (int) $folder->owner_user_id !== $viewer->id)<span class="small text-body-secondary">— {{ $ownerName($folder) }}</span>@endif
                         </li>
                     @empty
                         <li class="text-body-secondary">{{ __('department_files.no_folders') }}</li>
