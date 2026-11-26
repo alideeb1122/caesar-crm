@@ -18,6 +18,8 @@
     $financeLink = in_array($role ?? null, \App\Finance\FinanceWorkspaceAccess::ROLES, true) && ($department->code ?? null) === \App\Finance\FinanceWorkspaceAccess::DEPARTMENT && ($department->status ?? null) === 'active';
     // Presentation only: DepartmentFileAccess independently re-checks the account's role, department and each file's scope.
     $departmentFilesLink = \App\DepartmentFiles\DepartmentFileAccess::eligible($role ?? null, $department ?? null);
+    // Presentation only: AnnouncementAccess independently re-checks the account on every read and command.
+    $announcementsLink = \App\Announcements\AnnouncementAccess::eligible($role ?? null, $department ?? null);
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
     if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*') || request()->routeIs('staff.attendance-hr.*')) {
@@ -54,6 +56,9 @@
         @foreach(['home' => 'smart-home', 'sessions' => 'devices'] as $page => $icon)
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach
+        @if($announcementsLink)
+            <li class="menu-item {{ request()->routeIs('staff.announcements.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.announcements.index', ['lang' => $locale]) }}" title="{{ __('announcements.menu') }}" @if(request()->routeIs('staff.announcements.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-speakerphone" aria-hidden="true"></i><div>{{ __('announcements.menu') }}</div></a></li>
+        @endif
         @if($departmentFilesLink)
             <li class="menu-item {{ request()->routeIs('staff.department-files.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.department-files.index', ['lang' => $locale]) }}" title="{{ __('department_files.menu') }}" @if(request()->routeIs('staff.department-files.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-folder" aria-hidden="true"></i><div>{{ __('department_files.menu') }}</div></a></li>
         @endif

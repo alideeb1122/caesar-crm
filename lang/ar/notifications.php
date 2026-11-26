@@ -10,7 +10,7 @@ return [
     'push_note' => 'تنبيهات المتصفح غير مفعّلة بعد؛ هذه قائمة الإشعارات الداخلية.',
     'filters' => 'تصفية الإشعارات',
     'filter_labels' => ['type' => 'النوع', 'status' => 'الحالة'],
-    'types' => ['ground_trip' => 'تذكير رحلة', 'finance_failure' => 'إرسال المالية', 'calendar' => 'التقويم', 'attendance' => 'الدوام'],
+    'types' => ['ground_trip' => 'تذكير رحلة', 'finance_failure' => 'إرسال المالية', 'calendar' => 'التقويم', 'attendance' => 'الدوام', 'announcement' => 'التعاميم'],
     'statuses' => ['open' => 'تحتاج متابعة', 'done' => 'المتابَعة والمؤرشفة'],
     'all' => 'الكل',
     'apply' => 'تطبيق',

@@ -108,6 +108,9 @@ final class OwnerController extends Controller
         if ($page === 'files') {
             return redirect()->route('owner.department-files.index', ['lang' => $this->locale($request)]);
         }
+        if ($page === 'announcements') {
+            return redirect()->route('owner.announcements.index', ['lang' => $this->locale($request)]);
+        }
 
         return $this->page($request, $page === 'visa' ? 'visa' : 'workspace', $page);
     }
@@ -299,6 +302,8 @@ final class OwnerController extends Controller
         $presentation['workspaceUrls']['employees'] = route('owner.accounts', ['lang' => $locale]);
         // FIN-WORKSPACE: the files entry opens the real read-only department files, not the status page.
         $presentation['workspaceUrls']['files'] = route('owner.department-files.index', ['lang' => $locale]);
+        // ADMIN-ANNOUNCEMENTS: the announcements entry opens the real announcements page.
+        $presentation['workspaceUrls']['announcements'] = route('owner.announcements.index', ['lang' => $locale]);
         $presentation['financeRecipientsUrl'] = route('owner.finance-recipients', ['lang' => $locale]);
         $presentation['financeDeliveryUrl'] = route('owner.finance-delivery', ['lang' => $locale]);
 

@@ -10,7 +10,7 @@ return [
     'push_note' => 'Browser push notifications are not enabled yet. This is your internal notification list.',
     'filters' => 'Filter notifications',
     'filter_labels' => ['type' => 'Type', 'status' => 'Status'],
-    'types' => ['ground_trip' => 'Trip reminder', 'finance_failure' => 'Finance delivery', 'calendar' => 'Calendar', 'attendance' => 'Attendance'],
+    'types' => ['ground_trip' => 'Trip reminder', 'finance_failure' => 'Finance delivery', 'calendar' => 'Calendar', 'attendance' => 'Attendance', 'announcement' => 'Announcements'],
     'statuses' => ['open' => 'Needs follow-up', 'done' => 'Followed and archived'],
     'all' => 'All',
     'apply' => 'Apply',

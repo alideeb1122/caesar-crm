@@ -28,9 +28,16 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 
     private bool $restoreExports = false;
 
+    private bool $restoreAnnouncements = false;
+
     protected function setUp(): void
     {
         parent::setUp();
+        // 81 widens 71's kind/source and department checks; roll it back before 71, restore it after.
+        if (Schema::connection('mariadb')->hasTable('announcements')) {
+            (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
+            $this->restoreAnnouncements = true;
+        }
         // 71 widens 69's kind/source check and references command attempts; roll it back first, restore it last.
         if (Schema::connection('mariadb')->hasTable('attendance_export_requests')) {
             (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->down();
@@ -87,6 +94,9 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             }
             if ($this->restoreExports) {
                 (require database_path('migrations/2026_11_04_000071_create_attendance_export_requests.php'))->up();
+            }
+            if ($this->restoreAnnouncements) {
+                (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
             }
         }
         parent::tearDown();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceExportController;
 use App\Http\Controllers\DepartmentFileController;
 use App\Http\Controllers\EmployeeVisaChangeController;
@@ -186,6 +187,15 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'download'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
             Route::get('{id}/edit', [DepartmentFileController::class, 'edit'])->where('id', '[1-9][0-9]{0,17}')->name('edit');
         });
+        // ADMIN-ANNOUNCEMENTS: every staff role reads its received announcements; heads and HR publish within their scope and
+        // withdraw their own (POST, CSRF). AnnouncementAccess decides; the URL names no department or role.
+        Route::prefix('announcements')->name('announcements.')->group(function (): void {
+            Route::get('/', [AnnouncementController::class, 'index'])->name('index');
+            Route::post('/', [AnnouncementController::class, 'store'])->name('store');
+            Route::get('{id}', [AnnouncementController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::get('{id}/manage', [AnnouncementController::class, 'manage'])->where('id', '[1-9][0-9]{0,17}')->name('manage');
+            Route::post('{id}/withdraw', [AnnouncementController::class, 'withdraw'])->where('id', '[1-9][0-9]{0,17}')->name('withdraw');
+        });
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
         Route::match(['get', 'post'], 'finance/files/{path?}', [DepartmentFileController::class, 'legacyFinance'])
@@ -285,6 +295,13 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('/', [DepartmentFileController::class, 'ownerIndex'])->name('index');
             Route::get('{id}', [DepartmentFileController::class, 'ownerShow'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::get('{id}/versions/{version}', [DepartmentFileController::class, 'ownerDownload'])->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[1-9][0-9]{0,17}'])->name('download');
+        });
+        // ADMIN-ANNOUNCEMENTS: the Owner publishes to the company or one department and manages every announcement.
+        Route::prefix('announcements')->name('announcements.')->group(function (): void {
+            Route::get('/', [AnnouncementController::class, 'ownerIndex'])->name('index');
+            Route::post('/', [AnnouncementController::class, 'ownerStore'])->name('store');
+            Route::get('{id}', [AnnouncementController::class, 'ownerManage'])->where('id', '[1-9][0-9]{0,17}')->name('manage');
+            Route::post('{id}/withdraw', [AnnouncementController::class, 'ownerWithdraw'])->where('id', '[1-9][0-9]{0,17}')->name('withdraw');
         });
         // FIN-REPORTS: the Owner browses and downloads Finance reports by period; no upload route exists here.
         Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {

@@ -107,7 +107,7 @@ final class NotificationController extends Controller
 
                 return [
                     'title' => __($notice->title_key),
-                    'text' => $notice->type === 'calendar' && $notice->details !== null ? $notice->details['title'] : $notice->summary,
+                    'text' => in_array($notice->type, ['calendar', 'announcement'], true) && $notice->details !== null ? $notice->details['title'] : $notice->summary,
                     'time' => GroundReminders::local($notice->created_at), 'type' => $notice->type, 'state' => $state,
                     'unread' => $state === 'unread',
                     'url' => $notice->open === null ? null : route($notice->open[0], $notice->open[1] + ['lang' => $locale]),
@@ -225,7 +225,7 @@ final class NotificationController extends Controller
         }
         abort_if($status === 'not_found', 404, '', self::HEADERS);
 
-        return redirect()->to($back.'#notification-'.(int) $id, 303)->with('status', __(str_starts_with($status, 'attendance_') ? 'notifications.read_saved' : 'calendar_inbox.read_saved'));
+        return redirect()->to($back.'#notification-'.(int) $id, 303)->with('status', __(in_array($status, ['read', 'already'], true) ? 'calendar_inbox.read_saved' : 'notifications.read_saved'));
     }
 
     /** Marks the user's own reminder followed; replays and double submissions return the same page without a second change. */

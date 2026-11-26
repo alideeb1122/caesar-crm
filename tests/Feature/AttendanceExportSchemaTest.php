@@ -16,10 +16,25 @@ class AttendanceExportSchemaTest extends AttendanceExportTestCase
 {
     private const HISTORY = 'Refusing rollback of attendance exports with export history.';
 
+    private bool $restoreAnnouncements = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // 81 widens 71's kind/source and department checks; roll it back first so 71 round-trips its own contract, restore it last.
+        if (Schema::connection('mariadb')->hasTable('announcements')) {
+            (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
+            $this->restoreAnnouncements = true;
+        }
+    }
+
     protected function tearDown(): void
     {
         if (isset($this->database) && ! Schema::connection('mariadb')->hasTable('attendance_export_requests')) {
             $this->migration()->up();
+        }
+        if (isset($this->database) && $this->restoreAnnouncements) {
+            (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
         }
         parent::tearDown();
     }
