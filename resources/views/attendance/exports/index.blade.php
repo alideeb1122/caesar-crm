@@ -12,6 +12,43 @@
 </div>
 @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
 @if($asOwner)<p class="small text-body-secondary">{{ __('attendance_exports.owner_note') }}</p>@endif
+@if(($workbook ?? null) !== null)
+    {{-- HR-ATT-WORKBOOK: HR's and the Owner's company workbook; the server rechecks the session and role and sends the file directly. --}}
+    <section class="card mb-6" id="attendance-workbook" aria-labelledby="attendance-workbook-title" data-attendance-workbook>
+        <div class="card-body">
+            <h2 class="h5" id="attendance-workbook-title">{{ __('attendance_exports.workbook.title') }}</h2>
+            <p class="small text-body-secondary" id="attendance-workbook-help">{{ __('attendance_exports.workbook.help') }}</p>
+            @if($workbook['errors']->any())<div class="alert alert-danger" role="alert" id="attendance-workbook-error">{{ $workbook['errors']->first() }}</div>@endif
+            <form method="post" action="{{ route($routes.'exports.workbook', ['lang' => $locale]) }}" aria-labelledby="attendance-workbook-title" aria-describedby="attendance-workbook-help">
+                @csrf
+                <fieldset class="attendance-choices mb-3" @if($workbook['errors']->any()) aria-describedby="attendance-workbook-error" @endif>
+                    <legend class="form-label">{{ __('attendance_exports.workbook.mode') }}</legend>
+                    @foreach(['monthly', 'custom'] as $mode)
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="mode" id="attendance-workbook-{{ $mode }}" value="{{ $mode }}" required @checked($workbook['mode'] === $mode)>
+                            <label class="form-check-label" for="attendance-workbook-{{ $mode }}">{{ __('attendance_exports.workbook.modes.'.$mode) }}</label>
+                        </div>
+                    @endforeach
+                </fieldset>
+                <div class="attendance-filters mb-3">
+                    <div class="attendance-field" data-workbook-period="monthly">
+                        <label class="form-label" for="attendance-workbook-month">{{ __('attendance_reports.month') }}</label>
+                        <input class="form-control" id="attendance-workbook-month" type="month" name="month" value="{{ $workbook['month'] }}" dir="ltr">
+                    </div>
+                    <div class="attendance-field" data-workbook-period="custom">
+                        <label class="form-label" for="attendance-workbook-start">{{ __('attendance_exports.workbook.start') }}</label>
+                        <input class="form-control" id="attendance-workbook-start" type="date" name="start" value="{{ $workbook['start'] }}" dir="ltr">
+                    </div>
+                    <div class="attendance-field" data-workbook-period="custom">
+                        <label class="form-label" for="attendance-workbook-end">{{ __('attendance_exports.workbook.end') }}</label>
+                        <input class="form-control" id="attendance-workbook-end" type="date" name="end" value="{{ $workbook['end'] }}" dir="ltr">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="ti tabler-device-floppy" aria-hidden="true"></i><span>{{ __('attendance_exports.workbook.submit') }}</span></button>
+            </form>
+        </div>
+    </section>
+@endif
 @if($list === null)
     <div class="alert alert-warning" role="alert" data-attendance-exports="unavailable">{{ __('attendance_ui.unavailable') }} @if($reference){{ __('attendance_ui.reference', ['reference' => $reference]) }}@endif</div>
 @else

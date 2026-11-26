@@ -5,15 +5,20 @@ namespace App\Http\Controllers;
 use App\Attendance\Exports\AttendanceExportRequests;
 use App\Attendance\Exports\AttendanceExportUnavailable;
 use App\Attendance\Exports\AttendanceExportWorker;
+use App\Attendance\Exports\AttendanceWorkbookExport;
+use App\Attendance\WorkDate;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
+use DateTimeImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
@@ -44,6 +49,7 @@ final class AttendanceExportController extends Controller
         private readonly OwnerSessions $owners,
         private readonly AttendanceExportRequests $exports,
         private readonly AttendanceExportWorker $worker,
+        private readonly AttendanceWorkbookExport $workbooks,
     ) {}
 
     public function store(Request $request): RedirectResponse
@@ -99,6 +105,46 @@ final class AttendanceExportController extends Controller
         return redirect()->route($routes.'exports.show', ['id' => $result['id'], 'lang' => $locale], 303);
     }
 
+    /**
+     * HR-ATT-WORKBOOK: the company workbook of HR and the Owner, generated within this request and sent as an attachment;
+     * the file is removed once sent. A refused or failed attempt returns to the form with its message.
+     */
+    public function workbook(Request $request): BinaryFileResponse|RedirectResponse
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        $fields = [];
+        foreach (['mode', 'month', 'start', 'end'] as $field) {
+            if (is_string($request->input($field))) {
+                $fields[$field] = mb_substr($request->input($field), 0, 64);
+            }
+        }
+        $back = route($this->routes($request).'exports.index', ['lang' => $locale]).'#attendance-workbook';
+        $input = ['mode' => $request->input('mode'), 'locale' => $locale]
+            + ($request->input('mode') === 'monthly' ? ['month' => $request->input('month')] : ['start' => $request->input('start'), 'end' => $request->input('end')]);
+        try {
+            $file = $this->workbooks->generate($request->session(), $this->asOwner($request), $input);
+        } catch (ValidationException $error) {
+            if ($this->sessionEnded($error)) {
+                return redirect()->route('login', ['lang' => $locale]);
+            }
+
+            return redirect()->to($back, 303)->withErrors(['workbook' => [collect($error->errors())->flatten()->first()]], 'workbook')->withInput($fields);
+        } catch (AuthorizationException) {
+            abort(403, '', self::HEADERS);
+        } catch (HttpExceptionInterface $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            $reference = $this->failed($error, 'attendance_workbook_unavailable');
+
+            return redirect()->to($back, 303)->withErrors(['workbook' => [__('attendance_exports.workbook.failed').' '.__('attendance_ui.reference', ['reference' => $reference])]], 'workbook')
+                ->withInput($fields);
+        }
+
+        return response()->download($file['path'], $file['name'], self::HEADERS + ['Content-Type' => self::MIME['xlsx'], 'X-Content-Type-Options' => 'nosniff'],
+            ResponseHeaderBag::DISPOSITION_ATTACHMENT)->deleteFileAfterSend();
+    }
+
     public function index(Request $request): Response|RedirectResponse
     {
         return $this->screen($request, function (array $shell) use ($request): Response {
@@ -109,6 +155,7 @@ final class AttendanceExportController extends Controller
             $list = $this->guarded(fn (): array => $this->exports->page($request->session(), $shell['asOwner'], (int) $page));
 
             return $this->view('attendance.exports.index', $shell + ['list' => is_array($list) ? $list : null, 'reference' => $this->reference,
+                'workbook' => in_array($shell['role'], ['hr', 'owner'], true) ? $this->workbookForm($request) : null,
                 'catalogLanguageUrl' => route($shell['routes'].'exports.index', ['lang' => $shell['otherLocale']] + ($page === '1' ? [] : ['page' => $page]))],
                 $list === false ? 503 : 200);
         });
@@ -177,6 +224,19 @@ final class AttendanceExportController extends Controller
 
         return response()->download($file['path'], $file['name'], self::HEADERS + ['Content-Type' => self::MIME[$file['format']], 'X-Content-Type-Options' => 'nosniff'],
             ResponseHeaderBag::DISPOSITION_ATTACHMENT);
+    }
+
+    /** The workbook form's values: the last submitted ones after a refusal, else the current Damascus month. */
+    private function workbookForm(Request $request): array
+    {
+        $old = $request->session()->getOldInput();
+        $errors = $request->session()->get('errors');
+        $month = substr(WorkDate::of(new DateTimeImmutable('now')), 0, 7);
+        $value = fn (string $field, string $default): string => is_string($old[$field] ?? null) ? $old[$field] : $default;
+
+        return ['mode' => $value('mode', 'monthly') === 'custom' ? 'custom' : 'monthly', 'month' => $value('month', $month),
+            'start' => $value('start', $month.'-01'), 'end' => $value('end', WorkDate::of(new DateTimeImmutable('now'))),
+            'errors' => $errors instanceof ViewErrorBag ? $errors->getBag('workbook') : new MessageBag];
     }
 
     /** Shell then the screen; an ended session goes to login, another person's request is not confirmed to exist. */

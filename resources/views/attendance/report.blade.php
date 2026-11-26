@@ -10,6 +10,9 @@
 <div class="page-heading">
     <div><h1>{{ __('attendance_reports.daily_title') }}</h1>
         <p><a href="{{ route($routes.'index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i> {{ __('attendance_ui.back') }}</a></p></div>
+    @if(in_array($role ?? null, ['hr', 'owner'], true))
+        <a class="btn btn-outline-primary" href="{{ route($routes.'exports.index', ['lang' => $locale]) }}#attendance-workbook" data-attendance-workbook-link><i class="ti tabler-device-floppy" aria-hidden="true"></i><span>{{ __('attendance_exports.workbook.title') }}</span></a>
+    @endif
 </div>
 <section class="card mb-6" aria-labelledby="attendance-report-filters">
     <div class="card-body">

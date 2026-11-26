@@ -101,4 +101,24 @@ class AttendanceExportViewTest extends TestCase
         }
         $this->assertStringNotContainsString('<x>', $html);
     }
+
+    public function test_the_workbook_form_has_one_period_choice_and_one_excel_action(): void
+    {
+        $list = ['list' => ['rows' => [], 'page' => 1, 'has_more' => false]];
+        foreach (['en' => false, 'ar' => true] as $locale => $asOwner) {
+            $workbook = ['mode' => 'custom', 'month' => '2026-10', 'start' => '2026-09-28', 'end' => '2026-10-03', 'errors' => new MessageBag(['workbook' => ['Refused "<x>"']])];
+            $html = view('attendance.exports.index', ['role' => $asOwner ? 'owner' : 'hr', 'workbook' => $workbook] + $this->shell($locale, $asOwner) + $list)->render();
+            foreach (['id="attendance-workbook"', e(route(($asOwner ? 'owner' : 'staff').'.attendance.exports.workbook', ['lang' => $locale])), 'name="mode" id="attendance-workbook-custom" value="custom" required checked',
+                'type="month" name="month" value="2026-10"', 'type="date" name="start" value="2026-09-28"', 'type="date" name="end" value="2026-10-03"',
+                'Refused &quot;&lt;x&gt;&quot;', e(trans('attendance_exports.workbook.submit', [], $locale))] as $expected) {
+                $this->assertStringContainsString($expected, $html);
+            }
+            // No person, department or format filter, and no busy state that a download would leave stuck.
+            $this->assertSame(1, preg_match('/id="attendance-workbook".*?<\/section>/s', $html, $section));
+            foreach (['name="user"', 'name="department"', 'name="format"', 'data-busy-form', '<x>'] as $absent) {
+                $this->assertStringNotContainsString($absent, $section[0]);
+            }
+        }
+        $this->assertStringNotContainsString('data-attendance-workbook', view('attendance.exports.index', ['role' => 'department_head', 'workbook' => null] + $this->shell() + $list)->render());
+    }
 }

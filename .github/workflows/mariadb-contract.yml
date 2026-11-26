@@ -95,6 +95,9 @@ jobs:
           php vendor/bin/phpunit --filter='AttendanceExportHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='AttendanceExportViewTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify the HR and Owner attendance workbook on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='AttendanceWorkbook(Export|Render)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify Google Meet calendar links and isolated rollback and recreation
         run: |
           php vendor/bin/phpunit --filter='CalendarGoogleMeetTest|GoogleMeetConnectionHttpTest|GoogleCalendarClientTest|GoogleOAuthClientTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
