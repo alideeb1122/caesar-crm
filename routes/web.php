@@ -64,6 +64,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix($area.'/attendance/exports')->name($area.'.attendance.exports.')->middleware($guard)->group(function (): void {
             Route::get('/', [AttendanceExportController::class, 'index'])->name('index');
             Route::post('/', [AttendanceExportController::class, 'store'])->name('store');
+            // HR-ATT-WORKBOOK: HR's and the Owner's company workbook, generated and sent within the request; the service refuses other roles.
+            Route::post('workbook', [AttendanceExportController::class, 'workbook'])->name('workbook');
             Route::get('{id}', [AttendanceExportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::post('{id}/retry', [AttendanceExportController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
             Route::get('{id}/download', [AttendanceExportController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')->name('download');

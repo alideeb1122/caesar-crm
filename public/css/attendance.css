@@ -13,6 +13,8 @@
 
 /* Fields align by their tops so a help or error line under one never shifts the others; the button keeps a label-high spacer. */
 .attendance-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-block-end: 1.5rem; }
+[data-attendance-workbook]:has(#attendance-workbook-monthly:checked) [data-workbook-period="custom"],
+[data-attendance-workbook]:has(#attendance-workbook-custom:checked) [data-workbook-period="monthly"] { display: none; }
 .attendance-field { flex: 1 1 12rem; min-inline-size: 0; }
 .attendance-field > .form-label, .attendance-combo > .form-label { display: block; }
 .attendance-field .form-control, .attendance-field .form-select { min-block-size: 2.75rem; }

@@ -7,6 +7,7 @@ use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use Generator;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Validation\ValidationException;
 use JsonException;
 use RuntimeException;
 
@@ -59,6 +60,26 @@ final class AttendanceExportSnapshot
             $exporter = $this->exporter($session, $asOwner);
 
             return $this->monthMeta($put, $exporter, $this->data->month($session, $asOwner, $month, $userId));
+        });
+    }
+
+    /**
+     * HR-ATT-WORKBOOK: every daily report row of the period at one read instant, as daily rows. More than $limit rows refuses
+     * the export while it is captured, before anything is rendered: the company workbook is generated within one request.
+     */
+    public function workbook(Session $session, bool $asOwner, string $start, string $end, int $limit): string
+    {
+        return $this->write('workbook', function (callable $put) use ($session, $asOwner, $start, $end, $limit): array {
+            $exporter = $this->exporter($session, $asOwner);
+            $count = 0;
+            $meta = $this->data->workbook($session, $asOwner, $start, $end, function (array $day, array $names) use ($put, $limit, &$count): void {
+                if (++$count > $limit) {
+                    throw ValidationException::withMessages(['export' => [__('attendance_exports.workbook.too_large', ['rows' => $limit])]]);
+                }
+                $put(['day' => $day, 'names' => $names]);
+            });
+
+            return $meta + $this->identity($exporter, null, null);
         });
     }
 
@@ -232,7 +253,7 @@ final class AttendanceExportSnapshot
             $hash = hash_init('sha256');
             $header = $this->line($handle);
             $head = $header === null ? null : $this->decode($header);
-            if (! is_array($head) || ! in_array($head['kind'] ?? null, ['daily', 'monthly'], true)
+            if (! is_array($head) || ! in_array($head['kind'] ?? null, ['daily', 'monthly', 'workbook'], true)
                 || $head !== ['format' => self::FORMAT, 'version' => self::VERSION, 'kind' => $head['kind']]) {
                 throw $this->invalid();
             }

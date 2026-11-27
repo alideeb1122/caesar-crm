@@ -104,6 +104,9 @@ jobs:
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); $kinds = (string) $pdo->query("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = \"notification_events\" AND CONSTRAINT_NAME = \"chk_notification_events_kind_source\"")->fetchColumn(); if ((int) $pdo->query("SELECT COUNT(*) FROM migrations")->fetchColumn() !== 81 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\"announcements\", \"announcement_recipients\")")->fetchColumn() !== 2 || (int) $pdo->query("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME IN (\"announcements\", \"announcement_recipients\", \"notification_events\") AND REFERENCED_TABLE_NAME IN (\"announcements\", \"users\", \"departments\", \"command_attempts\") AND DELETE_RULE = \"RESTRICT\" AND CONSTRAINT_NAME LIKE \"announcement%\"")->fetchColumn() !== 8 || strpos($kinds, "announcement_published") === false) { exit(1); }'
           php vendor/bin/phpunit --filter='Announcements(Http|Schema)Test|NotificationCenterHttpTest|FinanceAlertSchemaTest|CalendarNotificationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
+      - name: Verify the HR and Owner attendance workbook on migrated MariaDB
+        run: php vendor/bin/phpunit --filter='AttendanceWorkbook(Export|Render)Test' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+
       - name: Verify Google Meet calendar links and isolated rollback and recreation
         run: |
           php vendor/bin/phpunit --filter='CalendarGoogleMeetTest|GoogleMeetConnectionHttpTest|GoogleCalendarClientTest|GoogleOAuthClientTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

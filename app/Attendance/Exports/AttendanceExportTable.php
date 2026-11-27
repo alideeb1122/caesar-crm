@@ -17,6 +17,9 @@ use InvalidArgumentException;
  */
 final class AttendanceExportTable
 {
+    /** The day statuses of AttendanceReads, in the month summary's order. */
+    private const STATUSES = ['complete', 'deficit', 'no_registration', 'pending', 'exempt', 'partial_view', 'no_visible_record'];
+
     public function __construct(private readonly string $locale)
     {
         if (! in_array($locale, ['ar', 'en'], true)) {
@@ -31,7 +34,9 @@ final class AttendanceExportTable
 
     public function title(string $kind): string
     {
-        return $this->t($kind === 'daily' ? 'attendance_reports.daily_title' : 'attendance_reports.month_title');
+        return $this->t(match ($kind) {
+            'daily' => 'attendance_reports.daily_title', 'workbook' => 'attendance_exports.workbook.title', default => 'attendance_reports.month_title',
+        });
     }
 
     /** @return list<array{string, string}> the identity, period, scope and read facts of the file */
@@ -42,6 +47,10 @@ final class AttendanceExportTable
         $facts = [[$this->t('attendance_exports.company'), $this->t('caesar_ui.brand')], [$this->t('attendance_exports.report'), $this->title($meta['kind'])]];
         if ($meta['kind'] === 'daily') {
             $facts[] = [$this->t('attendance_ui.columns.work_date'), $meta['work_date']];
+        } elseif ($meta['kind'] === 'workbook') {
+            $facts[] = [$this->t('attendance_exports.period'), $this->t('attendance_exports.workbook.period_value', ['start' => $meta['start'], 'end' => $meta['end']])
+                .($meta['through_work_date'] === null || $meta['through_work_date'] === $meta['end'] ? ''
+                    : ' · '.$this->t('attendance_reports.through', ['date' => $meta['through_work_date']]))];
         } else {
             $facts[] = [$this->t('attendance_reports.month'), $meta['month'].($meta['summary']['through_work_date'] === null ? ''
                 : ' · '.$this->t('attendance_reports.through', ['date' => $meta['summary']['through_work_date']]))];
@@ -125,12 +134,115 @@ final class AttendanceExportTable
 
     public function note(string $kind): string
     {
-        return $this->t($kind === 'daily' ? 'attendance_reports.daily_unknown_note' : 'attendance_reports.unknown_note');
+        return $kind === 'workbook' ? $this->t('attendance_reports.daily_unknown_note').' '.$this->t('attendance_reports.unknown_note')
+            : $this->t($kind === 'daily' ? 'attendance_reports.daily_unknown_note' : 'attendance_reports.unknown_note');
     }
 
     public function empty(string $kind): string
     {
-        return $this->t($kind === 'daily' ? 'attendance_reports.daily_empty' : 'attendance_reports.future_month');
+        return $this->t(match ($kind) {
+            'daily' => 'attendance_reports.daily_empty', 'workbook' => 'attendance_exports.workbook.empty', default => 'attendance_reports.future_month',
+        });
+    }
+
+    /**
+     * HR-ATT-WORKBOOK: the department tab of one employee-day: the department proven for the empty day, else the department of
+     * its first session (the read orders sessions by effective start), else 0 when the row shows none.
+     */
+    public function workbookDepartment(array $day): int
+    {
+        return $day['proven_department_id'] ?? ($day['sessions'] === [] ? 0 : (int) $day['sessions'][0]['department_id']);
+    }
+
+    /** A department tab's columns: the work date, then the daily report's columns. @return list<string> */
+    public function workbookHeadings(): array
+    {
+        return [$this->t('attendance_ui.columns.work_date'), ...$this->headings('daily')];
+    }
+
+    /** @return list<array> one employee-day row of a department tab, in workbookHeadings() order */
+    public function workbookCells(array $row): array
+    {
+        return [['date', $row['day']['work_date']], ...$this->cells('daily', $row)];
+    }
+
+    /**
+     * The totals of some employee-days, by the month read's rules (AttendanceReads::monthly): recorded hours always add up;
+     * requirement and shortfall count closed days only, the settled subtotals add the closed days whose obligation is known
+     * and final, and the complete totals stay null (undetermined) while any closed day is not settled; never zero for unknown.
+     *
+     * @param  list<array>  $days  day reads
+     * @return array{days: int, sessions: int, regular_seconds: int, overtime_seconds: int, adjusted_sessions: int, auto_closed_sessions: int,
+     *     closed_days: int, unsettled_days: int, known_required_regular_seconds: int, known_regular_deficit_seconds: int,
+     *     required_regular_seconds: ?int, regular_deficit_seconds: ?int, days_by_status: array<string, int>}
+     */
+    public function tally(array $days): array
+    {
+        $totals = ['days' => 0, 'sessions' => 0, 'regular_seconds' => 0, 'overtime_seconds' => 0, 'adjusted_sessions' => 0, 'auto_closed_sessions' => 0,
+            'closed_days' => 0, 'unsettled_days' => 0, 'known_required_regular_seconds' => 0, 'known_regular_deficit_seconds' => 0,
+            'days_by_status' => array_fill_keys(self::STATUSES, 0)];
+        foreach ($days as $day) {
+            $totals['days']++;
+            $totals['days_by_status'][$day['status']]++;
+            $totals['sessions'] += count($day['sessions']);
+            $totals['regular_seconds'] += $day['regular_seconds'];
+            $totals['overtime_seconds'] += $day['overtime_seconds'];
+            $totals['adjusted_sessions'] += count(array_filter(array_column($day['sessions'], 'adjusted')));
+            $totals['auto_closed_sessions'] += count(array_filter(array_column($day['sessions'], 'auto_closed')));
+            if ($day['day_closed']) {
+                $settled = $day['requirement_known'] && $day['regular_deficit_seconds'] !== null;
+                $totals['closed_days']++;
+                $totals['unsettled_days'] += (int) ! $settled;
+                $totals['known_required_regular_seconds'] += $settled ? $day['required_regular_seconds'] : 0;
+                $totals['known_regular_deficit_seconds'] += $settled ? $day['regular_deficit_seconds'] : 0;
+            }
+        }
+        $complete = $totals['unsettled_days'] === 0;
+
+        return $totals + ['required_regular_seconds' => $complete ? $totals['known_required_regular_seconds'] : null,
+            'regular_deficit_seconds' => $complete ? $totals['known_regular_deficit_seconds'] : null];
+    }
+
+    /** One person's totals row of a department tab, under the same columns as its days. @return list<array> */
+    public function workbookTotalCells(?array $user, array $totals): array
+    {
+        $statuses = [];
+        foreach ($totals['days_by_status'] as $status => $count) {
+            if ($count > 0) {
+                $statuses[] = $this->t('attendance_reports.statuses.'.$status).' '.$count;
+            }
+        }
+
+        return [['text', $this->t('attendance_exports.workbook.person_total', ['days' => $totals['days']])], ['text', $this->person($user)], ['text', ''],
+            ['text', ''], ['text', ''], ['count', $totals['sessions']], ['duration', $totals['regular_seconds']], ['duration', $totals['required_regular_seconds']],
+            ['duration', $totals['regular_deficit_seconds']], ['duration', $totals['overtime_seconds']], ['text', implode(' · ', $statuses)]];
+    }
+
+    /** The summary sheet's department table columns. @return list<string> */
+    public function workbookSummaryHeadings(): array
+    {
+        return [
+            $this->t('attendance_ui.columns.department'), $this->t('attendance_exports.workbook.sheet'), $this->t('attendance_exports.workbook.people'),
+            $this->t('attendance_exports.workbook.days'), $this->t('attendance_ui.regular_total'), $this->t('attendance_ui.overtime_total'),
+            $this->t('attendance_reports.required_known'), $this->t('attendance_reports.deficit_known'), $this->t('attendance_exports.workbook.unsettled'),
+            ...array_map(fn (string $status): string => $this->t('attendance_reports.statuses.'.$status), self::STATUSES),
+            $this->t('attendance_reports.adjusted'), $this->t('attendance_reports.auto_closed'),
+        ];
+    }
+
+    /** One line of the summary's department table. @return list<array> */
+    public function workbookSummaryCells(string $department, string $sheet, int $people, array $totals): array
+    {
+        return [['text', $department], ['text', $sheet], ['count', $people], ['count', $totals['days']], ['duration', $totals['regular_seconds']],
+            ['duration', $totals['overtime_seconds']], ['duration', $totals['known_required_regular_seconds']], ['duration', $totals['known_regular_deficit_seconds']],
+            ['count', $totals['unsettled_days']], ...array_map(fn (string $status): array => ['count', $totals['days_by_status'][$status]], self::STATUSES),
+            ['count', $totals['adjusted_sessions']], ['count', $totals['auto_closed_sessions']]];
+    }
+
+    /** A department tab's display name before it is made a safe sheet name; 0 is the rows that show no department. */
+    public function workbookDepartmentLabel(int $id, ?array $department): string
+    {
+        return $id === 0 ? $this->t('attendance_exports.workbook.no_department') : $this->department($department, $id);
     }
 
     /** A cell as the screens print it. */
