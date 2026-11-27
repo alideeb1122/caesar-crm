@@ -91,11 +91,19 @@ jobs:
       - name: Check PHP formatting
         run: vendor/bin/pint --test
 
-      - name: Run automated tests
+      - name: Prepare the Linux filesystem fixture
         # Real cPanel 0750/nobody fixture; never change production groups or modes.
-        run: |
-          getent group nobody || sudo groupadd --system nobody
-          php artisan test --fail-on-warning
+        run: getent group nobody || sudo groupadd --system nobody
+
+      - name: Run PHP unit tests
+        run: php artisan test --testsuite=Unit --fail-on-warning --fail-on-empty-test-suite
+
+      - name: Run PHP feature tests outside the upload partition
+        run: php artisan test --testsuite=Feature --exclude-filter=VisaPendingUploadsTest --fail-on-warning --fail-on-empty-test-suite
+
+      - name: Run Visa pending upload tests in a fresh PHP process
+        # The upload-limit case passed in isolation but twice stopped the combined PHP process.
+        run: php artisan test --testsuite=Feature --filter=VisaPendingUploadsTest --fail-on-warning --fail-on-skipped --fail-on-empty-test-suite
 
       - name: Audit Composer dependencies
         run: composer audit --locked
