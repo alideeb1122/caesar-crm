@@ -61,10 +61,10 @@ class ComplaintsHttpTest extends StaffSetupTestCase
 
     public function test_anonymous_complaint_reaches_hr_with_no_sender_data_anywhere(): void
     {
-        $shared = $this->sharedCounts();
         $this->signIn('employee');
         $this->httpRequest('/staff/complaints?lang=ar')->assertOk()->assertSee(__('complaints.menu', [], 'ar'))
             ->assertSee('data-complaint-privacy-note', false)->assertSee('value="anonymous"', false);
+        $shared = $this->sharedCounts();
         // No identity choice sent: the default is the hidden name.
         $reference = $this->submit([]);
         $row = $this->database->table('employee_complaints')->where('reference', $reference)->first();
@@ -237,7 +237,10 @@ class ComplaintsHttpTest extends StaffSetupTestCase
     {
         $this->enableHttp();
         if ($this->signedIn !== null) {
-            $this->httpRequest($this->signedIn === 'owner' ? '/owner/logout' : '/staff/logout', []);
+            $area = $this->signedIn === 'owner' ? 'owner' : 'staff';
+            // Unmatched routes do not load the session. Refresh the browser token before posting logout.
+            $this->httpRequest('/login?lang=ar')->assertRedirect(route($area.'.home', ['lang' => 'ar']));
+            $this->httpRequest('/'.$area.'/logout', ['lang' => 'ar'])->assertRedirect(route('login', ['lang' => 'ar']));
         }
         $this->signedIn = $account;
         if ($account === 'owner') {
