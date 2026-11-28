@@ -59,6 +59,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     require __DIR__.'/calendar.php';
     require __DIR__.'/attendance.php';
     require __DIR__.'/attendance_hr.php';
+    require __DIR__.'/attendance_leave.php';
     // ATT6-INTEGRATION manual exports: each request is its requester's own; the service rechecks session, role and scope.
     foreach (['staff' => EnsureStaffSession::class, 'owner' => EnsureOwnerSession::class] as $area => $guard) {
         Route::prefix($area.'/attendance/exports')->name($area.'.attendance.exports.')->middleware($guard)->group(function (): void {

@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,8 @@ use Throwable;
  * time before 06:00 belongs to the end of its work date, on the next civil date (D-272). The worker sends at most one
  * reminder per person and work date, only while that work date lasts, and only to a person who at that moment is an
  * active Employee or head of an active department (D-172: never the HR role or the Owner), has no session on the work date
- * and no open session from any date (approved 2026-11-02; evaluation resumes once it ends), and is not covered by an active exception for their current department or themselves. It is evaluated now, from the
+ * and no open session from any date (approved 2026-11-02; evaluation resumes once it ends), and is not covered by an active exception for their current department or themselves, nor (while EMP-LEAVE is enabled,
+ * D-110) by an approved leave. It is evaluated now, from the
  * locked current account, so it never asserts anything about past days. The reminder goes to the person's internal inbox
  * only: no mail, push or HR broadcast.
  */
@@ -217,8 +219,9 @@ final class AttendanceReminders
 
     /**
      * Active recorders in an active department, without a reminder or any session (original or effective) on the work date,
-     * without any open session at all, even one started on an earlier work date (approved 2026-11-02), and not covered by an
-     * active exception for the company, their current department or themselves on the work date (as coversRecordedDay).
+     * without any open session at all, even one started on an earlier work date (approved 2026-11-02), not covered by an
+     * active exception for the company, their current department or themselves on the work date (as coversRecordedDay), and,
+     * while leave is enabled, without an approved leave over the work date.
      */
     private function candidates(string $workDate): Builder
     {
@@ -237,6 +240,8 @@ final class AttendanceReminders
                         ->whereColumn('d.exception_id', 'e.id')->whereColumn('d.department_id', 'users.current_department_id'))
                     ->orWhereExists(fn ($users) => $users->selectRaw('1')->from('attendance_exception_users as x')
                         ->whereColumn('x.exception_id', 'e.id')->whereColumn('x.user_id', 'users.id'))))
+            // EMP-LEAVE: an approved leave over the work date suppresses the reminder, only while the feature is on (D-110).
+            ->when(LeaveRequests::enabled(), fn (Builder $query) => $query->whereNotExists(fn (Builder $leaves) => LeaveRequests::approved($leaves, $workDate, new Expression('users.id'))))
             ->orderBy('users.id');
     }
 

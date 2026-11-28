@@ -221,7 +221,9 @@ final class AttendanceReads
         $proven = $rows->isEmpty() ? $this->provenDepartment($viewer, $userId, $query['work_date'], $now) : null;
         $requirementKnown = ($rows->isNotEmpty() && ($viewer->role !== 'department_head' || $userId === $viewer->id)) || $proven !== null;
         $exempt = $requirementKnown ? $this->exceptions->coversRecordedDepartments($userId, $proven === null ? $rows->pluck('department_id')->all() : [$proven], $query['work_date']) : null;
-        $required = $requirementKnown ? ($exempt ? 0 : self::REQUIRED_REGULAR_SECONDS) : null;
+        // EMP-LEAVE: an approved leave removes the day's requirement like an exemption; recorded hours still count. Off: false.
+        $onLeave = $requirementKnown ? LeaveRequests::covers($userId, $query['work_date']) : null;
+        $required = $requirementKnown ? ($exempt || $onLeave ? 0 : self::REQUIRED_REGULAR_SECONDS) : null;
         $remaining = $required === null ? null : max(0, $required - $total('regular'));
         $openCount = $rows->where('status', 'open')->count();
         $reviewCount = $rows->where('status', 'pending_review')->count();
@@ -229,7 +231,7 @@ final class AttendanceReads
         $day = [
             'user_id' => $userId, 'work_date' => $query['work_date'], 'day_closed' => $closed,
             'requirement_known' => $requirementKnown, 'required_regular_seconds' => $required, 'day_exempt' => $exempt,
-            'proven_department_id' => $proven,
+            'day_on_leave' => $onLeave, 'proven_department_id' => $proven,
             'regular_seconds' => $total('regular'), 'overtime_seconds' => $total('overtime'),
             'remaining_regular_seconds' => $remaining, 'regular_deficit_seconds' => $closed && $openCount === 0 && $reviewCount === 0 ? $remaining : null,
             'open_sessions' => $openCount, 'pending_review_sessions' => $reviewCount,
@@ -242,13 +244,14 @@ final class AttendanceReads
     /**
      * The one interpretation of a day read for every report: null figures stay undetermined, never a shortfall or complete.
      * no_registration is only a closed empty day proven required; no_visible_record is an empty day whose requirement is unknown.
+     * An approved leave day reports the existing not-required status; day_on_leave tells it apart from an exemption.
      */
     private static function status(array $day): string
     {
         return match (true) {
             $day['sessions'] === [] && ! $day['requirement_known'] => 'no_visible_record',
             ! $day['requirement_known'] => 'partial_view',
-            $day['day_exempt'] === true => 'exempt',
+            $day['day_exempt'] === true || $day['day_on_leave'] === true => 'exempt',
             $day['regular_deficit_seconds'] === null => 'pending',
             $day['sessions'] === [] => 'no_registration',
             $day['regular_deficit_seconds'] > 0 => 'deficit',

@@ -22,6 +22,20 @@
         · <a href="{{ route($routes.'report', ['lang' => $locale]) }}"><i class="ti tabler-table" aria-hidden="true"></i> {{ __('attendance_reports.daily_title') }}</a>
     @endif
 </nav>
+{{-- EMP-LEAVE: nothing about leave is rendered while the feature is off (D-110); LeaveRequests rechecks the account itself. --}}
+@if(\App\Attendance\LeaveRequests::enabled() && ($asOwner || \App\Attendance\LeaveAccess::eligible($viewRole, $department ?? null)))
+    <section class="card mb-6" aria-labelledby="attendance-leave-title" data-attendance-leave>
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h2 class="h5 mb-1" id="attendance-leave-title">{{ __('attendance_leave.title') }}</h2>
+                <p class="mb-0 text-body-secondary">{{ __('attendance_leave.entry.'.$viewRole) }}</p>
+            </div>
+            <a class="btn {{ $viewRole === 'employee' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route($routes.'leave.index', ['lang' => $locale] + ($viewRole === 'employee' ? [] : ['view' => 'waiting'])) }}">
+                <i class="ti tabler-{{ $viewRole === 'employee' ? 'calendar' : 'checklist' }}" aria-hidden="true"></i><span>{{ __($viewRole === 'employee' ? 'attendance_leave.submit_entry' : 'attendance_leave.review_entry') }}</span>
+            </a>
+        </div>
+    </section>
+@endif
 @if($auxUnavailable ?? false)
     <div class="alert alert-warning" role="alert">{{ __('attendance_ui.unavailable') }} @if($reference){{ __('attendance_ui.reference', ['reference' => $reference]) }}@endif</div>
 @endif
