@@ -6,6 +6,7 @@ use App\Attendance\AttendanceReads;
 use App\Attendance\AttendanceReminders;
 use App\Attendance\LeaveRequests;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AttendanceTestCase;
@@ -192,6 +193,10 @@ class EmployeeLeaveTest extends AttendanceTestCase
 
     public function test_the_doam_page_offers_the_request_only_while_enabled_and_the_form_posts_one_request(): void
     {
+        // The file session expiry uses the real file modification time.
+        $this->clock(time());
+        $workDate = Date::now('Asia/Damascus')->addDays(2)->toDateString();
+
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD])->assertRedirect(route('staff.home', ['lang' => 'ar']));
@@ -200,10 +205,10 @@ class EmployeeLeaveTest extends AttendanceTestCase
             ->assertSee(route('staff.attendance.leave.index', ['lang' => 'ar']), false);
         $page = $this->httpRequest('/staff/attendance/leave?lang=ar')->assertOk()->assertSee('name="start_work_date"', false);
         $this->assertSame(1, preg_match('/name="idempotency_key" value="([A-Za-z0-9-]{16,64})"/', $page->getContent(), $match));
-        $this->httpRequest('/staff/attendance/leave', ['lang' => 'ar', 'idempotency_key' => $match[1], 'start_work_date' => '2026-12-03',
-            'end_work_date' => '2026-12-03', 'reason' => 'موعد طبي'])->assertStatus(303)->assertSessionHasNoErrors();
-        $this->httpRequest('/staff/attendance/leave', ['lang' => 'ar', 'idempotency_key' => $match[1], 'start_work_date' => '2026-12-03',
-            'end_work_date' => '2026-12-03', 'reason' => 'موعد طبي'])->assertStatus(303)->assertSessionHasNoErrors();
+        $this->httpRequest('/staff/attendance/leave', ['lang' => 'ar', 'idempotency_key' => $match[1], 'start_work_date' => $workDate,
+            'end_work_date' => $workDate, 'reason' => 'موعد طبي'])->assertStatus(303)->assertSessionHasNoErrors();
+        $this->httpRequest('/staff/attendance/leave', ['lang' => 'ar', 'idempotency_key' => $match[1], 'start_work_date' => $workDate,
+            'end_work_date' => $workDate, 'reason' => 'موعد طبي'])->assertStatus(303)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->database->table('employee_leave_requests')->where('user_id', $this->staff['id'])->count());
         $this->httpRequest('/staff/attendance/leave/'.$this->database->table('employee_leave_requests')->value('id').'/decide', ['lang' => 'ar', 'decision' => 'approve'])
             ->assertForbidden();
