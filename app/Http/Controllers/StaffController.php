@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Complaints\ComplaintAccess;
+use App\Complaints\EmployeeComplaints;
 use App\Dashboards\DashboardHome;
 use App\Dashboards\ExecutiveSummary;
 use App\Finance\FinanceInbox;
@@ -105,6 +107,7 @@ final class StaffController extends Controller
             $data['financeInbox'] = $view === 'home' ? $this->financeInbox($request, $data) : null;
             $data['financeUnread'] = is_array($data['financeInbox']) ? $data['financeInbox'] : null;
             $data['dashboard'] = $view === 'home' ? $this->executiveSummary($request, $data) : null;
+            $data['complaintsWaiting'] = $view === 'home' ? $this->complaintsWaiting($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -112,6 +115,26 @@ final class StaffController extends Controller
 
         return response()->view('staff.'.$view, $data + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'])
             ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * EMP-COMPLAINTS: HR's count of complaints not yet acknowledged, the in-app notice of a new complaint; null for every
+     * other account. A count only: no subject, reference or sender, and no shared notification row.
+     */
+    private function complaintsWaiting(Request $request, array $data): int|string|null
+    {
+        if (! ComplaintAccess::handles($data['role'], $data['department'])) {
+            return null;
+        }
+        try {
+            return app(EmployeeComplaints::class)->waiting($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('complaints_summary_unavailable', ['exception' => $error::class]);
+
+            return 'unavailable';
+        }
     }
 
     /**

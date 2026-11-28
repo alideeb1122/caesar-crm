@@ -74,6 +74,19 @@
     </section>
 @endif
 @php
+    // Computed by EmployeeComplaints in the controller: a count, 'unavailable', or null outside the active HR account.
+    $complaintsWaiting ??= null;
+@endphp
+@if($complaintsWaiting !== null)
+    <section class="card mb-6" aria-labelledby="complaints-summary-title" data-complaints-summary>
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <h2 id="complaints-summary-title" class="h6 mb-0"><i class="ti tabler-messages" aria-hidden="true"></i> {{ __('complaints.home_title') }}</h2>
+            <p class="mb-0 {{ $complaintsWaiting === 'unavailable' ? 'text-warning-emphasis' : 'text-body-secondary' }}" role="status">{{ $complaintsWaiting === 'unavailable' ? __('complaints.home_unavailable') : trans_choice('complaints.home_waiting', $complaintsWaiting, ['count' => $complaintsWaiting]) }}</p>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.complaints.hr.index', ['lang' => $locale] + (is_int($complaintsWaiting) && $complaintsWaiting > 0 ? ['status' => 'submitted'] : [])) }}">{{ __('complaints.home_open') }}</a>
+        </div>
+    </section>
+@endif
+@php
     // Computed by FinanceInbox in the controller: unread counts, 'unavailable', or null outside active FINANCE staff.
     $financeInbox ??= null;
 @endphp

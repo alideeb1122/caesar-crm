@@ -1,7 +1,9 @@
 <?php
 
+use App\Complaints\EmployeeComplaints;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceExportController;
+use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\DepartmentFileController;
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
@@ -197,6 +199,17 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}', [AnnouncementController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::get('{id}/manage', [AnnouncementController::class, 'manage'])->where('id', '[1-9][0-9]{0,17}')->name('manage');
             Route::post('{id}/withdraw', [AnnouncementController::class, 'withdraw'])->where('id', '[1-9][0-9]{0,17}')->name('withdraw');
+        });
+        // EMP-COMPLAINTS: staff submit and follow their own complaints; HR alone handles them (POST, CSRF). ComplaintAccess
+        // decides; there is no Owner route.
+        Route::prefix('complaints')->name('complaints.')->group(function (): void {
+            Route::get('/', [ComplaintController::class, 'index'])->name('index');
+            Route::post('/', [ComplaintController::class, 'store'])->name('store');
+            Route::get('hr', [ComplaintController::class, 'inbox'])->name('hr.index');
+            Route::get('hr/{reference}', [ComplaintController::class, 'handle'])->where('reference', EmployeeComplaints::REFERENCE)->name('hr.show');
+            Route::post('hr/{reference}/{command}', [ComplaintController::class, 'step'])->where('reference', EmployeeComplaints::REFERENCE)
+                ->whereIn('command', array_keys(EmployeeComplaints::COMMANDS))->name('hr.step');
+            Route::get('{reference}', [ComplaintController::class, 'show'])->where('reference', EmployeeComplaints::REFERENCE)->name('show');
         });
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
