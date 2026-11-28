@@ -38,6 +38,7 @@ return [
     'opened' => 'Opened',
     'opened_help' => 'Opened means the recipient opened the announcement itself, not just read its notification.',
     'not_opened' => 'Not opened',
+    'new_label' => 'New',
     'opened_at' => 'You first opened it at :time',
     'from' => 'From :name',
     'back' => 'Back to announcements',

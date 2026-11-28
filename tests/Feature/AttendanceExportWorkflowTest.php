@@ -66,9 +66,9 @@ class AttendanceExportWorkflowTest extends AttendanceExportTestCase
         $center = app(NotificationCenter::class);
         $item = $center->page($session, ['type' => 'attendance', 'status' => null, 'page' => 1])->getCollection()->first();
         $this->assertSame(['attendance_exports.notice_ready', ['staff.attendance.exports.show', ['id' => $first['id']]], 'attendance_exports.open_request'], [$item->title_key, $item->open, $item->open_key]);
-        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1], $center->summary($session));
+        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1, 'unread_announcements' => 0, 'latest_announcement' => null], $center->summary($session));
         $this->assertSame('attendance_read', $center->read($session, $item->id));
-        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 0, 'unread_total' => 0], $center->summary($session));
+        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 0, 'unread_total' => 0, 'unread_announcements' => 0, 'latest_announcement' => null], $center->summary($session));
 
         // A colleague, HR and the Owner never see or download it.
         $this->member('colleague', 'employee', $this->staff['department']);

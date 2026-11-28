@@ -87,12 +87,17 @@
         @else
             <ul class="list-unstyled mb-0 d-grid gap-3">
                 @foreach($items as $item)
-                    <li class="border rounded p-3" data-announcement="{{ $item->id }}">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            @if($item->opened_at === null)<span class="badge bg-label-info" data-announcement-new>{{ __('announcements.not_opened') }}</span>@endif
-                            <span class="small text-body-secondary">{{ $name($item->creator_name_ar, $item->creator_name_en) }} — <span dir="ltr">{{ $damascus($item->published_at) }}</span></span>
+                    @php($openUrl = route('staff.announcements.show', ['id' => $item->id, 'lang' => $locale]))
+                    {{-- Unopened means the announcement itself, not its notice: reading the notice keeps the New label. --}}
+                    <li class="border rounded p-3 announcement-received" data-announcement="{{ $item->id }}">
+                        <div class="announcement-received-copy">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                @if($item->opened_at === null)<span class="badge bg-danger announcement-new" data-announcement-new><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('announcements.new_label') }}<span class="visually-hidden"> — {{ __('announcements.not_opened') }}</span></span>@endif
+                                <span class="small text-body-secondary">{{ $name($item->creator_name_ar, $item->creator_name_en) }} — <span dir="ltr">{{ $damascus($item->published_at) }}</span></span>
+                            </div>
+                            <h3 class="h6 mb-0" id="announcement-{{ $item->id }}-title"><a href="{{ $openUrl }}" dir="auto">{{ $item->title }}</a></h3>
                         </div>
-                        <h3 class="h6 mb-0"><a href="{{ route('staff.announcements.show', ['id' => $item->id, 'lang' => $locale]) }}" dir="auto">{{ $item->title }}</a></h3>
+                        <a class="btn btn-outline-primary announcement-open" href="{{ $openUrl }}" aria-describedby="announcement-{{ $item->id }}-title" data-announcement-open><i class="ti tabler-eye" aria-hidden="true"></i><span>{{ __('announcements.open') }}</span></a>
                     </li>
                 @endforeach
             </ul>

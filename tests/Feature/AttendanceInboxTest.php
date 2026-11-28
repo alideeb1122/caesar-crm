@@ -135,14 +135,14 @@ class AttendanceInboxTest extends AttendanceTestCase
         $this->addPeriod();
         $this->calendarFor($this->staff['id']);
         $center = app(NotificationCenter::class);
-        $this->assertSame(['unread_calendar' => 1, 'unread_attendance' => 1, 'unread_total' => 2], $center->summary($this->staffSession));
+        $this->assertSame(['unread_calendar' => 1, 'unread_attendance' => 1, 'unread_total' => 2, 'unread_announcements' => 0, 'latest_announcement' => null], $center->summary($this->staffSession));
         $calendar = $center->page($this->staffSession, $this->filters(['type' => 'calendar']))->sole();
         $attendance = $center->page($this->staffSession, $this->filters())->sole();
         $this->assertSame('read', $center->read($this->staffSession, $calendar->id));
-        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1], $center->summary($this->staffSession));
+        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1, 'unread_announcements' => 0, 'latest_announcement' => null], $center->summary($this->staffSession));
         $this->assertSame('not_found', app(CalendarInbox::class)->readForStaff($this->staffSession, $attendance->id));
         $this->assertSame('attendance_read', $center->read($this->staffSession, $attendance->id));
-        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 0, 'unread_total' => 0], $center->summary($this->staffSession));
+        $this->assertSame(['unread_calendar' => 0, 'unread_attendance' => 0, 'unread_total' => 0, 'unread_announcements' => 0, 'latest_announcement' => null], $center->summary($this->staffSession));
     }
 
     public function test_http_lists_both_attendance_kinds_and_requires_csrf_and_ownership_before_reducing_the_badge(): void
@@ -164,7 +164,7 @@ class AttendanceInboxTest extends AttendanceTestCase
             ->assertDontSee(self::REASON)->assertDontSee('<script>never-display-this</script>', false);
         $this->assertStringContainsString('no-store', (string) $page->headers->get('Cache-Control'));
         $page->assertHeader('Referrer-Policy', 'no-referrer');
-        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0, 'unread_attendance' => 2, 'unread_total' => 2, 'finance_attention' => null, 'visa_returned' => 0]);
+        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0, 'unread_attendance' => 2, 'unread_total' => 2, 'unread_announcements' => 0, 'latest_announcement' => null, 'finance_attention' => null, 'visa_returned' => 0]);
         $this->httpRequest('/staff/notifications/'.$ownId.'/read', ['_token' => 'invalid'])->assertStatus(419);
         $this->httpRequest('/staff/notifications/'.$foreign->id.'/read', [])->assertNotFound();
         $this->httpRequest('/staff/notifications/'.$ownId.'/follow', [])->assertNotFound();
@@ -173,7 +173,7 @@ class AttendanceInboxTest extends AttendanceTestCase
         $firstRead = $this->database->table('user_notifications')->where('id', $ownId)->value('read_at');
         $this->httpRequest('/staff/notifications/'.$ownId.'/read?lang=en', ['type' => 'attendance'])->assertStatus(303);
         $this->assertSame($firstRead, $this->database->table('user_notifications')->where('id', $ownId)->value('read_at'));
-        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1, 'finance_attention' => null, 'visa_returned' => 0]);
+        $this->httpRequest('/staff/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0, 'unread_attendance' => 1, 'unread_total' => 1, 'unread_announcements' => 0, 'latest_announcement' => null, 'finance_attention' => null, 'visa_returned' => 0]);
         $this->assertNull($this->noticeFor($this->actors['other']['id'])->read_at);
 
         $armed = true;

@@ -97,10 +97,15 @@ final class AttendanceExportController extends Controller
             }
         }
         // A ready file is one download link away on its own page: the form's page changes, so its busy state never sticks.
-        $request->session()->flash('status', __(match (true) {
-            $result['replayed'] => 'attendance_exports.replayed', $outcome === 'ready' => 'attendance_exports.ready_now',
-            $outcome === 'failed' => 'attendance_exports.failed_now', default => 'attendance_exports.queued',
-        }));
+        if ($outcome === 'failed' && ! $result['replayed']) {
+            $request->session()->flash('export_error', __('attendance_exports.failed_now'));
+        } else {
+            $request->session()->flash('status', __(match (true) {
+                $result['replayed'] => 'attendance_exports.replayed',
+                $outcome === 'ready' => 'attendance_exports.ready_now',
+                default => 'attendance_exports.queued',
+            }));
+        }
 
         return redirect()->route($routes.'exports.show', ['id' => $result['id'], 'lang' => $locale], 303);
     }

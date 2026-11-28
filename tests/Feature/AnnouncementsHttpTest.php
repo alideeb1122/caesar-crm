@@ -124,11 +124,16 @@ class AnnouncementsHttpTest extends StaffSetupTestCase
         $employee = $this->accounts['visa_employee']['id'];
 
         $this->signIn('visa_employee');
-        $this->assertSame(1, $this->httpRequest('/staff/notifications/summary')->assertOk()->json('unread_total'));
+        $notice = (int) $this->database->table('user_notifications')->where('recipient_user_id', $employee)->value('id');
+        $this->httpRequest('/staff/notifications/summary')->assertOk()
+            ->assertJson(['unread_total' => 1, 'unread_announcements' => 1, 'latest_announcement' => $notice]);
+        $this->httpRequest('/staff/announcements?lang=ar')->assertOk()->assertSee('data-nav-attention="announcements"', false);
+        $this->assertSame(1, $this->httpRequest('/staff/notifications/summary')->assertOk()->json('unread_announcements'), 'Listing reads nothing.');
         $this->httpRequest('/staff/notifications?lang=ar')->assertOk()->assertSee('تعميم الدوام الجديد')
             ->assertSee(route('staff.announcements.show', ['id' => $id, 'lang' => 'ar']), false);
         $this->httpRequest('/staff/notifications/read-all', ['lang' => 'ar'])->assertOk()->assertJson(['marked' => 1]);
-        $this->assertSame(0, $this->httpRequest('/staff/notifications/summary')->assertOk()->json('unread_total'));
+        $this->httpRequest('/staff/notifications/summary')->assertOk()
+            ->assertJson(['unread_total' => 0, 'unread_announcements' => 0, 'latest_announcement' => null]);
         $this->assertNull($this->opened($id, $employee), 'Reading every notice never opens the announcement.');
         $this->httpRequest('/staff/announcements?lang=ar')->assertOk()->assertSee('data-announcement-new', false);
 
@@ -194,6 +199,9 @@ class AnnouncementsHttpTest extends StaffSetupTestCase
             ->assertDontSee(route('staff.announcements.show', ['id' => $id, 'lang' => 'ar']), false)
             ->assertSee(__('announcements.notice_withdrawn_summary', [], 'ar'));
         $this->assertNull($this->opened($id, $employee));
+        // The bell counts both unread notices; the Announcements badge and its sound cue skip a withdrawn announcement.
+        $this->httpRequest('/staff/notifications/summary')->assertOk()
+            ->assertJson(['unread_total' => 2, 'unread_announcements' => 0, 'latest_announcement' => null]);
 
         // The row and its recipients stay; the Owner sees the same record.
         $this->assertSame(1, $this->database->table('announcements')->where('id', $id)->count());

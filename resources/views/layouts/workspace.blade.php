@@ -12,13 +12,23 @@
     @endforeach
     <script src="{{ asset('ui/vuexy/perfect-scrollbar.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/perfect-scrollbar.js')), 0, 12) }}"></script>
     <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
-    @foreach(['owner-session.js', 'form-feedback.js', 'calendar-notification-badge.js'] as $script)
+    {{-- sound-cues.js listens before the badge poller's first summary arrives. --}}
+    @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'calendar-notification-badge.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
     @stack('workspace_styles')
     @stack('workspace_scripts')
 </head>
-<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}">
+@php
+    // The one-time outcome of the submitted action that redirected here (flashed, so never repeated on reload). Errors
+    // handed to a GET view directly, such as an invalid filter, are not an action outcome and stay silent.
+    $soundOutcome = match (true) {
+        session()->has('errors') && session('errors')->any(), session()->has('notification_error'), session()->has('export_error') => 'error',
+        session()->has('status') => 'success',
+        default => null,
+    };
+@endphp
+<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}" @if($soundOutcome) data-sound-outcome="{{ $soundOutcome }}" @endif>
 <a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
 @if(($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview')@include('owner.partials.loading')@endif
 <div class="layout-wrapper layout-content-navbar">
@@ -62,7 +72,16 @@
                     <a class="btn btn-text-secondary workspace-language" href="{{ $workspaceLanguageUrl }}" aria-label="{{ $locale === 'ar' ? 'English' : 'العربية' }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><i class="ti tabler-language" aria-hidden="true"></i><span class="d-none d-md-inline">{{ $locale === 'ar' ? 'English' : 'العربية' }}</span></a>
                     <details class="workspace-account">
                         <summary><span class="visually-hidden">{{ __('ui_reference.account_menu') }}</span><span class="avatar"><span class="avatar-initial rounded-circle bg-label-primary">{{ mb_substr($workspaceName, 0, 1) }}</span></span><span class="workspace-identity"><strong>{{ $workspaceName }}</strong><span dir="ltr">{{ $workspaceUser->account_code }}</span></span></summary>
-                        <div class="workspace-account-panel card p-4"><p class="fw-medium mb-1">{{ $workspaceName }}</p><p class="text-body-secondary small" dir="ltr">{{ $workspaceUser->account_code }}</p><form id="workspace-logout" method="post" data-busy-form action="{{ route($workspaceRole.'.logout', ['lang' => $locale]) }}">@csrf<x-vuexy-submit :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form></div>
+                        <div class="workspace-account-panel card p-4"><p class="fw-medium mb-1">{{ $workspaceName }}</p><p class="text-body-secondary small" dir="ltr">{{ $workspaceUser->account_code }}</p>
+                            {{-- Revealed by sound-cues.js only; this browser's own choice, off until the user turns it on. --}}
+                            <button type="button" class="btn btn-label-secondary workspace-sound-toggle" aria-pressed="false" aria-describedby="workspace-sound-help" hidden data-sound-cues
+                                data-sound-account="{{ $workspaceRole }}-{{ $workspaceUser->account_code }}"
+                                data-sound-announcement="{{ asset('audio/mixkit/mixkit-clear-announce-tones-2861.wav') }}" data-sound-success="{{ asset('audio/mixkit/mixkit-positive-notification-951.wav') }}" data-sound-error="{{ asset('audio/mixkit/mixkit-click-error-1110.wav') }}"
+                                data-sound-on="{{ __('sound_cues.on') }}" data-sound-off="{{ __('sound_cues.off') }}" data-sound-blocked="{{ __('sound_cues.blocked') }}" data-sound-unavailable="{{ __('sound_cues.unavailable') }}">
+                                <i class="ti tabler-volume-3" aria-hidden="true" data-sound-icon></i><span>{{ __('sound_cues.label') }}:</span> <span data-sound-state>{{ __('sound_cues.off') }}</span>
+                            </button>
+                            <p class="text-body-secondary workspace-sound-status" data-sound-status></p>
+                            <p class="visually-hidden" id="workspace-sound-help">{{ __('sound_cues.help') }}</p><form id="workspace-logout" method="post" data-busy-form action="{{ route($workspaceRole.'.logout', ['lang' => $locale]) }}">@csrf<x-vuexy-submit :label="__('owner.logout')" :busy-label="__('owner_ui.logging_out')" icon="logout" /></form></div>
                     </details>
                     </div>
                 </div>

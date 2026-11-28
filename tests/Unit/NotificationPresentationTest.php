@@ -64,6 +64,38 @@ class NotificationPresentationTest extends TestCase
     {
         $this->assertSame($this->keys(require lang_path('en/notifications.php')), $this->keys(require lang_path('ar/notifications.php')));
         $this->assertSame($this->keys(require lang_path('en/owner_notification_menu.php')), $this->keys(require lang_path('ar/owner_notification_menu.php')));
+        $this->assertSame($this->keys(require lang_path('en/staff_notification_menu.php')), $this->keys(require lang_path('ar/staff_notification_menu.php')));
+        $this->assertSame($this->keys(require lang_path('en/sound_cues.php')), $this->keys(require lang_path('ar/sound_cues.php')));
+    }
+
+    /** ANNOUNCEMENT-ALERTS: the menu badge, the muted-by-default toggle and the cue come only from what the server rendered. */
+    #[DataProvider('locales')]
+    public function test_staff_shell_carries_announcement_attention_and_a_muted_sound_toggle_with_only_flashed_outcomes(string $locale): void
+    {
+        $render = fn (): string => view('notifications.index', $this->shell($locale) + ['items' => new LengthAwarePaginator([], 0, 25, 1), 'filters' => []])->render();
+        $html = $render();
+        $this->assertSame(2, substr_count($html, 'data-nav-attention="announcements"'), 'Both navigation copies carry the announcements indicator.');
+        $this->assertStringContainsString('data-attention-label="'.e(__('staff_notification_menu.announcements', ['count' => ':count'])).'"', $html);
+        $this->assertSame(1, substr_count($html, 'data-sound-cues'));
+        $this->assertMatchesRegularExpression('/<button[^>]+aria-pressed="false"[^>]+hidden data-sound-cues/', $html, 'Hidden without script and off until turned on.');
+        foreach (['mixkit-clear-announce-tones-2861.wav', 'mixkit-positive-notification-951.wav', 'mixkit-click-error-1110.wav'] as $file) {
+            $this->assertStringContainsString(asset('audio/mixkit/'.$file), $html);
+            $this->assertFileExists(public_path('audio/mixkit/'.$file));
+        }
+        $this->assertStringContainsString('js/sound-cues.js?v=', $html);
+        $this->assertLessThan(strpos($html, 'js/calendar-notification-badge.js?v='), strpos($html, 'js/sound-cues.js?v='), 'The cue listener loads before the poller.');
+        $this->assertStringNotContainsString('data-sound-outcome', $html, 'A plain visit carries no outcome.');
+
+        session()->flash('status', 'Saved');
+        $this->assertStringContainsString('data-sound-outcome="success"', $render());
+        session()->flush();
+        session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag(['title' => ['Required']])));
+        $this->assertStringContainsString('data-sound-outcome="error"', $render(), 'A flashed validation failure is an error cue.');
+        session()->flush();
+        session()->flash('notification_error', 'Not saved');
+        session()->flash('status', 'Saved');
+        $this->assertStringContainsString('data-sound-outcome="error"', $render(), 'An error is never announced as a success.');
+        session()->flush();
     }
 
     public function test_shared_center_preserves_staff_follow_and_adds_owner_calendar_only_routes(): void

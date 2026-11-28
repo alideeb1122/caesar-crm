@@ -56,10 +56,21 @@ class AnnouncementViewsTest extends TestCase
                 'published_at' => '2026-11-26 08:00:00.000000', 'opened_at' => null, 'creator_name_ar' => 'الموارد', 'creator_name_en' => 'HR']])])->render();
         $this->assertStringContainsString(route('staff.announcements.show', ['id' => 31, 'lang' => 'ar']), $list);
         $this->assertStringContainsString('data-announcement-new', $list);
+        // The title stays a link, and a labelled open action with the eye icon points at the same detail.
+        $this->assertSame(2, substr_count($list, 'href="'.route('staff.announcements.show', ['id' => 31, 'lang' => 'ar']).'"'));
+        $this->assertMatchesRegularExpression('/<a class="btn btn-outline-primary announcement-open" href="[^"]+" aria-describedby="announcement-31-title" data-announcement-open><i class="ti tabler-eye" aria-hidden="true"><\/i><span>'.preg_quote(e(__('announcements.open')), '/').'<\/span><\/a>/u', $list);
+        $this->assertStringContainsString('id="announcement-31-title"', $list);
+        // New is written out (with the not-opened meaning for screen readers), not shown by colour alone.
+        $this->assertStringContainsString(e(__('announcements.new_label')).'<span class="visually-hidden"> — '.e(__('announcements.not_opened')).'</span>', $list);
         $this->assertStringNotContainsString('<b>الدوام</b>', $list);
         $this->assertStringNotContainsString('name="idempotency_key"', $list, 'An employee has no publishing form.');
         $this->assertStringNotContainsString('view=published', $list, 'An employee has no published view.');
         $this->assertStringContainsString(route('staff.announcements.index', ['lang' => 'ar']), $list, 'The staff menu links the page.');
+        $opened = view('announcements.index', $this->staff('employee', 'en') + ['view' => 'received', 'departments' => [], 'idempotencyKey' => str_repeat('a', 32),
+            'items' => $this->page([(object) ['id' => 32, 'title' => 'Read before', 'audience' => 'company', 'creator_role' => 'hr',
+                'published_at' => '2026-11-26 08:00:00.000000', 'opened_at' => '2026-11-26 09:00:00.000000', 'creator_name_ar' => 'الموارد', 'creator_name_en' => 'HR']])])->render();
+        $this->assertStringNotContainsString('data-announcement-new', $opened, 'An opened announcement is no longer new.');
+        $this->assertStringContainsString('>Open announcement</span>', $opened, 'The open action stays available after opening.');
 
         $show = view('announcements.show', $this->staff('employee') + ['announcement' => (object) ['id' => 31, 'title' => 'تعميم', 'body' => "سطر أول\n<script>x</script>",
             'audience' => 'company', 'audience_department_id' => null, 'creator_user_id' => 3, 'creator_role' => 'hr', 'published_at' => '2026-11-26 08:00:00.000000',
