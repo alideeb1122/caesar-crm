@@ -2,7 +2,7 @@
 
 (function () {
     function displayNavigation(document, payload) {
-        const fields = { calendar: 'unread_calendar', finance: 'finance_attention', visa_returned: 'visa_returned' };
+        const fields = { calendar: 'unread_calendar', finance: 'finance_attention', visa_returned: 'visa_returned', announcements: 'unread_announcements' };
         const badges = document.querySelectorAll('[data-nav-attention]');
         // Validate all fields before rendering any of them: a broken response must not leave mixed stale counts.
         for (const badge of badges) {
@@ -55,6 +55,8 @@
                 if (!stopped && requestedRevision === revision) {
                     displayNavigation(environment.document, payload);
                     displayCount(link, Object.hasOwn(payload, 'unread_total') ? payload.unread_total : payload.unread_calendar);
+                    // Shared with sound-cues.js, which decides on its own whether anything is new; failures never dispatch.
+                    if (typeof environment.CustomEvent === 'function') environment.document.dispatchEvent(new environment.CustomEvent('notification-summary', { detail: payload }));
                 }
             } catch (error) {
                 if (!stopped && requestedRevision === revision) {

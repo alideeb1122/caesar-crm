@@ -30,6 +30,22 @@ final class AnnouncementInbox
         return $this->staff->transactionAsCurrent($session, fn (object $user): int => $this->own($user)->whereNull('n.read_at')->count());
     }
 
+    /**
+     * The Announcements menu badge: unread publication notices of announcements still active, and the newest such notice id
+     * (the browser's sound cue only plays for an id above the last one it saw). Withdrawal notices count in the bell only.
+     *
+     * @return array{unread: int, latest: ?int}
+     */
+    public function attention(Session $session): array
+    {
+        return $this->staff->transactionAsCurrent($session, function (object $user): array {
+            $row = $this->own($user)->join('announcements as a', 'a.id', '=', 'e.announcement_id')->where('e.kind', 'announcement_published')
+                ->where('a.status', 'active')->whereNull('n.read_at')->selectRaw('COUNT(*) AS unread, MAX(n.id) AS latest')->first();
+
+            return ['unread' => (int) $row->unread, 'latest' => $row->latest === null ? null : (int) $row->latest];
+        });
+    }
+
     public function read(Session $session, int $id): string
     {
         return $this->staff->transactionAsCurrent($session, function (object $user) use ($id): string {

@@ -11,6 +11,8 @@ public/ui/vuexy/** -text
 public/ui/vuexy/brand/OFL.txt whitespace=-blank-at-eol,cr-at-eol
 # VISA-PASSPORT-READER: pinned upstream PDF.js/Tesseract.js bytes, never normalized or diffed as text.
 public/ui/passport-reader/** -text -diff
+# ANNOUNCEMENT-ALERTS: owner-selected Mixkit cues, bytes pinned by SHA-256 in public/audio/mixkit/SOURCE.md.
+public/audio/mixkit/*.wav -text -diff
 
 /.github export-ignore
 /tests/browser/visa-passport-reader export-ignore

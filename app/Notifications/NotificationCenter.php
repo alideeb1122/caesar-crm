@@ -89,15 +89,18 @@ final class NotificationCenter
 
     /**
      * Staff bell includes only personal calendar, attendance and announcement unread marks (export notices count as attendance;
-     * announcement notices only in the total); Owner keeps its calendar-only endpoint.
+     * every announcement notice in the total, unread active publications for the Announcements menu); Owner keeps its
+     * calendar-only endpoint.
      */
     public function summary(Session $session): array
     {
         $calendar = $this->calendar->unreadForStaff($session);
         $attendance = $this->attendance->unread($session) + $this->exports->unread($session);
         $announcements = $this->announcements->unread($session);
+        $published = $this->announcements->attention($session);
 
-        return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance + $announcements];
+        return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance + $announcements,
+            'unread_announcements' => $published['unread'], 'latest_announcement' => $published['latest']];
     }
 
     /** Reuse the inbox's current permission-derived links; opening this list never marks or follows anything. */

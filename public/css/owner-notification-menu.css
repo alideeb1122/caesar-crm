@@ -19,7 +19,7 @@
 .owner-notification-copy strong{display:block;font-size:.8125rem;font-weight:500}
 .owner-notification-copy p{margin:6px 0;color:var(--bs-body-color);font-size:.75rem;line-height:1.7}
 .owner-notification-copy time{display:block;color:#777781;font-size:.6875rem;direction:ltr;text-align:start}
-.owner-notification-unread{flex-shrink:0;width:7px;height:7px;background:#ac8549;border-radius:50%;margin-block-start:8px}
+.owner-notification-unread{flex-shrink:0;width:8px;height:8px;background:var(--bs-danger);border-radius:50%;margin-block-start:8px}
 .owner-notification-panel footer{padding:15px 18px 11px}
 .owner-notification-panel footer .btn{font-size:.8125rem}
 .owner-notification-panel footer small{display:block;margin-block-start:8px;text-align:center;font-size:.625rem;color:var(--bs-body-color)}

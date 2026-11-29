@@ -109,7 +109,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'vuexy-workspace-menu.js'];
+        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js'];
         $this->assertSame($expectedScripts, $scripts);
         $this->assertSame(1, $xpath->query('//*[@data-owner-notification-menu]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-owner-menu-panel][@hidden][@id="'.$role.'-notifications-panel"]')->length);

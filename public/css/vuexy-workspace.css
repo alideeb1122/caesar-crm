@@ -97,3 +97,12 @@ html.workspace-drawer-open{overflow:hidden}
 
 /* S19: icons the pages use that are not in the purchased Vuexy extract (public/ui/vuexy/icons.css, regenerated only by tools/ui/import-vuexy.mjs). Local Tabler (MIT) outlines, same mask technique, no network fetch. */
 .ti.tabler-edit{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M7 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1'/%3E%3Cpath d='M20.385 6.585a2.1 2.1 0 0 0-2.97-2.97L9 12v3h3zM16 5l3 3'/%3E%3C/g%3E%3C/svg%3E")}
+/* ANNOUNCEMENT-ALERTS: a received announcement keeps its title link and adds a labelled open action (44px target), stacked on narrow screens. */
+.announcement-received{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1rem}.announcement-received-copy{flex:1 1 16rem;min-width:0;overflow-wrap:anywhere}
+.announcement-open{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;min-width:44px;padding-inline:1rem;white-space:nowrap}
+.announcement-new{display:inline-flex;align-items:center;gap:.25rem}
+@media(max-width:575.98px){.announcement-open{flex:1 1 100%}}
+.workspace-sound-toggle{display:flex;align-items:center;gap:.5rem;width:100%;min-height:44px;margin-block-end:.75rem;justify-content:flex-start}.workspace-sound-status{font-size:.75rem;margin:-.25rem 0 .75rem}.workspace-sound-status:empty{display:none}
+/* ANNOUNCEMENT-ALERTS sound toggle icons, same local Tabler (MIT) outline technique as above. */
+.ti.tabler-volume{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M15 8a5 5 0 0 1 0 8m2.7-11a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5z'/%3E%3C/g%3E%3C/svg%3E")}
+.ti.tabler-volume-3{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5zm10-5l4 4m0-4l-4 4'/%3E%3C/g%3E%3C/svg%3E")}

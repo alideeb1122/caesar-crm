@@ -115,3 +115,27 @@ test('a count response started before read-all cannot restore stale unread badge
     assert.equal(node.badge.textContent, '0');
     stop();
 });
+test('the announcements menu badge follows its own count and the summary event is shared only after a good response', async () => {
+    const badge = { dataset: { navAttention: 'announcements', attentionShort: ':count', attentionLabel: 'New announcements: :count' }, setAttribute(key, value) { this[key] = value; } };
+    for (const [payload, ok, shown, events] of [
+        [{ unread_calendar: 0, unread_total: 3, unread_announcements: 2, latest_announcement: 41 }, true, '2', 1],
+        [{ unread_calendar: 0, unread_total: 1, unread_announcements: 0, latest_announcement: null }, true, '', 1],
+        [{}, false, '', 0],
+    ]) {
+        const node = link();
+        const document = new EventTarget();
+        document.querySelectorAll = () => [badge];
+        document.visibilityState = 'visible';
+        const seen = [];
+        document.addEventListener('notification-summary', event => seen.push(event.detail));
+        const environment = { document, CustomEvent, fetch: async () => ({ ok, json: async () => payload }),
+            setTimeout: () => 10, clearTimeout: () => {}, setInterval: () => 20, clearInterval: () => {} };
+        const stop = start(node, environment);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(badge.textContent, shown);
+        assert.equal(badge.hidden, shown === '');
+        assert.equal(seen.length, events);
+        if (events) assert.equal(seen[0].latest_announcement, payload.latest_announcement);
+        stop();
+    }
+});

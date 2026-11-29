@@ -60,7 +60,7 @@
             <li class="menu-item {{ request()->routeIs('staff.'.$page) ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.'.$page, ['lang' => $locale]) }}" title="{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}" @if(request()->routeIs('staff.'.$page)) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __($page === 'home' ? 'staff.home' : 'owner.sessions') }}</div></a></li>
         @endforeach
         @if($announcementsLink)
-            <li class="menu-item {{ request()->routeIs('staff.announcements.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.announcements.index', ['lang' => $locale]) }}" title="{{ __('announcements.menu') }}" @if(request()->routeIs('staff.announcements.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-speakerphone" aria-hidden="true"></i><div>{{ __('announcements.menu') }}</div></a></li>
+            <li class="menu-item {{ request()->routeIs('staff.announcements.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.announcements.index', ['lang' => $locale]) }}" title="{{ __('announcements.menu') }}" @if(request()->routeIs('staff.announcements.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-speakerphone" aria-hidden="true"></i><div>{{ __('announcements.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'announcements'])</a></li>
         @endif
         @if($complaintsHrLink)
             @php($complaintsHrActive = request()->routeIs('staff.complaints.hr.*'))
