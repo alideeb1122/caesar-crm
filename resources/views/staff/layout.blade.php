@@ -20,6 +20,9 @@
     $departmentFilesLink = \App\DepartmentFiles\DepartmentFileAccess::eligible($role ?? null, $department ?? null);
     // Presentation only: AnnouncementAccess independently re-checks the account on every read and command.
     $announcementsLink = \App\Announcements\AnnouncementAccess::eligible($role ?? null, $department ?? null);
+    // Presentation only: ComplaintAccess independently re-checks the account on every read and command.
+    $complaintsLink = \App\Complaints\ComplaintAccess::submits($role ?? null, $department ?? null);
+    $complaintsHrLink = \App\Complaints\ComplaintAccess::handles($role ?? null, $department ?? null);
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
     if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*') || request()->routeIs('staff.attendance-hr.*')) {
@@ -58,6 +61,14 @@
         @endforeach
         @if($announcementsLink)
             <li class="menu-item {{ request()->routeIs('staff.announcements.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.announcements.index', ['lang' => $locale]) }}" title="{{ __('announcements.menu') }}" @if(request()->routeIs('staff.announcements.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-speakerphone" aria-hidden="true"></i><div>{{ __('announcements.menu') }}</div></a></li>
+        @endif
+        @if($complaintsHrLink)
+            @php($complaintsHrActive = request()->routeIs('staff.complaints.hr.*'))
+            <li class="menu-item {{ $complaintsHrActive ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.complaints.hr.index', ['lang' => $locale]) }}" title="{{ __('complaints.menu_hr') }}" @if($complaintsHrActive) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-users" aria-hidden="true"></i><div>{{ __('complaints.menu_hr') }}</div></a></li>
+        @endif
+        @if($complaintsLink)
+            @php($complaintsActive = request()->routeIs('staff.complaints.*') && ! request()->routeIs('staff.complaints.hr.*'))
+            <li class="menu-item {{ $complaintsActive ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.complaints.index', ['lang' => $locale]) }}" title="{{ __('complaints.menu') }}" @if($complaintsActive) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-messages" aria-hidden="true"></i><div>{{ __('complaints.menu') }}</div></a></li>
         @endif
         @if($departmentFilesLink)
             <li class="menu-item {{ request()->routeIs('staff.department-files.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.department-files.index', ['lang' => $locale]) }}" title="{{ __('department_files.menu') }}" @if(request()->routeIs('staff.department-files.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-folder" aria-hidden="true"></i><div>{{ __('department_files.menu') }}</div></a></li>
