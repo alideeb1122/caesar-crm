@@ -5,6 +5,7 @@ return [
     'use_logout' => 'Use Sign out to close this session.',
     'title' => 'Sign in', 'intro' => 'Enter your account code and password to continue to your workspace.', 'language' => 'Language',
     'account_code' => 'Account code', 'password' => 'Password',
+    'autofill_hint' => 'To have your account code and password filled in next time, choose to save the password when your browser offers. This works only if you use the browser password manager.',
     'remember' => 'Remember account code only', 'continue' => 'Continue', 'sign_in' => 'Sign in',
     'first_activation' => 'Set up your account for the first time',
     'verify_title' => 'Verify your sign-in', 'verify_help' => 'Enter a fresh code from your authenticator. This step expires after five minutes.',
