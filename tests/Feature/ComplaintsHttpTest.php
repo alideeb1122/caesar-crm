@@ -188,11 +188,13 @@ class ComplaintsHttpTest extends StaffSetupTestCase
         $this->signIn('owner');
         $this->httpRequest('/owner/hr/complaints/'.$reference.'?lang=ar')->assertOk()->assertSee(self::SUBJECT);
         foreach (['take' => [], 'clarify' => ['message' => 'سؤال'], 'note' => ['message' => 'ملاحظة'], 'close' => ['outcome' => 'إغلاق']] as $command => $input) {
+            $this->httpRequest('/owner/hr/complaints/'.$reference.'?lang=ar')->assertOk();
             $this->httpRequest('/staff/complaints/hr/'.$reference.'/'.$command, $input + ['lang' => 'ar'])->assertRedirect(route('login', ['lang' => 'ar']));
             // No Owner command route exists at all.
             $this->httpRequest('/owner/hr/complaints/'.$reference.'/'.$command, $input + ['lang' => 'ar'])->assertNotFound();
         }
         $this->assertSame(405, $this->httpRequest('/owner/hr/complaints/'.$reference, ['lang' => 'ar', 'status' => 'closed'])->getStatusCode());
+        $this->httpRequest('/owner/hr/complaints/'.$reference.'?lang=ar')->assertOk();
         $this->httpRequest('/staff/complaints/'.$reference.'/reply', ['lang' => 'ar', 'message' => 'رد'])->assertRedirect(route('login', ['lang' => 'ar']));
         $this->httpRequest('/staff/complaints/hr/'.$reference.'?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
         $this->assertSame(['submitted', null, null], $this->state($reference, ['status', 'assignee_user_id', 'outcome']));

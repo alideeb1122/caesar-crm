@@ -25,6 +25,8 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
 {
     private HrSummarySmtpStream $smtp;
 
+    private EsmtpTransport $transport;
+
     private ?string $httpUser = null;
 
     protected function setUp(): void
@@ -36,7 +38,8 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
         config()->set('mail.from', ['address' => 'crm-sender@example.test', 'name' => 'Caesar CRM']);
         $this->smtp = new HrSummarySmtpStream;
         $this->smtp->setTimeout(30);
-        Mail::mailer('smtp')->setSymfonyTransport(new EsmtpTransport('127.0.0.1', 2525, false, null, null, $this->smtp));
+        $this->transport = new EsmtpTransport('127.0.0.1', 2525, false, null, null, $this->smtp);
+        Mail::mailer('smtp')->setSymfonyTransport($this->transport);
     }
 
     protected function tearDown(): void
@@ -46,6 +49,9 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
                 $this->database->rollBack();
             }
             $this->database->table('attendance_day_summaries')->delete();
+        }
+        if (isset($this->transport)) {
+            $this->transport->stop();
         }
         parent::tearDown();
     }
@@ -192,6 +198,7 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
         $this->smtp->replies['.'] = "554 rejected\r\n";
         $this->httpRequest('/staff/attendance/day-summaries', ['lang' => 'ar', 'idempotency_key' => $this->formKey()])->assertStatus(303);
         [$failed, $delivered] = $this->database->table('attendance_day_summaries')->orderByDesc('id')->pluck('id')->all();
+        $staffKey = $this->formKey();
 
         $this->http('owner');
         $this->httpRequest('/owner/hr/summaries?lang=ar')->assertOk()->assertSee('data-owner-summary="'.$failed.'"', false)
@@ -200,7 +207,8 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
         $this->assertSame('Shift open', array_values(array_filter(array_values($sheets)[2], fn (array $row): bool => ($row[1] ?? null) === 'موظفة متأخرة EN'))[0][5]);
         // GET only: no Owner command exists, and the staff paths need a staff session.
         $this->assertSame(405, $this->httpRequest('/owner/hr/summaries', ['lang' => 'ar'])->getStatusCode());
-        $this->httpRequest('/staff/attendance/day-summaries', ['lang' => 'ar', 'idempotency_key' => $this->formKey()])->assertRedirect(route('login', ['lang' => 'ar']));
+        $this->httpRequest('/owner/hr/summaries?lang=ar')->assertOk();
+        $this->httpRequest('/staff/attendance/day-summaries', ['lang' => 'ar', 'idempotency_key' => $staffKey])->assertRedirect(route('login', ['lang' => 'ar']));
         $this->httpRequest('/owner/hr/summaries/999999/download?lang=ar')->assertNotFound();
         $this->assertSame(2, $this->database->table('attendance_day_summaries')->count());
 

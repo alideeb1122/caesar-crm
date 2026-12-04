@@ -47,7 +47,7 @@ return new class extends Migration
                     (BINARY delivery_state = 'pending' AND attempted_at IS NULL AND completed_at IS NULL AND delivery_error IS NULL)
                     OR (BINARY delivery_state = 'sending' AND attempted_at IS NOT NULL AND completed_at IS NULL AND delivery_error IS NULL)
                     OR (BINARY delivery_state = 'delivered' AND attempted_at IS NOT NULL AND completed_at IS NOT NULL AND delivery_error IS NULL AND recipient_user_id IS NOT NULL)
-                    OR (BINARY delivery_state IN ('failed', 'unknown') AND attempted_at IS NOT NULL AND completed_at IS NOT NULL AND delivery_error REGEXP '^[a-z_]{3,40}$')
+                    OR (BINARY delivery_state IN ('failed', 'unknown') AND attempted_at IS NOT NULL AND completed_at IS NOT NULL AND delivery_error IS NOT NULL AND delivery_error REGEXP '^[a-z_]{3,40}$')
                 ),
                 CONSTRAINT chk_attendance_day_summaries_time CHECK (
                     work_date >= '2000-01-01' AND captured_at <= created_at AND (attempted_at IS NULL OR attempted_at >= created_at)
