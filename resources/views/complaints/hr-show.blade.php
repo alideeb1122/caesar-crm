@@ -1,10 +1,9 @@
 @extends('staff.layout')
-{{-- HR's view of one complaint from EmployeeComplaints::handle; a sender name exists only when the employee chose to show it. --}}
+{{-- HR's view of one complaint from EmployeeComplaints::handle, with the four HR steps; a sender name exists only when the employee chose to show it. --}}
 @php
     $catalogTitle = $complaint->reference;
-    $name = fn (?string $ar, ?string $en): string => (string) (($locale === 'ar' ? $ar : $en) ?: $ar);
-    $damascus = fn (?string $utc): string => $utc === null ? '' : \App\Reservations\GroundReminders::local($utc);
     $can = fn (string $command): bool => in_array($complaint->status, \App\Complaints\EmployeeComplaints::COMMANDS[$command], true);
+    $mine = $complaint->assignee_user_id !== null && $complaint->assignee_user_id === (int) $user->id;
     $hasLinkedErrorSummary = true;
 @endphp
 @section('content')
@@ -13,76 +12,35 @@
 @if($errors->any())
     <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
 @endif
-<article class="card mb-6" aria-labelledby="complaint-title">
-    <div class="card-header">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <span class="badge bg-label-{{ $complaint->status === 'closed' ? 'secondary' : ($complaint->status === 'submitted' ? 'warning' : 'info') }}" data-complaint-status="{{ $complaint->status }}">{{ __('complaints.states.'.$complaint->status) }}</span>
-            <span class="small text-body-secondary">{{ __('complaints.reference') }}: <span dir="ltr">{{ $complaint->reference }}</span></span>
-            <span class="small text-body-secondary">{{ __('complaints.submitted_at') }}: <span dir="ltr">{{ $complaint->submitted_on }}</span></span>
-        </div>
-        <h1 id="complaint-title" class="h4 mb-2" dir="auto">{{ $complaint->subject }}</h1>
-        <p class="small mb-0" data-complaint-sender="{{ $complaint->identity_mode }}">{{ __('complaints.submitter') }}:
-            @if($complaint->identity_mode === 'identified')<bdi>{{ $name($complaint->identified_name_ar, $complaint->identified_name_en) }}</bdi>@else{{ __('complaints.anonymous_submitter') }}@endif
-        </p>
-    </div>
-    <div class="card-body"><div class="announcement-body" dir="auto">{!! nl2br(e($complaint->body), false) !!}</div></div>
-</article>
-<section class="card mb-6" aria-labelledby="complaint-history-title">
-    <div class="card-header"><h2 id="complaint-history-title" class="h5 mb-0"><i class="ti tabler-history" aria-hidden="true"></i> {{ __('complaints.history') }}</h2></div>
-    <div class="card-body">
-        <dl class="mb-0">
-            @if($complaint->acknowledged_at !== null)
-                <dt>{{ __('complaints.history_acknowledged') }}</dt>
-                <dd>{{ $name($complaint->acknowledged_by_ar, $complaint->acknowledged_by_en) }} — <span dir="ltr">{{ $damascus($complaint->acknowledged_at) }}</span></dd>
+@include('complaints._handled', ['attachmentUrl' => route('staff.complaints.hr.attachment', ['reference' => $complaint->reference, 'lang' => $locale])])
+<section class="card mb-6" aria-labelledby="complaint-actions-title" data-complaint-actions>
+    <div class="card-header"><h2 id="complaint-actions-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('complaints.actions_title') }}</h2></div>
+    <div class="card-body d-grid gap-5">
+        @if($can('take'))
+            @if($mine && $complaint->status !== 'submitted')
+                <p class="mb-0 small text-body-secondary" data-complaint-mine><i class="ti tabler-user" aria-hidden="true"></i> {{ __('complaints.take_mine') }}</p>
+            @else
+                <form method="post" action="{{ route('staff.complaints.hr.step', ['reference' => $complaint->reference, 'command' => 'take']) }}" data-busy-form>
+                    @csrf
+                    <input type="hidden" name="lang" value="{{ $locale }}">
+                    <p class="small text-body-secondary mb-2">{{ __('complaints.take_help') }}</p>
+                    <x-vuexy-submit :label="__('complaints.actions.take')" :busy-label="__('complaints.actions.take')" icon="user" />
+                </form>
             @endif
-            @if($complaint->responded_at !== null)
-                <dt>{{ __('complaints.history_responded') }}</dt>
-                <dd>{{ $name($complaint->responded_by_ar, $complaint->responded_by_en) }} — <span dir="ltr">{{ $damascus($complaint->responded_at) }}</span></dd>
-                <dd class="announcement-body" dir="auto" data-complaint-reply>{!! nl2br(e($complaint->hr_reply), false) !!}</dd>
-            @endif
-            @if($complaint->closed_at !== null)
-                <dt>{{ __('complaints.history_closed') }}</dt>
-                <dd>{{ $name($complaint->closed_by_ar, $complaint->closed_by_en) }} — <span dir="ltr">{{ $damascus($complaint->closed_at) }}</span></dd>
-            @endif
-        </dl>
-        @if($complaint->acknowledged_at === null && $complaint->responded_at === null && $complaint->closed_at === null)
-            <p class="mb-0 text-body-secondary">{{ __('complaints.no_reply') }}</p>
         @endif
+        @foreach([['clarify', 'message', 3, 'clarify_help', 'alert-circle', 'btn-label-warning'], ['note', 'message', 2, 'note_help', 'edit', 'btn-label-secondary'],
+            ['close', 'outcome', 4, 'close_help', 'circle-check', 'btn-label-primary']] as [$command, $input, $rows, $help, $icon, $class])
+            @if($can($command))
+                <form method="post" action="{{ route('staff.complaints.hr.step', ['reference' => $complaint->reference, 'command' => $command]) }}" class="d-grid gap-2" data-busy-form data-complaint-command="{{ $command }}">
+                    @csrf
+                    <input type="hidden" name="lang" value="{{ $locale }}">
+                    <label class="form-label mb-0 fw-medium" for="complaint-{{ $command }}">{{ __('complaints.actions.'.$command) }}</label>
+                    <textarea class="form-control" id="complaint-{{ $command }}" name="{{ $input }}" rows="{{ $rows }}" maxlength="5000" required dir="auto" aria-describedby="complaint-{{ $command }}-help"></textarea>
+                    <div class="form-text" id="complaint-{{ $command }}-help">{{ __('complaints.'.$help) }}</div>
+                    <div><x-vuexy-submit :class="$class" :label="__('complaints.actions.'.$command)" :busy-label="__('complaints.actions.'.$command)" :icon="$icon" /></div>
+                </form>
+            @endif
+        @endforeach
     </div>
 </section>
-@if($can('acknowledge') || $can('respond') || $can('close'))
-    <section class="card mb-6" aria-labelledby="complaint-actions-title">
-        <div class="card-header"><h2 id="complaint-actions-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('complaints.actions_title') }}</h2></div>
-        <div class="card-body d-grid gap-4">
-            @if($can('acknowledge'))
-                <form method="post" action="{{ route('staff.complaints.hr.step', ['reference' => $complaint->reference, 'command' => 'acknowledge']) }}" data-busy-form>
-                    @csrf
-                    <input type="hidden" name="lang" value="{{ $locale }}">
-                    <x-vuexy-submit class="btn-label-primary" :label="__('complaints.actions.acknowledge')" :busy-label="__('complaints.actions.acknowledge')" />
-                </form>
-            @endif
-            @if($can('respond'))
-                <form method="post" action="{{ route('staff.complaints.hr.step', ['reference' => $complaint->reference, 'command' => 'respond']) }}" class="d-grid gap-3" data-busy-form>
-                    @csrf
-                    <input type="hidden" name="lang" value="{{ $locale }}">
-                    <div>
-                        <label class="form-label" for="complaint-reply">{{ __('complaints.field_reply') }}</label>
-                        <textarea class="form-control{{ $errors->has('reply') ? ' is-invalid' : '' }}" id="complaint-reply" name="reply" rows="4" maxlength="5000" required dir="auto" aria-describedby="complaint-reply-help{{ $errors->has('reply') ? ' complaint-reply-error' : '' }}" @if($errors->has('reply')) aria-invalid="true" @endif>{{ old('reply') }}</textarea>
-                        <div class="form-text" id="complaint-reply-help">{{ __('complaints.reply_help') }}</div>
-                        @if($errors->has('reply'))<div class="invalid-feedback" id="complaint-reply-error">{{ $errors->first('reply') }}</div>@endif
-                    </div>
-                    <div><x-vuexy-submit :label="__('complaints.actions.respond')" :busy-label="__('complaints.actions.respond')" icon="mail" /></div>
-                </form>
-            @endif
-            @if($can('close'))
-                <form method="post" action="{{ route('staff.complaints.hr.step', ['reference' => $complaint->reference, 'command' => 'close']) }}" data-busy-form>
-                    @csrf
-                    <input type="hidden" name="lang" value="{{ $locale }}">
-                    <p class="small text-body-secondary">{{ __('complaints.close_help') }}</p>
-                    <x-vuexy-submit class="btn-label-secondary" :label="__('complaints.actions.close')" :busy-label="__('complaints.actions.close')" icon="ban" />
-                </form>
-            @endif
-        </div>
-    </section>
-@endif
 @endsection

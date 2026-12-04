@@ -2,6 +2,7 @@
 
 namespace App\Complaints;
 
+use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
@@ -10,11 +11,18 @@ use Illuminate\Support\Facades\DB;
 /**
  * EMP-COMPLAINTS policy. The viewer comes from the locked current staff session, never from a form field. Every staff role in
  * an active department (an HR account only in the HR department) may submit and follow its own complaints; only that HR
- * account handles them. The Owner has no complaint area, and a department head has no view beyond their own submissions.
+ * account handles them. HR-WORKSPACE (D-283): the Owner reads every complaint from its own session through asOwner and has
+ * no command at all; a department head has no view beyond their own submissions.
  */
 final class ComplaintAccess
 {
-    public function __construct(private readonly StaffSessions $staff) {}
+    public function __construct(private readonly StaffSessions $staff, private readonly OwnerSessions $owners) {}
+
+    /** The Owner's read-only view; OwnerSessions proves the active Owner account inside the same transaction. */
+    public function asOwner(Session $session, callable $action): mixed
+    {
+        return $this->owners->transactionAsCurrent($session, fn (object $owner): mixed => $action((object) ['id' => (int) $owner->id, 'role' => 'owner']));
+    }
 
     public function asSubmitter(Session $session, callable $action): mixed
     {

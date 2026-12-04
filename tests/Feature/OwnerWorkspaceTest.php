@@ -55,8 +55,12 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
             ? '//header[contains(@class,"layout-navbar")]//a[@aria-current="page"]'
             : '//aside[@id="layout-menu"]//a[@aria-current="page"]');
         $this->assertSame(1, $currentLinks->length);
-        $this->assertSame($page === 'notifications' ? route('owner.notifications.index', ['lang' => $locale])
-            : route('owner.page', ['page' => $page, 'lang' => $locale]), $currentLinks->item(0)->getAttribute('href'));
+        // HR-WORKSPACE: the HR entry opens the real read-only HR area instead of its status page.
+        $this->assertSame(match ($page) {
+            'notifications' => route('owner.notifications.index', ['lang' => $locale]),
+            'hr' => route('owner.hr.summaries.index', ['lang' => $locale]),
+            default => route('owner.page', ['page' => $page, 'lang' => $locale]),
+        }, $currentLinks->item(0)->getAttribute('href'));
     }
 
     public static function pages(): array

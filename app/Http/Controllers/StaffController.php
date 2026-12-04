@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Attendance\AttendanceDaySummaries;
+use App\Attendance\AttendanceToday;
 use App\Complaints\ComplaintAccess;
 use App\Complaints\EmployeeComplaints;
 use App\Dashboards\DashboardHome;
@@ -108,6 +110,8 @@ final class StaffController extends Controller
             $data['financeUnread'] = is_array($data['financeInbox']) ? $data['financeInbox'] : null;
             $data['dashboard'] = $view === 'home' ? $this->executiveSummary($request, $data) : null;
             $data['complaintsWaiting'] = $view === 'home' ? $this->complaintsWaiting($request, $data) : null;
+            $data['complaintsAwaitingMe'] = $view === 'home' ? $this->complaintsAwaitingMe($request, $data) : null;
+            $data['hrToday'] = $view === 'home' ? $this->hrToday($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -135,6 +139,57 @@ final class StaffController extends Controller
 
             return 'unavailable';
         }
+    }
+
+    /**
+     * HR-WORKSPACE: how many of the submitter's own complaints wait for their clarification; null when none or for anyone
+     * who cannot submit. Read through the submitter's own link only.
+     */
+    private function complaintsAwaitingMe(Request $request, array $data): int|string|null
+    {
+        if (! ComplaintAccess::submits($data['role'], $data['department'])) {
+            return null;
+        }
+        try {
+            $count = app(EmployeeComplaints::class)->awaitingMe($request->session());
+
+            return $count > 0 ? $count : null;
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('complaints_awaiting_unavailable', ['exception' => $error::class]);
+
+            return null;
+        }
+    }
+
+    /**
+     * HR-WORKSPACE: the HR home's attendance today (AttendanceToday, HR role only), the account's latest sent summaries and
+     * a fresh form key for "send today's summary"; null for every other account, so no company attendance reaches anyone
+     * else's page. A read failure yields 'unavailable' for that part, never an empty list shown as nobody at work.
+     */
+    private function hrToday(Request $request, array $data): ?array
+    {
+        if ($data['role'] !== 'hr' || ($data['department']->code ?? null) !== 'HR' || ($data['department']->status ?? null) !== 'active') {
+            return null;
+        }
+        $read = function (callable $action, string $log): array|string {
+            try {
+                return $action();
+            } catch (ValidationException $error) {
+                throw $error;
+            } catch (Throwable $error) {
+                Log::warning($log, ['exception' => $error::class]);
+
+                return 'unavailable';
+            }
+        };
+
+        return [
+            'snapshot' => $read(fn (): array => app(AttendanceToday::class)->forHr($request->session()), 'hr_today_unavailable'),
+            'summaries' => $read(fn (): array => app(AttendanceDaySummaries::class)->recent($request->session()), 'hr_summaries_unavailable'),
+            'key' => bin2hex(random_bytes(16)),
+        ];
     }
 
     /**

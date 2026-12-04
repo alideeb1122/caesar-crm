@@ -28,7 +28,10 @@
         <a class="alert-link" href="{{ route('staff.notifications.index', ['lang' => $locale, 'type' => 'finance_failure', 'status' => 'open']) }}">{{ __('finance_alerts.home_open') }}</a>
     </div>
 @endif
-@if($visaStaff)
+@if(($hrToday ?? null) !== null)
+    {{-- HR-WORKSPACE: the active HR account's home starts with today's attendance; no welcome panel. --}}
+    @include('attendance.summaries._hr-home')
+@elseif($visaStaff)
 <div class="page-heading visa-home-heading">
     <div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }} · {{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</p></div>
     @if($role === 'employee')
@@ -85,6 +88,17 @@
             <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.complaints.hr.index', ['lang' => $locale] + (is_int($complaintsWaiting) && $complaintsWaiting > 0 ? ['status' => 'submitted'] : [])) }}">{{ __('complaints.home_open') }}</a>
         </div>
     </section>
+@endif
+@php
+    // HR-WORKSPACE: the submitter's own complaints waiting for their clarification; null when none.
+    $complaintsAwaitingMe ??= null;
+@endphp
+@if($complaintsAwaitingMe !== null)
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status" data-complaints-awaiting-me>
+        <i class="ti tabler-alert-circle" aria-hidden="true"></i>
+        <span>{{ trans_choice('complaints.home_awaiting_me', $complaintsAwaitingMe, ['count' => $complaintsAwaitingMe]) }}</span>
+        <a class="alert-link" href="{{ route('staff.complaints.index', ['lang' => $locale]) }}">{{ __('complaints.home_awaiting_open') }}</a>
+    </div>
 @endif
 @php
     // Computed by FinanceInbox in the controller: unread counts, 'unavailable', or null outside active FINANCE staff.

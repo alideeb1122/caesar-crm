@@ -1,0 +1,31 @@
+/* HR-WORKSPACE: the HR home's attendance section; counts reuse .visa-workspace-counts from visa-request.css. */
+.hr-today-heading { flex-wrap: wrap; margin-bottom: .5rem; }
+.hr-today-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.hr-today-actions form { margin: 0; }
+.hr-today-counts .visa-workspace-count.is-empty .visa-workspace-number { color: var(--bs-secondary-color); }
+.hr-today-grid { display: grid; gap: 0 1.5rem; grid-template-columns: minmax(0, 1fr); }
+.hr-today-people > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    overflow-wrap: anywhere;
+}
+.hr-today-people > li > div { flex: 1 1 14rem; min-width: 0; }
+.hr-today-people > li:last-child { border-bottom: 0; }
+.hr-today-table td, .hr-today-table th { white-space: nowrap; vertical-align: middle; }
+.hr-today-table td:first-child, .hr-today-table td:nth-child(2) { white-space: normal; min-width: 8rem; }
+.hr-today-table td:last-child { white-space: normal; }
+.hr-today-table .badge { white-space: normal; text-align: start; }
+
+@media (min-width: 1200px) {
+    .hr-today-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+
+@media (max-width: 575.98px) {
+    .hr-today-actions { width: 100%; }
+    .hr-today-actions form, .hr-today-actions form .btn { flex: 1 1 auto; width: 100%; }
+    .hr-today-actions > .btn { flex: 1 1 auto; }
+}

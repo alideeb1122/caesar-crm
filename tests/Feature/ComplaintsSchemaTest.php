@@ -9,8 +9,9 @@ use RuntimeException;
 use Tests\Support\StaffSetupTestCase;
 
 /**
- * Migration 83 only: rows are written directly to prove the identity choice, the lifecycle and the private submitter link
- * below the service; an empty schema round-trips exactly and any complaint history refuses rollback before any DDL.
+ * Migrations 83 and 84: rows are written directly to prove the identity choice, the lifecycle, the private submitter link,
+ * HR-WORKSPACE's category, reviewer, outcome, thread and attachment below the service; an empty schema round-trips exactly
+ * through both, and any history refuses rollback before any DDL.
  */
 class ComplaintsSchemaTest extends StaffSetupTestCase
 {
@@ -33,6 +34,11 @@ class ComplaintsSchemaTest extends StaffSetupTestCase
             if (! Schema::connection('mariadb')->hasTable('employee_complaints')) {
                 $this->migration()->up();
             }
+            if (! Schema::connection('mariadb')->hasTable('employee_complaint_messages')) {
+                $this->extension()->up();
+            }
+            $this->database->table('employee_complaint_messages')->delete();
+            $this->database->table('employee_complaint_attachments')->delete();
             $this->database->table('employee_complaint_submitters')->delete();
             $this->database->table('employee_complaints')->delete();
         }
@@ -52,6 +58,10 @@ class ComplaintsSchemaTest extends StaffSetupTestCase
             'submitted but closed' => [['closed_at' => self::LATER, 'closed_by_user_id' => 'self'], 'chk_employee_complaints_status'],
             'closed before submission' => [['status' => 'closed', 'closed_at' => '2026-11-27 00:00:00', 'closed_by_user_id' => 'self'], 'chk_employee_complaints_time'],
             'deleted state' => [['status' => 'deleted'], 'chk_employee_complaints_status'],
+            'unknown category' => [['category' => 'salary_secret'], 'chk_employee_complaints_category'],
+            'reviewer without its time' => [['assignee_user_id' => 'self'], 'chk_employee_complaints_assignee'],
+            'outcome while open' => [['outcome' => 'نتيجة'], 'chk_employee_complaints_outcome'],
+            'clarification before review' => [['status' => 'clarification'], 'chk_employee_complaints_status'],
         ];
     }
 
@@ -90,8 +100,44 @@ class ComplaintsSchemaTest extends StaffSetupTestCase
         $this->assertSame(['complaint_id', 'idempotency_key', 'submitter_user_id'], collect(Schema::connection('mariadb')->getColumnListing('employee_complaint_submitters'))->sort()->values()->all());
     }
 
+    public function test_the_hr_workspace_fields_thread_and_attachment_hold(): void
+    {
+        // An older answered complaint can be taken back into review and asked a question (84 relaxed 'acknowledged').
+        $id = $this->complaint(['status' => 'responded', 'acknowledged_at' => self::LATER, 'acknowledged_by_user_id' => $this->staff['id'], 'hr_reply' => 'رد',
+            'responded_at' => self::LATER, 'responded_by_user_id' => $this->staff['id']]);
+        $this->database->table('employee_complaints')->where('id', $id)->update(['status' => 'clarification', 'category' => 'workload',
+            'assignee_user_id' => $this->staff['id'], 'assigned_at' => self::LATER]);
+        $this->database->table('employee_complaints')->where('id', $id)->update(['status' => 'acknowledged']);
+        $this->database->table('employee_complaints')->where('id', $id)->update(['status' => 'closed', 'closed_at' => self::LATER,
+            'closed_by_user_id' => $this->staff['id'], 'outcome' => 'نتيجة يراها الموظف']);
+
+        $message = ['complaint_id' => $id, 'kind' => 'clarification', 'body' => 'سؤال', 'author_user_id' => $this->staff['id'], 'created_at' => self::LATER];
+        $this->database->table('employee_complaint_messages')->insert($message);
+        $this->database->table('employee_complaint_messages')->insert(['kind' => 'employee_reply', 'author_user_id' => null] + $message);
+        $this->database->table('employee_complaint_messages')->insert(['kind' => 'internal_note'] + $message);
+        // An employee reply never names an account; an HR entry always names its author.
+        $this->rejected(4025, fn () => $this->database->table('employee_complaint_messages')->insert(['kind' => 'employee_reply'] + $message));
+        $this->rejected(4025, fn () => $this->database->table('employee_complaint_messages')->insert(['author_user_id' => null] + $message));
+        $this->rejected(4025, fn () => $this->database->table('employee_complaint_messages')->insert(['kind' => 'forward'] + $message));
+        $this->rejected(4025, fn () => $this->database->table('employee_complaint_messages')->insert(['body' => ' '] + $message));
+
+        $file = ['complaint_id' => $id, 'storage_key' => str_repeat('a', 64), 'mime_type' => 'application/pdf', 'size_bytes' => 10, 'sha256' => str_repeat('b', 64)];
+        $this->database->table('employee_complaint_attachments')->insert($file);
+        $this->rejected(1062, fn () => $this->database->table('employee_complaint_attachments')->insert(['storage_key' => str_repeat('c', 64)] + $file));
+        $other = $this->complaint([]);
+        foreach ([['mime_type' => 'application/zip'], ['size_bytes' => 0], ['size_bytes' => 10485761], ['storage_key' => '../x'], ['sha256' => 'nope']] as $bad) {
+            $this->rejected(4025, fn () => $this->database->table('employee_complaint_attachments')->insert($bad + ['complaint_id' => $other, 'storage_key' => str_repeat('d', 64)] + $file));
+        }
+        // The attachment row has no uploader, name or time column.
+        $this->assertSame(['complaint_id', 'id', 'mime_type', 'sha256', 'size_bytes', 'storage_key'],
+            collect(Schema::connection('mariadb')->getColumnListing('employee_complaint_attachments'))->sort()->values()->all());
+    }
+
     public function test_an_empty_schema_round_trips_and_history_refuses_rollback_before_any_ddl(): void
     {
+        $this->extension()->down();
+        $this->assertFalse(Schema::connection('mariadb')->hasTable('employee_complaint_messages'));
+        $this->assertFalse(Schema::connection('mariadb')->hasColumn('employee_complaints', 'category'));
         $this->migration()->down();
         $this->assertFalse(Schema::connection('mariadb')->hasTable('employee_complaints'));
         $this->assertFalse(Schema::connection('mariadb')->hasTable('employee_complaint_submitters'));
@@ -107,6 +153,20 @@ class ComplaintsSchemaTest extends StaffSetupTestCase
         }
         $this->assertTrue(Schema::connection('mariadb')->hasTable('employee_complaint_submitters'));
         $this->assertSame(1, $this->database->table('employee_complaints')->count());
+
+        // 84 goes back while only older-shape complaints exist, and returns over them; a categorised one keeps it.
+        $this->extension()->up();
+        $this->extension()->down();
+        $this->extension()->up();
+        $this->complaint(['category' => 'other']);
+        try {
+            $this->extension()->down();
+            $this->fail('Rollback must preserve the HR workspace fields.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Refusing rollback of employee complaints that use the HR workspace fields.', $error->getMessage());
+        }
+        $this->assertTrue(Schema::connection('mariadb')->hasColumn('employee_complaints', 'category'));
+        $this->assertSame(2, $this->database->table('employee_complaints')->count());
     }
 
     /** One valid anonymous, submitted complaint, with $changes applied. */
@@ -131,5 +191,10 @@ class ComplaintsSchemaTest extends StaffSetupTestCase
     private function migration(): object
     {
         return require database_path('migrations/2026_11_28_000083_create_employee_complaints_tables.php');
+    }
+
+    private function extension(): object
+    {
+        return require database_path('migrations/2026_12_04_000084_extend_employee_complaints.php');
     }
 }

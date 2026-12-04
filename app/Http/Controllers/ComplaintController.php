@@ -11,19 +11,24 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
- * EMP-COMPLAINTS screens, staff area only (there is no Owner route). EmployeeComplaints authorizes every read and command
- * through ComplaintAccess; this controller parses the bounded page and status values, maps outcomes and renders. A failure
- * logs only the exception class, never the complaint text.
+ * EMP-COMPLAINTS screens of the staff area; the Owner's read-only screens are OwnerHrController's. EmployeeComplaints
+ * authorizes every read, command and download through ComplaintAccess; this controller parses the bounded page and status
+ * values, maps outcomes and renders. A failure logs only the exception class, never the complaint text.
  */
 final class ComplaintController extends Controller
 {
     private const NO_STORE = ['Cache-Control' => 'no-store, private'];
 
-    private const INPUT = ['subject', 'body', 'identity'];
+    private const INPUT = ['category', 'subject', 'body', 'identity'];
+
+    private const FILE_HEADERS = ['Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
+        'Content-Security-Policy' => "default-src 'none'; sandbox", 'Referrer-Policy' => 'no-referrer', 'X-Caesar-File-Scan' => 'unscanned'];
 
     public function __construct(
         private readonly StaffSessions $sessions,
@@ -48,7 +53,7 @@ final class ComplaintController extends Controller
         $back = route('staff.complaints.index', ['lang' => $locale]);
 
         return $this->command($request, $back, self::INPUT, function () use ($request, $locale): array {
-            $reference = $this->complaints->submit($request->session(), $request->input('idempotency_key'), $request->only(self::INPUT));
+            $reference = $this->complaints->submit($request->session(), $request->input('idempotency_key'), $request->only(self::INPUT), $request->file('attachment'));
 
             return [route('staff.complaints.show', ['reference' => $reference, 'lang' => $locale]), __('complaints.submitted')];
         });
@@ -94,11 +99,49 @@ final class ComplaintController extends Controller
     {
         $target = route('staff.complaints.hr.show', ['reference' => $reference, 'lang' => $this->locale($request)]);
 
-        return $this->command($request, $target, ['reply'], function () use ($request, $reference, $command, $target): array {
-            $result = $this->complaints->command($request->session(), $reference, $command, $request->only('reply'));
+        return $this->command($request, $target, ['message', 'outcome'], function () use ($request, $reference, $command, $target): array {
+            $result = $this->complaints->command($request->session(), $reference, $command, $request->only(['message', 'outcome']));
 
             return [$target, __($result === 'done' ? 'complaints.step_saved.'.$command : 'complaints.step_already')];
         });
+    }
+
+    /** The submitter's answer to HR's clarification request, on their own complaint only. */
+    public function reply(Request $request, string $reference): Response|RedirectResponse
+    {
+        $target = route('staff.complaints.show', ['reference' => $reference, 'lang' => $this->locale($request)]);
+
+        return $this->command($request, $target, ['message'], function () use ($request, $reference, $target): array {
+            $result = $this->complaints->reply($request->session(), $reference, $request->only('message'));
+
+            return [$target, __($result === 'done' ? 'complaints.reply_saved' : 'complaints.step_already')];
+        });
+    }
+
+    /** The submitter's own attachment. */
+    public function attachment(Request $request, string $reference): Response|RedirectResponse|BinaryFileResponse
+    {
+        return $this->download($request, $reference, 'submitter');
+    }
+
+    /** HR's download of a complaint's attachment; named after the reference only. */
+    public function handlerAttachment(Request $request, string $reference): Response|RedirectResponse|BinaryFileResponse
+    {
+        return $this->download($request, $reference, 'handler');
+    }
+
+    private function download(Request $request, string $reference, string $as): Response|RedirectResponse|BinaryFileResponse
+    {
+        $file = null;
+        $response = $this->read($request, function () use ($request, $reference, $as, &$file): Response {
+            $file = $this->complaints->attachment($request->session(), $reference, $as);
+            abort_if($file === null, 404, '', self::NO_STORE);
+
+            return response('');
+        });
+
+        return $file === null ? $response : response()->download($file['path'], $file['name'], self::FILE_HEADERS + ['Content-Type' => $file['mime']],
+            ResponseHeaderBag::DISPOSITION_ATTACHMENT);
     }
 
     /** A POST command: success redirects with its message, a refused input goes back with errors, a session loss to sign-in. */

@@ -88,6 +88,17 @@ return [
             'report' => false,
         ],
 
+        // HR-WORKSPACE complaint attachments: private bytes under server keys, never served or linked directly; served only
+        // through EmployeeComplaints::attachment to the submitter, HR and the Owner.
+        'complaint_attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/complaint-attachments-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -304,6 +304,8 @@ final class OwnerController extends Controller
         $presentation['workspaceUrls']['files'] = route('owner.department-files.index', ['lang' => $locale]);
         // ADMIN-ANNOUNCEMENTS: the announcements entry opens the real announcements page.
         $presentation['workspaceUrls']['announcements'] = route('owner.announcements.index', ['lang' => $locale]);
+        // HR-WORKSPACE: the HR entry opens the read-only daily summaries and complaints, not the status page.
+        $presentation['workspaceUrls']['hr'] = route('owner.hr.summaries.index', ['lang' => $locale]);
         $presentation['financeRecipientsUrl'] = route('owner.finance-recipients', ['lang' => $locale]);
         $presentation['financeDeliveryUrl'] = route('owner.finance-delivery', ['lang' => $locale]);
 

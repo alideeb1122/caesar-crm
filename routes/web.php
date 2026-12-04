@@ -2,6 +2,7 @@
 
 use App\Complaints\EmployeeComplaints;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AttendanceDaySummaryController;
 use App\Http\Controllers\AttendanceExportController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\DepartmentFileController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlyOfficeController;
 use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\OwnerHrController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
 use App\Http\Controllers\PasswordRecoveryController;
@@ -202,16 +204,23 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('{id}/withdraw', [AnnouncementController::class, 'withdraw'])->where('id', '[1-9][0-9]{0,17}')->name('withdraw');
         });
         // EMP-COMPLAINTS: staff submit and follow their own complaints; HR alone handles them (POST, CSRF). ComplaintAccess
-        // decides; there is no Owner route.
+        // decides; the Owner's read-only screens are under owner/hr.
         Route::prefix('complaints')->name('complaints.')->group(function (): void {
             Route::get('/', [ComplaintController::class, 'index'])->name('index');
             Route::post('/', [ComplaintController::class, 'store'])->name('store');
             Route::get('hr', [ComplaintController::class, 'inbox'])->name('hr.index');
             Route::get('hr/{reference}', [ComplaintController::class, 'handle'])->where('reference', EmployeeComplaints::REFERENCE)->name('hr.show');
+            Route::get('hr/{reference}/attachment', [ComplaintController::class, 'handlerAttachment'])->where('reference', EmployeeComplaints::REFERENCE)->name('hr.attachment');
             Route::post('hr/{reference}/{command}', [ComplaintController::class, 'step'])->where('reference', EmployeeComplaints::REFERENCE)
                 ->whereIn('command', array_keys(EmployeeComplaints::COMMANDS))->name('hr.step');
             Route::get('{reference}', [ComplaintController::class, 'show'])->where('reference', EmployeeComplaints::REFERENCE)->name('show');
+            Route::get('{reference}/attachment', [ComplaintController::class, 'attachment'])->where('reference', EmployeeComplaints::REFERENCE)->name('attachment');
+            Route::post('{reference}/reply', [ComplaintController::class, 'reply'])->where('reference', EmployeeComplaints::REFERENCE)->name('reply');
         });
+        // HR-WORKSPACE: HR's "send today's summary" (POST, CSRF; one snapshot per form key) and HR's own summary files.
+        Route::post('attendance/day-summaries', [AttendanceDaySummaryController::class, 'store'])->name('attendance-summaries.store');
+        Route::get('attendance/day-summaries/{id}/download', [AttendanceDaySummaryController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')
+            ->name('attendance-summaries.download');
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
         Route::match(['get', 'post'], 'finance/files/{path?}', [DepartmentFileController::class, 'legacyFinance'])
@@ -318,6 +327,16 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [AnnouncementController::class, 'ownerStore'])->name('store');
             Route::get('{id}', [AnnouncementController::class, 'ownerManage'])->where('id', '[1-9][0-9]{0,17}')->name('manage');
             Route::post('{id}/withdraw', [AnnouncementController::class, 'ownerWithdraw'])->where('id', '[1-9][0-9]{0,17}')->name('withdraw');
+        });
+        // HR-WORKSPACE: the Owner's read-only HR area: every daily attendance summary sent to them, and every complaint
+        // (D-283). GET only: there is no Owner complaint or summary command.
+        Route::prefix('hr')->name('hr.')->group(function (): void {
+            Route::get('summaries', [OwnerHrController::class, 'summaries'])->name('summaries.index');
+            Route::get('summaries/{id}/download', [OwnerHrController::class, 'summaryDownload'])->where('id', '[1-9][0-9]{0,17}')->name('summaries.download');
+            Route::get('complaints', [OwnerHrController::class, 'complaints'])->name('complaints.index');
+            Route::get('complaints/{reference}', [OwnerHrController::class, 'complaint'])->where('reference', EmployeeComplaints::REFERENCE)->name('complaints.show');
+            Route::get('complaints/{reference}/attachment', [OwnerHrController::class, 'complaintAttachment'])->where('reference', EmployeeComplaints::REFERENCE)
+                ->name('complaints.attachment');
         });
         // FIN-REPORTS: the Owner browses and downloads Finance reports by period; no upload route exists here.
         Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {
