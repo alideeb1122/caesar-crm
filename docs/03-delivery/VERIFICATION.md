@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-12-05 — HR-WORKSPACE، الجولة الأولى على 0adad8a: فشل Composer audit على Laravel 13.42.0 وفشلت 4 من 238 حالة في مجموعة الدوام على MariaDB. قُصر فحص المخطط القديم على جداوله، وثُبّت نطاق تاريخ طلبات اختبار الاستثناء، وحُدّث Laravel إلى 13.45.0. Composer validate وPint للملفات المعدلة ناجحان محلياً.
+
 2026-12-04 — HR-WORKSPACE محلياً على `d3e031e` (Herd PHP 8.4، دون MariaDB): مجموعة Unit كاملة 877 ناجحة بـ4427 تأكيداً، منها `HrWorkspaceViewsTest` (عرض رئيسية HR، ملف XLSX حقيقي يُقرأ بـOpenSpout، محتوى البريد، أرشيف الأونر) و`ComplaintViewsTest` و`IconAssetsTest`. الفلتر المركّز `HrWorkspace(Http|Views)Test|AttendanceDaySummarySchemaTest|Complaints(Http|Schema)Test|ComplaintViewsTest|OwnerWorkspaceTest|IconAssetsTest`: 75 حالة، 16 ناجحة و59 متخطاة لغياب MariaDB، فلا تُعد اختبارات HTTP والمخطط والعزل والإخفاء والبريد البديل دليلاً قبل CI. مجموعة Feature: 3299 حالة، 574 ناجحة و2724 متخطاة وإخفاق واحد بيئي سابق في `ReleaseBundleTest` (تحذير «Module zip is already loaded»). Pint و`php -l` و`git diff --check` وتجميع Blade ناجحة. لقطات Edge محلية ببيانات اصطناعية لرئيسية HR (عربي/إنجليزي سطح المكتب) سليمة؛ عرض 390px لم يُتحقق منه بصرياً لأن غلاف الصفحة نفسه يُقص في Edge دون واجهة.
 
 2026-11-24 — بعد تطبيق صلاحية رئيس HR: اختبار الملفات الإدارية المحلي `--filter=DepartmentFile` شغّل 31 حالة، 20 ناجحة و11 متخطاة دون MariaDB. أضيف تغطية قراءة HR لفريقه ومنع تعديل ملفات الفريق وفصل الأقسام وتجمّع عرض الأونر؛ لم تعمل حالات HTTP المعتمدة على MariaDB محلياً. Pint على ملفات PHP المعنية و`git diff --check` ناجحان.

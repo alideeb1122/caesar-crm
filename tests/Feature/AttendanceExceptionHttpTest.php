@@ -43,7 +43,7 @@ class AttendanceExceptionHttpTest extends AttendanceTestCase
     public function test_hr_creates_and_cancels_an_exception_and_old_tab_replay_keeps_one_audited_record(): void
     {
         $this->hrHttp();
-        $url = '/staff/attendance/hr/exceptions?lang=en';
+        $url = '/staff/attendance/hr/exceptions?lang=en&from=2026-11-01&to=2026-11-30';
         $this->httpRequest($url)->assertOk()->assertSee(__('attendance_exceptions.title', [], 'en'))->assertSee('name="idempotency_key"', false);
         $form = $this->form();
         $this->httpRequest('/staff/attendance/hr/exceptions/create?lang=en', $form)->assertStatus(303);

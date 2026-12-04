@@ -112,7 +112,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         $index = $this->database->select("SELECT NON_UNIQUE, COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = 'attendance_sessions' AND INDEX_NAME = 'attendance_sessions_open_user_unique'");
         $this->assertSame([[0, 'open_user_id']], array_map(fn (object $row): array => [(int) $row->NON_UNIQUE, $row->COLUMN_NAME], $index));
 
-        $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%'");
+        $references = $this->database->select("SELECT REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('attendance_events', 'attendance_sessions', 'attendance_session_anchors', 'attendance_adjustments')");
         // 65: 7; 66: anchors 3, adjustments 6, session pointers and the original exit snapshot 15.
         $this->assertCount(31, $references);
         foreach ($references as $reference) {
@@ -293,7 +293,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
             $this->assertSame('Refusing rollback of populated attendance tables.', $error->getMessage());
         }
         // The two 65 tables plus 66's anchors, adjustments and HR lock row table.
-        $this->assertSame(5, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%'")->count);
+        $this->assertSame(5, (int) $this->database->selectOne("SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('attendance_events', 'attendance_sessions', 'attendance_session_anchors', 'attendance_adjustments', 'attendance_hr_locks')")->count);
         $this->assertSame([1, 1], [$this->database->table('attendance_events')->count(), $this->database->table('attendance_sessions')->count()]);
     }
 

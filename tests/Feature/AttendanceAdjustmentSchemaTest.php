@@ -119,7 +119,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             $this->assertMatchesRegularExpression('/\A(STORED|PERSISTENT) GENERATED\z/', $generated->EXTRA);
             $this->assertStringContainsString($source, $generated->GENERATION_EXPRESSION);
         }
-        $counts = collect($this->database->select("SELECT TABLE_NAME, COUNT(*) AS count FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME LIKE 'attendance\\_%' AND DELETE_RULE = 'RESTRICT' AND UPDATE_RULE = 'RESTRICT' GROUP BY TABLE_NAME"))
+        $counts = collect($this->database->select("SELECT TABLE_NAME, COUNT(*) AS count FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('attendance_events', 'attendance_sessions', 'attendance_session_anchors', 'attendance_adjustments') AND DELETE_RULE = 'RESTRICT' AND UPDATE_RULE = 'RESTRICT' GROUP BY TABLE_NAME"))
             ->mapWithKeys(fn (object $row): array => [$row->TABLE_NAME => (int) $row->count])->sortKeys()->all();
         $this->assertSame(['attendance_adjustments' => 6, 'attendance_events' => 3, 'attendance_session_anchors' => 3, 'attendance_sessions' => 19], $counts);
         // Acyclic: anchors and adjustments never reference sessions, and only adjustments reference themselves (the sequence).
