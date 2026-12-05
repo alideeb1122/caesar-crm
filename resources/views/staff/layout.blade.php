@@ -107,6 +107,8 @@
         @endif
         @if($financeLink)
             <li class="menu-header small"><span class="menu-header-text">{{ __('finance_inbox.section') }}</span></li>
+            {{-- Presentation only: FinanceDailyReports independently re-checks the Finance account on every read and start. --}}
+            <li class="menu-item {{ request()->routeIs('staff.finance-daily-report.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-daily-report.index', ['lang' => $locale]) }}" title="{{ __('finance_daily.menu') }}" @if(request()->routeIs('staff.finance-daily-report.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-table" aria-hidden="true"></i><div>{{ __('finance_daily.menu') }}</div></a></li>
             @foreach(['index' => ['mail', 'menu', null], 'visa' => ['e-passport', 'menu_visa', 'visa'], 'tickets' => ['plane', 'menu_tickets', 'tickets']] as $page => [$icon, $label, $count])
                 @php($financeActive = request()->routeIs('staff.finance-inbox.'.$page))
                 <li class="menu-item {{ $financeActive ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-inbox.'.$page, ['lang' => $locale]) }}" title="{{ __('finance_inbox.'.$label) }}" @if($financeActive) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ __('finance_inbox.'.$label) }}</div>@if($count !== null && ($financeUnread[$count] ?? 0) > 0)<span class="badge bg-label-primary ms-auto">{{ $financeUnread[$count] }}</span>@endif</a></li>

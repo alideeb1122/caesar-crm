@@ -8,6 +8,7 @@ use App\Complaints\ComplaintAccess;
 use App\Complaints\EmployeeComplaints;
 use App\Dashboards\DashboardHome;
 use App\Dashboards\ExecutiveSummary;
+use App\Finance\FinanceDailyReports;
 use App\Finance\FinanceInbox;
 use App\Finance\FinanceWorkspaceAccess;
 use App\Identity\StaffSessions;
@@ -108,6 +109,8 @@ final class StaffController extends Controller
             $data['financeAttention'] = $view === 'home' ? $this->financeAttention($request, $data) : null;
             $data['financeInbox'] = $view === 'home' ? $this->financeInbox($request, $data) : null;
             $data['financeUnread'] = is_array($data['financeInbox']) ? $data['financeInbox'] : null;
+            $data['financeDaily'] = $view === 'home' ? $this->financeDaily($request, $data) : null;
+            $data['financeRecent'] = $view === 'home' && is_array($data['financeInbox']) && array_sum($data['financeInbox']) > 0 ? $this->financeRecent($request) : [];
             $data['dashboard'] = $view === 'home' ? $this->executiveSummary($request, $data) : null;
             $data['complaintsWaiting'] = $view === 'home' ? $this->complaintsWaiting($request, $data) : null;
             $data['complaintsAwaitingMe'] = $view === 'home' ? $this->complaintsAwaitingMe($request, $data) : null;
@@ -255,6 +258,48 @@ final class StaffController extends Controller
 
             return 'unavailable';
         }
+    }
+
+    /**
+     * FIN-DAILY-REPORT: today's comprehensive report and the headline figures, read through FinanceDailyReports' own fresh Finance
+     * check; null for every other role or department. A read failure yields 'unavailable', never an empty report or zero.
+     */
+    private function financeDaily(Request $request, array $data): array|string|null
+    {
+        if (! $this->financeMember($data)) {
+            return null;
+        }
+        try {
+            return app(FinanceDailyReports::class)->home($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('finance_daily_home_unavailable', ['exception' => $error::class]);
+
+            return 'unavailable';
+        }
+    }
+
+    /** The five newest unread inbox entries through FinanceInbox's own scoped list; nothing when that read fails. */
+    private function financeRecent(Request $request): array
+    {
+        try {
+            $filters = ['q' => '', 'state' => '', 'unread' => true, 'page' => 1, 'invalid' => false];
+
+            return array_slice(app(FinanceInbox::class)->list($request->session(), null, $filters)->items(), 0, 5);
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('finance_inbox_recent_unavailable', ['exception' => $error::class]);
+
+            return [];
+        }
+    }
+
+    private function financeMember(array $data): bool
+    {
+        return ($data['department']->code ?? null) === FinanceWorkspaceAccess::DEPARTMENT && ($data['department']->status ?? null) === 'active'
+            && in_array($data['role'], FinanceWorkspaceAccess::ROLES, true);
     }
 
     /**

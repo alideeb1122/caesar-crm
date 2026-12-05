@@ -75,8 +75,8 @@ final class DepartmentFiles
                 $database = $this->database();
                 $parent = null;
                 if (($data['parent_id'] ?? null) !== null) {
-                    $parent = $database->table('department_file_folders')->where('id', (int) $data['parent_id'])->where('department_id', $viewer->department_id)
-                        ->where('owner_user_id', $viewer->id)->lockForUpdate()->first(['id', 'parent_id']);
+                    $parent = DepartmentFileAccess::withoutFinanceDailyFolders($database->table('department_file_folders as d'), 'd')->where('d.id', (int) $data['parent_id'])
+                        ->where('d.department_id', $viewer->department_id)->where('d.owner_user_id', $viewer->id)->lockForUpdate()->first(['d.id', 'd.parent_id']);
                     if ($parent === null || $parent->parent_id !== null) {
                         throw ValidationException::withMessages(['parent_id' => __('department_files.parent_invalid')]);
                     }
@@ -191,16 +191,17 @@ final class DepartmentFiles
     public function ownerOverview(Session $session, int $page, ?int $departmentId = null, ?int $creatorId = null): array
     {
         return $this->access->asOwner($session, function () use ($page, $departmentId, $creatorId): array {
-            $files = $this->withState($this->files($this->database()->table('department_files as f'))
+            $files = $this->withState($this->files(DepartmentFileAccess::withoutFinanceDaily($this->database()->table('department_files as f'), 'f'))
                 ->join('departments as dep', 'dep.id', '=', 'f.department_id')->addSelect(['dep.name_ar as department_name_ar', 'dep.name_en as department_name_en'])
                 ->when($departmentId !== null, fn (Builder $query) => $query->where('f.department_id', $departmentId))
                 ->when($creatorId !== null, fn (Builder $query) => $query->where('f.owner_user_id', $creatorId))
                 ->reorder()->orderBy('dep.display_order')->orderBy('dep.id')->orderByDesc('f.updated_at')->orderByDesc('f.id')
                 ->paginate(self::PER_PAGE, ['*'], 'page', $page));
-            $departments = $this->database()->table('departments as dep')->whereExists(fn (Builder $query) => $query->from('department_files as df')->whereColumn('df.department_id', 'dep.id'))
+            $departments = $this->database()->table('departments as dep')->whereExists(fn (Builder $query) => DepartmentFileAccess::withoutFinanceDaily($query->from('department_files as df'), 'df')
+                ->whereColumn('df.department_id', 'dep.id'))
                 ->orderBy('dep.display_order')->orderBy('dep.id')->get(['dep.id', 'dep.name_ar', 'dep.name_en']);
-            $creators = $this->database()->table('users as u')->whereExists(fn (Builder $query) => $query->from('department_files as df')->whereColumn('df.owner_user_id', 'u.id')
-                ->when($departmentId !== null, fn (Builder $inner) => $inner->where('df.department_id', $departmentId)))
+            $creators = $this->database()->table('users as u')->whereExists(fn (Builder $query) => DepartmentFileAccess::withoutFinanceDaily($query->from('department_files as df'), 'df')
+                ->whereColumn('df.owner_user_id', 'u.id')->when($departmentId !== null, fn (Builder $inner) => $inner->where('df.department_id', $departmentId)))
                 ->orderBy('u.display_name_ar')->orderBy('u.id')->get(['u.id', 'u.display_name_ar', 'u.display_name_en']);
 
             return ['files' => $files, 'departments' => $departments, 'creators' => $creators];
@@ -211,7 +212,7 @@ final class DepartmentFiles
     public function ownerDetail(Session $session, int $fileId): ?array
     {
         return $this->access->asOwner($session, function () use ($fileId): ?array {
-            $file = $this->files($this->database()->table('department_files as f'))->join('departments as dep', 'dep.id', '=', 'f.department_id')
+            $file = $this->files(DepartmentFileAccess::withoutFinanceDaily($this->database()->table('department_files as f'), 'f'))->join('departments as dep', 'dep.id', '=', 'f.department_id')
                 ->addSelect(['dep.name_ar as department_name_ar', 'dep.name_en as department_name_en'])->where('f.id', $fileId)->first();
             if ($file === null) {
                 return null;
@@ -229,7 +230,7 @@ final class DepartmentFiles
     public function ownerDownload(Session $session, int $fileId, int $versionId): ?object
     {
         return $this->access->asOwner($session, fn (object $owner): ?object => $this->servable(
-            $this->database()->table('department_files as f')->where('f.id', $fileId), $versionId, $owner));
+            DepartmentFileAccess::withoutFinanceDaily($this->database()->table('department_files as f'), 'f')->where('f.id', $fileId), $versionId, $owner));
     }
 
     /** The shared write after validation and staging: file, version 1 and audit in one transaction. */
@@ -239,8 +240,8 @@ final class DepartmentFiles
         try {
             return $this->access->asStaff($session, function (object $viewer) use ($data, $inspected, $key, $source): int {
                 $database = $this->database();
-                $folder = $database->table('department_file_folders')->where('id', $data['folder_id'])->where('department_id', $viewer->department_id)
-                    ->where('owner_user_id', $viewer->id)->sharedLock()->first(['id']);
+                $folder = DepartmentFileAccess::withoutFinanceDailyFolders($database->table('department_file_folders as d'), 'd')->where('d.id', $data['folder_id'])
+                    ->where('d.department_id', $viewer->department_id)->where('d.owner_user_id', $viewer->id)->sharedLock()->first(['d.id']);
                 if ($folder === null) {
                     throw ValidationException::withMessages(['folder_id' => __('department_files.folder_invalid')]);
                 }

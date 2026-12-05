@@ -31,6 +31,9 @@
 @if(($hrToday ?? null) !== null)
     {{-- HR-WORKSPACE: the active HR account's home starts with today's attendance; no welcome panel. --}}
     @include('attendance.summaries._hr-home')
+@elseif(($financeDaily ?? null) !== null)
+    {{-- FIN-DAILY-REPORT: the active Finance account's home starts with today's comprehensive report; no general ready notice. --}}
+    @include('finance.daily-report._home')
 @elseif($visaStaff)
 <div class="page-heading visa-home-heading">
     <div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }} · {{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</p></div>
@@ -111,6 +114,25 @@
             <p class="mb-0 {{ $financeInbox === 'unavailable' ? 'text-warning-emphasis' : 'text-body-secondary' }}" role="status">{{ $financeInbox === 'unavailable' ? __('finance_inbox.home_unavailable') : __('finance_inbox.home_unread', $financeInbox) }}</p>
             <a class="btn btn-sm btn-outline-primary" href="{{ route('staff.finance-inbox.index', ['lang' => $locale] + (is_array($financeInbox) && array_sum($financeInbox) > 0 ? ['unread' => '1'] : [])) }}">{{ __('finance_inbox.home_open') }}</a>
         </div>
+        @if(($financeRecent ?? []) !== [])
+            {{-- FIN-DAILY-REPORT: the newest unread entries through the inbox's own scoped list; each opens its read-only detail. --}}
+            <div class="card-body pt-0" data-finance-inbox-recent>
+                <h3 class="h6 mb-2">{{ __('finance_daily.inbox_recent_title') }}</h3>
+                <ul class="list-unstyled mb-0">
+                    @foreach($financeRecent as $entry)
+                        @php
+                            $entryModule = $entry->air_ticket_id !== null ? 'tickets' : 'visa';
+                        @endphp
+                        <li class="d-flex flex-wrap align-items-center gap-2 {{ $loop->last ? '' : 'mb-2' }}">
+                            <i class="ti tabler-{{ $entryModule === 'visa' ? 'e-passport' : 'plane' }}" aria-hidden="true"></i>
+                            <a href="{{ route('staff.finance-inbox.show', ['id' => $entry->id, 'lang' => $locale]) }}"><bdi dir="ltr" class="visa-request-pid">{{ $entry->public_id }}</bdi></a>
+                            <span class="small text-body-secondary">{{ __('finance_inbox.events.'.$entryModule.'.'.$entry->event_type) }}</span>
+                            <bdi class="small">{{ $entry->customer_name ?? '—' }}</bdi>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </section>
 @endif
 @php

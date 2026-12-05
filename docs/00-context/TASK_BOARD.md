@@ -1,5 +1,13 @@
 # لوحة مهام التعاون
 
+## FIN-DAILY-REPORT — 2026-12-05، «التقرير الشامل» وأول شاشة لمساحة المالية
+
+- قيد التنفيذ: Claude بتكليف صريح من المالك في worktree `D:\caesar-crm-finance-daily-report` على الفرع `feature/finance-comprehensive-report` فوق `012e2d3`؛ Codex يراجع ويشغّل CI/MariaDB. لا commit/push/نشر، ولا بريد أو اتصال بمستخدمين أو Production، ولا قراءة أو بحث أو نسخ لملف XLSX المالي الحقيقي؛ التحقق بمصنف اصطناعي فقط.
+- الهدف: تقرير يومي واحد لكل تاريخ عمل يُنشأ من قالب معتمد واحد مجهّز بشكل خاص، ويحرره فريق المالية بـONLYOFFICE عبر مسار الملفات الإدارية وإصداراتها وحفظها القائم (لا تكامل مكتبي منفصل)، دون استبدال الملفات السابقة؛ رئيسية المالية تبدأ بتقرير اليوم بدل التنبيه الأزرق، وتبقى خلاصة الصندوق تحتها؛ ثلاثة مؤشرات (أرصدة الصناديق، الحسابات المصرفية/الإلكترونية، صافي ربح العمليات) من آخر إصدار محفوظ بعقد أسماء خلايا صريح ومعتمد، بفرق العملة نفسها عن اليوم السابق بتوقيت دمشق، وفراغ واضح لا صفر عند الغياب أو الخطأ؛ وقسم مطابق للقراءة فقط في صفحة «المالية» عند الأونر.
+- المسارات: `app/Finance/FinanceDailyReport*.php` (جديد)، `app/Console/Commands/ProvisionFinanceDailyReportTemplate.php` (جديد)، تعديل محدود في `app/DepartmentFiles/{DepartmentFileAccess,DepartmentFiles,OnlyOfficeEditor}.php` (منح مجموعة المالية للتقرير الشامل، وإخفاؤه من شاشات الملفات الإدارية، والانضمام إلى جلسة التحرير نفسها، ووضع العرض للقراءة)، `app/Http/Controllers/{FinanceDailyReportController(جديد),OnlyOfficeController,StaffController,FinanceReportController}.php`، `routes/web.php`، `resources/views/finance/daily-report/**` (جديد)، `resources/views/staff/home.blade.php` (فرع المالية فقط)، `resources/views/owner/finance-reports.blade.php`، `resources/views/finance/files/editor.blade.php` (رابط الرجوع فقط)، `lang/{ar,en}/finance_daily.php`، ترحيل إضافي 086، `.github/workflows/mariadb-contract.yml`، اختبارات `tests/{Unit,Feature}/FinanceDailyReport*`، ووثائق البطاقة والحالة والقرارات والتحقق والتغييرات.
+- خارج النطاق: إعادة تصميم مساحة الأونر، نقل حسابات Excel إلى PHP، إصلاح افتراضات المصنف الحقيقي (#REF! في ARGO، تواريخ متعارضة، نطاق G6)، وربط المؤشرات بالقالب الإنتاجي قبل التحقق منه على ONLYOFFICE الخاص بنا.
+- القبول: مصنف اصطناعي بقيم صيغ مخزنة وخطأ صيغة؛ حفظ مستمر وأرقام مجمّدة للإصدار؛ مقارنة العملة نفسها مع اليوم السابق؛ غياب الحفظ وتكراره؛ صلاحيات المالية والموظف العادي والأونر؛ فتح للقراءة فقط؛ ذاكرة صيغ قديمة وبيانات وصفية. اختبارات MariaDB المتخطاة محلياً تُذكر بصدق. التفاصيل في [FIN_DAILY_REPORT.md](FIN_DAILY_REPORT.md).
+
 ## ADMIN-FILES-ROLES — 2026-11-24
 
 - قيد التنفيذ: Claude في `feature/admin-files-role-followup` فوق `4d1036a`؛ Codex يراجع بعد التسليم. نطاق الملفات الإدارية فقط: `app/DepartmentFiles`، المتحكمات والمسارات والواجهات والترجمات المعنية، وفحوص الملفات الإدارية. لا تغييرات على قارئ الجواز أو قاعدة البيانات أو نشر.

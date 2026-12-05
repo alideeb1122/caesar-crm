@@ -1,5 +1,9 @@
 # نقطة الاستئناف الحالية
 
+## 2026-12-05: FIN-DAILY-REPORT بانتظار مراجعة Codex
+
+فرق محلي غير ملتزم في `D:\caesar-crm-finance-daily-report` على `012e2d3`: «التقرير الشامل» (D-285، ترحيل 086)، تعديل محدود في `app/DepartmentFiles` (منح مجموعة المالية للتقرير، إخفاؤه من الملفات الإدارية، الانضمام إلى الجلسة، وضع العرض)، رئيسية المالية، وقسم الأونر، و`mariadb-contract.yml` لـ86 ترحيلاً. التالي: مراجعة Codex مع التركيز على التعديل في `DepartmentFileAccess`/`OnlyOfficeEditor`، ثم CI/MariaDB (حالتا `FinanceDailyReport(Http|Schema)Test` تتخطيان محلياً)، ثم قائمة التحقق الحي في [FIN_DAILY_REPORT.md](FIN_DAILY_REPORT.md). لا نشر ولا ملف حقيقي.
+
 ## 2026-11-20: FIN-ADMIN-FILES بانتظار مراجعة Codex
 
 فرق محلي غير ملتزم في `D:\caesar-crm-finance-admin-files` على `d0dd42cb`: وضع Staging بلا ماسح (D-282، ترحيل 078)، وتوافق ONLYOFFICE بالترويستين، وحفظ صادق عند الإغلاق، ومنع الاستبدال القديم، وفلاتر الأونر، و`mariadb-contract.yml` لـ78 ترحيلاً. التالي: مراجعة Codex، ثم CI/MariaDB (حالات `DepartmentFiles*` الجديدة تتخطى محلياً)، ثم قائمة القبول اليدوي في [FIN_ADMIN_FILES.md](FIN_ADMIN_FILES.md). لا نشر ولا ترحيل حي ولا وصول لخادم المستندات.

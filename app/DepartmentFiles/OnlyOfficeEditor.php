@@ -53,16 +53,23 @@ final class OnlyOfficeEditor
         return $this->enabled() && isset(self::TYPES[$mime]);
     }
 
-    /** The signed editor configuration for the creator's own newest usable version, joining an open session of it. */
-    public function open(Session $session, int $fileId, string $locale): array
+    /**
+     * The signed editor configuration for the creator's own newest usable version, joining an open session of it. With
+     * $financeDaily the file is a Finance comprehensive report (FIN-DAILY-REPORT): any current Finance member opens it, and a
+     * member joins the session another member already opened (the same document key, so the Document Server co-edits and
+     * saves once on close) instead of replacing it, which would refuse the first member's save as stale.
+     */
+    public function open(Session $session, int $fileId, string $locale, bool $financeDaily = false): array
     {
         if (! $this->enabled()) {
             throw new AuthorizationException(__('department_files.editor_unavailable'));
         }
 
-        return $this->access->asStaff($session, function (object $viewer) use ($fileId, $locale): array {
+        return $this->access->asStaff($session, function (object $viewer) use ($fileId, $locale, $financeDaily): array {
             $database = DB::connection('mariadb');
-            $file = $this->access->visibleFiles($database->table('department_files as f'), $viewer)->where('f.id', $fileId)->lockForUpdate()->first(['f.*']);
+            $scope = $financeDaily ? $this->access->financeDailyFiles($database->table('department_files as f'), $viewer)
+                : $this->access->visibleFiles($database->table('department_files as f'), $viewer);
+            $file = $scope->where('f.id', $fileId)->lockForUpdate()->first(['f.*']);
             if ($file === null) {
                 throw new NotFoundHttpException;
             }
@@ -75,7 +82,8 @@ final class OnlyOfficeEditor
             $minutes = (int) config('department_files.onlyoffice.session_minutes');
             $now = $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now, UTC_TIMESTAMP(6) + INTERVAL ? MINUTE AS until', [$minutes]);
             $open = $database->table('department_file_edit_sessions')->where('department_file_id', $file->id)->where('state', 'active')->lockForUpdate()->first();
-            if ($open !== null && ((int) $open->base_version_id !== (int) $version->id || (int) $open->opened_by_user_id !== $viewer->id || $open->expires_at <= $now->now)) {
+            if ($open !== null && ((int) $open->base_version_id !== (int) $version->id || ((int) $open->opened_by_user_id !== $viewer->id && ! $financeDaily)
+                || $open->expires_at <= $now->now)) {
                 $database->table('department_file_edit_sessions')->where('id', $open->id)->update(['state' => 'closed', 'closed_at' => $now->now, 'safe_error_code' => 'replaced']);
                 $open = null;
             }
@@ -108,9 +116,57 @@ final class OnlyOfficeEditor
             ];
             $config['token'] = OnlyOfficeJwt::encode($config, $this->secret());
 
-            return ['config' => $config, 'api' => rtrim((string) config('department_files.onlyoffice.server_url'), '/').'/web-apps/apps/api/documents/api.js',
-                'file' => $file, 'version' => $version, 'unscanned' => $this->readiness->unscanned($version)];
+            return ['config' => $config, 'api' => $this->api(), 'file' => $file, 'version' => $version, 'unscanned' => $this->readiness->unscanned($version)];
         });
+    }
+
+    /**
+     * A signed read-only configuration for one version the caller has already authorized and proven usable and intact
+     * (FIN-DAILY-REPORT Owner and history view). The token fixes mode "view" and edit off, there is no callback, so the
+     * Document Server cannot save anything, and the key is CRM's own, derived from the version and its hash: separate from
+     * every edit session's key, stable for caching, and different for every version.
+     */
+    public function viewConfig(object $version, string $title, string $locale, string $userId, string $userName): array
+    {
+        if (! $this->enabled() || ! isset(self::TYPES[$version->mime_type])) {
+            throw new AuthorizationException(__('department_files.editor_unavailable'));
+        }
+        [$extension, $type] = self::TYPES[$version->mime_type];
+        $config = [
+            'documentType' => $type,
+            'document' => [
+                'fileType' => $extension, 'title' => $title.'.'.$extension,
+                'key' => self::KEY_PREFIX.substr(hash_hmac('sha256', 'view:'.$version->id.':'.$version->sha256, $this->secret()), 0, 40),
+                'url' => URL::temporarySignedRoute('department-files.onlyoffice.view', now()->addMinutes(max(1, (int) config('department_files.onlyoffice.source_minutes', 10))), ['version' => $version->id]),
+                'permissions' => ['edit' => false, 'download' => true, 'print' => true, 'comment' => false, 'review' => false],
+            ],
+            'editorConfig' => ['mode' => 'view', 'lang' => $locale, 'user' => ['id' => $userId, 'name' => $userName]],
+        ];
+        $config['token'] = OnlyOfficeJwt::encode($config, $this->secret());
+
+        return ['config' => $config, 'api' => $this->api()];
+    }
+
+    /**
+     * The bytes of a read-only view for the Document Server: the signed URL (version-bound, short-lived) and the header token
+     * are both required, and the version must still be usable and intact now.
+     */
+    public function viewDocument(int $versionId, array $headers, string $path): ?object
+    {
+        $token = $this->enabled() ? OnlyOfficeJwt::fromHeaders($headers, $this->secret()) : null;
+        $signed = $token === null ? null : ($token['url'] ?? null);
+        if ($token === null || ($signed !== null && (! is_string($signed) || parse_url($signed, PHP_URL_PATH) !== $path))) {
+            return null;
+        }
+        $version = DB::connection('mariadb')->table('department_file_versions')->where('id', $versionId)->first();
+
+        return $version !== null && isset(self::TYPES[$version->mime_type]) && $this->readiness->usable($version) && $this->intake->intact($version)
+            ? (object) ['path' => $this->intake->path($version->storage_key), 'name' => $version->original_name, 'mime_type' => $version->mime_type] : null;
+    }
+
+    private function api(): string
+    {
+        return rtrim((string) config('department_files.onlyoffice.server_url'), '/').'/web-apps/apps/api/documents/api.js';
     }
 
     /**

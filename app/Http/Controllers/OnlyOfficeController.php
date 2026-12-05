@@ -30,6 +30,15 @@ final class OnlyOfficeController extends Controller
         return response()->download($file->path, $file->name, ['Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
     }
 
+    /** The bytes of a read-only view (FIN-DAILY-REPORT): a signed, version-bound URL plus the header token; no session, no save. */
+    public function view(Request $request, string $version): BinaryFileResponse
+    {
+        $file = $this->editor->viewDocument((int) $version, $this->tokenHeaders($request), $request->getBaseUrl().$request->getPathInfo());
+        abort_if($file === null, 404);
+
+        return response()->download($file->path, $file->name, ['Content-Type' => $file->mime_type, 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
+    }
+
     /**
      * ONLYOFFICE expects {"error":0} for an accepted callback; anything else is reported by the Document Server and retried,
      * so a save that was not stored is never answered 0.

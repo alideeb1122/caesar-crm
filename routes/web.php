@@ -8,6 +8,7 @@ use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\DepartmentFileController;
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
+use App\Http\Controllers\FinanceDailyReportController;
 use App\Http\Controllers\FinanceDeliveryController;
 use App\Http\Controllers\FinanceInboxController;
 use App\Http\Controllers\FinanceManualRetryController;
@@ -231,6 +232,14 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [FinanceReportController::class, 'store'])->name('store');
             Route::get('{id}/download', [FinanceReportController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')->name('download');
         });
+        // FIN-DAILY-REPORT: the Finance group's comprehensive report per business date; starting is a POST with CSRF and never
+        // replaces an earlier file. FinanceDailyReports and OnlyOfficeEditor re-authorize the Finance account on every request.
+        Route::prefix('finance/daily-report')->name('finance-daily-report.')->group(function (): void {
+            Route::get('/', [FinanceDailyReportController::class, 'index'])->name('index');
+            Route::post('/', [FinanceDailyReportController::class, 'open'])->name('open');
+            Route::get('{date}/edit', [FinanceDailyReportController::class, 'edit'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('edit');
+            Route::get('{date}/download', [FinanceDailyReportController::class, 'download'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('download');
+        });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');
             Route::get('{publicId}', [VisaReviewController::class, 'show'])->where('publicId', 'VIS-[0-9]{6,20}')->name('show');
@@ -258,6 +267,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])->group(function (): void {
             Route::get('documents/{session}', [OnlyOfficeController::class, 'document'])->where('session', '[1-9][0-9]{0,17}')->name('document');
             Route::post('callback/{session}', [OnlyOfficeController::class, 'callback'])->where('session', '[1-9][0-9]{0,17}')->name('callback');
+            // FIN-DAILY-REPORT read-only view: version-bound and short-lived, with no callback route at all.
+            Route::get('view/{version}', [OnlyOfficeController::class, 'view'])->where('version', '[1-9][0-9]{0,17}')->name('view');
         });
     Route::prefix('onboarding')->name('onboarding.')->group(function (): void {
         Route::get('login', [TeamLoginController::class, 'legacy'])->name('login');
@@ -342,6 +353,9 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {
             Route::get('/', [FinanceReportController::class, 'ownerIndex'])->name('index');
             Route::get('{id}/download', [FinanceReportController::class, 'ownerDownload'])->where('id', '[1-9][0-9]{0,17}')->name('download');
+            // FIN-DAILY-REPORT: read-only view and download of a saved comprehensive report; no start, edit or save route exists here.
+            Route::get('daily/{date}/view', [FinanceDailyReportController::class, 'ownerView'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('daily.view');
+            Route::get('daily/{date}/download', [FinanceDailyReportController::class, 'ownerDownload'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('daily.download');
         });
         // S15-VISA-FIN: the Owner's read-only company visa financial report.
         Route::get('visa/finance-report', [VisaFinanceReportController::class, 'owner'])->name('visa-finance-report.index');

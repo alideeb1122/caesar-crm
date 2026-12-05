@@ -15,11 +15,15 @@ use Illuminate\Support\Facades\DB;
  * current department. Department heads, including HR under D-191, also read their team's files. The Owner
  * reads every department's files and history and changes nothing. A transferred or demoted account loses access at once; its
  * files stay in their original department. Every rule is applied to the root query before any detail is read, and again by
- * each command under the file row lock.
+ * each command under the file row lock. FIN-DAILY-REPORT adds one group grant: a Finance comprehensive report workbook (a row
+ * of finance_daily_reports) is changed by every current Finance employee or head and is kept off the administrative screens.
  */
 final class DepartmentFileAccess
 {
     public const DEPARTMENTS = ['FINANCE', 'VISA', 'RESERVATIONS', 'HR'];
+
+    /** The Finance roles that share the comprehensive report (FinanceWorkspaceAccess::ROLES; HR and the Owner never). */
+    public const FINANCE_DAILY_ROLES = ['employee', 'department_head'];
 
     public function __construct(
         private readonly StaffSessions $staff,
@@ -86,10 +90,10 @@ final class DepartmentFileAccess
         return in_array($role, ['department_head', 'hr'], true);
     }
 
-    /** Restricts department_files (alias f) to what a staff viewer may read. */
+    /** Restricts department_files (alias f) to what a staff viewer may read on the administrative file screens. */
     public function visibleFiles(Builder $files, object $viewer): Builder
     {
-        $files->where('f.department_id', $viewer->department_id);
+        self::withoutFinanceDaily($files->where('f.department_id', $viewer->department_id), 'f');
 
         return self::readsTeam($viewer->role) ? $files : $files->where('f.owner_user_id', $viewer->id);
     }
@@ -97,15 +101,52 @@ final class DepartmentFileAccess
     /** Restricts department_file_folders (alias d) the same way: a head sees the team's folders, an employee their own. */
     public function visibleFolders(Builder $folders, object $viewer): Builder
     {
-        $folders->where('d.department_id', $viewer->department_id);
+        self::withoutFinanceDailyFolders($folders->where('d.department_id', $viewer->department_id), 'd');
 
         return self::readsTeam($viewer->role) ? $folders : $folders->where('d.owner_user_id', $viewer->id);
     }
 
-    /** Only the creator, still in the file's department, changes a file; a head reads team files but never edits them. */
+    /**
+     * FIN-DAILY-REPORT: the comprehensive report workbooks of the Finance group, for a current Finance employee or head only
+     * (department_files alias f). They are reached from the Finance report screens, never from the administrative ones.
+     */
+    public function financeDailyFiles(Builder $files, object $viewer): Builder
+    {
+        if (! in_array($viewer->role, self::FINANCE_DAILY_ROLES, true)) {
+            return $files->whereRaw('1 = 0');
+        }
+
+        return $files->where('f.department_id', $viewer->department_id)
+            ->whereExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', 'f.id')
+                ->whereColumn('fdr.department_id', 'f.department_id'))
+            ->whereExists(fn (Builder $department) => $department->from('departments as fdd')->whereColumn('fdd.id', 'f.department_id')->where('fdd.code', 'FINANCE'));
+    }
+
+    /** Leaves the Finance comprehensive report workbooks out of an administrative file query (department_files alias $alias). */
+    public static function withoutFinanceDaily(Builder $files, string $alias): Builder
+    {
+        return $files->whereNotExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', $alias.'.id'));
+    }
+
+    /** Leaves the folders that hold those workbooks out of an administrative folder query (department_file_folders alias $alias). */
+    public static function withoutFinanceDailyFolders(Builder $folders, string $alias): Builder
+    {
+        return $folders->whereNotExists(fn (Builder $held) => $held->from('department_files as fdf')->join('finance_daily_reports as fdr', 'fdr.department_file_id', '=', 'fdf.id')
+            ->whereColumn('fdf.folder_id', $alias.'.id'));
+    }
+
+    /**
+     * Only the creator, still in the file's department, changes an administrative file; a head reads team files but never
+     * edits them. A Finance comprehensive report is the Finance group's: any current Finance employee or head changes it.
+     */
     public function canChange(object $viewer, object $file): bool
     {
-        return $viewer->role !== 'owner' && (int) $file->owner_user_id === $viewer->id && (int) $file->department_id === $viewer->department_id;
+        if ($viewer->role === 'owner' || (int) $file->department_id !== $viewer->department_id) {
+            return false;
+        }
+
+        return (int) $file->owner_user_id === $viewer->id
+            || $this->financeDailyFiles(DB::connection('mariadb')->table('department_files as f'), $viewer)->where('f.id', $file->id)->exists();
     }
 
     public function change(object $viewer, object $file): void

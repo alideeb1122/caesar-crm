@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\DepartmentFiles\OnlyOfficeEditor;
+use App\Finance\FinanceDailyReports;
 use App\Finance\FinanceReports;
 use App\Identity\OwnerReauthenticationRequired;
 use App\Identity\OwnerSessions;
@@ -87,8 +89,18 @@ final class FinanceReportController extends Controller
             $context = FinanceReports::context($filters);
             $data = $this->reports->forOwner($request->session(), $filters);
             $data['history']->withPath(route('owner.finance-reports.index'))->appends(['lang' => $locale] + $context);
+            // FIN-DAILY-REPORT: the read-only comprehensive report section; its failure never hides the report history below.
+            try {
+                $daily = app(FinanceDailyReports::class)->forOwner($request->session());
+            } catch (OwnerReauthenticationRequired|ValidationException $error) {
+                throw $error;
+            } catch (Throwable $error) {
+                Log::warning('finance_daily_report_owner_section_unavailable', ['exception' => $error::class]);
+                $daily = 'unavailable';
+            }
 
-            return response()->view('owner.finance-reports', $shell + $data + ['filters' => $filters, 'context' => $context, 'pageTitle' => __('finance_reports.owner_title'),
+            return response()->view('owner.finance-reports', $shell + $data + ['daily' => $daily, 'dailyViewer' => app(OnlyOfficeEditor::class)->enabled(),
+                'filters' => $filters, 'context' => $context, 'pageTitle' => __('finance_reports.owner_title'),
                 'languageUrl' => route('owner.finance-reports.index', ['lang' => $locale === 'ar' ? 'en' : 'ar'] + $context)], 200, self::NO_STORE);
         } catch (OwnerReauthenticationRequired|ValidationException) {
             return redirect()->route('login', ['lang' => $locale]);
