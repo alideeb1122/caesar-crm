@@ -14,7 +14,6 @@ use App\Identity\StaffFirstLogin;
 use App\Organization\Departments;
 use App\Organization\StaffAccountCreation;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -64,8 +63,6 @@ class FinanceDailyReportHttpTest extends StaffSetupTestCase
                 return 'clean';
             }
         });
-        // Damascus 2026-12-05 12:00; the report day and "yesterday" follow the Damascus calendar.
-        Carbon::setTestNow('2026-12-05 09:00:00');
         $this->activeStaff('department_head');
         app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الفيزا']);
         $this->accounts['visa_head'] = ['id' => $this->staff['id'], 'account_code' => $this->staff['account_code']];
@@ -78,12 +75,13 @@ class FinanceDailyReportHttpTest extends StaffSetupTestCase
         $hr = app(Departments::class)->createForOwner($this->session, ['code' => 'HR', 'name_ar' => 'الموارد', 'name_en' => 'HR', 'display_order' => 6]);
         $this->accounts['hr'] = $this->member('hr', 'hr@example.test', $hr);
         app(Departments::class)->activateForOwner($this->session, $hr, ['reason' => 'تفعيل قسم الموارد']);
+        // Provisioning advances the shared fixture clock. Set both the application and MariaDB clocks afterwards.
+        $this->clock((new \DateTimeImmutable('2026-12-05T09:00:00Z'))->getTimestamp());
         config()->set('department_files.onlyoffice', ['enabled' => true, 'server_url' => self::SERVER, 'jwt_secret' => self::SECRET, 'session_minutes' => 60, 'source_minutes' => 10]);
     }
 
     protected function tearDown(): void
     {
-        Carbon::setTestNow();
         foreach ($this->temporary as $path) {
             @unlink($path);
         }
@@ -340,7 +338,7 @@ class FinanceDailyReportHttpTest extends StaffSetupTestCase
         };
         $refused(Book::contractNames(), ['extra' => ['xl/externalLinks/externalLink1.xml' => '<externalLink/>']], false);
         $refused(['CRM_CASH_USD' => "'".Book::SUMMARY."'!\$E\$6"], [], true);
-        $refused(Book::contractNames() + ['CRM_BANK_LOCAL' => '#REF!'], [], true);
+        $refused(array_replace(Book::contractNames(), ['CRM_BANK_LOCAL' => '#REF!']), [], true);
         $this->assertSame(0, $this->database->table('finance_daily_report_templates')->count());
         $this->assertSame([], Storage::disk(DepartmentFileIntake::DISK)->allFiles());
 
