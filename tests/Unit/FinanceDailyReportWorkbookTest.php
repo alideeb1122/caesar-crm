@@ -68,11 +68,27 @@ class FinanceDailyReportWorkbookTest extends TestCase
 
     public function test_cached_results_are_read_per_currency_without_adding_or_converting(): void
     {
-        $result = (new FinanceDailyReportWorkbook)->read($this->book(Book::cells('1500.255', '2750000', '9800.5', '125000000', '-640.75'), Book::contractNames()), $this->approved(), '2026-12-05');
+        $cells = Book::cells('1500.255', '2750000', '9800.5', '125000000', '-640.75');
+        $cells[Book::SUMMARY] += ['I6' => ['v' => '50000'], 'J6' => ['v' => '367.25']];
+        $names = Book::contractNames();
+        unset($names['CRM_CASH_LOCAL']);
+        $names += [
+            'CRM_CASH_SYP' => "'".Book::SUMMARY."'!\$H\$6",
+            'CRM_CASH_IQD' => "'".Book::SUMMARY."'!\$I\$6",
+            'CRM_CASH_AED' => "'".Book::SUMMARY."'!\$J\$6",
+        ];
+        $workbook = new FinanceDailyReportWorkbook;
+        $path = $this->book($cells, $names);
+        $result = $workbook->read($path, $workbook->mapping($path)['cells'], '2026-12-05');
 
         $this->assertSame('values', $result['outcome']);
         $this->assertSame([
-            'cash' => ['USD' => ['state' => 'ok', 'value' => '1500.26'], 'LOCAL' => ['state' => 'ok', 'value' => '2750000.00']],
+            'cash' => [
+                'USD' => ['state' => 'ok', 'value' => '1500.26'],
+                'SYP' => ['state' => 'ok', 'value' => '2750000.00'],
+                'IQD' => ['state' => 'ok', 'value' => '50000.00'],
+                'AED' => ['state' => 'ok', 'value' => '367.25'],
+            ],
             'bank' => ['USD' => ['state' => 'ok', 'value' => '9800.50'], 'LOCAL' => ['state' => 'ok', 'value' => '125000000.00']],
             'profit' => ['USD' => ['state' => 'ok', 'value' => '-640.75']],
         ], $result['values']);

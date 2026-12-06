@@ -50,7 +50,7 @@ return [
     'headline_none' => 'No report has been saved yet, so no figures are shown.',
     'headline_not_today' => "Today's report has not been saved yet; the last saved report is shown.",
     'metrics' => ['cash' => 'Cash box balances', 'bank' => 'Bank and electronic accounts', 'profit' => 'Net operations profit'],
-    'currencies' => ['USD' => 'US dollars', 'LOCAL' => 'Local currency'],
+    'currencies' => ['USD' => 'US dollars', 'SYP' => 'Syrian pounds', 'IQD' => 'Iraqi dinars', 'AED' => 'UAE dirhams', 'LOCAL' => 'Local currency'],
     'compare' => 'Change since :date',
     'no_previous' => 'There is no report for :date to compare with.',
     'previous_blank' => 'No comparison: the :date figure is not available in this currency.',

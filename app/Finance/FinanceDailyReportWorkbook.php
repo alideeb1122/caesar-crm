@@ -28,8 +28,8 @@ final class FinanceDailyReportWorkbook
     /** Metric => defined-name stem; each metric is named per currency, e.g. CRM_CASH_USD and CRM_CASH_LOCAL. */
     public const METRICS = ['cash' => 'CRM_CASH', 'bank' => 'CRM_BANK', 'profit' => 'CRM_PROFIT'];
 
-    /** Native currencies kept apart: US dollars and the workbook's local-currency columns. Never converted or added together. */
-    public const CURRENCIES = ['USD', 'LOCAL'];
+    /** LOCAL remains readable for earlier templates. Named currencies are kept separate from it and from one another. */
+    public const CURRENCIES = ['USD', 'SYP', 'IQD', 'AED', 'LOCAL'];
 
     /** Optional: the workbook's own business date; when approved, a different date withholds every figure. */
     public const DATE_NAME = 'CRM_REPORT_DATE';

@@ -46,7 +46,9 @@ class FinanceDailyReportViewsTest extends TestCase
             'version' => 2, 'saved_at' => '2026-12-05 21:30:00.000000', 'saved_by_ar' => 'سارة', 'saved_by_en' => 'Sara', 'saved' => true,
             'metrics' => [
                 'cash' => ['USD' => ['state' => 'ok', 'value' => '1500.25', 'previous' => '1400.00', 'difference' => '+100.25'],
-                    'LOCAL' => ['state' => 'ok', 'value' => '2750000.00', 'previous' => null, 'difference' => null]],
+                    'SYP' => ['state' => 'ok', 'value' => '2750000.00', 'previous' => null, 'difference' => null],
+                    'IQD' => ['state' => 'ok', 'value' => '50000.00', 'previous' => '49500.00', 'difference' => '+500.00'],
+                    'AED' => ['state' => 'ok', 'value' => '367.25', 'previous' => null, 'difference' => null]],
                 'bank' => ['USD' => ['state' => 'formula_error', 'previous' => '10.00', 'difference' => null]],
                 'profit' => ['USD' => ['state' => 'ok', 'value' => '-640.75', 'previous' => '-600.00', 'difference' => '-40.75']],
             ],
@@ -88,10 +90,14 @@ class FinanceDailyReportViewsTest extends TestCase
         $html = $this->home($locale, ['today' => '2026-12-05', 'report' => null, 'template' => 'approved', 'headline' => $this->headline()]);
 
         $this->assertStringContainsString('data-finance-daily-figure="cash.USD"', $html);
-        $this->assertStringContainsString('data-finance-daily-figure="cash.LOCAL"', $html);
+        foreach (['SYP', 'IQD', 'AED'] as $currency) {
+            $this->assertStringContainsString('data-finance-daily-figure="cash.'.$currency.'"', $html);
+            $this->assertStringContainsString(e(trans('finance_daily.currencies.'.$currency, [], $locale)), $html);
+        }
         $this->assertStringContainsString('1,500.25', $html);
         $this->assertStringContainsString('2,750,000.00', $html);
         $this->assertStringContainsString('data-finance-daily-difference>+100.25<', $html);
+        $this->assertStringContainsString('data-finance-daily-difference>+500.00<', $html);
         $this->assertStringContainsString('data-finance-daily-difference>-40.75<', $html);
         $this->assertStringContainsString(e(__('finance_daily.previous_blank', ['date' => '2026-12-04'])), $html, 'No yesterday figure in this currency: no change shown.');
         $this->assertStringContainsString('data-finance-daily-figure-state="formula_error"', $html);

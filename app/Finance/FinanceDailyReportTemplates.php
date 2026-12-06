@@ -92,9 +92,10 @@ final class FinanceDailyReportTemplates
                 array_keys($mapping['problems']), $mapping['problems'])).'.');
         }
         foreach (FinanceDailyReportWorkbook::METRICS as $stem) {
-            $named = array_filter(FinanceDailyReportWorkbook::CURRENCIES, fn (string $currency): bool => isset($mapping['cells'][$stem.'_'.$currency]));
+            $allowed = array_map(fn (string $currency): string => $stem.'_'.$currency, FinanceDailyReportWorkbook::CURRENCIES);
+            $named = array_intersect($allowed, array_keys($mapping['cells']));
             if ($named === []) {
-                throw new RuntimeException("No output cell is named $stem".'_USD or '.$stem.'_LOCAL.');
+                throw new RuntimeException('No output cell is named '.implode(' or ', $allowed).'.');
             }
         }
     }
