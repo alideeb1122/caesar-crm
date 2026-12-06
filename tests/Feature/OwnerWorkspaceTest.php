@@ -93,14 +93,15 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            // Without dated eligibility, no missing-day count is proven. The partial metric must not turn unknown into zero.
-            ->assertSeeInOrder(['الملخص التنفيذي', trans('executive_dashboard.attendance_help', [], 'ar'), trans('executive_dashboard.attendance_unknown', [], 'ar'),
-                'الأقسام والتشغيل', 'مساحة الإدارة'])
+            ->assertSeeInOrder(['class="card owner-stats-card"', 'data-owner-finance-panel="ready"', 'data-owner-panel="visa"',
+                'data-owner-panel="reservations"', 'data-owner-panel="hr"', 'data-owner-quick-access', 'data-owner-details'], false)
+            ->assertSeeInOrder([trans('executive_dashboard.attendance_help', [], 'ar'), trans('executive_dashboard.attendance_unknown', [], 'ar')])
             ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
             ->assertSee('data-executive-dashboard="ready"', false)
             ->assertSee('data-dashboard-attendance="connected"', false)
             ->assertSee('data-dashboard-attendance-unknown', false)
             ->assertDontSee('data-dashboard-attendance="not_connected"', false)
+            // Without dated eligibility, no missing-day count is proven. Unknown must not become zero.
             ->assertDontSee('data-dashboard-count="attendance.not_recorded_days"', false)
             ->assertSee('data-dashboard-unknown="attendance.current.no_registration.known_not_recorded_days">'.trans('executive_dashboard.attendance_missing.unknown', [], 'ar').'</span>', false)
             ->assertSee('data-dashboard-unknown="attendance.comparison.no_registration.known_not_recorded_days">'.trans('executive_dashboard.attendance_missing.unknown', [], 'ar').'</span>', false)
