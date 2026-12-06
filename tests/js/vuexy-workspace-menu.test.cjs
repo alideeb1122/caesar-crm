@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
 // DOM and the licensed Menu/Helpers SDK are the boundaries; exercise our event wiring, not vendor internals.
-function fixture(mobile) {
+function fixture(mobile, groupedLinks) {
     let activeElement;
     const classes = new Set(['no-js']);
     function element() {
@@ -27,7 +27,9 @@ function fixture(mobile) {
     const list = element(), empty = element(), searchWrapper = element(), area = element(), accountSummary = element();
     panel.hidden = true;
     account.querySelector = () => accountSummary;
-    const links = [Object.assign(element(), { href: '/staff', textContent: 'Home' }), Object.assign(element(), { href: '/staff/sessions', textContent: 'Sessions' })];
+    const links = (groupedLinks ?? [{ href: '/staff', textContent: 'Home' }, { href: '/staff/sessions', textContent: 'Sessions' }])
+        .map(({ group, ...link }) => Object.assign(element(), link, { closest: selector => selector === '.menu-sub' && group
+            ? { parentElement: { querySelector: query => query === '.menu-toggle' ? { textContent: ` ${group} ` } : null } } : null }));
     sidebar.querySelector = () => desktopToggle;
     sidebar.querySelectorAll = selector => selector.includes('menu-inner') ? links : [desktopToggle, ...(selector.includes('input') ? [search] : []), ...links];
     panel.querySelector = selector => selector === 'ul' ? list : selector === 'a' ? list.children[0]?.children[0] : empty;
@@ -51,10 +53,11 @@ function fixture(mobile) {
         on(name, callback) { toggleCallback = callback; },
     };
     const source = readFileSync(join(__dirname, '../../public/js/vuexy-workspace-menu.js'), 'utf8').replace(/^import .*;\r?\n/gm, '');
-    runInNewContext(source, { document, window: { matchMedia: () => media }, Helpers, Menu: class {} });
+    let menuConfig;
+    runInNewContext(source, { document, window: { matchMedia: () => media }, Helpers, Menu: class { constructor(el, config) { menuConfig = config; } } });
     const flush = () => { while (notifications.length) notifications.shift()(); };
     flush();
-    return { document, sidebar, page, desktopToggle, mobileToggle, overlay, account, accountSummary, search, panel, list, empty, media, links, classes, flush, active: () => activeElement };
+    return { document, sidebar, page, desktopToggle, mobileToggle, overlay, account, accountSummary, search, panel, list, empty, media, links, classes, flush, menuConfig, element, active: () => activeElement };
 }
 
 for (const mobile of [false, true]) test(`menu toggles after the vendor transition and preserves focus/inert state (${mobile ? 'mobile' : 'desktop'})`, () => {
@@ -87,6 +90,31 @@ test('menu suggestions expose only existing scoped links and clear on empty sear
     assert.equal(screen.list.children.length, 0);
     screen.search.value = ''; screen.search.dispatchEvent(new Event('input'));
     assert.equal(screen.panel.hidden, true);
+});
+
+test('a link inside a closed group is found by its own or its group name and its result names the group', () => {
+    const screen = fixture(false, [{ href: '/owner', textContent: 'Overview' }, { href: '/owner/finance-reports', textContent: 'Comprehensive report', group: 'Finance' },
+        { href: '/owner/workspace/reports', textContent: 'Reports', group: 'Company administration' }]);
+    screen.search.value = 'finance'; screen.search.dispatchEvent(new Event('input'));
+    assert.deepEqual(screen.list.children.map(row => row.children[0].href), ['/owner/finance-reports']);
+    const result = screen.list.children[0].children[0];
+    assert.equal(result.textContent, 'Comprehensive report');
+    assert.equal(result.children[0].textContent, 'Finance');
+    screen.search.value = 'report'; screen.search.dispatchEvent(new Event('input'));
+    assert.deepEqual(screen.list.children.map(row => row.children[0].href), ['/owner/finance-reports', '/owner/workspace/reports']);
+    screen.search.value = 'overview'; screen.search.dispatchEvent(new Event('input'));
+    assert.equal(screen.list.children[0].children[0].children.length, 0, 'A top-level link names no group.');
+});
+
+test('a group toggle reports its expanded state as the vendor menu opens and closes it', () => {
+    const screen = fixture(false);
+    const toggle = screen.element();
+    toggle.setAttribute('aria-expanded', 'false');
+    assert.equal(screen.menuConfig.closeChildren, false);
+    assert.notEqual(screen.menuConfig.onOpen(null, null, toggle), false, 'The open is never vetoed.');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    screen.menuConfig.onClose(null, null, toggle);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
 });
 
 test('open drawer traps keyboard focus and closes through overlay or breakpoint change', () => {

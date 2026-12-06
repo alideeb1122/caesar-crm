@@ -36,24 +36,9 @@
         @include('dashboards._executive', ['reader' => 'owner', 'action' => route('owner.home'), 'links' => $dashboardLinks])
     @endif
 @endisset
-{{-- The same places as the menu, folded by default so they never push the summary down on a phone. --}}
-<details class="card owner-home-shortcuts">
-    <summary class="card-header"><i class="ti tabler-list-check" aria-hidden="true"></i><span>{{ __('owner_ui.shortcuts') }}</span></summary>
-    <div class="card-body owner-home-shortcut-groups">
-        <section aria-labelledby="owner-home-operations"><h2 id="owner-home-operations" class="h6">{{ __('owner_preview.operations') }}</h2>
-            <ul class="list-unstyled owner-home-shortcut-list">
-                @foreach(['visa' => 'e-passport', 'reservations' => 'plane', 'transport' => 'bus', 'hr' => 'clock'] as $module => $icon)
-                    <li><a class="module-link" href="{{ $workspaceUrls[$module] }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i><span><strong>{{ __('owner_preview.'.$module) }}</strong><small>{{ $module === 'hr' ? __('ui_reference.pending') : __('executive_dashboard.open') }}</small></span><i class="ti tabler-chevron-left direction-arrow" aria-hidden="true"></i></a></li>
-                @endforeach
-            </ul>
-        </section>
-        <section aria-labelledby="owner-home-administration"><h2 id="owner-home-administration" class="h6">{{ __('ui_reference.administration') }}</h2>
-            <ul class="list-unstyled owner-home-shortcut-list">
-                @foreach([[$departmentsUrl, 'sitemap', __('owner_departments.title')], [$workspaceUrls['employees'], 'users', __('owner_accounts.title')], [$sessionsUrl, 'devices', __('owner.sessions')], [$workspaceUrls['notifications'], 'bell', __('owner_preview.notifications')]] as [$url, $icon, $label])
-                    <li><a class="module-link" href="{{ $url }}"><i class="ti tabler-{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span><i class="ti tabler-chevron-left direction-arrow" aria-hidden="true"></i></a></li>
-                @endforeach
-            </ul>
-        </section>
-    </div>
-</details>
+@if(isset($panels) && ! $overview)
+    {{-- The panels read their own sources, so an invalid or unavailable summary never hides them; a ready summary places them itself. --}}
+    <link rel="stylesheet" href="{{ asset('css/owner-overview.css').'?v='.substr(hash_file('sha256', public_path('css/owner-overview.css')), 0, 12) }}">
+    <div class="owner-overview">@include('owner.partials.overview-panels')</div>
+@endif
 @endsection

@@ -13,7 +13,9 @@ const searchPanel = document.getElementById('workspace-search-results');
 const smallScreen = window.matchMedia('(max-width: 1199.98px)');
 
 window.templateName = 'caesar-road-workspace';
-Helpers.mainMenu = new Menu(sidebar, { orientation: 'vertical', closeChildren: false });
+// Grouped menus (the Owner's): the server renders the current page's group open; each toggle then follows the vendor menu.
+const expandedOn = state => (menu, item, toggle) => { toggle.setAttribute('aria-expanded', String(state)); };
+Helpers.mainMenu = new Menu(sidebar, { orientation: 'vertical', closeChildren: false, onOpen: expandedOn(true), onClose: expandedOn(false) });
 Helpers.setAutoUpdate(true);
 Helpers.setCollapsed(Helpers.isSmallScreen(), false);
 let wasDrawerOpen = false;
@@ -71,9 +73,11 @@ smallScreen.addEventListener('change', () => {
 });
 
 const menuLinks = Array.from(sidebar.querySelectorAll('.menu-inner a[href]'));
+// A link inside a closed group is still found, by its own name or its group's, and its result names that group.
+const groupOf = link => link.closest('.menu-sub')?.parentElement.querySelector('.menu-toggle')?.textContent.trim() ?? '';
 function updateMenuResults() {
     const query = search.value.trim().toLocaleLowerCase();
-    const matches = query ? menuLinks.filter(link => link.textContent.toLocaleLowerCase().includes(query)) : [];
+    const matches = query ? menuLinks.filter(link => `${link.textContent} ${groupOf(link)}`.toLocaleLowerCase().includes(query)) : [];
     const list = searchPanel.querySelector('ul');
     list.replaceChildren();
     for (const link of matches) {
@@ -81,6 +85,12 @@ function updateMenuResults() {
         const resultLink = document.createElement('a');
         resultLink.href = link.href;
         resultLink.textContent = link.textContent.trim();
+        const group = groupOf(link);
+        if (group) {
+            const context = document.createElement('small');
+            context.textContent = group;
+            resultLink.append(context);
+        }
         row.append(resultLink);
         list.append(row);
     }

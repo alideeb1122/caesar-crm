@@ -1,6 +1,7 @@
 {{--
-    The approved Owner overview composition over a ready summary only: heading with the period form, welcome and four
-    statistics, the daily chart of one service beside the visa queue ring, then a money, approved-hours and attention row.
+    The approved Owner overview composition over a ready summary only: heading with the period form, the company activity
+    card with its four statistics, the overview panels (Finance headline, department cards, quick access), then the daily
+    chart of one service beside the visa queue ring, then a money, approved-hours and attention row.
     Every figure is read from the summary as is: services, refunds and currencies are never added together, and an
     unavailable source shows a word, never a zero. Cards open existing full pages; the exact figures stay in the folded
     module cards below this composition. owner-overview.js draws the charts and counters; without it nothing is hidden.
@@ -106,16 +107,11 @@
     </div>
 
     <section class="owner-summary-row">
-        <article class="card owner-welcome-card">
-            <div>
-                <h2>{{ __('owner_overview.welcome_title') }}</h2>
-                <p data-dashboard-period="{{ $period['key'] }}">{{ __('executive_dashboard.periods.'.$period['key']) }}: <bdi dir="ltr">{{ $period['current']['from'] }}</bdi> – <bdi dir="ltr">{{ $period['current']['to'] }}</bdi></p>
-                <a class="owner-text-action" href="#owner-overview-details">{{ __('owner_overview.welcome_action') }}<i class="ti tabler-arrow-left direction-arrow" aria-hidden="true"></i></a>
-            </div>
-            @if(is_file(public_path('ui/vuexy/dashboard-welcome.png')))<img src="{{ $version('ui/vuexy/dashboard-welcome.png') }}" alt="">@endif
-        </article>
         <article class="card owner-stats-card">
-            <div class="owner-section-heading"><h2>{{ __('owner_overview.stats_title') }}</h2><small>{{ __('executive_dashboard.range', ['days' => $period['current']['days']]) }}</small></div>
+            <div class="owner-section-heading">
+                <div><h2>{{ __('owner_overview.stats_title') }}</h2><p data-dashboard-period="{{ $period['key'] }}">{{ __('executive_dashboard.periods.'.$period['key']) }}: <bdi dir="ltr">{{ $period['current']['from'] }}</bdi> – <bdi dir="ltr">{{ $period['current']['to'] }}</bdi></p></div>
+                <small>{{ __('executive_dashboard.range', ['days' => $period['current']['days']]) }}</small>
+            </div>
             <div class="owner-stats-grid">
                 @foreach($stats as $module => [$icon, $tone, $value])
                     @php($href = $links[$module] ?? null)
@@ -127,6 +123,10 @@
             </div>
         </article>
     </section>
+
+    @isset($panels)
+        @include('owner.partials.overview-panels')
+    @endisset
 
     <section class="owner-analytics-row">
         <article class="card owner-activity-card">

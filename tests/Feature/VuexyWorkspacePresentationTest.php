@@ -15,9 +15,10 @@ class VuexyWorkspacePresentationTest extends TestCase
     {
         $html = view('owner.sessions', $this->owner($locale, 'sessions') + ['sessions' => $this->sessions()])->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 17);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 19);
         $this->assertSessionControls($xpath, $html, $locale, 'owner');
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.sessions', ['lang' => $locale]).'"]')->length);
+        $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//li[@data-owner-nav-group="company"]['.$this->cls('open').']/button[@aria-expanded="true"]')->length);
     }
 
     #[DataProvider('locales')]
@@ -41,6 +42,11 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertSame([route('staff.calendar.index', ['lang' => $locale]), route('staff.home', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
         $this->assertDoesNotMatchRegularExpression('~href="https?://[^/]+/owner(?:[/?"]|$)~', $html);
         $this->assertStringNotContainsString(e(route('owner.accounts')), $html);
+        // OWNER-NAV: the Owner's menu groups never reach a staff page.
+        $this->assertSame(0, $xpath->query('//*[@data-owner-nav-group] | //*['.$this->cls('menu-toggle').'] | //ul['.$this->cls('menu-sub').']')->length);
+        foreach (['daily', 'operations', 'company'] as $group) {
+            $this->assertStringNotContainsString(e(__('owner_navigation.groups.'.$group)), $html);
+        }
     }
 
     #[DataProvider('locales')]
@@ -49,7 +55,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         $presentation = $this->owner($locale, 'visa');
         $html = view('owner.workspace', $presentation)->render();
         $xpath = $this->xpath($html);
-        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 17);
+        $this->assertWorkspaceShell($xpath, $html, $locale, 'owner', 19);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.$presentation['workspaceUrls']['visa'].'"]')->length);
         $this->assertStringContainsString(__('owner_preview.visa'), $xpath->query('//main[@id="content"]//h1')->item(0)?->textContent ?? '');
         $this->assertStringContainsString(e(__('owner_workspace.unconnected')), $html);
@@ -187,7 +193,8 @@ class VuexyWorkspacePresentationTest extends TestCase
 
     private function desktopLinks(): string
     {
-        return '//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']/li['.$this->cls('menu-item').']/a['.$this->cls('menu-link').']';
+        // Every destination, including those inside the Owner's menu groups.
+        return '//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']//li['.$this->cls('menu-item').']/a['.$this->cls('menu-link').']';
     }
 
     private function cls(string $class): string

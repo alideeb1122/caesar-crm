@@ -34,7 +34,9 @@ class ExecutiveDashboardHomeTest extends StaffSetupTestCase
         // Empty form fields mean "not chosen"; the month is the month to date.
         $this->httpRequest('/owner?lang=en&period=month&from=&to=&department=')->assertOk()
             ->assertSee('data-dashboard-period="month"', false)->assertSee('Month to date');
-        $this->httpRequest('/owner?lang=ar')->assertOk()->assertSeeInOrder([trans('executive_dashboard.title', [], 'ar'), trans('owner_preview.operations', [], 'ar')]);
+        // OWNER-OVERVIEW: company activity first, then Finance, the department cards and quick access, then the charts and folded details.
+        $this->httpRequest('/owner?lang=ar')->assertOk()->assertSeeInOrder(['data-owner-stat="visa"', 'data-owner-finance-panel=', 'data-owner-panel="visa"', 'data-owner-panel="hr"',
+            'data-owner-quick-access', 'data-owner-activity', 'data-executive-details-only', trans('executive_dashboard.title', [], 'ar')], false);
     }
 
     public function test_owner_invalid_filters_render_on_the_page_without_figures_or_sign_out(): void

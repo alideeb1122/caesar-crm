@@ -83,6 +83,9 @@ class FinanceReportViewsTest extends TestCase
         $this->assertStringContainsString(e(__('finance_reports.filter_period', ['period' => __('finance_reports.periods.monthly', ['month' => '2026-10'])])), $html);
         $this->assertStringContainsString(route('owner.finance-reports.download', ['id' => 10, 'lang' => $locale]), $html);
         $this->assertStringNotContainsString('/staff/finance/reports', $html);
-        $this->assertMatchesRegularExpression('/<li class="menu-item active"><a class="menu-link" href="'.preg_quote(e(route('owner.finance-reports.index', ['lang' => $locale])), '/').'"[^>]*aria-current="page"[^>]*>.*?<div>'.preg_quote(e(__('finance_reports.owner_menu')), '/').'<\/div>/s', $html);
+        // OWNER-NAV: the comprehensive report entry of the open Finance group is this page, marked current.
+        $label = preg_quote(e(__('finance_daily.menu')), '/');
+        $this->assertMatchesRegularExpression('/<li class="menu-item active open" data-owner-nav-group="finance">\s*<button type="button" class="menu-link menu-toggle" aria-expanded="true"/', $html);
+        $this->assertMatchesRegularExpression('/<li class="menu-item active"><a class="menu-link" href="'.preg_quote(e(route('owner.finance-reports.index', ['lang' => $locale])), '/').'" title="'.$label.'"\s+aria-current="page"\s*><div>'.$label.'<\/div><\/a><\/li>/', $html);
     }
 }

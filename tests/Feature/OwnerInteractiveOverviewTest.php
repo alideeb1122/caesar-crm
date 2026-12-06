@@ -2,16 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Dashboards\OwnerOverviewPanels;
 use App\Http\Controllers\OwnerController;
 use DOMDocument;
 use DOMXPath;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 /** OWN-VUEXY-LIVE P2-VIEW without a database: the Owner overview composition reads only the summary and keeps its exact details folded once. */
 class OwnerInteractiveOverviewTest extends TestCase
 {
-    private function render(array $dashboard, string $locale = 'en'): string
+    private function render(array $dashboard, string $locale = 'en', ?array $panels = null): string
     {
         app()->setLocale($locale);
         $owner = (object) ['display_name_ar' => 'نور', 'display_name_en' => 'Nour', 'account_code' => 'OWN-TEST'];
@@ -19,7 +22,188 @@ class OwnerInteractiveOverviewTest extends TestCase
         return view('owner.home', OwnerController::presentation($locale, $owner, 'overview') + [
             'languageUrl' => route('owner.home', ['lang' => $locale === 'ar' ? 'en' : 'ar']), 'errors' => new ViewErrorBag,
             'dashboard' => $dashboard + ['filters' => [], 'invalid' => [], 'reference' => null, 'summary' => null],
-        ])->render();
+        ] + ($panels === null ? [] : ['panels' => $panels]))->render();
+    }
+
+    /** OwnerOverviewPanels' shape: a frozen Finance headline, HR's newest sent summary and the waiting complaint count. */
+    private function panels(array $overrides = []): array
+    {
+        return array_replace([
+            'finance' => ['date' => '2026-12-05', 'today' => '2026-12-05', 'previous_date' => '2026-12-04', 'previous_state' => 'values', 'state' => 'values', 'reason' => null,
+                'version' => 3, 'saved_at' => '2026-12-05 15:10:00.000000', 'saved_by_ar' => 'سارة', 'saved_by_en' => 'Sara', 'saved' => true, 'values' => [],
+                'metrics' => [
+                    'cash' => ['USD' => ['state' => 'ok', 'value' => '1500.25', 'previous' => '1400.00', 'difference' => '+100.25']],
+                    'bank' => ['LOCAL' => ['state' => 'ok', 'value' => '2750000.00', 'previous' => '2750000.00', 'difference' => '0.00']],
+                    'profit' => ['USD' => ['state' => 'ok', 'value' => '-640.75', 'previous' => null, 'difference' => null]],
+                ]],
+            'summary' => (object) ['id' => 9, 'work_date' => '2026-12-05', 'captured_at' => '2026-12-05 14:00:00.000000', 'on_duty_count' => 4, 'people_count' => 6,
+                'state' => 'delivered', 'delivery_error' => null, 'requester_ar' => 'موارد', 'requester_en' => 'HR person'],
+            'complaints' => 3,
+        ], $overrides);
+    }
+
+    private function figure(DOMXPath $xpath, string $key): ?\DOMElement
+    {
+        return $xpath->query('//a[@data-owner-panel-figure="'.$key.'"]')->item(0);
+    }
+
+    public function test_company_activity_stays_on_top_then_finance_department_cards_quick_access_and_the_charts(): void
+    {
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => ['period' => 'week']], 'ar', $this->panels());
+
+        $this->assertSeeInOrderHtml($html, ['data-owner-overview', 'owner-overview-filters', 'owner-stats-card', 'data-owner-stat="visa"', 'data-owner-finance-panel="ready"',
+            'data-finance-daily-headline="values"', 'data-owner-panel="visa"', 'data-owner-panel="reservations"', 'data-owner-panel="hr"', 'data-owner-quick-access',
+            'owner-analytics-row', 'data-owner-activity', 'owner-secondary-row', 'data-owner-details']);
+        // The promotional card is retired; the period it carried now heads the company activity card.
+        foreach (['owner-welcome-card', 'dashboard-welcome.png', 'owner-home-shortcuts'] as $retired) {
+            $this->assertStringNotContainsString($retired, $html);
+        }
+        $this->assertMatchesRegularExpression('#owner-stats-card">.*?<h2>'.preg_quote(trans('owner_overview.stats_title', [], 'ar'), '#').'</h2><p data-dashboard-period="custom">#s', $html);
+        // The same four company figures, unchanged, before anything else.
+        $this->assertSame(4, substr_count($html, 'data-owner-count='));
+        $this->assertSame(1, substr_count($html, 'data-owner-overview '));
+    }
+
+    public function test_finance_headline_reuses_the_frozen_figures_read_only_with_the_same_currency_difference(): void
+    {
+        $xpath = $this->xpath($this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []], 'en', $this->panels()));
+        $section = $xpath->query('//section[@data-owner-finance-panel]')->item(0);
+        $panel = $section->ownerDocument->saveHTML($section);
+
+        $this->assertStringContainsString('data-finance-daily-figure="cash.USD"', $panel);
+        $this->assertStringContainsString('<bdi dir="ltr">1,500.25</bdi>', $panel);
+        $this->assertStringContainsString('data-finance-daily-difference>+100.25</bdi>', $panel);
+        $this->assertStringContainsString('data-finance-daily-difference>0.00</bdi>', $panel);
+        $this->assertStringContainsString(e(__('finance_daily.previous_blank', ['date' => '2026-12-04'])), $panel);
+        $this->assertStringContainsString(e(__('finance_daily.headline_date', ['date' => '2026-12-05'])), $panel);
+        $this->assertStringContainsString('2026-12-05 18:10', $panel, 'The last save in Damascus time.');
+        // Read-only: no form, no Finance staff route, only the Owner's own Finance page.
+        $this->assertStringNotContainsString('<form', $panel);
+        $this->assertStringNotContainsString('/staff/', $panel);
+        $this->assertSame([route('owner.finance-reports.index', ['lang' => 'en'])], $this->hrefsIn($panel));
+    }
+
+    public function test_department_cards_tell_zero_none_and_unavailable_apart(): void
+    {
+        $summary = $this->summary();
+        $summary['tickets']['current']['ordinary']['tickets'] = 0;
+        $html = $this->render(['state' => 'ready', 'summary' => $summary, 'filters' => []], 'en', $this->panels(['summary' => null, 'complaints' => 0]));
+        $xpath = $this->xpath($html);
+
+        foreach (['visa.new' => '2', 'visa.awaiting_head' => '1', 'visa.change_request' => '0', 'reservations.tickets' => '0', 'reservations.ground' => '0', 'hr.on_duty' => '6', 'hr.complaints' => '0'] as $key => $value) {
+            $this->assertSame('count', $this->figure($xpath, $key)?->getAttribute('data-owner-panel-state'), $key);
+            $this->assertSame($value, $xpath->query('.//strong/bdi', $this->figure($xpath, $key))->item(0)?->textContent, $key);
+        }
+        $this->assertSame('text', $this->figure($xpath, 'hr.summary')->getAttribute('data-owner-panel-state'));
+        $this->assertStringContainsString(__('owner_overview.cards.summary_none'), $this->figure($xpath, 'hr.summary')->textContent);
+
+        $sent = $this->xpath($this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []], 'en', $this->panels()));
+        $this->assertStringContainsString(__('owner_overview.cards.summary_at', ['date' => '2026-12-05', 'time' => '2026-12-05 17:00']).' · '.__('hr_workspace.summary.states.delivered'),
+            $this->figure($sent, 'hr.summary')->textContent);
+        $this->assertSame('3', $sent->query('.//strong/bdi', $this->figure($sent, 'hr.complaints'))->item(0)?->textContent);
+
+        // Unreadable sources say so and never show a zero.
+        $summary = $this->summary();
+        $summary['visa'] = null;
+        $summary['attendance'] = ['status' => 'not_connected'];
+        $unavailable = OwnerOverviewPanels::UNAVAILABLE;
+        $html = $this->render(['state' => 'ready', 'summary' => $summary, 'filters' => []], 'en', $this->panels(['finance' => $unavailable, 'summary' => $unavailable, 'complaints' => $unavailable]));
+        $xpath = $this->xpath($html);
+        foreach (['visa.new', 'visa.awaiting_head', 'visa.change_request', 'hr.on_duty', 'hr.summary', 'hr.complaints'] as $key) {
+            $this->assertSame('unavailable', $this->figure($xpath, $key)?->getAttribute('data-owner-panel-state'), $key);
+            $this->assertSame(0, $xpath->query('.//strong', $this->figure($xpath, $key))->length, $key);
+            $this->assertStringContainsString(__('ui_reference.unavailable'), $this->figure($xpath, $key)->textContent, $key);
+        }
+        $this->assertSame('count', $this->figure($xpath, 'reservations.tickets')->getAttribute('data-owner-panel-state'), 'Each card keeps the sources that did read.');
+        $this->assertStringContainsString('data-owner-finance-panel="unavailable"', $html);
+        $this->assertStringContainsString(e(__('finance_daily.report_states.read_failed')), $html);
+        $this->assertStringNotContainsString('data-finance-daily-figure', $html);
+
+        $none = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []], 'en', $this->panels(['finance' => ['date' => null, 'today' => '2026-12-06']]));
+        $this->assertStringContainsString('data-finance-daily-headline="none"', $none);
+        $this->assertStringContainsString(e(__('finance_daily.headline_none')), $none);
+    }
+
+    public function test_every_panel_and_quick_access_link_opens_an_existing_owner_read_page(): void
+    {
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []], 'ar', $this->panels());
+        $xpath = $this->xpath($html);
+        $links = $xpath->query('//*[@data-owner-finance-panel]//a | //*[@data-owner-panel]//a | //*[@data-owner-quick-access]//a');
+        $this->assertGreaterThan(10, $links->length);
+        foreach (iterator_to_array($links) as $link) {
+            $route = Route::getRoutes()->match(Request::create($link->getAttribute('href'), 'GET'));
+            $this->assertStringStartsWith('owner.', $route->getName(), $link->getAttribute('href'));
+            $this->assertSame(['GET', 'HEAD'], $route->methods());
+            $this->assertStringContainsString('lang=ar', $link->getAttribute('href'));
+        }
+        $this->assertSame(0, $xpath->query('//*[@data-owner-panel]//form | //*[@data-owner-quick-access]//form | //*[@data-owner-finance-panel]//form')->length);
+        $visa = route('owner.page', ['page' => 'visa', 'lang' => 'ar']);
+        $this->assertSame($visa.'&stage=new', $this->figure($xpath, 'visa.new')->getAttribute('href'));
+        $this->assertSame($visa.'&stage=awaiting_head', $this->figure($xpath, 'visa.awaiting_head')->getAttribute('href'));
+        $this->assertSame(route('owner.reservation-tickets.index', ['lang' => 'ar']), $this->figure($xpath, 'reservations.tickets')->getAttribute('href'));
+        $this->assertSame(route('owner.reservation-ground.index', ['lang' => 'ar']), $this->figure($xpath, 'reservations.ground')->getAttribute('href'));
+        $this->assertSame(route('owner.attendance.index', ['lang' => 'ar']), $this->figure($xpath, 'hr.on_duty')->getAttribute('href'));
+        $this->assertSame(route('owner.hr.summaries.index', ['lang' => 'ar']), $this->figure($xpath, 'hr.summary')->getAttribute('href'));
+        $this->assertSame(route('owner.hr.complaints.index', ['lang' => 'ar', 'status' => 'submitted']), $this->figure($xpath, 'hr.complaints')->getAttribute('href'));
+        // The quick access defaults, in the one list that defines them.
+        $this->assertSame([route('owner.finance-reports.index', ['lang' => 'ar']), route('owner.hr.summaries.index', ['lang' => 'ar']),
+            route('owner.hr.complaints.index', ['lang' => 'ar', 'status' => 'submitted'])],
+            array_map(fn ($link) => $link->getAttribute('href'), iterator_to_array($xpath->query('//*[@data-owner-quick-access]//a'))));
+        $this->assertSame(trans('owner_ui.shortcuts', [], 'ar'), trim($xpath->query('//*[@data-owner-quick-access]/h2')->item(0)->textContent));
+
+        // A department-scoped summary drops the stage links, as the ring does: the visa list has no department filter.
+        $summary = $this->summary();
+        $summary['department'] = 'VISA';
+        $scoped = $this->xpath($this->render(['state' => 'ready', 'summary' => $summary, 'filters' => ['department' => 'VISA']], 'ar', $this->panels()));
+        foreach (['visa.new', 'visa.awaiting_head', 'visa.change_request'] as $key) {
+            $this->assertSame($visa, $this->figure($scoped, $key)->getAttribute('href'), $key);
+        }
+    }
+
+    public function test_complaint_panel_carries_a_count_only(): void
+    {
+        $html = $this->render(['state' => 'ready', 'summary' => $this->summary(), 'filters' => []], 'ar', $this->panels(['complaints' => 2]));
+        $card = $this->between($html, 'data-owner-panel="hr"', '</article>');
+        $this->assertStringNotContainsString('CMP-', $card);
+        $this->assertStringNotContainsString(e(trans('complaints.identities.anonymous', [], 'ar')), $card);
+        $this->assertMatchesRegularExpression('#data-owner-panel-figure="hr.complaints" data-owner-panel-state="count">\s*<span>'.preg_quote(trans('owner_overview.cards.new_complaints', [], 'ar'), '#').'</span>\s*<strong><bdi dir="ltr">2</bdi></strong>#', $card);
+    }
+
+    public function test_panels_stay_when_the_summary_is_invalid_or_unavailable(): void
+    {
+        foreach ([['state' => 'invalid', 'invalid' => ['period'], 'filters' => ['period' => 'year']], ['state' => 'unavailable', 'reference' => 'a1b2c3d4e5f6']] as $dashboard) {
+            $html = $this->render($dashboard, 'en', $this->panels());
+            $xpath = $this->xpath($html);
+            // Still the original summary state above, without the interactive composition or its scripts.
+            $this->assertStringNotContainsString('data-owner-overview ', $html);
+            $this->assertStringNotContainsString('owner-overview.js', $html);
+            $this->assertStringNotContainsString('apexcharts', $html);
+            $this->assertSeeInOrderHtml($html, ['data-executive-dashboard="'.$dashboard['state'].'"', 'data-owner-finance-panel="ready"', 'data-owner-panel="visa"', 'data-owner-quick-access']);
+            foreach (['visa.new', 'reservations.tickets', 'hr.on_duty'] as $key) {
+                $this->assertSame('unavailable', $this->figure($xpath, $key)->getAttribute('data-owner-panel-state'), $key);
+            }
+            $this->assertSame('count', $this->figure($xpath, 'hr.complaints')->getAttribute('data-owner-panel-state'));
+            $this->assertSame('text', $this->figure($xpath, 'hr.summary')->getAttribute('data-owner-panel-state'));
+            $this->assertStringNotContainsString('data-dashboard-count=', $html);
+        }
+    }
+
+    private function assertSeeInOrderHtml(string $html, array $markers): void
+    {
+        $offset = 0;
+        foreach ($markers as $marker) {
+            $position = strpos($html, $marker, $offset);
+            $this->assertNotFalse($position, $marker);
+            $offset = $position + strlen($marker);
+        }
+    }
+
+    /** @return list<string> */
+    private function hrefsIn(string $fragment): array
+    {
+        preg_match_all('/href="([^"]+)"/', $fragment, $matches);
+
+        return array_map('html_entity_decode', $matches[1]);
     }
 
     private function summary(): array

@@ -1,5 +1,12 @@
 # لوحة مهام التعاون
 
+## OWNER-NAV-OVERVIEW — 2026-12-06، تجميع قائمة الأونر وإعادة ترتيب النظرة العامة
+
+- منفذ محلياً بيد Claude بتكليف صريح من المالك في worktree `D:\caesar-crm-owner-overview` على `feature/owner-workspace-overview` فوق `c9e461b` (يشمل HR والمالية)؛ Codex يراجع ويشغّل CI/MariaDB ويسوّي أي إصلاح مالي. لا commit/push/نشر، ولا بيانات حقيقية أو مصنف مالي حقيقي أو بريد.
+- الهدف: (1) قائمة أونر واحدة في كل صفحاته وفي القائمة الضيقة وبحث القائمة: «نظرة عامة» مباشرة، ثم «اليومي» و«العمليات» و«المالية» و«إدارة الشركة» قابلة للطي، تُفتح مجموعة الصفحة الحالية وتُعلَّم وجهتها، وكلها مطوية على النظرة العامة. (2) النظرة العامة: «أداء الشركة» أولاً بمؤشراتها وفلاترها، ثم مؤشرات التقرير الشامل للمالية للقراءة، ثم بطاقات الفيزا والحجوزات وHR، ثم «وصول سريع»، ثم الشارتات والتفاصيل؛ وأُزيلت البطاقة الترويجية.
+- المسارات: `resources/views/owner/partials/{workspace-menu,interactive-overview,overview-panels(جديد),quick-access(جديد)}.blade.php`، `resources/views/owner/home.blade.php`، `app/Dashboards/OwnerOverviewPanels.php` (جديد)، `app/Http/Controllers/OwnerController.php` (سطر قراءة اللوحات)، `public/js/vuexy-workspace-menu.js`، `public/css/{vuexy-workspace,owner-overview}.css`، `lang/{ar,en}/{owner_navigation(جديد),owner_overview}.php`، الاختبارات المعنية، وإضافة الاختبارين الجديدين إلى فلاتر `mariadb-contract.yml` القائمة فقط. لا ترحيل ولا تغيير صلاحيات أو رؤية شكاوى ولا تعديل في كود المالية.
+- القبول: انظر سجل التحقق 2026-12-06؛ اختبارات MariaDB متخطاة محلياً وتنتظر CI.
+
 ## FIN-DAILY-REPORT — 2026-12-05، «التقرير الشامل» وأول شاشة لمساحة المالية
 
 - قيد التنفيذ: Claude بتكليف صريح من المالك في worktree `D:\caesar-crm-finance-daily-report` على الفرع `feature/finance-comprehensive-report` فوق `012e2d3`؛ Codex يراجع ويشغّل CI/MariaDB. لا commit/push/نشر، ولا بريد أو اتصال بمستخدمين أو Production، ولا قراءة أو بحث أو نسخ لملف XLSX المالي الحقيقي؛ التحقق بمصنف اصطناعي فقط.

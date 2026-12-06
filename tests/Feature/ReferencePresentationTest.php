@@ -28,13 +28,16 @@ class ReferencePresentationTest extends TestCase
             'departmentsUrl' => route('owner.departments', ['lang' => $locale]),
             'languageUrl' => route('owner.home', ['lang' => $locale === 'ar' ? 'en' : 'ar']),
             'workspaceUrls' => $urls, 'errors' => new ViewErrorBag,
+            // OwnerController always reads the overview panels; none saved, none sent and no new complaints here.
+            'panels' => ['finance' => ['date' => null, 'today' => '2026-12-06'], 'summary' => null, 'complaints' => 0],
         ])->render();
         $dom = new DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new DOMXPath($dom);
         $class = fn (string $name) => 'contains(concat(" ", normalize-space(@class), " "), " '.$name.' ")';
         $this->assertSame(1, $xpath->query('//body['.$class('vuexy-workspace').']')->length);
-        $this->assertSame(17, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']/li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
+        // Every destination, including those inside the Owner's menu groups (this shell has no finance read URLs).
+        $this->assertSame(19, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']//li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
         $this->assertSame(1, $xpath->query('//main[@id="content"]')->length);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"][@role="navigation"][@aria-label]')->length);
         $this->assertSame(1, $xpath->query('//header//a[@href="'.route('owner.notifications.index', ['lang' => $locale]).'"][@aria-label]')->length);
@@ -43,15 +46,14 @@ class ReferencePresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//form[@method="post"][@action="'.route('owner.logout', ['lang' => $locale]).'"]/input[@name="_token"]')->length);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//a[@aria-current="page"][@href="'.route('owner.home', ['lang' => $locale]).'"]')->length);
         $this->assertGreaterThan(0, $xpath->query('//main[@id="content"]//*['.$class('card').']')->length);
-        $content = $xpath->query('//main[@id="content"]')->item(0)?->textContent ?? '';
-        foreach (['visa', 'reservations', 'transport', 'hr'] as $module) {
-            $this->assertStringContainsString(__('owner_preview.'.$module), $content, $module);
-            $this->assertSame(1, $xpath->query('//main[@id="content"]//a[@href="'.$urls[$module].'"]')->length, $module);
+        // OWNER-NAV: the module destinations the retired home shortcut list repeated are reached from their menu group.
+        foreach (['visa' => 'operations', 'reservations' => 'operations', 'transport' => 'operations', 'hr' => 'company'] as $module => $group) {
+            $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//li[@data-owner-nav-group="'.$group.'"]//a[@href="'.$urls[$module].'"]')->length, $module);
         }
+        $this->assertSame(0, $xpath->query('//aside[@id="layout-menu"]//li[@data-owner-nav-group]['.$class('open').']')->length, 'The overview starts with every group closed.');
         $this->assertSame(0, $xpath->query('//*[@data-owner-tab] | //*[@role="tablist"] | //*[@role="tab"] | //*['.$class('agreed-metric').'] | //*['.$class('owner-seg').']')->length);
         $this->assertStringContainsString($locale === 'ar' ? '&lt;b&gt;اسم&lt;/b&gt;' : '&lt;b&gt;Name&lt;/b&gt;', $html);
         $this->assertStringContainsString('OWN-TEST', $html);
-        $this->assertStringContainsString(__('ui_reference.pending'), $html);
         $this->assertStringContainsString('data-status-url="'.e(route('owner.session-status')).'"', $html);
         $this->assertStringContainsString('data-activity-url="'.e(route('owner.activity')).'"', $html);
         $this->assertSame(0, $xpath->query('//path[contains(@class,"chart-stroke")]')->length);

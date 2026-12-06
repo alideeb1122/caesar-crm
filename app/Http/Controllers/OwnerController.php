@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Dashboards\DashboardHome;
+use App\Dashboards\OwnerOverviewPanels;
 use App\Finance\FinanceDeliveryReads;
 use App\Finance\FinanceRoutes;
 use App\Identity\OwnerReauthenticationRequired;
@@ -194,6 +195,7 @@ final class OwnerController extends Controller
                 // D-129/D-247 guidance only: zero means no set was issued yet or the newest one is spent.
                 $data['recoveryCodesRemaining'] = app(OwnerRecoveryCodes::class)->remaining($request->session());
                 $data['dashboard'] = app(DashboardHome::class)->read('owner', $request->session(), $request->query());
+                $data['panels'] = app(OwnerOverviewPanels::class)->read($request->session());
             }
             if ($view === 'sessions') {
                 $data['sessions'] = $this->sessions->listOwn($request->session());
