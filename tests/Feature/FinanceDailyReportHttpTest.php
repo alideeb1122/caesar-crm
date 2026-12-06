@@ -137,7 +137,7 @@ class FinanceDailyReportHttpTest extends StaffSetupTestCase
 
     private function provision(bool $approve, array $names = []): int
     {
-        $path = $this->temporary[] = Book::path(Book::cells(), $names + Book::contractNames());
+        $path = $this->temporary[] = Book::path(Book::cells('0', '0', '0', '0', '0'), $names + Book::contractNames());
 
         return app(FinanceDailyReportTemplates::class)->provision($path, 'approved-template.xlsx', $approve)['id'];
     }
@@ -160,12 +160,13 @@ class FinanceDailyReportHttpTest extends StaffSetupTestCase
     /** One signed status-2 save of $edit whose edited bytes the faked Document Server returns. */
     private function save(object $edit, string $bytes): TestResponse
     {
-        Http::fake([self::SERVER.'/*' => Http::response($bytes, 200), '*' => Http::response('nope', 500)]);
+        $downloadUrl = self::SERVER.'/cache/'.$edit->id.'.xlsx';
+        Http::fake([$downloadUrl => fn () => Http::response($bytes, 200)]);
         $url = URL::temporarySignedRoute('department-files.onlyoffice.callback', now()->addMinutes(10), ['session' => $edit->id]);
         $this->flushHeaders();
 
         return $this->postJson($url, ['token' => OnlyOfficeJwt::encode(['key' => OnlyOfficeEditor::KEY_PREFIX.$edit->document_key, 'status' => 2,
-            'url' => self::SERVER.'/cache/'.$edit->id.'.xlsx'], self::SECRET)]);
+            'url' => $downloadUrl], self::SECRET)]);
     }
 
     /** Opens the date's report as $account, saves $bytes through the editor callback and scans the new version. */
