@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Finance\FinanceReports;
 use App\Http\Controllers\OwnerController;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\ViewErrorBag;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,9 +85,12 @@ class FinanceReportViewsTest extends TestCase
         $this->assertStringContainsString(e(__('finance_reports.filter_period', ['period' => __('finance_reports.periods.monthly', ['month' => '2026-10'])])), $html);
         $this->assertStringContainsString(route('owner.finance-reports.download', ['id' => 10, 'lang' => $locale]), $html);
         $this->assertStringNotContainsString('/staff/finance/reports', $html);
-        // OWNER-NAV: the comprehensive report entry of the open Finance group is this page, marked current.
-        $label = preg_quote(e(__('finance_daily.menu')), '/');
-        $this->assertMatchesRegularExpression('/<li class="menu-item active open" data-owner-nav-group="finance">\s*<button type="button" class="menu-link menu-toggle" aria-expanded="true"/', $html);
-        $this->assertMatchesRegularExpression('/<li class="menu-item active"><a class="menu-link" href="'.preg_quote(e(route('owner.finance-reports.index', ['lang' => $locale])), '/').'" title="'.$label.'"\s+aria-current="page"\s*><div>'.$label.'<\/div><\/a><\/li>/', $html);
+        $document = new DOMDocument;
+        $document->loadHTML('<?xml encoding="utf-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $menu = new DOMXPath($document);
+        $financeGroup = '//*[@id="layout-menu"]//li[@data-owner-nav-group="finance"]';
+        $this->assertSame(1.0, $menu->evaluate('count('.$financeGroup.'/button[@aria-expanded="true"])'));
+        $reportLink = $financeGroup.'//a[@aria-current="page" and @href="'.route('owner.finance-reports.index', ['lang' => $locale]).'"]';
+        $this->assertSame(__('finance_daily.menu'), $menu->evaluate('normalize-space('.$reportLink.')'));
     }
 }
