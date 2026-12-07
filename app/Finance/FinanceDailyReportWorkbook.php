@@ -16,7 +16,8 @@ use ZipArchive;
  * takes the value the spreadsheet application last calculated and stored there. It never evaluates a formula, never sums cells
  * on its own and never turns a missing, empty, text or error result into zero. Only the parts it needs are read, each under a
  * size bound, from a package the caller has already proven (D-210 intake, size and hash); a DTD, an entity declaration, an
- * external link or a connection makes the workbook unusable for figures.
+ * external link or a connection makes the workbook unusable for figures. FIN-ANNUAL-WORKBOOK reads one day row of a yearly
+ * workbook the same way (readDay), identified by the workbook's own date on that row.
  */
 final class FinanceDailyReportWorkbook
 {
@@ -28,11 +29,24 @@ final class FinanceDailyReportWorkbook
     /** Metric => defined-name stem; each metric is named per currency, e.g. CRM_CASH_USD and CRM_CASH_LOCAL. */
     public const METRICS = ['cash' => 'CRM_CASH', 'bank' => 'CRM_BANK', 'profit' => 'CRM_PROFIT'];
 
+    /**
+     * FIN-ANNUAL-WORKBOOK: metrics a template may name but approval never requires. Revenue is its own dated input of the
+     * workbook, shown with its source date (REVENUE_DATE_NAME, the day before the report day); it is not profit and not a
+     * cash movement, and no difference is computed for it.
+     */
+    public const OPTIONAL_METRICS = ['revenue' => 'CRM_REVENUE'];
+
     /** LOCAL remains readable for earlier templates. Named currencies are kept separate from it and from one another. */
     public const CURRENCIES = ['USD', 'SYP', 'IQD', 'AED', 'LOCAL'];
 
     /** Optional: the workbook's own business date; when approved, a different date withholds every figure. */
     public const DATE_NAME = 'CRM_REPORT_DATE';
+
+    /** Optional: the source date of the revenue figures; when approved it must be the day before the report day. */
+    public const REVENUE_DATE_NAME = 'CRM_REVENUE_DATE';
+
+    /** The last worksheet row; a day row beyond it cannot exist. */
+    private const MAX_ROW = 1048576;
 
     private const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
@@ -51,13 +65,13 @@ final class FinanceDailyReportWorkbook
     public static function names(): array
     {
         $names = [];
-        foreach (self::METRICS as $stem) {
+        foreach (self::METRICS + self::OPTIONAL_METRICS as $stem) {
             foreach (self::CURRENCIES as $currency) {
                 $names[] = $stem.'_'.$currency;
             }
         }
 
-        return [...$names, self::DATE_NAME];
+        return [...$names, self::DATE_NAME, self::REVENUE_DATE_NAME];
     }
 
     /**
@@ -100,26 +114,132 @@ final class FinanceDailyReportWorkbook
      */
     public function read(string $path, array $approved, string $businessDate): array
     {
-        $result = $this->guarded(function () use ($path, $approved, $businessDate): array|string {
+        return $this->guardedFigures($path, $approved, $businessDate, null);
+    }
+
+    /**
+     * FIN-ANNUAL-WORKBOOK: one business day of an annual workbook. The approved names mark the January 1 row of the day
+     * sheet; the row of $businessDate is that row plus the day of the year, in the same columns. The day's identity is the
+     * workbook's own date cell on that row, which must hold $businessDate, so a sorted, shifted or overwritten row is never
+     * read as another day. Every approved name must still point at exactly its approved cell. Otherwise as read().
+     */
+    public function readDay(string $path, array $approved, string $businessDate): array
+    {
+        if (! isset($approved[self::DATE_NAME])) {
+            return ['outcome' => 'unavailable', 'reason' => 'date_unreadable'];
+        }
+
+        return $this->guardedFigures($path, $approved, $businessDate, (int) (new DateTimeImmutable($businessDate, new DateTimeZone('UTC')))->format('z'));
+    }
+
+    /**
+     * FIN-ANNUAL-WORKBOOK provisioning check of a template for $year. 'refusal' is set when the package cannot be used, when
+     * the date name is missing, when a contract name is off the day row of the date name, or when any day row of the year
+     * does not hold its own stored date (and, if named, the day before as the revenue date). 'sheet' and 'row' are the day
+     * sheet and its January 1 row; 'cells' and 'problems' are as in mapping().
+     *
+     * @return array{refusal: ?string, sheet?: string, row?: int, cells: array<string, array{sheet: string, cell: string}>, problems: array<string, string>}
+     */
+    public function annual(string $path, int $year): array
+    {
+        $mapping = $this->mapping($path);
+        $anchor = $mapping['cells'][self::DATE_NAME] ?? null;
+        if ($mapping['refusal'] !== null || $anchor === null) {
+            return ['refusal' => $mapping['refusal'] ?? 'date_name_missing'] + $mapping;
+        }
+        preg_match('/\A([A-Z]{1,3})([0-9]+)\z/', $anchor['cell'], $match);
+        [$column, $row] = [$match[1], (int) $match[2]];
+        $days = (int) (new DateTimeImmutable($year.'-12-31', new DateTimeZone('UTC')))->format('z') + 1;
+        foreach ($mapping['cells'] as $name => $cell) {
+            if ($cell['sheet'] !== $anchor['sheet'] || (int) preg_replace('/\A[A-Z]+/', '', $cell['cell']) !== $row) {
+                return ['refusal' => 'off_day_row:'.$name] + $mapping;
+            }
+        }
+        if ($row + $days - 1 > self::MAX_ROW) {
+            return ['refusal' => 'off_day_row:'.self::DATE_NAME] + $mapping;
+        }
+        $revenue = isset($mapping['cells'][self::REVENUE_DATE_NAME]) ? preg_replace('/[0-9]+\z/', '', $mapping['cells'][self::REVENUE_DATE_NAME]['cell']) : null;
+        $result = $this->guarded(function () use ($path, $anchor, $column, $revenue, $row, $days, $year): array|string {
+            $book = $this->open($path);
+            if (is_string($book)) {
+                return $book;
+            }
+            try {
+                if ($book['stale']) {
+                    return 'stale_cache';
+                }
+                $target = $this->target($book, "'".str_replace("'", "''", $anchor['sheet'])."'!\$A\$1");
+                $wanted = [];
+                for ($day = 0; $day < $days; $day++) {
+                    $wanted[] = $column.($row + $day);
+                    $revenue !== null && $wanted[] = $revenue.($row + $day);
+                }
+                $cells = is_string($target) ? $target : $this->cells($book['zip'], $target['part'], $wanted);
+                if (is_string($cells)) {
+                    return $cells;
+                }
+                $first = new DateTimeImmutable($year.'-01-01', new DateTimeZone('UTC'));
+                for ($day = 0; $day < $days; $day++) {
+                    $date = $first->modify('+'.$day.' days');
+                    if (! $this->holds($cells[$column.($row + $day)] ?? null, $date->format('Y-m-d'), $book['date1904'])) {
+                        return 'day_date_mismatch:'.$date->format('Y-m-d');
+                    }
+                    if ($revenue !== null && ! $this->holds($cells[$revenue.($row + $day)] ?? null, $date->modify('-1 day')->format('Y-m-d'), $book['date1904'])) {
+                        return 'revenue_date_mismatch:'.$date->format('Y-m-d');
+                    }
+                }
+
+                return [];
+            } finally {
+                $book['zip']->close();
+            }
+        });
+
+        return is_string($result) ? ['refusal' => $result] + $mapping : ['sheet' => $anchor['sheet'], 'row' => $row] + $mapping;
+    }
+
+    /** Whether one stored cell is the whole-day date $date. */
+    private function holds(?array $cell, string $date, bool $date1904): bool
+    {
+        $value = $this->value($cell);
+
+        return $value['state'] === 'ok' && $this->date((float) $value['value'], $date1904) === $date;
+    }
+
+    /** read() and readDay(); $dayOffset null reads the named cells themselves, an int reads that many rows below them. */
+    private function guardedFigures(string $path, array $approved, string $businessDate, ?int $dayOffset): array
+    {
+        $result = $this->guarded(function () use ($path, $approved, $businessDate, $dayOffset): array|string {
             $book = $this->open($path);
 
-            return is_string($book) ? $book : $this->figures($book, $approved, $businessDate);
+            return is_string($book) ? $book : $this->figures($book, $approved, $businessDate, $dayOffset);
         });
 
         return is_string($result) ? ['outcome' => 'unavailable', 'reason' => $result] : $result;
     }
 
-    private function figures(array $book, array $approved, string $businessDate): array|string
+    private function figures(array $book, array $approved, string $businessDate, ?int $dayOffset): array|string
     {
         try {
             if ($book['stale']) {
                 return 'stale_cache';
             }
-            // Resolve every approved name first, so each sheet is read once for all of its cells.
+            // Resolve every approved name first, so each sheet is read once for all of its cells. An annual day must find each
+            // name exactly where it was approved: a moved column would otherwise read another currency on the right row.
             $targets = [];
             foreach ($approved as $name => $cell) {
                 $target = isset($book['names'][$name]) ? $this->target($book, $book['names'][$name]) : 'name_missing';
-                $targets[$name] = is_string($target) ? $target : ($target['sheet'] !== $cell['sheet'] ? 'mapping_changed' : $target);
+                if (is_array($target) && ($target['sheet'] !== $cell['sheet'] || ($dayOffset !== null && $target['cell'] !== $cell['cell']))) {
+                    $target = 'mapping_changed';
+                }
+                if (is_array($target) && $dayOffset !== null) {
+                    preg_match('/\A([A-Z]+)([0-9]+)\z/', $target['cell'], $match);
+                    $target['cell'] = $match[1].((int) $match[2] + $dayOffset);
+                }
+                $targets[$name] = $target;
+            }
+            if ($dayOffset !== null && ! is_array($targets[self::DATE_NAME])) {
+                return 'date_unreadable';
             }
             $found = [];
             foreach (array_unique(array_column(array_filter($targets, 'is_array'), 'part')) as $part) {
@@ -143,8 +263,14 @@ final class FinanceDailyReportWorkbook
                     return 'date_mismatch';
                 }
             }
+            if (isset($results[self::REVENUE_DATE_NAME])) {
+                $before = (new DateTimeImmutable($businessDate, new DateTimeZone('UTC')))->modify('-1 day')->format('Y-m-d');
+                if ($results[self::REVENUE_DATE_NAME]['state'] !== 'ok' || $this->date((float) $results[self::REVENUE_DATE_NAME]['value'], $book['date1904']) !== $before) {
+                    return 'revenue_date_mismatch';
+                }
+            }
             $values = [];
-            foreach (self::METRICS as $metric => $stem) {
+            foreach (self::METRICS + self::OPTIONAL_METRICS as $metric => $stem) {
                 foreach (self::CURRENCIES as $currency) {
                     if (isset($results[$stem.'_'.$currency])) {
                         $values[$metric][$currency] = $results[$stem.'_'.$currency];

@@ -239,6 +239,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('/', [FinanceDailyReportController::class, 'open'])->name('open');
             Route::get('{date}/edit', [FinanceDailyReportController::class, 'edit'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('edit');
             Route::get('{date}/download', [FinanceDailyReportController::class, 'download'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('download');
+            // FIN-ANNUAL-WORKBOOK: submitting an opened day of the year's workbook with the save the member confirmed.
+            Route::post('{date}/submit', [FinanceDailyReportController::class, 'submit'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('submit');
         });
         Route::prefix('visa/reviews')->name('visa-reviews.')->group(function (): void {
             Route::get('/', [VisaReviewController::class, 'index'])->name('index');

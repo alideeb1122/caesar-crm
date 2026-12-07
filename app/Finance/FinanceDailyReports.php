@@ -26,6 +26,11 @@ use Throwable;
  * grant and the headline figures. Figures come only from the newest persisted editor save of a report: read once per saved
  * version under the reader contract and frozen, never from unsaved edits and never recalculated. A report that is not saved,
  * not usable, not approved for figures or unreadable shows its state, never a number; amounts stay in their own currency.
+ *
+ * FIN-ANNUAL-WORKBOOK: a date on or after its year's annual cutover (FinanceDailyReportTemplates::annualFor) is opened in the
+ * year's shared workbook (FinanceAnnualReports) instead; every other date, and every daily report already started, keeps this
+ * class's daily path unchanged. The headline and the Owner's list read both, and compare a day with the calendar day before
+ * it wherever that day's report lives, so the cutover and the year rollover need no special case.
  */
 final class FinanceDailyReports
 {
@@ -45,6 +50,7 @@ final class FinanceDailyReports
         private readonly DepartmentFiles $files,
         private readonly DepartmentFileIntake $intake,
         private readonly DepartmentFileReadiness $readiness,
+        private readonly FinanceAnnualReports $annual,
     ) {}
 
     /** The Finance home: today's report state, the headline figures and whether a template exists. */
@@ -53,25 +59,33 @@ final class FinanceDailyReports
         return $this->access->asMember($session, function (object $viewer): array {
             $today = FinanceReportPeriod::today();
 
-            return ['viewer' => $viewer, 'today' => $today, 'report' => $this->todayRow($today), 'template' => $this->templateState(), 'headline' => $this->headline($today)];
+            return ['viewer' => $viewer, 'today' => $today, 'report' => $this->todayRow($today), 'template' => $this->templateState($today),
+                'annualYear' => $this->templates->annualFor($today)?->business_year, 'headline' => $this->headline($today)];
         });
     }
 
-    /** The Finance group's report history, newest business date first, with today's report and the headline figures. */
-    public function index(Session $session, int $page): array
+    /**
+     * The Finance group's report history, newest business date first, with today's report and the headline figures; the days
+     * opened in annual workbooks are listed separately ('days', page $daysPage).
+     */
+    public function index(Session $session, int $page, int $daysPage = 1): array
     {
-        return $this->access->asMember($session, function (object $viewer) use ($page): array {
+        return $this->access->asMember($session, function (object $viewer) use ($page, $daysPage): array {
             $today = FinanceReportPeriod::today();
 
-            return ['viewer' => $viewer, 'today' => $today, 'report' => $this->todayRow($today), 'template' => $this->templateState(),
-                'headline' => $this->headline($today), 'reports' => $this->history($page)];
+            return ['viewer' => $viewer, 'today' => $today, 'report' => $this->todayRow($today), 'template' => $this->templateState($today),
+                'annualYear' => $this->templates->annualFor($today)?->business_year, 'headline' => $this->headline($today), 'reports' => $this->history($page),
+                'days' => $this->annual->days($daysPage)];
         });
     }
 
     private function todayRow(string $today): ?object
     {
         $row = $this->rows()->where('r.business_date', $today)->first();
-        $row !== null && $row->state = $this->state($row);
+        if ($row === null) {
+            return $this->annual->day($today);
+        }
+        $row->state = $this->state($row);
 
         return $row;
     }
@@ -82,8 +96,11 @@ final class FinanceDailyReports
         return $this->owners->transactionAsCurrent($session, function (): array {
             $today = FinanceReportPeriod::today();
 
-            return ['today' => $today, 'headline' => $this->headline($today), 'recent' => $this->rows()->limit(self::RECENT)->get()
-                ->each(fn (object $row) => $row->state = $this->state($row))->all()];
+            $recent = $this->rows()->limit(self::RECENT)->get()->each(fn (object $row) => $row->state = $this->state($row))->all();
+            $recent = [...$recent, ...$this->annual->recent(self::RECENT)];
+            usort($recent, fn (object $a, object $b): int => strcmp($b->business_date, $a->business_date));
+
+            return ['today' => $today, 'headline' => $this->headline($today), 'recent' => array_slice($recent, 0, self::RECENT)];
         });
     }
 
@@ -94,7 +111,13 @@ final class FinanceDailyReports
     public function start(Session $session, mixed $date): string
     {
         $day = $this->businessDate($date);
-        if ($this->access->asMember($session, fn (): bool => $this->database()->table('finance_daily_reports')->where('business_date', $day)->exists())) {
+        $route = $this->access->asMember($session, fn (): string|object => $this->route($day));
+        if (is_object($route)) {
+            $this->annual->open($session, $day, $route);
+
+            return $day;
+        }
+        if ($route === 'daily_exists') {
             return $day;
         }
         $template = $this->templates->current();
@@ -153,13 +176,50 @@ final class FinanceDailyReports
         return $day;
     }
 
-    /** The workbook file of a date's report for the editor, or null when there is none; OnlyOfficeEditor authorizes again. */
-    public function fileFor(Session $session, mixed $date): ?int
+    /**
+     * Which report a date belongs to: 'daily_exists' (its daily report, kept as it is), the covering annual template, or
+     * 'daily'. A year without an annual template after an earlier annual cutover is refused rather than silently started as
+     * a daily report.
+     */
+    private function route(string $day): string|object
+    {
+        if ($this->database()->table('finance_daily_reports')->where('business_date', $day)->exists()) {
+            return 'daily_exists';
+        }
+        $annual = $this->templates->annualFor($day);
+        if ($annual === null && $this->templates->annualBefore((int) substr($day, 0, 4))) {
+            throw ValidationException::withMessages(['date' => __('finance_daily.annual_template_missing', ['year' => substr($day, 0, 4)])]);
+        }
+
+        return $annual ?? 'daily';
+    }
+
+    /**
+     * The workbook file of a date's report for the editor, or null when there is none: ['file' => id, 'annual' => null] for a
+     * daily report, or 'annual' => [year, sheet, row] locating the day in its year's shared workbook. OnlyOfficeEditor authorizes again.
+     */
+    public function fileFor(Session $session, mixed $date): ?array
     {
         $day = FinanceReportPeriod::date($date)?->format('Y-m-d');
+        if ($day === null) {
+            return null;
+        }
+        $daily = $this->access->asMember($session, fn (): mixed => $this->database()->table('finance_daily_reports')->where('business_date', $day)->value('department_file_id'));
+        if ($daily !== null) {
+            return ['file' => (int) $daily, 'annual' => null];
+        }
+        $annual = $this->annual->fileFor($session, $day);
 
-        return $day === null ? null : $this->access->asMember($session, fn (): ?int => ($id = $this->database()->table('finance_daily_reports')
-            ->where('business_date', $day)->value('department_file_id')) === null ? null : (int) $id);
+        return $annual === null ? null : ['file' => $annual['file'], 'annual' => $annual];
+    }
+
+    /** FIN-ANNUAL-WORKBOOK: submits an opened annual day with the save the member confirmed (FinanceAnnualReports::submit). Returns the date. */
+    public function submit(Session $session, mixed $date, mixed $version): string
+    {
+        $day = FinanceReportPeriod::date($date)?->format('Y-m-d') ?? throw ValidationException::withMessages(['submit' => __('finance_daily.date_invalid')]);
+        $this->annual->submit($session, $day, $version);
+
+        return $day;
     }
 
     /** The newest usable, intact version of a date's report for a Finance member, after recording the access; null otherwise. */
@@ -185,12 +245,17 @@ final class FinanceDailyReports
      */
     public function state(object $row): string
     {
-        $state = $this->readiness->state((object) ['scan_status' => $row->scan_status, 'unscanned_at' => $row->unscanned_at]);
-        if ($row->source !== 'onlyoffice') {
-            return in_array($state, ['available', 'unscanned'], true) ? 'not_saved' : $state;
+        return self::versionState($this->readiness->state((object) ['scan_status' => $row->scan_status, 'unscanned_at' => $row->unscanned_at]), $row->source);
+    }
+
+    /** The display state of a version from its readiness state and source; shared with the annual workbook. */
+    public static function versionState(string $readiness, string $source): string
+    {
+        if ($source !== 'onlyoffice') {
+            return in_array($readiness, ['available', 'unscanned'], true) ? 'not_saved' : $readiness;
         }
 
-        return $state === 'available' ? 'saved' : $state;
+        return $readiness === 'available' ? 'saved' : $readiness;
     }
 
     /** Whether a row's newest version may be opened, downloaded or read for figures now. */
@@ -205,14 +270,16 @@ final class FinanceDailyReports
      */
     private function headline(string $today): array
     {
-        $row = $this->rows()->where('v.source', 'onlyoffice')->where('r.business_date', '<=', $today)->orderByDesc('r.business_date')->first();
-        if ($row === null) {
+        $daily = $this->rows()->where('v.source', 'onlyoffice')->where('r.business_date', '<=', $today)
+            ->select('r.business_date')->value('r.business_date');
+        $annual = $this->annual->newestSaved($today);
+        $date = max((string) $daily, (string) $annual);
+        if ($date === '') {
             return ['date' => null, 'today' => $today];
         }
-        $current = $this->figures($row);
-        $previousDate = (new DateTimeImmutable($row->business_date, new DateTimeZone(FinanceReportPeriod::TIMEZONE)))->modify('-1 day')->format('Y-m-d');
-        $previousRow = $this->rows()->where('r.business_date', $previousDate)->first();
-        $previous = $previousRow === null ? ['state' => 'missing', 'values' => []] : $this->figures($previousRow);
+        $current = $this->dayFigures($date);
+        $previousDate = (new DateTimeImmutable($date, new DateTimeZone(FinanceReportPeriod::TIMEZONE)))->modify('-1 day')->format('Y-m-d');
+        $previous = $this->dayFigures($previousDate) ?? ['state' => 'missing', 'values' => []];
         $metrics = [];
         foreach (array_keys(FinanceDailyReportWorkbook::METRICS) as $metric) {
             foreach ($current['values'][$metric] ?? [] as $currency => $value) {
@@ -223,8 +290,26 @@ final class FinanceDailyReports
                 ];
             }
         }
+        // Revenue is dated the day before by contract and shown with that date; a change between two revenue days means nothing.
+        foreach (array_keys(FinanceDailyReportWorkbook::OPTIONAL_METRICS) as $metric) {
+            foreach ($current['values'][$metric] ?? [] as $currency => $value) {
+                $metrics[$metric][$currency] = $value + ['previous' => null, 'difference' => null];
+            }
+        }
 
-        return ['date' => $row->business_date, 'today' => $today, 'previous_date' => $previousDate, 'previous_state' => $previous['state']] + $current + ['metrics' => $metrics];
+        return ['date' => $date, 'today' => $today, 'previous_date' => $previousDate, 'previous_state' => $previous['state']] + $current + ['metrics' => $metrics];
+    }
+
+    /** One date's figures from its daily report or its opened annual day, or null when the date has neither. */
+    private function dayFigures(string $date): ?array
+    {
+        $row = $this->rows()->where('r.business_date', $date)->first();
+        if ($row !== null) {
+            return $this->figures($row);
+        }
+        $day = $this->annual->day($date);
+
+        return $day === null ? null : $this->annual->figures($day);
     }
 
     /**
@@ -334,19 +419,28 @@ final class FinanceDailyReports
             ->select(self::ROW)->orderByDesc('r.business_date');
     }
 
-    /** none (nothing provisioned), unapproved (reports work, no figures) or approved. */
-    private function templateState(): string
+    /**
+     * For $today: none (nothing provisioned), unapproved (reports work, no figures) or approved; of the annual template when
+     * today is covered by one, otherwise of the daily template.
+     */
+    private function templateState(string $today): string
     {
-        $template = $this->templates->current();
+        $template = $this->templates->annualFor($today) ?? $this->templates->current();
 
         return $template === null ? 'none' : ($template->metrics_approved_at === null ? 'unapproved' : 'approved');
     }
 
-    /** The newest usable, intact version of a date's report; $savedOnly (the Owner) refuses a report that was never saved. */
+    /**
+     * The newest usable, intact version of a date's report (or of the annual workbook holding that opened day); $savedOnly
+     * (the Owner) refuses a report that was never saved.
+     */
     private function servable(mixed $date, object $actor, string $event, bool $savedOnly = false): ?object
     {
         $day = FinanceReportPeriod::date($date)?->format('Y-m-d');
         $row = $day === null ? null : $this->rows()->where('r.business_date', $day)->first();
+        if ($row === null && $day !== null) {
+            return $this->annual->servable($day, $actor, $event, $savedOnly);
+        }
         if ($row === null || ! self::usable($this->state($row)) || ($savedOnly && $row->source !== 'onlyoffice')) {
             return null;
         }

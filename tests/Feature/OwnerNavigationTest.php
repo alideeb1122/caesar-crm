@@ -78,6 +78,18 @@ class OwnerNavigationTest extends TestCase
             $groups[$key] = array_map(fn (DOMElement $link): string => trim($link->textContent), iterator_to_array($xpath->query('./ul['.$this->cls('menu-sub').']/li/a', $group)));
         }
         $this->assertSame($expected, $groups);
+        // OWNER-NAV-ICONS: every destination, desktop and narrow, leads with one decorative glyph bundled in icons.css.
+        $bundled = file_get_contents(public_path('ui/vuexy/icons.css'));
+        $nested = iterator_to_array($xpath->query('//ul['.$this->cls('menu-sub').']/li/a'));
+        $this->assertCount(44, $nested);
+        foreach ($nested as $link) {
+            $icon = $xpath->query('./*', $link)->item(0);
+            $this->assertSame(1, $xpath->query('./i', $link)->length, $link->textContent);
+            $this->assertSame('i', $icon->nodeName, $link->textContent);
+            $this->assertSame('true', $icon->getAttribute('aria-hidden'));
+            $this->assertSame(1, preg_match('/(?:^| )menu-icon icon-base ti tabler-([a-z0-9-]+)$/', $icon->getAttribute('class'), $glyph), $link->textContent);
+            $this->assertStringContainsString('.tabler-'.$glyph[1].' {', $bundled, $link->textContent);
+        }
         // The two comprehensive report entries open the Owner's read-only Finance page and its latest-saves section.
         $finance = route('owner.finance-reports.index', ['lang' => $locale]);
         $financeLinks = iterator_to_array($xpath->query('//aside[@id="layout-menu"]//li[@data-owner-nav-group="finance"]//a'));

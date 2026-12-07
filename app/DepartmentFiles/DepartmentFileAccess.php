@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * reads every department's files and history and changes nothing. A transferred or demoted account loses access at once; its
  * files stay in their original department. Every rule is applied to the root query before any detail is read, and again by
  * each command under the file row lock. FIN-DAILY-REPORT adds one group grant: a Finance comprehensive report workbook (a row
- * of finance_daily_reports) is changed by every current Finance employee or head and is kept off the administrative screens.
+ * of finance_daily_reports, or a year's shared workbook in finance_annual_workbooks) is changed by every current Finance
+ * employee or head and is kept off the administrative screens.
  */
 final class DepartmentFileAccess
 {
@@ -116,23 +117,30 @@ final class DepartmentFileAccess
             return $files->whereRaw('1 = 0');
         }
 
+        // FIN-ANNUAL-WORKBOOK: a year's shared workbook is granted to the same group in the same way as a daily report.
         return $files->where('f.department_id', $viewer->department_id)
-            ->whereExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', 'f.id')
-                ->whereColumn('fdr.department_id', 'f.department_id'))
+            ->where(fn (Builder $held) => $held
+                ->whereExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', 'f.id')
+                    ->whereColumn('fdr.department_id', 'f.department_id'))
+                ->orWhereExists(fn (Builder $workbook) => $workbook->from('finance_annual_workbooks as faw')->whereColumn('faw.department_file_id', 'f.id')
+                    ->whereColumn('faw.department_id', 'f.department_id')))
             ->whereExists(fn (Builder $department) => $department->from('departments as fdd')->whereColumn('fdd.id', 'f.department_id')->where('fdd.code', 'FINANCE'));
     }
 
-    /** Leaves the Finance comprehensive report workbooks out of an administrative file query (department_files alias $alias). */
+    /** Leaves the Finance comprehensive report workbooks (daily and annual) out of an administrative file query (department_files alias $alias). */
     public static function withoutFinanceDaily(Builder $files, string $alias): Builder
     {
-        return $files->whereNotExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', $alias.'.id'));
+        return $files->whereNotExists(fn (Builder $report) => $report->from('finance_daily_reports as fdr')->whereColumn('fdr.department_file_id', $alias.'.id'))
+            ->whereNotExists(fn (Builder $workbook) => $workbook->from('finance_annual_workbooks as faw')->whereColumn('faw.department_file_id', $alias.'.id'));
     }
 
     /** Leaves the folders that hold those workbooks out of an administrative folder query (department_file_folders alias $alias). */
     public static function withoutFinanceDailyFolders(Builder $folders, string $alias): Builder
     {
         return $folders->whereNotExists(fn (Builder $held) => $held->from('department_files as fdf')->join('finance_daily_reports as fdr', 'fdr.department_file_id', '=', 'fdf.id')
-            ->whereColumn('fdf.folder_id', $alias.'.id'));
+            ->whereColumn('fdf.folder_id', $alias.'.id'))
+            ->whereNotExists(fn (Builder $held) => $held->from('department_files as faf')->join('finance_annual_workbooks as faw', 'faw.department_file_id', '=', 'faf.id')
+                ->whereColumn('faf.folder_id', $alias.'.id'));
     }
 
     /**

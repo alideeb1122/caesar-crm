@@ -14,6 +14,10 @@ body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;backg
 .vuexy-workspace button.menu-toggle{inline-size:calc(100% - 1.5rem);border:0;background:transparent;color:var(--bs-menu-color);font:inherit;text-align:start;cursor:pointer}
 .vuexy-workspace .menu-item.active>button.menu-toggle{background:#eee5d5;color:#1b2d40}
 html.no-js .vuexy-workspace .menu-sub{display:flex}html.no-js .vuexy-workspace .menu-toggle::after{display:none}
+/* OWNER-NAV-ICONS: an Owner destination shows its own glyph in place of the vendor dot, indented under its group icon. */
+.vuexy-workspace .menu [data-workspace-links=owner] .menu-sub>.menu-item>.menu-link::before{display:none}
+.vuexy-workspace .menu-vertical [data-workspace-links=owner] .menu-sub .menu-link{padding-inline-start:1.75rem}
+.vuexy-workspace [data-workspace-links=owner] .menu-sub .menu-icon{block-size:1.125rem;font-size:1.125rem;inline-size:1.125rem}
 .workspace-search-results a small{display:block;font-size:.75rem;color:#647181}
 .vuexy-workspace button.layout-menu-toggle:not(.layout-overlay){border:0;background:transparent;color:inherit;cursor:pointer;min-width:44px;min-height:44px;justify-content:center}
 .vuexy-workspace button.layout-overlay{border:0;padding:0;cursor:pointer}

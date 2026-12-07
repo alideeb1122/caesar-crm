@@ -23,6 +23,7 @@
                             <li class="d-flex flex-wrap align-items-center gap-2 {{ $loop->last ? '' : 'mb-3' }}" data-owner-finance-daily-row="{{ $row->business_date }}">
                                 <bdi dir="ltr" class="fw-medium">{{ $row->business_date }}</bdi>
                                 <span class="small text-body-secondary">{{ __('finance_daily.states.'.$row->state) }}@if($row->source === 'onlyoffice') · <bdi dir="ltr">{{ \App\Finance\FinanceDailyReports::local($row->version_created_at) }}</bdi>@endif</span>
+                                @if($row->annual ?? false)<span class="small text-body-secondary" data-owner-finance-annual-day="{{ $row->submission_state }}">· {{ __('finance_daily.annual_today', ['year' => $row->business_year]) }} · {{ __('finance_daily.submission.'.$row->submission_state) }}</span>@endif
                                 @if($usable && $dailyViewer)<a class="btn btn-sm btn-outline-primary" href="{{ route('owner.finance-reports.daily.view', ['date' => $row->business_date, 'lang' => $locale]) }}">{{ __('finance_daily.view') }}<span class="visually-hidden"> {{ $row->business_date }}</span></a>@endif
                                 @if($usable)<a class="btn btn-sm btn-label-secondary" href="{{ route('owner.finance-reports.daily.download', ['date' => $row->business_date, 'lang' => $locale]) }}">{{ __('finance_daily.download') }}<span class="visually-hidden"> {{ $row->business_date }}</span></a>@endif
                             </li>

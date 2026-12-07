@@ -37,10 +37,10 @@ final class FinanceDailyReportController extends Controller
     public function index(Request $request): Response|RedirectResponse
     {
         return $this->read($request, function (array $shell) use ($request): Response {
-            $page = $request->query('page');
-            $page = is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/', $page) === 1 ? (int) $page : 1;
-            $data = $this->reports->index($request->session(), $page);
+            $number = fn (mixed $page): int => is_string($page) && preg_match('/\A[1-9][0-9]{0,8}\z/', $page) === 1 ? (int) $page : 1;
+            $data = $this->reports->index($request->session(), $number($request->query('page')), $number($request->query('days')));
             $data['reports']->withPath(route('staff.finance-daily-report.index'))->appends(['lang' => $shell['locale']]);
+            $data['days']->withPath(route('staff.finance-daily-report.index'))->appends(['lang' => $shell['locale']]);
 
             return response()->view('finance.daily-report.index', $shell + $data + ['editorEnabled' => $this->editor->enabled(),
                 'catalogLanguageUrl' => route('staff.finance-daily-report.index', ['lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
@@ -81,23 +81,56 @@ final class FinanceDailyReportController extends Controller
     public function edit(Request $request, string $date): Response|RedirectResponse
     {
         return $this->read($request, function (array $shell) use ($request, $date): Response {
-            $file = $this->reports->fileFor($request->session(), $date);
-            abort_if($file === null, 404, '', self::NO_STORE);
+            $target = $this->reports->fileFor($request->session(), $date);
+            abort_if($target === null, 404, '', self::NO_STORE);
             try {
-                $editor = $this->editor->open($request->session(), $file, $shell['locale'], true);
+                // An annual day joins the year's one editor session like any other day: choosing a date never changes the shared file.
+                $editor = $this->editor->open($request->session(), $target['file'], $shell['locale'], true);
             } catch (AuthorizationException $error) {
                 // The Finance member is entitled; the editor is off or the newest version is not usable yet. Say which, on the list.
                 return response()->view('finance.daily-report.waiting', $shell + ['date' => $date, 'message' => $error->getMessage(),
                     'catalogLanguageUrl' => route('staff.finance-daily-report.edit', ['date' => $date, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar'])], 409, self::NO_STORE);
             }
+            $annual = $target['annual'];
 
             return response()->view('finance.files.editor', $shell + $editor + [
-                'editorTitle' => __('finance_daily.editor_title', ['date' => $date]),
+                'editorTitle' => $annual === null ? __('finance_daily.editor_title', ['date' => $date]) : __('finance_daily.annual_editor_title', ['year' => $annual['year'], 'date' => $date]),
                 'backUrl' => route('staff.finance-daily-report.index', ['lang' => $shell['locale']]), 'backLabel' => __('finance_daily.back'),
-                'editorNote' => __('finance_daily.editor_note'),
+                'editorNote' => __($annual === null ? 'finance_daily.editor_note' : 'finance_daily.annual_editor_note'),
+                ...($annual === null ? [] : ['editorLocation' => __('finance_daily.annual_location', ['date' => $date, 'row' => $annual['row'], 'sheet' => $annual['sheet']])]),
                 'catalogLanguageUrl' => route('staff.finance-daily-report.edit', ['date' => $date, 'lang' => $shell['locale'] === 'ar' ? 'en' : 'ar']),
             ], 200, self::NO_STORE);
         });
+    }
+
+    /**
+     * FIN-ANNUAL-WORKBOOK: submits an opened annual day with the save version the member saw; any refusal returns to the list
+     * with its reason and changes nothing.
+     */
+    public function submit(Request $request, string $date): RedirectResponse|Response
+    {
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+        $back = route('staff.finance-daily-report.index', ['lang' => $locale]);
+        try {
+            $day = $this->reports->submit($request->session(), $date, $request->input('version'));
+        } catch (ValidationException $error) {
+            if (isset($error->errors()['login'])) {
+                return redirect()->route('login', ['lang' => $locale]);
+            }
+
+            return redirect()->to($back, 303)->withErrors($error->errors());
+        } catch (AuthorizationException) {
+            return $this->read($request, fn (array $shell): Response => throw new AuthorizationException);
+        } catch (HttpExceptionInterface $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('finance_annual_day_submit_failed', ['exception' => $error::class]);
+
+            return redirect()->to($back, 303)->withErrors(['submit' => __('finance_daily.submit_errors.failed')]);
+        }
+
+        return redirect()->to($back, 303)->with('status', __('finance_daily.submitted', ['date' => $day]));
     }
 
     public function download(Request $request, string $date): BinaryFileResponse|RedirectResponse
