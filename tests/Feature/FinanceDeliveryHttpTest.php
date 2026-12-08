@@ -261,7 +261,7 @@ class FinanceDeliveryHttpTest extends StaffSetupTestCase
         $this->assertStringContainsString(e(trans('finance_delivery.status_help.unknown', [], 'ar')), $html);
         $this->assertStringContainsString(e(trans('finance_delivery.causes.smtp_outcome_unknown', [], 'ar')), $html);
         $this->assertStringContainsString(e(trans('finance_delivery.causes.smtp_unavailable', [], 'ar')), $html);
-        $this->assertStringContainsString(e(trans('finance_delivery.triggers.manual', ['name' => 'موظف'], 'ar')), $html);
+        $this->assertStringContainsString(e(trans('finance_delivery.triggers.manual', ['name' => 'أ. موظف'], 'ar')), $html);
         $this->assertStringContainsString(e(trans('finance_delivery.event_ref', ['version' => 1, 'event' => trans('finance_delivery.events.request', [], 'ar')], 'ar')), $html);
         foreach (['smtp_outcome_unknown', 'smtp_unavailable', 'smtp_rejected', 'fin-http-secret-key', 'secret_marker', 'payload-should-not-render', 'method="post" action="'.url('/staff/finance')] as $hidden) {
             $this->assertStringNotContainsString($hidden, $html);
