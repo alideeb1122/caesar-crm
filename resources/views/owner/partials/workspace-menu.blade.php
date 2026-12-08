@@ -11,6 +11,8 @@
             ['attendance', route('owner.attendance.index', ['lang' => $locale]), __('attendance_ui.title'), 'clock'],
             ['assignments', $workspaceUrls['assignments'], __('owner_preview.assignments'), 'list-check'],
             ['announcements', $workspaceUrls['announcements'], __('owner_preview.announcements'), 'speakerphone'],
+            // DEPARTMENT-DAILY-REPORTS: every department's sent daily report, and the ones still missing.
+            ['department-reports', route('owner.department-reports.index', ['lang' => $locale]), __('department_reports.owner.menu'), 'calendar-stats'],
         ]],
         'operations' => ['plane', [
             ['visa', $workspaceUrls['visa'], __('owner_preview.visa'), 'e-passport'],

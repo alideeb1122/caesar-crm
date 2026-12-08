@@ -17,6 +17,9 @@
     $date = fn (?string $value): string => substr((string) $value, 0, 16);
 @endphp
 @section('content')
+@if(($dailyReport ?? null) !== null)
+    @include('department-reports._home-entry')
+@endif
 @if(($financeAttention ?? null) !== null)
     <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status" data-finance-attention-summary>
         <i class="ti tabler-alert-circle" aria-hidden="true"></i>

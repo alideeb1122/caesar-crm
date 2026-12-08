@@ -5,6 +5,7 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceDaySummaryController;
 use App\Http\Controllers\AttendanceExportController;
 use App\Http\Controllers\ComplaintController;
+use App\Http\Controllers\DepartmentDailyReportController;
 use App\Http\Controllers\DepartmentFileController;
 use App\Http\Controllers\EmployeeVisaChangeController;
 use App\Http\Controllers\EmployeeVisaCorrectionController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlyOfficeController;
 use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\OwnerDepartmentReportController;
 use App\Http\Controllers\OwnerHrController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
@@ -222,6 +224,17 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('attendance/day-summaries', [AttendanceDaySummaryController::class, 'store'])->name('attendance-summaries.store');
         Route::get('attendance/day-summaries/{id}/download', [AttendanceDaySummaryController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')
             ->name('attendance-summaries.download');
+        // DEPARTMENT-DAILY-REPORTS: the department writers' "my daily report" (draft, preview, send, retry: POST with CSRF) and the
+        // department's sent reports and files. DepartmentDailyReports re-authorizes the writer and their department on every request.
+        Route::prefix('daily-report')->name('daily-report.')->group(function (): void {
+            Route::get('/', [DepartmentDailyReportController::class, 'index'])->name('index');
+            Route::post('/', [DepartmentDailyReportController::class, 'store'])->name('store');
+            Route::get('preview', [DepartmentDailyReportController::class, 'preview'])->name('preview');
+            Route::post('send', [DepartmentDailyReportController::class, 'send'])->name('send');
+            Route::get('{id}', [DepartmentDailyReportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::post('{id}/retry', [DepartmentDailyReportController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
+            Route::get('{id}/files/{kind}', [DepartmentDailyReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->whereIn('kind', ['docx', 'xlsx'])->name('file');
+        });
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
         Route::match(['get', 'post'], 'finance/files/{path?}', [DepartmentFileController::class, 'legacyFinance'])
@@ -350,6 +363,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('complaints/{reference}', [OwnerHrController::class, 'complaint'])->where('reference', EmployeeComplaints::REFERENCE)->name('complaints.show');
             Route::get('complaints/{reference}/attachment', [OwnerHrController::class, 'complaintAttachment'])->where('reference', EmployeeComplaints::REFERENCE)
                 ->name('complaints.attachment');
+        });
+        // DEPARTMENT-DAILY-REPORTS: the Owner reads every sent department daily report by date and department; GET only.
+        Route::prefix('department-reports')->name('department-reports.')->group(function (): void {
+            Route::get('/', [OwnerDepartmentReportController::class, 'index'])->name('index');
+            Route::get('{id}', [OwnerDepartmentReportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+            Route::get('{id}/files/{kind}', [OwnerDepartmentReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->whereIn('kind', ['docx', 'xlsx'])->name('file');
         });
         // FIN-REPORTS: the Owner browses and downloads Finance reports by period; no upload route exists here.
         Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {

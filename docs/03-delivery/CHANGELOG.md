@@ -8,6 +8,16 @@
 - `App\Identity\AccountName`: عرض فقط، يضيف «أ. » مرة واحدة في العربية مع fallback للغة الأخرى ولا شيء للفارغ. طُبّق على التحيات والشريط وأسماء حسابات النظام في الشاشات (المنشئ والمنفّذ والمراجع ومن حفظ أو سلّم والمستلمين وأشخاص الدوام). لا يمس البيانات أو الحقول القابلة للتعديل أو قوائم الفلاتر أو البريد أو الملفات أو التدقيق أو أسماء العملاء والمسافرين والموردين.
 - نظرة المالك: حُذفت تسمية «لوحة المالك» وسطرها، و«أداء الشركة»، وحلقة الفيزا المنتظرة، و«نتيجة التذاكر العادية» و«الساعات المعتمدة» (ومعها رسم JS الخاص بها). البطاقات أولاً بإدخالات يوم دمشق من `ExecutiveSummary::forOwner()['today']` (فيزا وتذاكر عادية ونقل بري بفلاتر الفترات نفسها، ومن سجّلوا دواماً في يوم العمل الحالي عبر `AttendanceTotals::peopleOnWorkDate`) منفصلةً عن الجلسات المفتوحة الآن. التقرير الشامل بوضع `compact` في `_headline` على النظرة فقط: يوم التقرير بصيغة d/m/Y وسطر «آخر حفظ HH:MM · الموظف» مع بطاقات مملوءة وفواصل بين العملات. الرسم بعرض كامل باسم «ملخص الأداء العام» وأزرار خدمات `aria-pressed` تعيد الرسم دون تحميل. «يحتاج انتباهك» قسم كامل العرض.
 
+## 2026-12-08 — DEPARTMENT-DAILY-REPORTS: «تقريري اليومي» وتقارير الأقسام للأونر (محلي، غير ملتزم)
+
+- ترحيل `088` إضافي: `department_daily_reports` (D-287).
+- `app/DepartmentReports`: `DepartmentReportAccess`، `DepartmentReportFacts`، `DepartmentDailyReports`، `DepartmentReportPayload`، `DepartmentReportDocument` (DOCX داخلي)، `DepartmentReportWorkbook` (XLSX)، `DepartmentReportFiles`، `DepartmentReportMail`.
+- `DepartmentDailyReportController` (`staff/daily-report`) و`OwnerDepartmentReportController` (`owner/department-reports`)، ومدخل الرئيسية في `StaffController`.
+- الواجهات: `resources/views/department-reports/*` وبريد `mail/department-report`؛ «تقريري اليومي» أول عنصر في قائمة الكاتب وبطاقته في الرئيسية؛ «تقارير الأقسام اليومية» في مجموعة «اليومي» لقائمة الأونر. ترجمة `department_reports` عربية وإنجليزية. شعار PNG للـWord من `logo.webp` في `resources/brand/`.
+- اختبارات: `DepartmentReportFilesTest` و`DepartmentReportViewsTest` (Unit) و`DepartmentDailyReportsHttpTest` (MariaDB)، وتحديث أعداد روابط قائمة الأونر في `OwnerNavigationTest` و`ReferencePresentationTest` و`VuexyWorkspacePresentationTest`.
+- `mariadb-contract.yml`: 88 ترحيلاً و91 جدولاً، خطوة معزولة لـ088، و`--step` المطلقة +1 (التراجعان النسبيان كما هما).
+- لا اعتمادية Composer جديدة ولا تغيير في `composer.lock`.
+
 ## 2026-12-07 — FIN-ANNUAL-WORKBOOK: مصنف مالي واحد لكل سنة (محلي، غير ملتزم)
 
 - ترحيل `087` إضافي: `finance_annual_templates` و`finance_annual_workbooks` و`finance_annual_days` و`finance_annual_day_metrics` (D-286).

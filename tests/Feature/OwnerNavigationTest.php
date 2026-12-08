@@ -21,7 +21,7 @@ class OwnerNavigationTest extends TestCase
 {
     /** Every $current an Owner screen passes to OwnerController::presentation, with the group that must open (null: none). */
     private const SCREENS = [
-        'overview' => null, 'calendar' => 'daily', 'attendance' => 'daily', 'assignments' => 'daily', 'announcements' => 'daily',
+        'overview' => null, 'calendar' => 'daily', 'attendance' => 'daily', 'assignments' => 'daily', 'announcements' => 'daily', 'department-reports' => 'daily',
         'visa' => 'operations', 'reservations' => 'operations', 'transport' => 'operations',
         'finance-reports' => 'finance', 'visa-finance-report' => 'finance', 'reservation-report' => 'finance', 'finance-delivery' => 'finance', 'finance-recipients' => 'finance',
         'hr' => 'company', 'departments' => 'company', 'employees' => 'company', 'reports' => 'company', 'files' => 'company',
@@ -64,7 +64,7 @@ class OwnerNavigationTest extends TestCase
         $this->assertSame(__('owner_preview.overview'), trim($first->textContent));
 
         $expected = [
-            'daily' => [__('calendar_inbox.menu'), __('attendance_ui.title'), __('owner_preview.assignments'), __('owner_preview.announcements')],
+            'daily' => [__('calendar_inbox.menu'), __('attendance_ui.title'), __('owner_preview.assignments'), __('owner_preview.announcements'), __('department_reports.owner.menu')],
             'operations' => [__('owner_preview.visa'), __('owner_preview.reservations'), __('owner_preview.transport')],
             'finance' => [__('finance_daily.menu'), __('finance_daily.previous_reports'), __('visa_finance_report.menu'), __('reservation_report.menu'),
                 __('finance_delivery.owner_title'), __('finance_recipients.owner_title')],
@@ -81,7 +81,7 @@ class OwnerNavigationTest extends TestCase
         // OWNER-NAV-ICONS: every destination, desktop and narrow, leads with one decorative glyph bundled in icons.css.
         $bundled = file_get_contents(public_path('ui/vuexy/icons.css'));
         $nested = iterator_to_array($xpath->query('//ul['.$this->cls('menu-sub').']/li/a'));
-        $this->assertCount(44, $nested);
+        $this->assertCount(46, $nested);
         foreach ($nested as $link) {
             $icon = $xpath->query('./*', $link)->item(0);
             $this->assertSame(1, $xpath->query('./i', $link)->length, $link->textContent);
@@ -108,7 +108,8 @@ class OwnerNavigationTest extends TestCase
             route('owner.hr.summaries.index', ['lang' => $locale]), route('owner.departments', ['lang' => $locale]), route('owner.accounts', ['lang' => $locale]),
             route('owner.department-files.index', ['lang' => $locale]), route('owner.announcements.index', ['lang' => $locale]), route('owner.sessions', ['lang' => $locale]),
             route('owner.finance-recipients', ['lang' => $locale]), route('owner.finance-delivery', ['lang' => $locale]), route('owner.visa-finance-report.index', ['lang' => $locale]),
-            route('owner.reservation-report.index', ['lang' => $locale]), route('owner.finance-reports.index', ['lang' => $locale])];
+            route('owner.reservation-report.index', ['lang' => $locale]), route('owner.finance-reports.index', ['lang' => $locale]),
+            route('owner.department-reports.index', ['lang' => $locale])];
         foreach (['visa', 'reservations', 'transport', 'reports', 'assignments', 'conversations', 'audit', 'settings'] as $page) {
             $previous[] = route('owner.page', ['page' => $page, 'lang' => $locale]);
         }
@@ -121,7 +122,7 @@ class OwnerNavigationTest extends TestCase
         }
         // Complaints and attendance summaries stay tabs of the HR entry, never entries of their own.
         $this->assertNotContains(route('owner.hr.complaints.index', ['lang' => $locale]), $desktop);
-        $this->assertSame(23, count($desktop));
+        $this->assertSame(24, count($desktop));
     }
 
     public static function screens(): array
@@ -178,7 +179,7 @@ class OwnerNavigationTest extends TestCase
         $this->assertSame(0, $xpath->query('//a[starts-with(@href, "javascript")]')->length);
         // The sidebar filter (vuexy-workspace-menu.js) indexes every link under .menu-inner, closed groups included.
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//input[@id="workspace-menu-search"]')->length);
-        $this->assertSame(23, $xpath->query('//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']//a[@href]')->length);
+        $this->assertSame(24, $xpath->query('//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']//a[@href]')->length);
         $this->assertSame(0, $xpath->query('//aside[@id="layout-menu"]//form')->length);
     }
 
