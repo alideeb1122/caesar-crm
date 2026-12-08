@@ -36,7 +36,7 @@
     @include('finance.daily-report._home')
 @elseif($visaStaff)
 <div class="page-heading visa-home-heading">
-    <div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }} · {{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</p></div>
+    <div><h1>{{ __('staff.welcome', ['name' => \App\Identity\AccountName::display($user->display_name_ar, $user->display_name_en, $locale)]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }} · {{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</p></div>
     @if($role === 'employee')
         <a class="btn btn-primary" href="{{ route('staff.visa-requests.create', ['lang' => $locale]) }}"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('visa_request_ui.new_request') }}</a>
     @else
@@ -48,7 +48,7 @@
     <p class="card-body pt-0 mb-0 text-body-secondary small">{{ __($help) }}</p>
 </details>
 @else
-<div class="page-heading"><div><h1>{{ __('staff.welcome', ['name' => $locale === 'ar' ? $user->display_name_ar : $user->display_name_en]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }}</p></div></div>
+<div class="page-heading"><div><h1>{{ __('staff.welcome', ['name' => \App\Identity\AccountName::display($user->display_name_ar, $user->display_name_en, $locale)]) }}</h1><p>{{ __('staff.role') }}: {{ __('staff.'.$role) }}</p></div></div>
 <section class="card mb-6">
     <div class="card-header"><h2 class="mb-0">{{ $locale === 'ar' ? $department->name_ar : $department->name_en }}</h2></div>
     <div class="card-body">
@@ -243,7 +243,7 @@
                             <li class="visa-home-row">
                                 <div class="visa-home-row-main">
                                     <div><bdi class="fw-medium visa-request-pid" dir="ltr">{{ $row->public_id }}</bdi> <span dir="auto">{{ $row->customer_name }}</span>
-                                        @if($role !== 'employee')<span class="small text-body-secondary" dir="auto">— {{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span>@endif</div>
+                                        @if($role !== 'employee')<span class="small text-body-secondary" dir="auto">— {{ \App\Identity\AccountName::display($row->creator_name_ar, $row->creator_name_en, $locale) ?: __('visa_request_ui.unknown_actor') }}</span>@endif</div>
                                     <div class="visa-request-badges">@include('visa.requests._stage', ['row' => $row, 'claims' => $role !== 'employee'])</div>
                                     @if($stage === 'awaiting_employee')
                                         <p class="small mb-0"><span class="fw-medium">{{ __('visa_workspace.reason') }}:</span> <span dir="auto" class="visa-request-reason">{{ $row->return_reason }}</span></p>

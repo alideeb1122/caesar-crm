@@ -6,7 +6,7 @@
     $own = $folders->where('owner_user_id', $viewer->id);
     $roots = $own->whereNull('parent_id');
     $label = fn (object $folder): string => $folder->parent_id === null ? $folder->name : (($folders->firstWhere('id', $folder->parent_id)->name ?? '').' / '.$folder->name);
-    $ownerName = fn (object $folder): string => (string) (($locale === 'ar' ? $folder->owner_name_ar : $folder->owner_name_en) ?: $folder->owner_name_ar);
+    $ownerName = fn (object $folder): string => \App\Identity\AccountName::display($folder->owner_name_ar, $folder->owner_name_en, $locale);
     $parentDefault = old('parent_id', $current !== null && $current->parent_id === null && (int) $current->owner_user_id === $viewer->id ? $current->id : '');
     $folderId = old('folder_id', $current !== null && (int) $current->owner_user_id === $viewer->id ? $current->id : null);
 @endphp

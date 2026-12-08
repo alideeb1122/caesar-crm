@@ -47,6 +47,8 @@ return [
     'headline_help' => 'من آخر حفظ ناجح للتقرير، كما حسبها المصنف نفسه. لا تُجمع العملات ولا تُحوَّل.',
     'headline_date' => 'تقرير يوم :date',
     'headline_saved' => 'آخر حفظ :time — :name (الإصدار :version)',
+    'headline_saved_short' => 'آخر حفظ :time · :name',
+    'submission_short' => 'سُلّم :time · :name',
     'headline_none' => 'لا يوجد تقرير محفوظ بعد، فلا تظهر أرقام.',
     'headline_not_today' => 'لم يُحفظ تقرير اليوم بعد؛ المعروض آخر تقرير محفوظ.',
     'metrics' => ['cash' => 'أرصدة الصناديق', 'bank' => 'الحسابات المصرفية والإلكترونية', 'profit' => 'صافي ربح العمليات', 'revenue' => 'الإيرادات'],

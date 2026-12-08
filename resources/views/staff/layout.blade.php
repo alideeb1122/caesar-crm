@@ -2,12 +2,13 @@
 @php
     $workspaceRole = 'staff';
     $workspaceUser = $user;
-    $workspaceName = ($locale === 'ar' ? $user->display_name_ar : $user->display_name_en) ?: ($locale === 'ar' ? $user->display_name_en : $user->display_name_ar);
+    $workspaceName = \App\Identity\AccountName::display($user->display_name_ar, $user->display_name_en, $locale);
     $workspaceTitle = $catalogTitle ?? __('staff.home');
     $workspaceArea = __('staff.home');
     $workspaceHomeUrl = route('staff.home', ['lang' => $locale]);
     // Catalog screens pass a validated language URL that keeps their filter, entry and page context.
-    $workspaceLanguageUrl = $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    // Otherwise the switch keeps the current route and its query (filters, page), changing only the language.
+    $workspaceLanguageUrl = $catalogLanguageUrl ?? route(request()->route()->getName(), [...array_diff_key(request()->query(), request()->route()->parameters()), ...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
     // Presentation only: the catalog service independently rejects every other role, department and session.
     $visaCatalogLink = ($role ?? null) === 'department_head' && ($department->code ?? null) === 'VISA' && ($department->status ?? null) === 'active';
     // Presentation only: EmployeeVisaRequests independently rejects every role except the active VISA employee.

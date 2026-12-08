@@ -72,7 +72,7 @@
                         <dl class="attendance-facts mb-0">
                             @unless($canSubmit)
                                 <dt>{{ __('attendance_leave.employee') }}</dt>
-                                <dd><bdi>{{ $name($item->display_name_ar, $item->display_name_en) }}</bdi> <span dir="ltr" class="text-body-secondary">{{ $item->account_code }}</span> — {{ $name($item->department_name_ar, $item->department_name_en) }}</dd>
+                                <dd><bdi>{{ \App\Identity\AccountName::display($item->display_name_ar, $item->display_name_en, $locale) }}</bdi> <span dir="ltr" class="text-body-secondary">{{ $item->account_code }}</span> — {{ $name($item->department_name_ar, $item->department_name_en) }}</dd>
                             @endunless
                             <dt>{{ __('attendance_leave.fields.reason') }}</dt><dd dir="auto">{{ $item->reason }}</dd>
                             <dt>{{ __('attendance_leave.submitted_at') }}</dt><dd><span dir="ltr">{{ $damascus($item->submitted_at) }}</span></dd>

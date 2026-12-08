@@ -39,10 +39,10 @@ class OwnerOverviewHttpTest extends StaffSetupTestCase
 
     private function figure(DOMXPath $xpath, string $key): array
     {
-        $link = $xpath->query('//a[@data-owner-panel-figure="'.$key.'"]')->item(0);
-        $this->assertNotNull($link, $key);
+        $figure = $xpath->query('//*[@data-owner-panel-figure="'.$key.'"]')->item(0);
+        $this->assertNotNull($figure, $key);
 
-        return [$link->getAttribute('data-owner-panel-state'), trim($xpath->query('.//strong', $link)->item(0)?->textContent ?? $link->textContent)];
+        return [$figure->getAttribute('data-owner-panel-state'), trim($xpath->query('./dd', $figure)->item(0)?->textContent ?? '')];
     }
 
     private function complaint(string $reference, string $status): void
@@ -91,12 +91,20 @@ class OwnerOverviewHttpTest extends StaffSetupTestCase
         $this->assertSame(0, $xpath->query('//main//form[@method="post"]')->length);
         $response->assertDontSee('/staff/finance', false);
 
-        $links = [];
-        foreach (iterator_to_array($xpath->query('//*[@data-owner-finance-panel]//a | //*[@data-owner-panel]//a | //*[@data-owner-quick-access]//a')) as $link) {
-            $parts = parse_url($link->getAttribute('href'));
-            $links[$parts['path'].'?'.$parts['query']] = true;
+        foreach ([
+            'visa' => route('owner.page', ['page' => 'visa', 'lang' => 'ar']),
+            'reservations' => route('owner.page', ['page' => 'reservations', 'lang' => 'ar']),
+            'hr' => route('owner.hr.summaries.index', ['lang' => 'ar']),
+        ] as $card => $destination) {
+            $cardLinks = $xpath->query('//*[@data-owner-panel="'.$card.'"]//a');
+            $this->assertSame(1, $cardLinks->length, $card);
+            $this->assertSame($destination, $cardLinks->item(0)->getAttribute('href'));
         }
-        $this->assertGreaterThan(8, count($links));
+        $links = [];
+        foreach (iterator_to_array($xpath->query('//*[@data-owner-finance-panel]//a | //*[@data-owner-panel]//a | //*[@data-owner-quick-access]//a | //a[@data-owner-attention]')) as $link) {
+            $parts = parse_url($link->getAttribute('href'));
+            $links[$parts['path'].(isset($parts['query']) ? '?'.$parts['query'] : '')] = true;
+        }
         foreach (array_keys($links) as $path) {
             $this->httpRequest($path)->assertOk();
         }

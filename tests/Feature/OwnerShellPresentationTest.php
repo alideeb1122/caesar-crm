@@ -40,7 +40,7 @@ class OwnerShellPresentationTest extends TestCase
         $html = view('owner.partials.welcome', [
             'locale' => 'ar', 'owner' => (object) ['display_name_ar' => '<b>نور</b>', 'display_name_en' => 'Noor', 'account_code' => 'OWN-0001'],
         ])->render();
-        $this->assertStringContainsString('أهلًا، &lt;b&gt;نور&lt;/b&gt;', $html);
+        $this->assertStringContainsString('أهلًا، أ. &lt;b&gt;نور&lt;/b&gt;', $html);
         $this->assertStringNotContainsString('<b>نور</b>', $html);
         $this->assertStringContainsString('<span dir="ltr">OWN-0001</span>', $html);
     }

@@ -6,7 +6,7 @@
         <tbody class="table-border-bottom-0">
         @foreach($rows as $total)
             <tr data-creator="{{ $total['creator_id'] }}" data-currency="{{ $total['currency'] }}">
-                <th scope="row" data-label="{{ __('reservation_report.columns.creator') }}">{{ $name($total['creator_ar'], $total['creator_en']) ?? '#'.$total['creator_id'] }}</th>
+                <th scope="row" data-label="{{ __('reservation_report.columns.creator') }}">{{ \App\Identity\AccountName::display($total['creator_ar'], $total['creator_en'], $locale) ?: '#'.$total['creator_id'] }}</th>
                 <td data-label="{{ __('reservation_report.currency') }}"><bdi dir="ltr">{{ $total['currency'] }}</bdi></td>
                 @foreach($counts as $field)<td data-label="{{ __('reservation_report.columns.'.$field) }}" data-field="{{ $field }}">{{ $total[$field] }}</td>@endforeach
                 @foreach($money as $field)<td data-label="{{ __('reservation_report.columns.'.$field) }}" data-field="{{ $field }}">{!! $amount($total[$field], $total['currency']) !!}</td>@endforeach

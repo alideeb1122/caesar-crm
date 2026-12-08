@@ -68,7 +68,7 @@ class VisaWorkspaceViewsTest extends TestCase
         $this->assertStringContainsString(e(__('visa_workspace.unavailable')), $html);
         $this->assertStringNotContainsString('data-stage-count', $html);
         $this->assertStringContainsString('class="workspace-request-search" method="get" action="'.route('staff.visa-reviews.index').'"', $html);
-        $this->assertMatchesRegularExpression('~<button class="btn btn-icon btn-text-secondary" type="submit"\s+name="view" value="all"~', $html);
+        $this->assertMatchesRegularExpression('~<button class="btn btn-icon workspace-request-submit" type="submit"\s+name="view" value="all"~', $html);
         $this->assertStringContainsString('id="workspace-menu-search"', $html, 'The menu filter stays.');
         // D-257: one request field and one submit in the top bar; the menu filter moves into the sidebar, apart from it.
         $dom = new \DOMDocument;

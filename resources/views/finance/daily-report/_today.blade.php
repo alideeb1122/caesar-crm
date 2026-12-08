@@ -23,7 +23,7 @@
             @endif
             @if($annualDay && $report->submitted_at !== null)
                 <p class="small text-success mb-0 mt-1" data-finance-annual-submitted>{{ __('finance_daily.submission_line', ['time' => \App\Finance\FinanceDailyReports::local($report->submitted_at),
-                    'name' => (string) (($locale === 'ar' ? $report->submitter_name_ar : $report->submitter_name_en) ?: $report->submitter_name_ar), 'version' => $report->submitted_version_number]) }}</p>
+                    'name' => \App\Identity\AccountName::display($report->submitter_name_ar, $report->submitter_name_en, $locale), 'version' => $report->submitted_version_number]) }}</p>
             @endif
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">

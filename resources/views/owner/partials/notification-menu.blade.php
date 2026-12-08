@@ -8,14 +8,7 @@
     data-read-all-url="{{ route($menuScope.'.notifications.read-all', ['lang' => $locale]) }}"
     data-menu-loading="{{ __('owner_notification_menu.loading') }}" data-menu-empty="{{ __($menuCopy.'.empty') }}"
     data-menu-unavailable="{{ __('owner_notification_menu.unavailable') }}" data-menu-read-failed="{{ __('owner_notification_menu.read_failed') }}"
-    data-menu-read-done="{{ __($menuCopy.'.read_done') }}" data-menu-unread="{{ __('owner_notification_menu.unread') }}"
-    data-menu-marking="{{ __('owner_notification_menu.marking') }}" data-menu-quick-failed="{{ __('owner_notification_menu.quick_failed') }}">
-    {{-- Reading happens only on this explicit POST; opening the bell or the center never marks anything. --}}
-    <button type="button" class="btn btn-text-secondary rounded-pill owner-notification-quick-read" aria-label="{{ __($menuCopy.'.read_all') }}" title="{{ __($menuCopy.'.read_all') }}"
-        aria-describedby="{{ $menuScope }}-notifications-quick-status" data-owner-quick-read-all>
-        <i class="ti tabler-circle-check" aria-hidden="true"></i><span class="d-none d-xl-inline">{{ __($menuCopy.'.read_all') }}</span>
-    </button>
-    <p class="owner-notification-quick-status" id="{{ $menuScope }}-notifications-quick-status" role="status" data-owner-quick-status></p>
+    data-menu-read-done="{{ __($menuCopy.'.read_done') }}" data-menu-unread="{{ __('owner_notification_menu.unread') }}">
     <a class="btn btn-icon btn-text-secondary rounded-pill calendar-notification-bell position-relative" href="{{ route($menuScope.'.notifications.index', ['lang' => $locale]) }}"
         aria-label="{{ __('notifications.bell') }}" title="{{ __('owner_preview.notifications') }}"
         @if(($current ?? null) === 'notifications' || ($menuScope === 'staff' && request()->routeIs('staff.notifications.*'))) aria-current="page" @endif
@@ -26,7 +19,8 @@
     </a>
     <section class="owner-notification-panel" id="{{ $menuScope }}-notifications-panel" aria-labelledby="{{ $menuScope }}-notifications-title" hidden data-owner-menu-panel>
         <header class="owner-notification-heading"><h2 id="{{ $menuScope }}-notifications-title">{{ __('owner_notification_menu.title') }}</h2>
-            <button type="button" class="btn btn-icon btn-text-secondary" aria-label="{{ __($menuCopy.'.read_all') }}" title="{{ __($menuCopy.'.read_all') }}" data-owner-read-all disabled><i class="ti tabler-circle-check" aria-hidden="true"></i></button>
+            {{-- Reading happens only on this explicit POST; opening the bell or the center never marks anything. --}}
+            <button type="button" class="btn btn-sm btn-text-primary owner-notification-read-all" data-owner-read-all disabled><i class="ti tabler-circle-check" aria-hidden="true"></i><span>{{ __($menuCopy.'.read_all') }}</span></button>
         </header>
         <p class="owner-notification-status" role="status" data-owner-menu-status></p>
         <div class="owner-notification-items" data-owner-menu-items></div>

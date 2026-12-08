@@ -15,7 +15,7 @@
             <h2 class="h5 mb-4" id="attendance-hr-effective-title">{{ __('attendance_hr_ui.effective') }}</h2>
             <dl class="attendance-facts">
                 <dt>{{ __('attendance_hr_ui.person') }}</dt>
-                <dd><span class="attendance-name" dir="auto">{{ $label($row->display_name_ar, $row->display_name_en) }}</span> <span class="attendance-code" dir="ltr">{{ $row->account_code }}</span></dd>
+                <dd><span class="attendance-name" dir="auto">{{ \App\Identity\AccountName::display($row->display_name_ar, $row->display_name_en, $locale) }}</span> <span class="attendance-code" dir="ltr">{{ $row->account_code }}</span></dd>
                 <dt>{{ __('attendance_hr_ui.department') }}</dt>
                 <dd><span dir="auto">{{ $label($row->department_name_ar, $row->department_name_en) }}</span> <span class="attendance-code" dir="ltr">{{ $row->department_code }}</span>@if($row->department_status !== 'active') <span class="badge bg-label-secondary">{{ __('attendance_hr_ui.department_inactive') }}</span>@endif</dd>
                 <dt>{{ __('attendance_hr_ui.type') }}</dt><dd>{{ __('attendance_ui.type_labels.'.$row->session_type) }}</dd>

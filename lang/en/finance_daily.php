@@ -47,6 +47,8 @@ return [
     'headline_help' => 'From the last successful save of the report, as the workbook itself calculated them. Currencies are never added together or converted.',
     'headline_date' => 'Report of :date',
     'headline_saved' => 'Last save :time — :name (version :version)',
+    'headline_saved_short' => 'Last saved :time · :name',
+    'submission_short' => 'Submitted :time · :name',
     'headline_none' => 'No report has been saved yet, so no figures are shown.',
     'headline_not_today' => "Today's report has not been saved yet; the last saved report is shown.",
     'metrics' => ['cash' => 'Cash box balances', 'bank' => 'Bank and electronic accounts', 'profit' => 'Net operations profit', 'revenue' => 'Revenue'],

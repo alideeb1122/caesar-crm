@@ -18,11 +18,11 @@ function header(scope, responses) {
             querySelector: () => badge }),
         '[data-owner-menu-panel]': element({ hidden: true, id: scope + '-notifications-panel' }),
         '[data-owner-menu-status]': element(), '[data-owner-menu-items]': element(), '[data-owner-menu-retry]': element({ hidden: true }),
-        '[data-owner-read-all]': element({ disabled: true }), '[data-owner-quick-read-all]': element(), '[data-owner-quick-status]': element(),
+        '[data-owner-read-all]': element({ disabled: true }),
     };
     const container = { dataset: { menuScope: scope === 'staff' ? 'staff' : undefined, menuUrl: '/' + scope + '/notifications/menu',
-        readAllUrl: '/' + scope + '/notifications/read-all', menuReadDone: 'Done', menuQuickFailed: 'Unconfirmed', menuReadFailed: 'Panel failed',
-        menuMarking: 'Marking', menuLoading: 'Loading', menuEmpty: 'Empty', menuUnavailable: 'Unavailable' },
+        readAllUrl: '/' + scope + '/notifications/read-all', menuReadDone: 'Done', menuReadFailed: 'Panel failed',
+        menuLoading: 'Loading', menuEmpty: 'Empty', menuUnavailable: 'Unavailable' },
     querySelector: selector => parts[selector], contains: () => true };
     const calls = [];
     const events = [];
@@ -37,41 +37,37 @@ function header(scope, responses) {
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test('header quick action posts once with CSRF without opening the menu, then clears the badge', async () => {
+test('the panel action posts once with CSRF, then clears the badge and confirms in the panel', async () => {
     let release;
     const { parts, badge, calls, events } = header('staff', [() => new Promise(resolve => { release = resolve; })]);
-    const quick = parts['[data-owner-quick-read-all]'];
-    quick.listeners.click();
-    quick.listeners.click();
+    const readAll = parts['[data-owner-read-all]'];
+    readAll.listeners.click();
+    readAll.listeners.click();
     assert.equal(calls.length, 1, 'A double click sends one request.');
-    assert.equal(quick.getAttribute('aria-disabled'), 'true');
-    assert.equal(parts['[data-owner-quick-status]'].textContent, 'Marking');
+    assert.equal(readAll.disabled, true);
     assert.equal(calls[0].url, '/staff/notifications/read-all');
     assert.equal(calls[0].options.method, 'POST');
     assert.equal(calls[0].options.redirect, 'error');
     assert.equal(calls[0].options.headers['X-CSRF-TOKEN'], 'csrf-1');
     release({ ok: true, json: async () => ({ marked: 2 }) });
     await settle();
-    assert.equal(parts['[data-owner-quick-status]'].textContent, 'Done');
-    assert.equal(parts['[data-owner-menu-panel]'].hidden, true, 'The menu stays closed and is not loaded.');
+    assert.equal(parts['[data-owner-menu-status]'].textContent, 'Done');
     assert.deepEqual([badge.hidden, badge.textContent], [true, '0']);
     assert.deepEqual(events, ['notification-updates-read'], 'Staff navigation attention is re-fetched from the server.');
-    assert.equal(quick.getAttribute('aria-disabled'), null);
 });
 
-test('failed, redirected or malformed quick responses are reported as unconfirmed and keep the badge', async () => {
+test('failed, redirected or malformed read responses are reported as unconfirmed and keep the badge', async () => {
     for (const response of [() => Promise.resolve({ ok: false }), () => Promise.reject(new TypeError('redirect')),
         () => Promise.resolve({ ok: true, json: async () => ({ marked: '2' }) })]) {
         const { parts, badge, events } = header('owner', [response]);
-        parts['[data-owner-quick-read-all]'].listeners.click();
+        parts['[data-owner-read-all]'].listeners.click();
         await settle();
-        assert.equal(parts['[data-owner-quick-status]'].textContent, 'Unconfirmed');
+        assert.equal(parts['[data-owner-menu-status]'].textContent, 'Panel failed');
         assert.deepEqual([badge.hidden, badge.textContent], [false, '3']);
         assert.deepEqual(events, []);
-        assert.equal(parts['[data-owner-menu-retry]'].hidden, true, 'The panel retry is not used for the header action.');
+        assert.equal(parts['[data-owner-menu-retry]'].hidden, false);
     }
 });
-
 test('opening the bell only reads the menu list; it never posts a read mark', async () => {
     const { parts, calls } = header('owner', [() => Promise.resolve({ ok: true, json: async () => ({ items: [] }) })]);
     parts['[data-owner-menu-toggle]'].listeners.click({ preventDefault() {} });

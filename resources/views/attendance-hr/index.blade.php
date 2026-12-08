@@ -28,7 +28,7 @@
                         @foreach($list['rows'] as $row)
                             <tr>
                                 <td data-label="{{ __('attendance_ui.columns.work_date') }}"><time datetime="{{ $row->effective_work_date }}" dir="ltr">{{ $row->effective_work_date }}</time></td>
-                                <td class="attendance-person-cell" data-label="{{ __('attendance_ui.columns.person') }}"><span class="attendance-name" dir="auto">{{ $label($row->display_name_ar, $row->display_name_en) }}</span> <span class="attendance-code" dir="ltr">{{ $row->account_code }}</span></td>
+                                <td class="attendance-person-cell" data-label="{{ __('attendance_ui.columns.person') }}"><span class="attendance-name" dir="auto">{{ \App\Identity\AccountName::display($row->display_name_ar, $row->display_name_en, $locale) }}</span> <span class="attendance-code" dir="ltr">{{ $row->account_code }}</span></td>
                                 <td data-label="{{ __('attendance_ui.columns.department') }}"><span dir="auto">{{ $label($row->department_name_ar, $row->department_name_en) }}</span></td>
                                 <td data-label="{{ __('attendance_ui.columns.type') }}">{{ __('attendance_ui.type_labels.'.$row->session_type) }}</td>
                                 <td data-label="{{ __('attendance_ui.columns.start') }}">@include('attendance.partials.time', ['utc' => $row->effective_start_at_utc])</td>

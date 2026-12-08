@@ -31,6 +31,16 @@ final class AttendanceTotals
         return ['open_sessions' => (int) $row->open_sessions, 'pending_review_sessions' => (int) $row->pending_review];
     }
 
+    /**
+     * People with a recorded session on one work date, by historical department: open, completed or awaiting HR, never
+     * voided (AttendanceToday's people_today). A day count, not the sessions open now.
+     */
+    public function peopleOnWorkDate(array $departmentIds, string $workDate): int
+    {
+        return $this->sessions()->whereIn('department_id', $departmentIds)->where('effective_work_date', $workDate)
+            ->whereIn('status', ['open', 'completed', 'pending_review'])->distinct()->count('user_id');
+    }
+
     private function totals(Builder $sessions): array
     {
         return $this->row($this->measure($sessions)->first());

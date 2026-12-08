@@ -1,6 +1,6 @@
 @php
     $welcomeName = isset($owner)
-        ? (($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar))
+        ? \App\Identity\AccountName::display($owner->display_name_ar, $owner->display_name_en, $locale)
         : __('owner_ui.account');
 @endphp
 <div class="page-heading welcome-heading">

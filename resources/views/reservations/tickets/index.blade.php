@@ -7,7 +7,6 @@
     $listRoute ??= $ticketRoutes.'index';
     $catalogTitle = __($corrections ? 'reservation_ticket_ui.corrections_menu' : 'reservation_ticket_ui.list_title');
     $denied ??= false;
-    $name = fn (?string $ar, ?string $en): string => (($locale === 'ar' ? $ar : $en) ?: ($ar ?: $en)) ?: __('reservation_ticket_ui.none');
     $damascus = fn (string $utc): string => (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(\App\Reservations\TicketInput::TIMEZONE))->format('Y-m-d H:i');
 @endphp
 @section('content')
@@ -71,7 +70,7 @@
                                 <td><bdi dir="auto">{{ $row->passenger_name }}</bdi></td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $row->pnr }}</span>@if(($row->booking_reference ?? null) !== null)<span class="d-block small text-body-secondary">{{ __('reservation_ticket_ui.columns.booking_reference') }}: <span dir="ltr" class="ticket-ltr">{{ $row->booking_reference }}</span></span>@endif</td>
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->flight_at_utc) }}</span></td>
-                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
+                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ \App\Identity\AccountName::display($row->creator_name_ar, $row->creator_name_en, $locale) ?: __('reservation_ticket_ui.none') }}</bdi></td>@endif
                                 @if($corrections)
                                     <td><a class="btn btn-sm btn-outline-primary" href="{{ route($ticketRoutes.'edit', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ticket_ui.correct_link') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
                                 @else

@@ -6,7 +6,7 @@
         <header class="card-header"><h2 id="accounts-list-title" class="icon-heading"><x-workspace-icon name="employees" />{{ __('owner_accounts.list') }}</h2></header>
         @forelse($accounts as $account)
             <article class="department-row">
-                <div><h3>{{ $locale === 'ar' ? $account->display_name_ar : $account->display_name_en }}</h3><span dir="ltr">{{ $account->account_code }}</span>
+                <div><h3>{{ \App\Identity\AccountName::display($account->display_name_ar, $account->display_name_en, $locale) }}</h3><span dir="ltr">{{ $account->account_code }}</span>
                     <p>{{ __('owner_accounts.'.$account->role) }} · {{ $locale === 'ar' ? $account->department_ar : $account->department_en }}</p>
                 </div>
                 <span class="record-status"><x-workspace-icon :name="$account->status === 'active' ? 'success' : 'pending'" />{{ __('owner_accounts.'.$account->status) }}</span>

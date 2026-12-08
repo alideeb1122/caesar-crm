@@ -5,7 +5,6 @@
     $catalogTitle = __('reservation_ground_ui.list_title');
     $denied ??= false;
     $filters ??= [];
-    $name = fn (?string $ar, ?string $en): string => (($locale === 'ar' ? $ar : $en) ?: ($ar ?: $en)) ?: __('reservation_ground_ui.none');
     $damascus = fn (string $utc): string => (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(\App\Reservations\TicketInput::TIMEZONE))->format('Y-m-d H:i');
     $invalid = fn (string $field): string => $errors->has($field) ? ' is-invalid' : '';
     $choices = [
@@ -85,7 +84,7 @@
                                 <td><span dir="ltr" class="ticket-ltr">{{ $damascus($row->trip_at_utc) }}</span></td>
                                 <td>{{ __('reservation_ground_ui.payment_statuses.'.$row->payment_status) }}</td>
                                 <td>@if($loss)<span class="badge bg-label-danger">{{ __('reservation_ground_ui.loss') }}</span> @endif<span dir="ltr" class="ticket-ltr{{ $loss ? ' text-danger-emphasis' : '' }}">{{ $row->result_amount }} {{ $row->currency }}</span></td>
-                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ $name($row->creator_name_ar, $row->creator_name_en) }}</bdi></td>@endif
+                                @if(in_array($role, ['department_head', 'owner'], true))<td><bdi dir="auto">{{ \App\Identity\AccountName::display($row->creator_name_ar, $row->creator_name_en, $locale) ?: __('reservation_ground_ui.none') }}</bdi></td>@endif
                                 <td><a class="btn btn-sm btn-outline-primary" href="{{ route($groundRoutes.'show', ['publicId' => $row->public_id, 'lang' => $locale]) }}">{{ __('reservation_ground_ui.view') }}<span class="visually-hidden">: {{ $row->public_id }}</span></a></td>
                             </tr>
                         @endforeach

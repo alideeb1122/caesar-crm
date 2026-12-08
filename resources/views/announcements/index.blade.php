@@ -75,7 +75,7 @@
                         <tr data-announcement="{{ $item->id }}">
                             <td><a href="{{ route($routes.'manage', ['id' => $item->id, 'lang' => $locale]) }}" dir="auto">{{ $item->title }}</a></td>
                             <td>{{ $item->audience === 'company' ? __('announcements.audience_company') : $name($item->department_name_ar, $item->department_name_en) }}</td>
-                            <td>{{ $name($item->creator_name_ar, $item->creator_name_en) }}</td>
+                            <td>{{ \App\Identity\AccountName::display($item->creator_name_ar, $item->creator_name_en, $locale) }}</td>
                             <td><span dir="ltr">{{ $damascus($item->published_at) }}</span></td>
                             <td><span class="badge bg-label-{{ $item->status === 'active' ? 'success' : 'secondary' }}" data-announcement-status="{{ $item->status }}">{{ __('announcements.states.'.$item->status) }}</span></td>
                             <td><span dir="ltr">{{ $item->opened_count }} / {{ $item->recipient_count }}</span></td>
@@ -93,7 +93,7 @@
                         <div class="announcement-received-copy">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 @if($item->opened_at === null)<span class="badge bg-danger announcement-new" data-announcement-new><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('announcements.new_label') }}<span class="visually-hidden"> — {{ __('announcements.not_opened') }}</span></span>@endif
-                                <span class="small text-body-secondary">{{ $name($item->creator_name_ar, $item->creator_name_en) }} — <span dir="ltr">{{ $damascus($item->published_at) }}</span></span>
+                                <span class="small text-body-secondary">{{ \App\Identity\AccountName::display($item->creator_name_ar, $item->creator_name_en, $locale) }} — <span dir="ltr">{{ $damascus($item->published_at) }}</span></span>
                             </div>
                             <h3 class="h6 mb-0" id="announcement-{{ $item->id }}-title"><a href="{{ $openUrl }}" dir="auto">{{ $item->title }}</a></h3>
                         </div>

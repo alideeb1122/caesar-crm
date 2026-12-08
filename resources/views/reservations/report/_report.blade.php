@@ -167,7 +167,7 @@
                             <td data-label="{{ __('reservation_report.columns.travel_at') }}">{!! $time($row->flight_at_utc) !!}</td>
                             <td data-label="{{ __('reservation_report.columns.operation') }}">{{ __('reservation_ticket.operations.'.$row->operation_type) }}</td>
                             @if($withDepartment)<td data-label="{{ __('reservation_report.columns.department') }}">{{ $name($row->department_ar, $row->department_en) }}</td>@endif
-                            <td data-label="{{ __('reservation_report.columns.creator') }}">{{ $name($row->creator_ar, $row->creator_en) ?? __('reservation_report.none') }}</td>
+                            <td data-label="{{ __('reservation_report.columns.creator') }}">{{ \App\Identity\AccountName::display($row->creator_ar, $row->creator_en, $locale) ?: __('reservation_report.none') }}</td>
                             <td data-label="{{ __('reservation_report.columns.customer') }}">{{ $customer($row) }}</td>
                             <td data-label="{{ __('reservation_report.columns.passenger') }}">{{ $row->passenger_name }}</td>
                             <td data-label="{{ __('reservation_report.columns.pnr') }}"><bdi dir="ltr">{{ $row->pnr }}</bdi></td>
@@ -229,7 +229,7 @@
                             <td data-label="{{ __('reservation_report.columns.created_at') }}">{!! $time($row->created_at) !!}</td>
                             <td data-label="{{ __('reservation_report.columns.travel_at') }}">{!! $time($row->trip_at_utc) !!}</td>
                             @if($withDepartment)<td data-label="{{ __('reservation_report.columns.department') }}">{{ $name($row->department_ar, $row->department_en) }}</td>@endif
-                            <td data-label="{{ __('reservation_report.columns.creator') }}">{{ $name($row->creator_ar, $row->creator_en) ?? __('reservation_report.none') }}</td>
+                            <td data-label="{{ __('reservation_report.columns.creator') }}">{{ \App\Identity\AccountName::display($row->creator_ar, $row->creator_en, $locale) ?: __('reservation_report.none') }}</td>
                             <td data-label="{{ __('reservation_report.columns.customer') }}">{{ $customer($row) }}</td>
                             <td data-label="{{ __('reservation_report.columns.passenger') }}">{{ $row->passenger_name }}</td>
                             <td data-label="{{ __('reservation_report.columns.route') }}">{{ __('reservation_report.route', ['from' => $row->origin_location, 'to' => $row->destination_location]) }}</td>

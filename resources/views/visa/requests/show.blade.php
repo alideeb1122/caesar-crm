@@ -74,7 +74,7 @@
                     <ul class="timeline mb-0 visa-request-timeline">
                         @foreach($item->transitions as $event)
                             @php
-                                $actor = ($locale === 'ar' ? $event->actor_name_ar : $event->actor_name_en) ?: ($event->actor_name_ar ?: $event->actor_name_en);
+                                $actor = \App\Identity\AccountName::display($event->actor_name_ar, $event->actor_name_en, $locale);
                                 $time = substr((string) $event->occurred_at, 0, 19);
                                 $created = $event->from_status === null;
                             @endphp

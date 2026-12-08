@@ -1,11 +1,8 @@
 /* The accepted compact shell belongs to this Owner overview only. Staff and operational forms keep their existing shell. */
 .owner-overview-page{--bs-heading-color:#243a50;--bs-body-bg:#f6f4ef;--bs-paper-bg:#fffefa}
-.owner-overview-page .workspace-request-search input{border:0;background:transparent;box-shadow:none;padding-inline:0;font-size:14px}
-.owner-overview-page .workspace-request-search{gap:8px;flex-direction:row-reverse}
-.owner-overview-page .workspace-request-search .btn{color:#8b8997}
 .owner-overview-page .workspace-search{display:none!important}
 .owner-overview-page .content-wrapper>.container-xxl,.owner-overview-page main.container-xxl{max-width:1900px}
-.owner-overview-page .layout-navbar{box-shadow:0 2px 12px #243a500a;border-radius:8px}
+.owner-overview-page .layout-navbar{border-radius:8px}
 .owner-overview-page .layout-menu .menu-link{font-size:14px}
 .owner-overview-page .layout-menu .app-brand-text{white-space:nowrap}
 @media(max-width:1199.98px){
@@ -16,19 +13,15 @@
     .owner-overview-page main.container-xxl{padding-inline:14px;padding-block-start:18px}
     .owner-overview-page .workspace-identity{display:none}
     .owner-overview-page .navbar-actions{gap:4px!important}
-    .owner-overview-page .workspace-request-search input{font-size:11px;padding-inline:0}
-    .owner-overview-page .workspace-language{padding:0!important;width:32px;min-width:32px}
-    .owner-overview-page .workspace-language>span{display:none!important}
-    .owner-overview-page .workspace-request-search .btn,.owner-overview-page .calendar-notification-bell{width:32px;min-width:32px;padding:0}
-    .owner-overview-page .workspace-account .avatar{width:34px;height:34px}
+    .owner-overview-page .workspace-request-search input{font-size:12px}
+    .owner-overview-page .calendar-notification-bell{width:32px;min-width:32px;padding:0}
+    .owner-overview-page .workspace-account .avatar,.owner-overview-page .layout-navbar .workspace-account .avatar-initial{width:34px;height:34px}
     .owner-overview-page .workspace-account>summary{min-height:34px}
     .owner-overview-page .workspace-drawer-toggle{width:32px;min-width:32px!important}
 }
 @media(max-width:700px){
     .owner-overview-page .owner-overview-heading:has(.is-enhanced){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
     .owner-overview-page .owner-overview-filters.is-enhanced{gap:4px;margin-block-start:20px}
-    .owner-overview-page .workspace-language{width:26px;min-width:26px}
-    .owner-overview-page .workspace-language .ti{font-size:18px}
     .owner-overview-page .navbar-nav-right{gap:3px}
     .owner-overview-page .navbar-actions{gap:2px!important}
     .owner-overview-page .layout-navbar .navbar-nav-right{width:auto!important;flex:1 1 0}

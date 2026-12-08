@@ -4,7 +4,6 @@
 @include('finance.delivery._assets')
 @php
     $local = fn (string $utc): string => \App\Attendance\AttendanceToday::local($utc);
-    $name = fn (?string $ar, ?string $en): string => (string) (($locale === 'ar' ? $ar : $en) ?: ($ar ?: $en));
 @endphp
 <div class="page-heading"><div><h1>{{ __('hr_workspace.owner.summaries_title') }}</h1><p>{{ __('hr_workspace.owner.summaries_help') }}</p></div>
     <span class="badge bg-label-secondary">{{ __('hr_workspace.owner.read_only') }}</span></div>
@@ -29,7 +28,7 @@
                             <td><span dir="ltr">{{ $summary->work_date }}</span></td>
                             <td>{{ $summary->on_duty_count }}</td>
                             <td>{{ $summary->people_count }}</td>
-                            <td><bdi>{{ $name($summary->requester_ar, $summary->requester_en) }}</bdi></td>
+                            <td><bdi>{{ \App\Identity\AccountName::display($summary->requester_ar, $summary->requester_en, $locale) }}</bdi></td>
                             <td><span class="badge bg-label-{{ $summary->state === 'delivered' ? 'success' : ($summary->state === 'failed' ? 'danger' : 'warning') }}" data-owner-summary-state="{{ $summary->state }}">{{ __('hr_workspace.summary.states.'.$summary->state) }}</span>
                                 @if(in_array($summary->state, ['failed', 'unknown'], true) && $summary->delivery_error !== null)<div class="small text-body-secondary">{{ __('hr_workspace.summary.errors.'.$summary->delivery_error) }}</div>@endif</td>
                             <td><a class="btn btn-sm btn-label-primary" href="{{ route('owner.hr.summaries.download', ['id' => $summary->id, 'lang' => $locale]) }}"><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __('hr_workspace.summary.download') }}<span class="visually-hidden">: {{ $local($summary->captured_at) }}</span></a></td>

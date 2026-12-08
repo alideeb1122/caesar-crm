@@ -2,7 +2,7 @@
 @php
     $catalogTitle = __('finance_recipients.title');
     $time = fn (?string $value): string => substr((string) $value, 0, 19);
-    $name = fn (object $row): string => (($locale === 'ar' ? $row->created_name_ar : $row->created_name_en) ?: ($row->created_name_ar ?: $row->created_name_en)) ?: __('finance_recipients.unknown_user');
+    $name = fn (object $row): string => \App\Identity\AccountName::display($row->created_name_ar, $row->created_name_en, $locale) ?: __('finance_recipients.unknown_user');
     $adding = ($old['command'] ?? null) === 'add';
 @endphp
 @section('content')

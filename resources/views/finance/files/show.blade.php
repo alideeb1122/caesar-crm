@@ -7,7 +7,7 @@
 @include('finance.delivery._assets')
 <div class="page-heading"><div>
     <h1><bdi>{{ $file->title }}</bdi></h1>
-    <p><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $file->folder_name }}</bdi> — {{ ($locale === 'ar' ? $file->owner_name_ar : $file->owner_name_en) ?: $file->owner_name_ar }}</p>
+    <p><i class="ti tabler-folder" aria-hidden="true"></i> <bdi>{{ $file->folder_name }}</bdi> — {{ \App\Identity\AccountName::display($file->owner_name_ar, $file->owner_name_en, $locale) }}</p>
 </div></div>
 <a class="btn btn-sm btn-label-secondary mb-4" href="{{ route('staff.department-files.index', ['lang' => $locale, 'folder' => $file->folder_id]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i> {{ __('department_files.back') }}</a>
 @if(session('status'))

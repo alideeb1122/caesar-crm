@@ -12,7 +12,7 @@
     <div class="card-header">
         <h1 id="announcement-title" class="h4 mb-2" dir="auto">{{ $announcement->title }}</h1>
         <p class="small text-body-secondary mb-0">
-            {{ __('announcements.from', ['name' => $name($announcement->creator_name_ar, $announcement->creator_name_en)]) }} —
+            {{ __('announcements.from', ['name' => \App\Identity\AccountName::display($announcement->creator_name_ar, $announcement->creator_name_en, $locale)]) }} —
             {{ $announcement->audience === 'company' ? __('announcements.audience_company') : $name($announcement->department_name_ar, $announcement->department_name_en) }} —
             <span dir="ltr">{{ $damascus($announcement->published_at) }}</span>
         </p>

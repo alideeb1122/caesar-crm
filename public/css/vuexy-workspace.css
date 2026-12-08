@@ -7,7 +7,7 @@
 .calendar-notification-bell [data-calendar-unread]{position:absolute;inset-block-start:0;inset-inline-end:-.25rem;min-width:1.2rem;max-width:2.5rem;padding:.15rem .25rem;font-size:.7rem;line-height:1.2;border-radius:1rem}
 body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;background:var(--bs-body-bg)}
 .vuexy-workspace .layout-menu,.vuexy-workspace .card,.vuexy-workspace .bg-navbar-theme{background:var(--bs-paper-bg)}
-.caesar-logo{height:53px;width:45px;object-fit:contain}
+.caesar-logo{height:48px;width:45px;object-fit:contain}
 .app-brand.demo{height:100px}.app-brand-text.demo{text-transform:none!important;font-size:1.12rem}
 .vuexy-workspace .menu-item.active>.menu-link:not(.menu-toggle){background:#1b2d40!important;color:#fffefa!important;box-shadow:0 2px 5px #1b2d4022!important}
 /* OWNER-NAV: a group header is a real button styled as the vendor menu link; the group holding the current page is tinted, its page carries the active fill. Without JS every group stays open. */
@@ -113,3 +113,29 @@ html.workspace-drawer-open{overflow:hidden}
 /* ANNOUNCEMENT-ALERTS sound toggle icons, same local Tabler (MIT) outline technique as above. */
 .ti.tabler-volume{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M15 8a5 5 0 0 1 0 8m2.7-11a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5z'/%3E%3C/g%3E%3C/svg%3E")}
 .ti.tabler-volume-3{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5zm10-5l4 4m0-4l-4 4'/%3E%3C/g%3E%3C/svg%3E")}
+/* OWNER-INTERFACE-REFRESH: one understated navy top bar for every role, light readable foreground, a slightly lighter search
+   surface aligned to the page's start with the magnifier at its end, a compact text language switch and a generic avatar.
+   Dropdown panels opened from the bar keep the light paper surface and body colours. */
+.vuexy-workspace .layout-navbar.bg-navbar-theme{background:linear-gradient(100deg,#1b2d40 0%,#22374c 55%,#2a4259 100%);color:#f3efe6;box-shadow:0 4px 18px #1b2d4029}
+.vuexy-workspace .layout-navbar .workspace-area{color:#d6dce4!important}
+.vuexy-workspace .layout-navbar .btn-text-secondary{--bs-btn-color:#e6eaf0;--bs-btn-hover-color:#fff;--bs-btn-active-color:#fff;--bs-btn-hover-bg:#ffffff1c;--bs-btn-active-bg:#ffffff26;--bs-btn-hover-border-color:transparent}
+.vuexy-workspace .layout-navbar :focus-visible{outline-color:#e2c58f}
+.vuexy-workspace .layout-navbar .calendar-notification-bell [data-calendar-unread]{box-shadow:0 0 0 2px #1f3348}
+.vuexy-workspace .layout-navbar .workspace-request-search input{background:#ffffff17;border-color:#ffffff33;color:#fffefa;padding-inline-start:1rem;padding-inline-end:2.875rem;border-radius:.5rem}
+[dir=rtl] .workspace-request-search input{text-align:right}[dir=ltr] .workspace-request-search input{text-align:left}
+.vuexy-workspace .layout-navbar .workspace-request-search input::placeholder{color:#d3dae3;opacity:1}
+.vuexy-workspace .layout-navbar .workspace-request-search input:focus{background:#ffffff24;border-color:#e2c58f;box-shadow:0 0 0 .2rem #e2c58f40;color:#fffefa}
+.workspace-request-search input::-webkit-search-cancel-button{filter:invert(1)}
+.vuexy-workspace .workspace-request-submit{position:relative;z-index:1;flex:0 0 36px;margin-inline-start:-2.625rem;min-height:36px;width:36px;height:36px;padding:0;border:0;border-radius:.375rem;background:transparent;color:#e6eaf0}
+.vuexy-workspace .workspace-request-submit:hover{background:#ffffff1c;color:#fff}
+.vuexy-workspace .workspace-request-submit:focus-visible{outline:2px solid #e2c58f;outline-offset:1px}
+.workspace-language{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:44px;padding:.25rem .75rem;border:1px solid #ffffff40;border-radius:999px;color:#f3efe6;font-size:.8125rem;font-weight:500;line-height:1.2;text-decoration:none;white-space:nowrap}
+.workspace-language:hover{background:#ffffff1c;color:#fff}
+.vuexy-workspace .layout-navbar .workspace-identity strong{color:#fffefa;font-size:.875rem;font-weight:500}
+.vuexy-workspace .layout-navbar .workspace-account .avatar-initial{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;background:#ffffff1f;border:1px solid #ffffff38;color:#f3efe6}
+.vuexy-workspace .layout-navbar .workspace-account .avatar-initial .ti{width:1.375rem;height:1.375rem}
+.workspace-account>summary:hover .avatar-initial{background:#ffffff2e}
+.vuexy-workspace .layout-navbar .owner-notification-panel,.vuexy-workspace .layout-navbar .workspace-account-panel{color:var(--bs-body-color)}
+.vuexy-workspace .layout-navbar .owner-notification-panel :focus-visible,.vuexy-workspace .layout-navbar .workspace-account-panel :focus-visible{outline-color:#a98243}
+.vuexy-workspace .layout-navbar .workspace-account-panel .fw-medium{color:var(--bs-heading-color)}
+@media(max-width:575.98px){.workspace-language{padding-inline:.5rem;min-width:40px}.vuexy-workspace .layout-navbar .workspace-account .avatar-initial{width:36px;height:36px}}

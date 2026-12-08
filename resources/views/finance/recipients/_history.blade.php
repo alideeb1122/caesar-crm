@@ -1,6 +1,6 @@
 {{-- Recorded recipient periods, newest first; display only. $paginator holds the rows, $withDepartment adds the department column. --}}
 @php
-    $name = fn (object $row, string $who): string => (($locale === 'ar' ? $row->{$who.'_name_ar'} : $row->{$who.'_name_en'}) ?: ($row->{$who.'_name_ar'} ?: $row->{$who.'_name_en'})) ?: __('finance_recipients.unknown_user');
+    $name = fn (object $row, string $who): string => \App\Identity\AccountName::display($row->{$who.'_name_ar'}, $row->{$who.'_name_en'}, $locale) ?: __('finance_recipients.unknown_user');
     $time = fn (?string $value): string => substr((string) $value, 0, 19);
     $columns = [...($withDepartment ? ['department'] : []), 'event', 'email', 'from', 'until', 'by'];
 @endphp

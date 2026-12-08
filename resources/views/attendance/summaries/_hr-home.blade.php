@@ -75,7 +75,7 @@
                     <ul class="list-unstyled mb-0 hr-today-people">
                         @foreach($snapshot['on_duty'] as $row)
                             <li data-hr-on-duty-user="{{ $row['user_id'] }}">
-                                <div><span class="fw-medium" dir="auto">{{ $name($row, 'name') }}</span> <bdi class="small text-body-secondary" dir="ltr">{{ $row['account_code'] }}</bdi></div>
+                                <div><span class="fw-medium" dir="auto">{{ \App\Identity\AccountName::honorific($name($row, 'name'), $locale) }}</span> <bdi class="small text-body-secondary" dir="ltr">{{ $row['account_code'] }}</bdi></div>
                                 <div class="small text-body-secondary"><span dir="auto">{{ $name($row, 'department') }}</span> · {{ __('hr_workspace.home.since', ['time' => $row['work_date'] === $snapshot['work_date'] ? $time($row['start_utc']) : $local($row['start_utc'])]) }}
                                     @if($row['type'] === 'overtime')· {{ __('hr_workspace.home.types.overtime') }}@endif</div>
                                 @if($row['work_date'] !== $snapshot['work_date'])<span class="badge bg-label-info" data-hr-earlier-day>{{ __('hr_workspace.home.earlier_day') }}</span>@endif
@@ -99,7 +99,7 @@
                             <tbody>
                             @foreach($snapshot['today'] as $row)
                                 <tr data-hr-session-state="{{ $row['state'] }}">
-                                    <td><span dir="auto">{{ $name($row, 'name') }}</span>@if($row['type'] === 'overtime') <span class="badge bg-label-secondary">{{ __('hr_workspace.home.types.overtime') }}</span>@endif</td>
+                                    <td><span dir="auto">{{ \App\Identity\AccountName::honorific($name($row, 'name'), $locale) }}</span>@if($row['type'] === 'overtime') <span class="badge bg-label-secondary">{{ __('hr_workspace.home.types.overtime') }}</span>@endif</td>
                                     <td dir="auto">{{ $name($row, 'department') }}</td>
                                     <td><span dir="ltr">{{ $time($row['start_utc']) }}</span></td>
                                     <td>@if($row['end_utc'] === null)<span class="badge bg-label-success" data-hr-shift-open>{{ __('hr_workspace.home.shift_open') }}</span>@else<span dir="ltr">{{ $time($row['end_utc']) }}</span>@endif</td>

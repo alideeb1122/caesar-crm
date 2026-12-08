@@ -6,7 +6,7 @@
     $loss = str_starts_with((string) $order->result_amount, '-');
     $money = fn (string $amount): string => $amount.' '.$order->currency;
     $damascus = fn (string $utc): string => (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(\App\Reservations\TicketInput::TIMEZONE))->format('Y-m-d H:i');
-    $creator = (($locale === 'ar' ? $order->creator_name_ar : $order->creator_name_en) ?: ($order->creator_name_ar ?: $order->creator_name_en)) ?: __('reservation_ground_ui.none');
+    $creator = \App\Identity\AccountName::display($order->creator_name_ar, $order->creator_name_en, $locale) ?: __('reservation_ground_ui.none');
     // Delivery state of the frozen finance notice only; addresses and the notice itself are never shown here.
     $finance = $order->finance ?? null;
     $financeState = match (true) {

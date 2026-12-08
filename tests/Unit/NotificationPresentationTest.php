@@ -144,11 +144,10 @@ class NotificationPresentationTest extends TestCase
         $this->assertStringContainsString('data-menu-scope="staff"', $html);
         $this->assertStringContainsString('id="staff-notifications-panel"', $html);
         $this->assertStringContainsString('data-owner-menu-panel>', $html);
-        // The header quick action sits outside the closed panel and reuses the staff read-all route and wording.
-        $this->assertSame(1, substr_count($html, 'data-owner-quick-read-all>'));
-        $this->assertStringContainsString('aria-label="'.e(__('staff_notification_menu.read_all')).'"', $html);
+        // Mark-all-read lives inside the notifications panel only, labelled with the staff wording and the staff read-all route.
+        $this->assertStringNotContainsString('data-owner-quick-read-all', $html);
+        $this->assertMatchesRegularExpression('#data-owner-menu-panel>.*?data-owner-read-all disabled>.*?<span>'.preg_quote(e(__('staff_notification_menu.read_all')), '#').'</span>#s', $html);
         $this->assertStringContainsString('data-read-all-url="'.e(route('staff.notifications.read-all', ['lang' => $locale])).'"', $html);
-        $this->assertStringContainsString('id="staff-notifications-quick-status" role="status"', $html);
         $this->assertStringNotContainsString(route('owner.notifications.read-all'), $html);
         $this->assertSame(1, substr_count($html, 'data-busy-form>'), 'Only the current upcoming reminder can be followed.');
         foreach ([11] as $id) {

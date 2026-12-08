@@ -7,7 +7,7 @@
     $loss = $ticket->is_loss;
     $money = fn (string $amount): string => $amount.' '.$ticket->currency;
     $damascus = fn (string $utc): string => (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(\App\Reservations\TicketInput::TIMEZONE))->format('Y-m-d H:i');
-    $creator = (($locale === 'ar' ? $ticket->creator_name_ar : $ticket->creator_name_en) ?: ($ticket->creator_name_ar ?: $ticket->creator_name_en)) ?: __('reservation_ticket_ui.none');
+    $creator = \App\Identity\AccountName::display($ticket->creator_name_ar, $ticket->creator_name_en, $locale) ?: __('reservation_ticket_ui.none');
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
@@ -140,7 +140,7 @@
             @forelse($history as $revision)
                 <article class="ticket-revision mb-4">
                     <h3 class="h6">{{ __('reservation_ticket_ui.history_versions', ['before' => $revision->from_version, 'after' => $revision->to_version]) }}</h3>
-                    <p class="mb-1">{{ __('reservation_ticket_ui.history_by', ['name' => ($locale === 'ar' ? $revision->actor_name_ar : ($revision->actor_name_en ?: $revision->actor_name_ar)) ?? '—']) }} · <span dir="ltr">{{ $revision->created_at }} UTC</span></p>
+                    <p class="mb-1">{{ __('reservation_ticket_ui.history_by', ['name' => \App\Identity\AccountName::display($revision->actor_name_ar, $revision->actor_name_en, $locale) ?: '—']) }} · <span dir="ltr">{{ $revision->created_at }} UTC</span></p>
                     <p class="mb-2">{{ __('reservation_ticket_ui.history_reason') }}: <span dir="auto" class="ticket-pre">{{ $revision->reason }}</span></p>
                     <div class="table-responsive">
                         <table class="table table-sm">

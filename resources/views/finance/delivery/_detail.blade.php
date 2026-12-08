@@ -8,7 +8,7 @@
     $n = $notification;
     $resultColors = ['delivered' => 'success', 'failed' => 'danger', 'unknown' => 'warning', 'open' => 'info'];
     $resultIcons = ['delivered' => 'circle-check', 'failed' => 'x', 'unknown' => 'alert-circle', 'open' => 'clock'];
-    $actor = fn (object $row): string => (($locale === 'ar' ? $row->actor_name_ar : $row->actor_name_en) ?: ($row->actor_name_ar ?: $row->actor_name_en)) ?: __('finance_delivery.unknown_user');
+    $actor = fn (object $row): string => \App\Identity\AccountName::display($row->actor_name_ar, $row->actor_name_en, $locale) ?: __('finance_delivery.unknown_user');
     $reference = fn (?object $row): ?string => $row === null ? null : __('finance_delivery.event_ref', ['version' => $row->record_version, 'event' => __('finance_delivery.events.'.$row->event_type)]);
 @endphp
 <div class="finance-delivery-back mb-4"><a class="btn btn-label-secondary" href="{{ route($listRoute, ['lang' => $locale] + $context) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i> {{ __('finance_delivery.back') }}</a></div>

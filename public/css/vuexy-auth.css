@@ -7,7 +7,7 @@
 body{font-family:var(--bs-body-font-family);font-size:1rem}
 .auth-cover-brand{display:flex;align-items:center;gap:1rem;text-decoration:none;color:#a98243}
 .auth-cover-brand .app-brand-text{font-size:1.125rem}
-.caesar-logo{display:block;width:55px;height:64px;background:url('../ui/vuexy/brand/logo.webp') center/contain no-repeat}
+.caesar-logo{display:block;width:52px;height:56px;background:url('../ui/vuexy/brand/emblem.webp') center/contain no-repeat}
 .authentication-wrapper .auth-cover-bg{background:#efe9dc}
 .authentication-wrapper .authentication-inner .auth-cover-bg{position:sticky;top:0}
 .authentication-wrapper .auth-illustration{object-fit:contain;max-height:70vh}

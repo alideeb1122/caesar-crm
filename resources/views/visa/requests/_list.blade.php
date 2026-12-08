@@ -33,7 +33,7 @@
                     <td class="visa-request-item" data-label="{{ __('visa_workspace.columns.item') }}">@if($nameAr !== null)@include('visa.requests._names', ['ar' => $nameAr, 'en' => $nameEn])@else{{ __('visa_request_ui.no_value') }}@endif</td>
                     <td class="visa-request-customer" data-label="{{ __('visa_workspace.columns.customer') }}"><span class="fw-medium" dir="auto">{{ $row->customer_name }}</span></td>
                     @if($reader !== 'employee')
-                        <td class="visa-request-creator" data-label="{{ __('visa_workspace.columns.creator') }}"><span dir="auto">{{ (($locale === 'ar' ? $row->creator_name_ar : $row->creator_name_en) ?: ($row->creator_name_ar ?: $row->creator_name_en)) ?: __('visa_request_ui.unknown_actor') }}</span></td>
+                        <td class="visa-request-creator" data-label="{{ __('visa_workspace.columns.creator') }}"><span dir="auto">{{ \App\Identity\AccountName::display($row->creator_name_ar, $row->creator_name_en, $locale) ?: __('visa_request_ui.unknown_actor') }}</span></td>
                     @endif
                     <td class="visa-request-date" data-label="{{ __('visa_workspace.columns.submission_date') }}"><span dir="ltr">{{ $row->submission_date }}</span></td>
                     <td class="visa-request-state" data-label="{{ __('visa_workspace.columns.state') }}">

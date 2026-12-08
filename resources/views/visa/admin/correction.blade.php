@@ -76,7 +76,7 @@
         <dl class="visa-request-choices mb-4">
             <div class="visa-request-choice"><dt>{{ __('visa_admin.current_version') }}</dt><dd>{{ $item->current_version }}</dd></div>
             <div class="visa-request-choice"><dt>{{ __('visa_admin.department') }}</dt><dd>@include('visa.requests._names', ['ar' => $item->department_name_ar, 'en' => $item->department_name_en])</dd></div>
-            <div class="visa-request-choice"><dt>{{ __('visa_admin.creator') }}</dt><dd>@include('visa.requests._names', ['ar' => $item->creator_name_ar, 'en' => $item->creator_name_en])</dd></div>
+            <div class="visa-request-choice"><dt>{{ __('visa_admin.creator') }}</dt><dd>@include('visa.requests._names', ['ar' => \App\Identity\AccountName::honorific($item->creator_name_ar, $locale), 'en' => $item->creator_name_en])</dd></div>
             <div class="visa-request-choice"><dt>{{ __('visa_admin.lock') }}</dt><dd>{{ __($item->locked ? 'visa_admin.locked' : 'visa_admin.unlocked') }}</dd></div>
             <div class="visa-request-choice"><dt>{{ __('visa_admin.review') }}</dt><dd>{{ __($item->review_open ? 'visa_admin.review_open' : 'visa_admin.review_none') }}</dd></div>
             <div class="visa-request-choice"><dt>{{ __('visa_admin.finance_title') }}</dt><dd>{{ $item->notice === null ? __('visa_admin.notice_none') : __('visa_admin.notice', ['id' => $item->notice->id, 'status' => __('visa_admin.notice_statuses.'.$item->notice->status)]) }}</dd></div>

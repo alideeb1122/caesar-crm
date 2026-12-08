@@ -36,7 +36,7 @@
         <aside id="layout-menu" class="layout-menu menu-vertical menu" role="navigation" aria-label="{{ __('owner_preview.navigation') }}">
             <div class="app-brand demo">
                 <a class="app-brand-link" href="{{ $workspaceHomeUrl }}">
-                    <img class="caesar-logo" src="{{ asset('ui/vuexy/brand/logo.webp') }}" width="45" height="53" alt="{{ __('caesar_ui.brand') }}">
+                    <img class="caesar-logo" src="{{ asset('ui/vuexy/brand/emblem.webp') }}" width="45" height="48" alt="{{ __('caesar_ui.brand') }}">
                     <span class="app-brand-text demo menu-text fw-bold ms-3">{{ __('caesar_ui.brand') }}</span>
                 </a>
                 <button type="button" class="layout-menu-toggle menu-link text-large ms-auto" aria-label="{{ __('ui_reference.toggle_menu') }}" aria-controls="layout-menu" aria-expanded="true" hidden>
@@ -61,17 +61,18 @@
                         <form class="workspace-request-search" method="get" action="{{ $workspaceRequestSearch['action'] }}" role="search" aria-label="{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_label') }}">
                             <input type="hidden" name="lang" value="{{ $locale }}">
                             <label class="visually-hidden" for="workspace-request-q">{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_label') }}</label>
+                            {{-- Typed text keeps its own direction (dir=auto) but always aligns to the page's start; the magnifier sits at the end. --}}
                             <input class="form-control" id="workspace-request-q" type="search" name="q" maxlength="{{ $workspaceRequestSearch['max'] ?? 120 }}" autocomplete="off" dir="auto" placeholder="{{ __($workspaceRequestSearch['label'] ?? 'visa_workspace.search_placeholder') }}">
                             {{-- The only (default) submit button carries the list view, so Enter submits it too without another hidden field. --}}
-                            <button class="btn btn-icon btn-text-secondary" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}" title="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
+                            <button class="btn btn-icon workspace-request-submit" type="submit" @isset($workspaceRequestSearch['view']) name="view" value="{{ $workspaceRequestSearch['view'] }}" @endisset aria-label="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}" title="{{ __($workspaceRequestSearch['submit'] ?? 'visa_workspace.search_submit') }}"><i class="ti tabler-search" aria-hidden="true"></i></button>
                         </form>
                     @endisset
                     <span class="workspace-area text-body-secondary small">{{ $workspaceArea }}</span>
                     <div class="navbar-actions d-flex align-items-center gap-3">
                     @yield('workspace_tools')
-                    <a class="btn btn-text-secondary workspace-language" href="{{ $workspaceLanguageUrl }}" aria-label="{{ $locale === 'ar' ? 'English' : 'العربية' }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><i class="ti tabler-language" aria-hidden="true"></i><span class="d-none d-md-inline">{{ $locale === 'ar' ? 'English' : 'العربية' }}</span></a>
+                    <a class="workspace-language" href="{{ $workspaceLanguageUrl }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}" hreflang="{{ $locale === 'ar' ? 'en' : 'ar' }}">{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
                     <details class="workspace-account">
-                        <summary><span class="visually-hidden">{{ __('ui_reference.account_menu') }}</span><span class="avatar"><span class="avatar-initial rounded-circle bg-label-primary">{{ mb_substr($workspaceName, 0, 1) }}</span></span><span class="workspace-identity"><strong>{{ $workspaceName }}</strong><span dir="ltr">{{ $workspaceUser->account_code }}</span></span></summary>
+                        <summary><span class="visually-hidden">{{ __('ui_reference.account_menu') }}</span><span class="avatar" aria-hidden="true"><span class="avatar-initial rounded-circle"><i class="ti tabler-user"></i></span></span><span class="workspace-identity"><strong>{{ $workspaceName }}</strong></span></summary>
                         <div class="workspace-account-panel card p-4"><p class="fw-medium mb-1">{{ $workspaceName }}</p><p class="text-body-secondary small" dir="ltr">{{ $workspaceUser->account_code }}</p>
                             {{-- Revealed by sound-cues.js only; this browser's own choice, off until the user turns it on. --}}
                             <button type="button" class="btn btn-label-secondary workspace-sound-toggle" aria-pressed="false" aria-describedby="workspace-sound-help" hidden data-sound-cues

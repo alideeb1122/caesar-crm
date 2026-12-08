@@ -65,7 +65,7 @@ class FinanceDeliveryPresentationTest extends TestCase
             $this->assertStringNotContainsString('<b>a@example.test', $detail);
             $this->assertStringContainsString(e(__('finance_delivery.causes.other')), $detail);
             $this->assertStringContainsString(e(__('finance_delivery.results.open')), $detail);
-            $this->assertStringContainsString(e(__('finance_delivery.triggers.manual', ['name' => 'رئيس'])), $detail);
+            $this->assertStringContainsString(e(__('finance_delivery.triggers.manual', ['name' => $locale === 'ar' ? 'أ. رئيس' : 'رئيس'])), $detail);
             $this->assertStringContainsString('datetime="2026-09-30T08:00:02Z"', $detail);
             $this->assertStringNotContainsString('weird_code', $detail);
         }

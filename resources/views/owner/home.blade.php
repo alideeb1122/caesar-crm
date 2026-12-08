@@ -2,7 +2,7 @@
 @section('content')
 {{-- A ready summary reads in the approved overview composition; invalid, unavailable and summary-less homes keep their own heading. --}}
 @php
-    $ownerName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar);
+    $ownerName = \App\Identity\AccountName::display($owner->display_name_ar, $owner->display_name_en, $locale);
     $greeting = __(now('Asia/Damascus')->hour < 12 ? 'ui_reference.morning' : 'ui_reference.evening', ['name' => $ownerName]);
     $overview = isset($dashboard) && $dashboard['state'] === 'ready';
 @endphp

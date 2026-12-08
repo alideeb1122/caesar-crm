@@ -3,7 +3,7 @@
      re-authorizes every request; starting is a POST that never replaces an earlier report. --}}
 @php
     $catalogTitle = __('finance_daily.title');
-    $name = fn (?string $ar, ?string $en): string => (string) (($locale === 'ar' ? $ar : $en) ?: ($ar ?: $en));
+    $name = fn (?string $ar, ?string $en): string => \App\Identity\AccountName::display($ar, $en, $locale);
 @endphp
 @section('content')
 @include('finance.delivery._assets')

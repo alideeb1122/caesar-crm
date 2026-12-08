@@ -18,7 +18,7 @@
                     <td data-label="{{ __('department_files.columns.title') }}"><bdi>{{ $row->title }}</bdi></td>
                     @if($withDepartment)<td data-label="{{ __('department_files.columns.department') }}">{{ $name($row->department_name_ar, $row->department_name_en) }}</td>@endif
                     <td data-label="{{ __('department_files.columns.folder') }}"><bdi>{{ $row->folder_name }}</bdi></td>
-                    <td data-label="{{ __('department_files.columns.owner') }}">{{ $name($row->owner_name_ar, $row->owner_name_en) }}</td>
+                    <td data-label="{{ __('department_files.columns.owner') }}">{{ \App\Identity\AccountName::display($row->owner_name_ar, $row->owner_name_en, $locale) }}</td>
                     <td data-label="{{ __('department_files.columns.version') }}">{{ $row->usable_version_number ?? '—' }} / {{ $row->latest_version_number }}</td>
                     <td data-label="{{ __('department_files.columns.state') }}">@include('finance.files._state', ['state' => $row->state])
                         @if(in_array($row->state, ['available', 'unscanned'], true) && (int) $row->pending_versions > 0)<span class="d-block small text-body-secondary">{{ __('department_files.states.pending_scan') }}</span>@endif</td>

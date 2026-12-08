@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { counterFrame, seriesReady, activityOptions, queueReady, donutOptions, hoursShare, chartThousandths, mountCounter, enterOverview } = require('../../public/js/owner-overview.js');
+const { counterFrame, seriesReady, activityOptions, mountCounter, mountActivity, enterOverview } = require('../../public/js/owner-overview.js');
 
 test('counter eases upward without overshooting and finishes exactly, including zero and large counts', () => {
     for (const target of [0, 1, 286, 9007199254740991]) {
@@ -92,29 +92,60 @@ test('combined chart uses real current and comparison counts, with motion prefer
     }
 });
 
-test('ring totals only supplied queue stages and refuses unsafe totals', () => {
-    const rows = [{ label: 'New', value: 4 }, { label: 'Awaiting head', value: 3 }];
-    assert.equal(queueReady(rows), true);
-    assert.equal(queueReady([{ label: 'Bad', value: Number.MAX_SAFE_INTEGER }, { label: 'Overflow', value: 1 }]), false);
-    const options = donutOptions(rows, { font: 'CaesarArabic', reduced: true, totalLabel: 'Visa queue' });
-    assert.deepEqual(options.series, [4, 3]);
-    assert.equal(options.plotOptions.pie.donut.labels.total.formatter(), '7');
-    assert.equal(options.chart.animations.enabled, false);
+function activityFixture({ apex = true, payload } = {}) {
+    const listeners = new Map();
+    const button = (module, pressed) => {
+        const attributes = new Map([['data-owner-module', module], ['aria-pressed', pressed], ['data-owner-module-href', '/owner/' + module + '?lang=en']]);
+        const own = { getAttribute: key => attributes.get(key) ?? null, setAttribute: (key, value) => attributes.set(key, String(value)),
+            addEventListener: (type, fn) => listeners.set(module, fn), removeEventListener: () => listeners.delete(module) };
+        return own;
+    };
+    const filters = [button('visa', 'true'), button('tickets', 'false'), button('ground', 'false')];
+    const canvas = { hidden: false };
+    const status = { hidden: true, textContent: '' };
+    const region = {
+        getAttribute: key => ({ 'data-owner-current': 'Current', 'data-owner-comparison': 'Previous', 'data-owner-chart-unavailable': 'Chart unavailable' })[key],
+        querySelector: selector => ({ '[data-owner-activity]': canvas, '[data-owner-chart-status]': status, '.owner-chart-key': { hidden: false } })[selector] ?? null,
+        querySelectorAll: selector => (selector === '[data-owner-module]' ? filters : []),
+    };
+    const drawn = [];
+    const destroyed = [];
+    const environment = {
+        matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+        getComputedStyle: () => ({ fontFamily: 'CaesarArabic' }), addEventListener() {}, location: { href: 'https://crm.example.test/owner?lang=en' },
+        fetch: () => { throw new Error('The chart never fetches.'); },
+        ApexCharts: apex ? class { constructor(_canvas, options) { this.options = options; drawn.push(options); } render() { return Promise.resolve(); } destroy() { destroyed.push(this.options); } } : undefined,
+    };
+    const day = count => ({ current: [{ date: '2026-11-05', count }], comparison: [{ date: '2026-11-04', count: 0 }] });
+    mountActivity(region, payload ?? { series: { visa: day(3), tickets: day(7), ground: day(0) } }, environment);
+    const press = module => listeners.get(module)({ currentTarget: filters.find(filter => filter.getAttribute('data-owner-module') === module) });
+    return { filters, canvas, status, drawn, destroyed, press };
+}
+
+test('service buttons redraw the chart in place from the page series and move aria-pressed with the choice', () => {
+    const fixture = activityFixture();
+    assert.deepEqual(fixture.drawn.map(options => options.series[0].data), [[3]], 'The pressed service draws first.');
+    fixture.press('tickets');
+    assert.deepEqual(fixture.drawn.map(options => options.series[0].data), [[3], [7]]);
+    assert.equal(fixture.destroyed.length, 1, 'The previous chart is replaced, not stacked.');
+    assert.deepEqual(fixture.filters.map(filter => filter.getAttribute('aria-pressed')), ['false', 'true', 'false']);
+    fixture.press('tickets');
+    assert.equal(fixture.drawn.length, 2, 'Pressing the selected service again does nothing.');
+    fixture.press('ground');
+    assert.deepEqual(fixture.drawn.at(-1).series[0].data, [0], 'A real zero day is drawn as zero.');
+    assert.equal(fixture.status.hidden, true);
 });
 
-test('approved hours share never invents an attendance rate or a denominator for no time', () => {
-    for (const [regular, overtime, expected] of [[28800, 7200, 80], [1, 2, 33.3], [0, 1, 0], [1, 0, 100], [0, 0, null], [-1, 1, null], [null, 1, null]]) {
-        assert.equal(hoursShare(regular, overtime), expected);
-    }
+test('a malformed service series or a missing chart library shows the unavailable status, never an invented graph', () => {
+    const broken = activityFixture({ payload: { series: { visa: { current: [{ date: '2026-11-05', count: 1 }], comparison: [] } } } });
+    assert.equal(broken.drawn.length, 0);
+    assert.deepEqual([broken.canvas.hidden, broken.status.hidden, broken.status.textContent], [true, false, 'Chart unavailable']);
+    const offline = activityFixture({ apex: false });
+    assert.deepEqual([offline.canvas.hidden, offline.status.hidden], [true, false]);
+    offline.press('tickets');
+    assert.deepEqual(offline.filters.map(filter => filter.getAttribute('aria-pressed')), ['false', 'true', 'false'], 'The choice still reads correctly.');
+    assert.equal(offline.status.hidden, false);
 });
-
-test('money chart uses exact integer thousandths, including losses, and refuses unsafe amounts instead of rounding', () => {
-    for (const [amount, expected] of [['123.456', 123456], ['-49.500', -49500], ['0.000', 0],
-        ['9007199254740.991', Number.MAX_SAFE_INTEGER], ['9007199254740.992', null], ['999999999999999.998', null], ['1.23', null], [1.234, null]]) {
-        assert.equal(chartThousandths(amount), expected);
-    }
-});
-
 test('loading cover lasts only for pending fonts, disappears immediately when ready, and has a failure deadline', async () => {
     for (const alreadyLoaded of [true, false]) {
         const loader = { hidden: true };

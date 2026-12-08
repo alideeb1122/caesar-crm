@@ -35,7 +35,7 @@
             <ul class="timeline mb-0 visa-catalog-timeline">
                 @foreach($events as $event)
                     @php
-                        $actor = ($locale === 'ar' ? $event->actor_name_ar : $event->actor_name_en) ?: ($event->actor_name_ar ?: $event->actor_name_en);
+                        $actor = \App\Identity\AccountName::display($event->actor_name_ar, $event->actor_name_en, $locale);
                         $time = substr((string) $event->occurred_at, 0, 19);
                     @endphp
                     <li class="timeline-item timeline-item-transparent">

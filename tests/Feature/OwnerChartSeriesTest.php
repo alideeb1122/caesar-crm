@@ -172,6 +172,12 @@ class OwnerChartSeriesTest extends StaffSetupTestCase
 
         $today = app(ExecutiveSummary::class)->forOwner($this->session, []);
         $this->assertSame(['current' => [['date' => '2026-10-01', 'count' => 1]], 'comparison' => [['date' => '2026-09-30', 'count' => 1]]], $today['charts']['series']['tickets']);
+        // OWNER-INTERFACE-REFRESH: the department cards read the current Damascus day whatever the period, with the cohorts' own
+        // filters (refunds excluded); 00:10 local still belongs to the previous attendance work date (06:00 boundary).
+        $entries = ['date' => '2026-10-01', 'work_date' => '2026-09-30', 'visa' => 1, 'tickets' => 1, 'ground' => 0, 'attendance_people' => 0];
+        $this->assertSame($entries, $all['today']);
+        $this->assertSame($entries, $today['today']);
+        $this->assertSame(array_replace($entries, ['visa' => 0]), $filtered['today'], 'A department filter scopes today too.');
     }
 
     public function test_days_follow_the_historical_damascus_offset_changes_without_sql_timezone_tables(): void

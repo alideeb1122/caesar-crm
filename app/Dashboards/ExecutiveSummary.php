@@ -4,6 +4,7 @@ namespace App\Dashboards;
 
 use App\Attendance\AttendanceMissingRegistrations;
 use App\Attendance\AttendanceTotals;
+use App\Attendance\WorkDate;
 use App\Finance\FinanceMessage;
 use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
@@ -83,6 +84,7 @@ final class ExecutiveSummary
 
             $summary = $this->summary(['reader' => 'owner', 'department' => $department?->code, 'ids' => $ids,
                 'sections' => ['visa', 'tickets', 'ground', 'finance']], $query);
+            $summary['today'] = $this->today(CarbonImmutable::parse($summary['generated_at_utc'], 'UTC'), $ids);
 
             // Owner-only daily counts on the same validated period and departments; a head's summary never carries them.
             try {
@@ -158,6 +160,27 @@ final class ExecutiveSummary
         return ['status' => 'connected', 'basis' => 'effective_work_date', 'current' => $read($period), 'comparison' => $read($comparison),
             'now' => $this->attendance->nowForDepartments($departments), 'not_recorded_days' => null,
             'no_registration' => ['scope' => 'proven_subset', 'basis' => 'closed_whole_day_proof', 'current' => $missing($period), 'comparison' => $missing($comparison)]];
+    }
+
+    /**
+     * OWNER-INTERFACE-REFRESH: the Owner's department cards read today's entries whatever period the chart shows, on the
+     * same departments: visa requests, ordinary tickets and ground orders created on the current Damascus civil day, with
+     * the period cohorts' own filters, and the people with a recorded session on the current attendance work date
+     * (06:00–06:00 Damascus, D-118). Sessions open now stay in attendance.now; they are never this day count.
+     *
+     * @return array{date: string, work_date: string, visa: int, tickets: int, ground: int, attendance_people: int}
+     */
+    private function today(CarbonImmutable $now, array $departments): array
+    {
+        $day = DashboardPeriod::fromQuery([], $now);
+        $bounds = $day->utcBounds();
+        $workDate = WorkDate::of($now);
+
+        return ['date' => $day->to->toDateString(), 'work_date' => $workDate,
+            'visa' => $this->visa($bounds, $departments)['requests'],
+            'tickets' => $this->tickets($bounds, $departments)['ordinary']['tickets'],
+            'ground' => $this->ground($bounds, $departments)['orders'],
+            'attendance_people' => $this->attendance->peopleOnWorkDate($departments, $workDate)];
     }
 
     /**

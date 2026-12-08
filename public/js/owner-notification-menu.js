@@ -70,8 +70,6 @@
         const items = container.querySelector('[data-owner-menu-items]');
         const retry = container.querySelector('[data-owner-menu-retry]');
         const readAll = container.querySelector('[data-owner-read-all]');
-        const quickReadAll = container.querySelector('[data-owner-quick-read-all]');
-        const quickStatus = container.querySelector('[data-owner-quick-status]');
         const context = { document: environment.document, origin: environment.location.origin, inbox: toggle.href, unread: container.dataset.menuUnread,
             scope: container.dataset.menuScope || 'owner', states: { unread: container.dataset.stateUnread, read: container.dataset.stateRead,
                 attention: container.dataset.stateAttention, reminder: container.dataset.stateReminder, done: container.dataset.stateDone } };
@@ -108,7 +106,6 @@
         }
 
         function close() {
-            if (quickStatus && !marking) quickStatus.textContent = '';
             panel.hidden = true;
             toggle.setAttribute('aria-expanded', 'false');
         }
@@ -116,7 +113,6 @@
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             if (!panel.hidden) { close(); return; }
-            if (quickStatus && !marking) quickStatus.textContent = '';
             panel.hidden = false;
             toggle.setAttribute('aria-expanded', 'true');
             load();
@@ -126,13 +122,11 @@
         environment.document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !panel.hidden) { close(); toggle.focus(); }
         });
-        // The header quick action and the panel button share this one POST; only the feedback target differs.
-        async function markAllRead(fromQuick) {
+        // The panel's one explicit POST; opening the bell only reads the list.
+        async function markAllRead() {
             if (marking || request) return;
             marking = true;
             readAll.disabled = true;
-            if (quickReadAll) quickReadAll.setAttribute('aria-disabled', 'true');
-            if (fromQuick) quickStatus.textContent = container.dataset.menuMarking;
             const controller = new AbortController();
             const timeout = environment.setTimeout(() => controller.abort(), 8000);
             try {
@@ -149,8 +143,7 @@
                     label.textContent = context.states.read;
                 });
                 if (context.scope === 'staff') environment.document.dispatchEvent(new environment.CustomEvent('notification-updates-read'));
-                if (fromQuick) quickStatus.textContent = container.dataset.menuReadDone;
-                else status.textContent = container.dataset.menuReadDone;
+                status.textContent = container.dataset.menuReadDone;
                 const badge = toggle.querySelector('[data-calendar-unread]');
                 badge.hidden = true;
                 badge.textContent = '0';
@@ -159,22 +152,14 @@
                 toggle.title = label;
             } catch (error) {
                 // A timeout or lost response may still have been saved; say it is unconfirmed rather than undone.
-                if (fromQuick) {
-                    quickStatus.textContent = container.dataset.menuQuickFailed;
-                } else {
-                    status.textContent = container.dataset.menuReadFailed;
-                    retry.hidden = false;
-                }
+                status.textContent = container.dataset.menuReadFailed;
+                retry.hidden = false;
             } finally {
                 environment.clearTimeout(timeout);
                 marking = false;
-                if (quickReadAll) quickReadAll.removeAttribute('aria-disabled');
             }
-            // Opened while the quick POST was running: load() was skipped, so fetch the read-only list now.
-            if (fromQuick && !panel.hidden) load();
         }
-        readAll.addEventListener('click', () => markAllRead(false));
-        if (quickReadAll) quickReadAll.addEventListener('click', () => markAllRead(true));
+        readAll.addEventListener('click', markAllRead);
         environment.addEventListener('pagehide', () => request?.abort(), { once: true });
     }
 

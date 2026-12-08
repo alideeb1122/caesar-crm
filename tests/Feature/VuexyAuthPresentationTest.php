@@ -32,6 +32,17 @@ class VuexyAuthPresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//input[@name="account_code"][@autocomplete="username"]')->length);
         $this->assertSame(1, $xpath->query('//input[@name="password"][@type="password"][@autocomplete="current-password"]')->length);
         $this->assertSame(0, $xpath->query('//select[@name="role"] | //input[@name="role"]')->length);
+        // The password-manager explanation is gone without leaving a dangling description; remembering the account stays.
+        $this->assertSame(1, $xpath->query('//input[@name="remember"][@type="checkbox"]')->length);
+        $this->assertSame(0, $xpath->query('//input[@name="password"][@aria-describedby]')->length);
+        foreach ($xpath->query('//*[@aria-describedby]/@aria-describedby') as $described) {
+            foreach (preg_split('/\s+/', trim($described->nodeValue)) as $id) {
+                $this->assertSame(1, $xpath->query('//*[@id="'.$id.'"]')->length, $id);
+            }
+        }
+        // Only the emblem is drawn for the brand mark; the full artwork with its lettering is not.
+        $this->assertStringContainsString('brand/emblem.webp', file_get_contents(public_path('css/vuexy-auth.css')));
+        $this->assertStringNotContainsString('brand/logo.webp', file_get_contents(public_path('css/vuexy-auth.css')));
         $this->assertSame(0, $xpath->query('//main//a[contains(@href,"staff/login") or contains(@href,"onboarding/login") or contains(@href,"register")]')->length);
         $this->assertSame(1, $xpath->query('//main//a[contains(@href,"/password/forgot")]')->length);
         $this->assertSame(1, $xpath->query('//div[contains(@class,"authentication-inner")]/div[contains(@class,"authentication-bg")]/following-sibling::aside')->length);

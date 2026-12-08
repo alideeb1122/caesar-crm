@@ -77,10 +77,11 @@
 
     function mountActivity(region, payload, environment) {
         const canvas = region.querySelector('[data-owner-activity]');
-        const select = region.querySelector('[data-owner-module]');
+        const filters = Array.from(region.querySelectorAll('[data-owner-module]'));
         const status = region.querySelector('[data-owner-chart-status]');
-        if (!canvas || !select || !status) return;
+        if (!canvas || filters.length === 0 || !status) return;
         const motion = environment.matchMedia(reducedQuery);
+        let selected = filters.find(button => button.getAttribute('aria-pressed') === 'true') || filters[0];
         let chart = null;
         let generation = 0;
         function refuse() {
@@ -91,7 +92,7 @@
         function draw() {
             const rendering = ++generation;
             if (chart) { chart.destroy(); chart = null; }
-            const series = payload.series?.[select.value];
+            const series = payload.series?.[selected.getAttribute('data-owner-module')];
             if (!seriesReady(series) || typeof environment.ApexCharts !== 'function') { refuse(); return; }
             canvas.hidden = false;
             status.hidden = true;
@@ -99,120 +100,29 @@
             if (fallbackLegend) fallbackLegend.hidden = true;
             const context = { font: environment.getComputedStyle(region).fontFamily, reduced: motion.matches,
                 current: region.getAttribute('data-owner-current'), comparison: region.getAttribute('data-owner-comparison'),
-                openModule: () => openOwnerLink(region.querySelector('[data-owner-stat="' + select.value + '"]'), environment) };
+                openModule: () => openOwnerLink(selected.getAttribute('data-owner-module-href'), environment) };
             // A failed optional chart must not hide the server-rendered figures or their links.
             try {
                 chart = new environment.ApexCharts(canvas, activityOptions(series, context));
                 Promise.resolve(chart.render()).catch(function () { if (rendering === generation) refuse(); });
             } catch (error) { refuse(); }
         }
-        select.addEventListener('change', draw);
+        function choose(event) {
+            const button = event.currentTarget;
+            if (button === selected) return;
+            selected = button;
+            filters.forEach(filter => filter.setAttribute('aria-pressed', filter === selected ? 'true' : 'false'));
+            draw();
+        }
+        filters.forEach(button => button.addEventListener('click', choose));
         motion.addEventListener('change', draw);
         environment.addEventListener('pagehide', function () {
             generation++;
             if (chart) chart.destroy();
-            select.removeEventListener('change', draw);
+            filters.forEach(button => button.removeEventListener('click', choose));
             motion.removeEventListener('change', draw);
         }, { once: true });
         draw();
-    }
-
-    function queueReady(rows) {
-        return Array.isArray(rows) && rows.length > 0 && rows.length <= 4
-            && rows.every(row => row && typeof row.label === 'string' && integerCount(row.value))
-            && integerCount(rows.reduce((total, row) => total + row.value, 0));
-    }
-
-    function donutOptions(rows, context) {
-        const total = rows.reduce((count, row) => count + row.value, 0);
-        return {
-            chart: { type: 'donut', height: 225, fontFamily: context.font, toolbar: { show: false },
-                events: { dataPointSelection: function (_event, _chart, point) { if (context.openStage) context.openStage(point.dataPointIndex); } },
-                animations: { enabled: !context.reduced, speed: 700, animateGradually: { enabled: false } } },
-            series: rows.map(row => row.value), labels: rows.map(row => row.label),
-            colors: ['#243a50', '#ac8549', '#209a91', '#ff9c42'],
-            dataLabels: { enabled: false }, legend: { show: false }, stroke: { width: 5, colors: ['#fffefa'] },
-            tooltip: { enabled: true, theme: 'light' },
-            plotOptions: { pie: { donut: { size: '80%', labels: { show: true,
-                name: { offsetY: 24, fontSize: '11px' }, value: { offsetY: -15, fontSize: '31px', fontWeight: 500 },
-                total: { show: true, showAlways: true, label: context.totalLabel, formatter: () => String(total) } } } } },
-        };
-    }
-
-    function hoursShare(regular, overtime) {
-        const total = regular + overtime;
-        if (!integerCount(regular) || !integerCount(overtime) || !integerCount(total) || total === 0) return null;
-        return Math.round(regular / total * 1000) / 10;
-    }
-
-    function chartThousandths(amount) {
-        if (typeof amount !== 'string' || !/^-?\d+\.\d{3}$/.test(amount)) return null;
-        const scaled = BigInt(amount.replace('.', ''));
-        if (scaled > BigInt(Number.MAX_SAFE_INTEGER) || scaled < BigInt(Number.MIN_SAFE_INTEGER)) return null;
-        return Number(scaled);
-    }
-
-    function mountProfit(region, payload, environment) {
-        const canvas = region.querySelector('[data-owner-profit]');
-        if (!canvas || payload.financial?.module !== 'tickets') return;
-        const currency = canvas.getAttribute('data-profit-currency');
-        const points = payload.financial.by_currency?.[currency]?.current;
-        if (!Array.isArray(points) || points.length < 1 || points.length > 366) return;
-        const scaled = points.map(point => chartThousandths(point.result));
-        if (scaled.some(amount => amount === null)) return;
-        renderSupplement(canvas, {
-            chart: { type: 'line', height: 90, fontFamily: environment.getComputedStyle(region).fontFamily, sparkline: { enabled: true },
-                animations: { enabled: !environment.matchMedia(reducedQuery).matches, speed: 700 } },
-            series: [{ name: currency, data: scaled }], colors: ['#209a91'],
-            stroke: { width: 2.5, curve: 'straight' }, markers: { size: 3, strokeWidth: 2 },
-            tooltip: { theme: 'light', x: { formatter: (_value, point) => points[point.dataPointIndex]?.date || '' },
-                y: { formatter: (_value, point) => (points[point.dataPointIndex]?.result || '') + ' ' + currency } },
-        }, environment);
-    }
-
-    function mountSupplementary(region, environment) {
-        const motion = environment.matchMedia(reducedQuery);
-        const context = { font: environment.getComputedStyle(region).fontFamily, reduced: motion.matches,
-            totalLabel: region.getAttribute('data-owner-total-label'),
-            openStage: index => openOwnerLink(region.querySelectorAll('[data-owner-stage]')[index], environment) };
-        const queueSource = region.querySelector('[data-owner-queue]');
-        const queueCanvas = region.querySelector('[data-owner-donut]');
-        if (queueSource && queueCanvas) {
-            let rows;
-            try { rows = JSON.parse(queueSource.textContent); }
-            catch (error) { rows = null; }
-            if (queueReady(rows) && rows.some(row => row.value > 0)) {
-                renderSupplement(queueCanvas, donutOptions(rows, context), environment);
-            }
-        }
-        const hoursCanvas = region.querySelector('[data-owner-hours]');
-        if (!hoursCanvas) return;
-        const share = hoursShare(Number(hoursCanvas.getAttribute('data-regular-seconds')), Number(hoursCanvas.getAttribute('data-overtime-seconds')));
-        if (share === null) return;
-        renderSupplement(hoursCanvas, {
-            chart: { type: 'radialBar', height: 160, fontFamily: context.font, toolbar: { show: false }, animations: { enabled: !context.reduced, speed: 700 } },
-            series: [share], colors: ['#ac8549'], tooltip: { enabled: false },
-            plotOptions: { radialBar: { startAngle: -110, endAngle: 110, hollow: { size: '68%' }, track: { background: '#eeebe4' },
-                dataLabels: { name: { show: false }, value: { offsetY: 8, fontSize: '28px', fontWeight: 500, color: '#243a50', formatter: count => count + '%' } } } },
-            stroke: { lineCap: 'round' },
-        }, environment);
-    }
-
-    function renderSupplement(canvas, options, environment) {
-        if (typeof environment.ApexCharts !== 'function') { canvas.hidden = true; return; }
-        canvas.hidden = false;
-        let chart;
-        try {
-            chart = new environment.ApexCharts(canvas, options);
-            Promise.resolve(chart.render()).catch(function () { canvas.hidden = true; });
-        } catch (error) { canvas.hidden = true; return; }
-        const motion = environment.matchMedia(reducedQuery);
-        const stopMotion = event => { if (event.matches) chart.updateOptions({ chart: { animations: { enabled: false } } }); };
-        motion.addEventListener('change', stopMotion);
-        environment.addEventListener('pagehide', function () {
-            motion.removeEventListener('change', stopMotion);
-            chart.destroy();
-        }, { once: true });
     }
 
     function mountOverview(doc, environment) {
@@ -220,19 +130,17 @@
         if (!region) return;
         region.querySelectorAll('[data-owner-count]').forEach(element => mountCounter(element, environment));
         mountPeriodForm(region);
-        mountSupplementary(region, environment);
         const source = region.querySelector('[data-owner-series]');
         if (!source) return;
         let payload;
         try { payload = JSON.parse(source.textContent); }
         catch (error) { return; }
         mountActivity(region, payload, environment);
-        mountProfit(region, payload, environment);
     }
 
-    function openOwnerLink(link, environment) {
-        if (!link || !link.hasAttribute('href')) return;
-        const url = new URL(link.getAttribute('href'), environment.location.href);
+    function openOwnerLink(href, environment) {
+        if (!href) return;
+        const url = new URL(href, environment.location.href);
         if (url.origin === environment.location.origin && url.pathname.startsWith('/owner/')) environment.location.assign(url.href);
     }
 
@@ -273,7 +181,7 @@
         }
     }
 
-    if (typeof module !== 'undefined' && module.exports) module.exports = { counterFrame, seriesReady, activityOptions, queueReady, donutOptions, hoursShare, chartThousandths, mountCounter, mountOverview, enterOverview };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { counterFrame, seriesReady, activityOptions, mountCounter, mountActivity, mountOverview, enterOverview };
     if (typeof document !== 'undefined') {
         enterOverview(document, root);
         root.addEventListener('pageshow', event => { if (event.persisted) mountOverview(document, root); });

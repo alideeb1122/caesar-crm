@@ -81,7 +81,7 @@ class DepartmentFileViewsTest extends TestCase
         $this->assertStringNotContainsString(e(__('department_files.unscanned_note')), $employee, 'The default screen never claims the Staging mode.');
 
         $head = $page('department_head', 99);
-        $this->assertStringContainsString('— سارة', $head);
+        $this->assertStringContainsString('— أ. سارة', $head, 'The Arabic screen shows the honorific with the account name.');
         $this->assertStringNotContainsString('name="folder_id"', $head, 'A head without folders of their own has no upload target.');
         $this->assertStringContainsString(e(__('department_files.help_head', ['department' => 'المالية'])), $head);
 

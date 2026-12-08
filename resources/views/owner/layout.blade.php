@@ -2,12 +2,13 @@
 @php
     $workspaceRole = 'owner';
     $workspaceUser = $owner;
-    $workspaceName = ($locale === 'ar' ? $owner->display_name_ar : $owner->display_name_en) ?: ($locale === 'ar' ? $owner->display_name_en : $owner->display_name_ar);
+    $workspaceName = \App\Identity\AccountName::display($owner->display_name_ar, $owner->display_name_en, $locale);
     // The shared ticket screens (S-06-O1) pass their own catalog title and language URL, as they do in the staff shell.
     $workspaceTitle = $pageTitle ?? $catalogTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current))));
     $workspaceArea = __('ui_reference.owner_workspace');
     $workspaceHomeUrl = $overviewUrl;
-    $workspaceLanguageUrl = $languageUrl ?? $catalogLanguageUrl ?? route(request()->route()->getName(), [...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
+    // The default switch keeps the current route and its query (filters, page), changing only the language.
+    $workspaceLanguageUrl = $languageUrl ?? $catalogLanguageUrl ?? route(request()->route()->getName(), [...array_diff_key(request()->query(), request()->route()->parameters()), ...request()->route()->parameters(), 'lang' => $locale === 'ar' ? 'en' : 'ar']);
     // Connected ticket and ground areas search their own records; individual screens may override that destination.
     $workspaceRequestSearch = $shellSearch ?? match ($current) {
         'calendar', 'attendance' => null,

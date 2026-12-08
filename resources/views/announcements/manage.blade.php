@@ -28,10 +28,10 @@
     <div class="card-body">
         <dl class="mb-0">
             <dt>{{ __('announcements.history_published') }}</dt>
-            <dd>{{ $name($announcement->creator_name_ar, $announcement->creator_name_en) }} ({{ __('announcements.roles.'.$announcement->creator_role) }}) — <span dir="ltr">{{ $damascus($announcement->published_at) }}</span></dd>
+            <dd>{{ \App\Identity\AccountName::display($announcement->creator_name_ar, $announcement->creator_name_en, $locale) }} ({{ __('announcements.roles.'.$announcement->creator_role) }}) — <span dir="ltr">{{ $damascus($announcement->published_at) }}</span></dd>
             @if($announcement->status === 'withdrawn')
                 <dt>{{ __('announcements.history_withdrawn') }}</dt>
-                <dd data-announcement-withdrawal>{{ $name($announcement->withdrawn_by_name_ar, $announcement->withdrawn_by_name_en) }} ({{ __('announcements.roles.'.$announcement->withdrawn_by_role) }}) — <span dir="ltr">{{ $damascus($announcement->withdrawn_at) }}</span></dd>
+                <dd data-announcement-withdrawal>{{ \App\Identity\AccountName::display($announcement->withdrawn_by_name_ar, $announcement->withdrawn_by_name_en, $locale) }} ({{ __('announcements.roles.'.$announcement->withdrawn_by_role) }}) — <span dir="ltr">{{ $damascus($announcement->withdrawn_at) }}</span></dd>
                 <dt>{{ __('announcements.field_reason') }}</dt>
                 <dd dir="auto">{!! nl2br(e($announcement->withdrawal_reason), false) !!}</dd>
             @endif
@@ -70,7 +70,7 @@
                 <tbody>
                 @foreach($recipients as $recipient)
                     <tr data-recipient="{{ $recipient->recipient_user_id }}">
-                        <td>{{ $name($recipient->display_name_ar, $recipient->display_name_en) }} <span class="small text-body-secondary" dir="ltr">{{ $recipient->account_code }}</span></td>
+                        <td>{{ \App\Identity\AccountName::display($recipient->display_name_ar, $recipient->display_name_en, $locale) }} <span class="small text-body-secondary" dir="ltr">{{ $recipient->account_code }}</span></td>
                         <td>{{ $name($recipient->department_name_ar, $recipient->department_name_en) }}</td>
                         <td>@if($recipient->opened_at === null)<span class="badge bg-label-secondary">{{ __('announcements.not_opened') }}</span>@else<span dir="ltr">{{ $damascus($recipient->opened_at) }}</span>@endif</td>
                     </tr>

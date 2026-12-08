@@ -184,7 +184,10 @@ final class ReleaseBundleTest extends TestCase
     public function test_cli_checker_stages_valid_bundle_and_reports_invalid_bundle_as_failure(): void
     {
         $this->bundle([]);
-        $php = PHP_OS_FAMILY === 'Windows' ? [PHP_BINARY, '-d', 'extension=zip'] : [PHP_BINARY];
+        $php = [PHP_BINARY];
+        if (PHP_OS_FAMILY === 'Windows' && (new Process([PHP_BINARY, '-r', 'exit(extension_loaded("zip") ? 0 : 1);']))->run() !== 0) {
+            $php = [PHP_BINARY, '-d', 'extension=zip'];
+        }
         $arguments = [dirname(__DIR__, 2).'/tools/deploy/check-bundle.php', $this->directory.'/bundle.zip', $this->directory.'/scratch'];
         $valid = new Process(array_merge($php, $arguments));
         $valid->run();
