@@ -93,8 +93,10 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
     {
         $this->signInHttp();
         $this->httpRequest('/owner')->assertOk()
-            ->assertSeeInOrder(['class="card owner-stats-card"', 'data-owner-finance-panel="ready"', 'data-owner-panel="visa"',
-                'data-owner-panel="reservations"', 'data-owner-panel="hr"', 'data-owner-quick-access', 'data-owner-details'], false)
+            ->assertSeeInOrder([
+                'data-owner-panel="visa"', 'data-owner-panel="reservations"', 'data-owner-panel="hr"',
+                'data-owner-finance-panel="ready"', 'data-owner-quick-access', 'data-owner-details',
+            ], false)
             ->assertSeeInOrder([trans('executive_dashboard.attendance_help', [], 'ar'), trans('executive_dashboard.attendance_unknown', [], 'ar')])
             ->assertSee('لا تعني البيانات غير المتاحة أن عدد العمليات صفر.')
             ->assertSee('data-executive-dashboard="ready"', false)

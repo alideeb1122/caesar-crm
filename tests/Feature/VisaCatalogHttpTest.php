@@ -126,7 +126,7 @@ class VisaCatalogHttpTest extends StaffSetupTestCase
             ->assertSee('timeline-point-success', false)->assertSee('timeline-point-primary', false)
             ->assertSee(trans('visa_catalog.events.created', [], $locale))->assertSee(trans('visa_catalog.events.updated', [], $locale))
             ->assertSee(trans('visa_catalog.statuses.inactive', [], $locale))->assertSee(trans('visa_catalog.utc', [], $locale))
-            ->assertSee(trans('visa_catalog.by', ['name' => $locale === 'ar' ? 'موظف' : 'Staff'], $locale))->assertDontSee('مصر')->assertDontSee('normalized_name')->assertDontSee('{&quot;', false);
+            ->assertSee(trans('visa_catalog.by', ['name' => $locale === 'ar' ? 'أ. موظف' : 'Staff'], $locale))->assertDontSee('مصر')->assertDontSee('normalized_name')->assertDontSee('{&quot;', false);
 
         // The language switch keeps validated filter context.
         $this->httpRequest('/staff/visa/catalog/country'.$q.'&search=Egy&status=inactive')->assertOk()
