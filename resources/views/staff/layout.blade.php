@@ -23,6 +23,8 @@
     // Presentation only: ComplaintAccess independently re-checks the account on every read and command.
     $complaintsLink = \App\Complaints\ComplaintAccess::submits($role ?? null, $department ?? null);
     $complaintsHrLink = \App\Complaints\ComplaintAccess::handles($role ?? null, $department ?? null);
+    // Presentation only: DepartmentReportAccess independently re-checks the head or HR writer on every read and command.
+    $dailyReportLink = \App\DepartmentReports\DepartmentReportAccess::writes($role ?? null, $department ?? null);
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
     if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*') || request()->routeIs('staff.attendance-hr.*')) {
@@ -49,6 +51,10 @@
 @endpush
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
+        @if($dailyReportLink)
+            {{-- DEPARTMENT-DAILY-REPORTS: the writer's permanent first entry. --}}
+            <li class="menu-item {{ request()->routeIs('staff.daily-report.*') ? 'active' : '' }}" data-daily-report-nav><a class="menu-link" href="{{ route('staff.daily-report.index', ['lang' => $locale]) }}" title="{{ __('department_reports.menu') }}" @if(request()->routeIs('staff.daily-report.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-calendar-stats" aria-hidden="true"></i><div class="fw-semibold">{{ __('department_reports.menu') }}</div></a></li>
+        @endif
         <li class="menu-item {{ request()->routeIs('staff.calendar.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.calendar.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.calendar.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-calendar" aria-hidden="true"></i><div>{{ __('calendar_inbox.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'calendar'])</a></li>
         @if(in_array($role ?? null, ['employee', 'department_head', 'hr'], true) && ($department->status ?? null) === 'active')
             <li class="menu-item {{ request()->routeIs('staff.attendance.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.attendance.index', ['lang' => $locale]) }}" @if(request()->routeIs('staff.attendance.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-clock" aria-hidden="true"></i><div>{{ __('attendance_ui.title') }}</div></a></li>

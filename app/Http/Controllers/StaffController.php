@@ -8,6 +8,8 @@ use App\Complaints\ComplaintAccess;
 use App\Complaints\EmployeeComplaints;
 use App\Dashboards\DashboardHome;
 use App\Dashboards\ExecutiveSummary;
+use App\DepartmentReports\DepartmentDailyReports;
+use App\DepartmentReports\DepartmentReportAccess;
 use App\Finance\FinanceDailyReports;
 use App\Finance\FinanceInbox;
 use App\Finance\FinanceWorkspaceAccess;
@@ -115,6 +117,7 @@ final class StaffController extends Controller
             $data['complaintsWaiting'] = $view === 'home' ? $this->complaintsWaiting($request, $data) : null;
             $data['complaintsAwaitingMe'] = $view === 'home' ? $this->complaintsAwaitingMe($request, $data) : null;
             $data['hrToday'] = $view === 'home' ? $this->hrToday($request, $data) : null;
+            $data['dailyReport'] = $view === 'home' ? $this->dailyReport($request, $data) : null;
             $this->sessions->touch($request->session());
         } catch (ValidationException $error) {
             return redirect()->route('login', ['lang' => $locale])->withErrors($error->errors());
@@ -122,6 +125,26 @@ final class StaffController extends Controller
 
         return response()->view('staff.'.$view, $data + ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr'])
             ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * DEPARTMENT-DAILY-REPORTS: today's report state for the home entry of a department writer; null for everyone else. A
+     * read failure keeps the entry with an unknown state instead of hiding it.
+     */
+    private function dailyReport(Request $request, array $data): ?array
+    {
+        if (! DepartmentReportAccess::writes($data['role'], $data['department'])) {
+            return null;
+        }
+        try {
+            return app(DepartmentDailyReports::class)->entry($request->session());
+        } catch (ValidationException $error) {
+            throw $error;
+        } catch (Throwable $error) {
+            Log::warning('department_report_entry_unavailable', ['exception' => $error::class]);
+
+            return ['date' => null, 'state' => 'unavailable'];
+        }
     }
 
     /**

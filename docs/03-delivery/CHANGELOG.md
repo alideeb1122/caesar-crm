@@ -1,5 +1,15 @@
 # سجل التغييرات
 
+## 2026-12-08 — DEPARTMENT-DAILY-REPORTS: «تقريري اليومي» وتقارير الأقسام للأونر (محلي، غير ملتزم)
+
+- ترحيل `088` إضافي: `department_daily_reports` (D-287).
+- `app/DepartmentReports`: `DepartmentReportAccess`، `DepartmentReportFacts`، `DepartmentDailyReports`، `DepartmentReportPayload`، `DepartmentReportDocument` (DOCX داخلي)، `DepartmentReportWorkbook` (XLSX)، `DepartmentReportFiles`، `DepartmentReportMail`.
+- `DepartmentDailyReportController` (`staff/daily-report`) و`OwnerDepartmentReportController` (`owner/department-reports`)، ومدخل الرئيسية في `StaffController`.
+- الواجهات: `resources/views/department-reports/*` وبريد `mail/department-report`؛ «تقريري اليومي» أول عنصر في قائمة الكاتب وبطاقته في الرئيسية؛ «تقارير الأقسام اليومية» في مجموعة «اليومي» لقائمة الأونر. ترجمة `department_reports` عربية وإنجليزية. شعار PNG للـWord من `logo.webp` في `resources/brand/`.
+- اختبارات: `DepartmentReportFilesTest` و`DepartmentReportViewsTest` (Unit) و`DepartmentDailyReportsHttpTest` (MariaDB)، وتحديث أعداد روابط قائمة الأونر في `OwnerNavigationTest` و`ReferencePresentationTest` و`VuexyWorkspacePresentationTest`.
+- `mariadb-contract.yml`: 88 ترحيلاً و91 جدولاً، خطوة معزولة لـ088، و`--step` المطلقة +1 (التراجعان النسبيان كما هما).
+- لا اعتمادية Composer جديدة ولا تغيير في `composer.lock`.
+
 ## 2026-12-07 — FIN-ANNUAL-WORKBOOK: مصنف مالي واحد لكل سنة (محلي، غير ملتزم)
 
 - ترحيل `087` إضافي: `finance_annual_templates` و`finance_annual_workbooks` و`finance_annual_days` و`finance_annual_day_metrics` (D-286).

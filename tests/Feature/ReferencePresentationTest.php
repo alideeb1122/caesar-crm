@@ -37,7 +37,7 @@ class ReferencePresentationTest extends TestCase
         $class = fn (string $name) => 'contains(concat(" ", normalize-space(@class), " "), " '.$name.' ")';
         $this->assertSame(1, $xpath->query('//body['.$class('vuexy-workspace').']')->length);
         // Every destination, including those inside the Owner's menu groups (this shell has no finance read URLs).
-        $this->assertSame(19, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']//li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
+        $this->assertSame(20, $xpath->query('//aside[@id="layout-menu"]//ul['.$class('menu-inner').']//li['.$class('menu-item').']/a['.$class('menu-link').']')->length);
         $this->assertSame(1, $xpath->query('//main[@id="content"]')->length);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"][@role="navigation"][@aria-label]')->length);
         $this->assertSame(1, $xpath->query('//header//a[@href="'.route('owner.notifications.index', ['lang' => $locale]).'"][@aria-label]')->length);
