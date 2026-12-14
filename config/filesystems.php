@@ -99,6 +99,17 @@ return [
             'report' => false,
         ],
 
+        // ARGO-INCIDENT-TICKETS attachments and the exact sent message bytes: private files under server keys, never served
+        // or linked directly; attachments are served only through ArgoTickets::attachment to the department's heads.
+        'argo_files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/argo-tickets-private'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

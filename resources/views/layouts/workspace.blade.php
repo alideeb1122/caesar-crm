@@ -28,7 +28,7 @@
         default => null,
     };
 @endphp
-<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}" @if($soundOutcome) data-sound-outcome="{{ $soundOutcome }}" @endif>
+<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}{{ ($workspaceTheme ?? null) === 'argo' ? ' workspace-theme-argo' : '' }}" @if($soundOutcome) data-sound-outcome="{{ $soundOutcome }}" @endif>
 <a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
 @if(($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview')@include('owner.partials.loading')@endif
 <div class="layout-wrapper layout-content-navbar">

@@ -1,5 +1,16 @@
 # سجل التغييرات
 
+## 2026-12-14 — ARGO-INCIDENT-TICKETS: بلاغات أعطال أرغو لرؤساء الحجوزات (محلي، غير ملتزم)
+
+- ترحيل `089` إضافي: ستة جداول `argo_*` (D-288).
+- `app/Argo`: `ArgoAccess`، `ArgoTickets`، `ArgoRecipients`، `ArgoMailboxes`، `ArgoDelivery`، `ArgoMailServer`، `ArgoImapClient`، `ArgoMailFailure`، `ArgoFiles`، `ArgoReminders`.
+- `ArgoController` و`ArgoSettingsController` تحت `staff/argo` (السجل، الإنشاء، التفاصيل، الحالة، إعادة الإرسال، حفظ النسخة، المرفقات، التذكير، المستلمون، ربط الصندوق وفصله).
+- `config/argo.php` (الخادم والمنافذ ثابتة، الإرسال معطل افتراضياً)، قرص `argo_files` الخاص، و`mailbox_password` في `dontFlash`.
+- الواجهات: `resources/views/argo/*` وبريد `mail/argo-ticket`؛ قسم «أرغو» في قائمة رئيس الحجوزات فقط؛ `public/css/argo.css` (ثيم مقيد بـ`workspace-theme-argo` ونافذة التذكير) و`public/js/argo-reminder.js`؛ صنف الثيم في `layouts/workspace` عند `$workspaceTheme`. ترجمة `argo` عربية وإنجليزية.
+- اختبارات: `ArgoMailTest` و`ArgoViewsTest` (Unit)، و`ArgoTicketsHttpTest` (MariaDB) مع `tests/Support/ArgoSmtpFake` و`ArgoImapFake`.
+- `mariadb-contract.yml`: 89 ترحيلاً و97 جدولاً، خطوة معزولة لـ089 (11 مفتاحاً أجنبياً RESTRICT و16 قيد CHECK)، تحقق إزالة الجداول عند `migrate:reset`، و`--step` +1 عدا التراجعين المتتاليين.
+- لا اعتمادية Composer جديدة ولا تغيير في `composer.lock` أو إعداد البريد العام أو مسار المالية.
+
 ## 2026-12-07 — OWNER-INTERFACE-REFRESH: الواجهات المشتركة ونظرة المالك (محلي، غير ملتزم)
 
 - الشعار: `public/ui/vuexy/brand/emblem.webp` مقصوص من `brand/logo.webp` (sha256 `6aa75e96…c6c7`) بالمربع x=245 y=97 590×635 بشفافية محفوظة وWebP دون فقد (sha256 `3613ae77…8fda`). يستخدمه شريط القائمة الجانبية وصفحات الدخول وغطاء تحميل المالك؛ بقي الأصل للبريد وملفات PDF وصفحة المرجع.

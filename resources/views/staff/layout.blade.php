@@ -26,6 +26,10 @@
     $complaintsHrLink = \App\Complaints\ComplaintAccess::handles($role ?? null, $department ?? null);
     // Presentation only: DepartmentReportAccess independently re-checks the head or HR writer on every read and command.
     $dailyReportLink = \App\DepartmentReports\DepartmentReportAccess::writes($role ?? null, $department ?? null);
+    // Presentation only: ArgoAccess independently re-checks the active RESERVATIONS head on every read and command.
+    // The Argo-inspired theme is scoped to the Argo screens of an eligible head; every other screen keeps the CRM palette.
+    $argoLink = \App\Argo\ArgoAccess::eligible($role ?? null, $department ?? null);
+    $workspaceTheme = $argoLink && request()->routeIs('staff.argo.*') ? 'argo' : null;
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
     if (request()->routeIs('staff.calendar.*') || request()->routeIs('staff.attendance.*') || request()->routeIs('staff.attendance-hr.*')) {
@@ -49,6 +53,12 @@
 @push('workspace_styles')
     <link rel="stylesheet" href="{{ asset('css/owner-notification-menu.css').'?v='.substr(hash_file('sha256', public_path('css/owner-notification-menu.css')), 0, 12) }}">
     <script defer src="{{ asset('js/owner-notification-menu.js').'?v='.substr(hash_file('sha256', public_path('js/owner-notification-menu.js')), 0, 12) }}"></script>
+    @if($argoLink)
+        {{-- ARGO-INCIDENT-TICKETS: the scoped theme rules and the once-a-day follow-up popup; the CRM palette applies unless the body carries the Argo theme. --}}
+        <link rel="stylesheet" href="{{ asset('css/argo.css').'?v='.substr(hash_file('sha256', public_path('css/argo.css')), 0, 12) }}">
+        <script defer src="{{ asset('js/argo-reminder.js').'?v='.substr(hash_file('sha256', public_path('js/argo-reminder.js')), 0, 12) }}"></script>
+        <meta name="argo-reminder" content="{{ route('staff.argo.reminder', ['lang' => $locale]) }}">
+    @endif
 @endpush
 @section('workspace_menu')
     <ul class="menu-inner py-1" data-workspace-links="staff">
@@ -111,6 +121,12 @@
                 <li class="menu-item {{ request()->routeIs('staff.finance-delivery.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.finance-delivery.index', ['lang' => $locale]) }}"><i class="menu-icon icon-base ti tabler-list-check" aria-hidden="true"></i><div>{{ __('finance_delivery.menu') }}</div>@include('notifications._nav-attention', ['attention' => 'finance'])</a></li>
                 <li class="menu-item {{ request()->routeIs('staff.reservation-suppliers.*') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.reservation-suppliers.index', ['lang' => $locale]) }}" title="{{ __('reservation_ticket_ui.suppliers_menu') }}" @if(request()->routeIs('staff.reservation-suppliers.*')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-sitemap" aria-hidden="true"></i><div>{{ __('reservation_ticket_ui.suppliers_menu') }}</div></a></li>
             @endif
+        @endif
+        @if($argoLink)
+            <li class="menu-header small" data-argo-nav><span class="menu-header-text">{{ __('argo.section') }}</span></li>
+            @php($argoTicketsActive = request()->routeIs('staff.argo.*') && ! request()->routeIs('staff.argo.settings'))
+            <li class="menu-item {{ $argoTicketsActive ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.argo.index', ['lang' => $locale]) }}" title="{{ __('argo.menu') }}" @if($argoTicketsActive) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-alert-triangle" aria-hidden="true"></i><div>{{ __('argo.menu') }}</div></a></li>
+            <li class="menu-item {{ request()->routeIs('staff.argo.settings') ? 'active' : '' }}"><a class="menu-link" href="{{ route('staff.argo.settings', ['lang' => $locale]) }}" title="{{ __('argo.settings_menu') }}" @if(request()->routeIs('staff.argo.settings')) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-settings" aria-hidden="true"></i><div>{{ __('argo.settings_menu') }}</div></a></li>
         @endif
         @if($financeLink)
             <li class="menu-header small"><span class="menu-header-text">{{ __('finance_inbox.section') }}</span></li>

@@ -1,7 +1,10 @@
 <?php
 
+use App\Argo\ArgoTickets;
 use App\Complaints\EmployeeComplaints;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\ArgoController;
+use App\Http\Controllers\ArgoSettingsController;
 use App\Http\Controllers\AttendanceDaySummaryController;
 use App\Http\Controllers\AttendanceExportController;
 use App\Http\Controllers\ComplaintController;
@@ -234,6 +237,24 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}', [DepartmentDailyReportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::post('{id}/retry', [DepartmentDailyReportController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
             Route::get('{id}/files/{kind}', [DepartmentDailyReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->whereIn('kind', ['docx', 'xlsx'])->name('file');
+        });
+        // ARGO-INCIDENT-TICKETS: the RESERVATIONS heads' Argo incident tickets, settings and daily follow-up popup (POST, CSRF).
+        // ArgoAccess re-authorizes the head and their department on every request; the URL names no department or user.
+        Route::prefix('argo')->name('argo.')->group(function (): void {
+            Route::get('/', [ArgoController::class, 'index'])->name('index');
+            Route::get('create', [ArgoController::class, 'create'])->name('create');
+            Route::post('/', [ArgoController::class, 'store'])->name('store');
+            Route::post('reminder', [ArgoController::class, 'reminder'])->middleware('throttle:visa-options')->name('reminder');
+            Route::get('settings', [ArgoSettingsController::class, 'index'])->name('settings');
+            Route::post('recipients', [ArgoSettingsController::class, 'addRecipient'])->name('recipients.store');
+            Route::post('recipients/{id}/end', [ArgoSettingsController::class, 'endRecipient'])->where('id', '[1-9][0-9]{0,18}')->name('recipients.end');
+            Route::post('mailbox', [ArgoSettingsController::class, 'connect'])->name('mailbox.connect');
+            Route::post('mailbox/disconnect', [ArgoSettingsController::class, 'disconnect'])->name('mailbox.disconnect');
+            Route::get('{reference}', [ArgoController::class, 'show'])->where('reference', ArgoTickets::REFERENCE)->name('show');
+            Route::post('{reference}/status', [ArgoController::class, 'status'])->where('reference', ArgoTickets::REFERENCE)->name('status');
+            Route::post('{reference}/resend', [ArgoController::class, 'resend'])->where('reference', ArgoTickets::REFERENCE)->name('resend');
+            Route::post('{reference}/sent-copy', [ArgoController::class, 'sentCopy'])->where('reference', ArgoTickets::REFERENCE)->name('sent-copy');
+            Route::get('{reference}/files/{id}', [ArgoController::class, 'file'])->where(['reference' => ArgoTickets::REFERENCE, 'id' => '[1-9][0-9]{0,17}'])->name('file');
         });
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
