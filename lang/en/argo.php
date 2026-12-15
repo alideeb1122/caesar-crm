@@ -198,7 +198,8 @@ return [
         'done' => ['add' => 'The address was added.', 'end' => 'The address was stopped.', 'replayed' => 'This change was already saved.'],
     ],
     'mail' => [
-        'subject' => '[:reference] :title',
+        'title' => 'Issue title',
+        'subject' => '[Argo :reference] :title',
         'brand' => 'Caesar Road',
         'intro' => 'Argo incident report',
         'reference' => 'Reference',
@@ -206,7 +207,7 @@ return [
         'submitted_at' => 'Reported at',
         'timezone' => '(Damascus)',
         'attachments' => 'Attachments',
-        'description' => 'Description',
+        'description' => 'Issue description',
         'reply' => 'Please reply to this email to follow up on this ticket.',
     ],
 ];

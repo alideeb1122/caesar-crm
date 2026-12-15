@@ -117,8 +117,8 @@ final class ArgoDelivery
     {
         try {
             $sender = $this->mailboxes->credentials((int) $row->sender_user_id);
-            $ticket = $this->database()->table('argo_tickets as t')->join('users as u', 'u.id', '=', 't.submitted_by_user_id')->where('t.id', $row->ticket_id)
-                ->first(['t.id', 't.reference', 't.department_id', 't.title', 't.description', 't.submitted_at', 'u.preferred_locale']);
+            $ticket = $this->database()->table('argo_tickets as t')->where('t.id', $row->ticket_id)
+                ->first(['t.id', 't.reference', 't.department_id', 't.title', 't.description', 't.submitted_at']);
             $to = array_map(fn (object $recipient): string => $recipient->email_address, $this->recipients->open((int) $ticket->department_id));
             if ($to === []) {
                 throw new ArgoMailFailure('no_recipients');
@@ -218,22 +218,21 @@ final class ArgoDelivery
      */
     private function compose(object $ticket, array $sender, array $to): array
     {
-        $locale = in_array($ticket->preferred_locale, ['ar', 'en'], true) ? $ticket->preferred_locale : 'ar';
-        $name = $locale === 'ar' ? ($sender['name_ar'] ?: $sender['name_en']) : ($sender['name_en'] ?: $sender['name_ar']);
-        $t = fn (string $key, array $replace = []): string => trans('argo.mail.'.$key, $replace, $locale);
+        $name = trim($sender['name_en']) ?: trim($sender['name_ar']);
+        $t = fn (string $key, array $replace = []): string => trans('argo.mail.'.$key, $replace, 'en');
         $submitted = (new DateTimeImmutable($ticket->submitted_at, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(self::TIMEZONE))->format('Y-m-d H:i');
         $attachments = $this->database()->table('argo_ticket_attachments')->where('ticket_id', $ticket->id)->orderBy('position')
             ->get(['original_name', 'storage_key', 'mime_type', 'size_bytes', 'sha256']);
         $subject = $t('subject', ['reference' => $ticket->reference, 'title' => $ticket->title]);
         $lines = [[$t('reference'), $ticket->reference], [$t('reporter'), $name], [$t('submitted_at'), $submitted.' '.$t('timezone')], [$t('attachments'), (string) $attachments->count()]];
-        $text = [$subject, ''];
+        $text = [$t('brand').' - '.$t('intro'), '', $t('title').': '.$ticket->title, '', $t('description').':', $ticket->description, ''];
         foreach ($lines as [$label, $value]) {
             $text[] = $label.': '.$value;
         }
         $id = sprintf('argo.%s.%s@%s', strtolower($ticket->reference), bin2hex(random_bytes(12)), config('argo.mail.domain'));
         $email = (new Email)->from(new Address($sender['email'], $name))->to(...$to)->subject($subject)
-            ->text(implode("\n", [...$text, '', $t('description').':', $ticket->description, '', $t('reply')]))
-            ->html(view('mail.argo-ticket', ['emailLocale' => $locale, 'subject' => $subject, 'title' => $ticket->title, 'lines' => $lines,
+            ->text(implode("\n", [...$text, '', $t('reply')]))
+            ->html(view('mail.argo-ticket', ['subject' => $subject, 'title' => $ticket->title, 'lines' => $lines,
                 'description' => $ticket->description])->render());
         foreach ($attachments as $file) {
             $email->attachFromPath($this->files->verified($file->storage_key, $file->sha256, (int) $file->size_bytes), $file->original_name, $file->mime_type);

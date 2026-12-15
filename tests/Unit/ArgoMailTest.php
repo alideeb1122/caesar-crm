@@ -2,10 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Argo\ArgoDelivery;
 use App\Argo\ArgoImapClient;
 use App\Argo\ArgoMailboxes;
 use App\Argo\ArgoMailFailure;
 use App\Argo\ArgoMailServer;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Facades\DB;
 use ReflectionProperty;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Tests\Support\ArgoImapFake;
@@ -20,6 +23,30 @@ use Tests\TestCase;
 class ArgoMailTest extends TestCase
 {
     private const MESSAGE = "Message-ID: <argo.arg-abcdefgh.0011@caesar-road.com>\r\nSubject: [ARG-ABCDEFGH] Test\r\n\r\nBody\r\n";
+
+    public function test_english_message_for_arabic_interface_keeps_reporter_and_issue_content(): void
+    {
+        app()->setLocale('ar');
+        $attachments = \Mockery::mock();
+        $attachments->shouldReceive('orderBy')->with('position')->andReturnSelf();
+        $attachments->shouldReceive('get')->andReturn(collect());
+        $attachments->shouldReceive('where')->with('ticket_id', 7)->andReturnSelf();
+        $db = \Mockery::mock(ConnectionInterface::class);
+        $db->shouldReceive('table')->with('argo_ticket_attachments')->andReturn($attachments);
+        DB::shouldReceive('connection')->with('mariadb')->andReturn($db);
+        $ticket = (object) ['id' => 7, 'reference' => 'ARG-ABCDEFGH', 'title' => 'Flight search',
+            'description' => "No results <tag>\nتفاصيل", 'submitted_at' => '2026-12-15 09:23:00'];
+        $sender = ['name_ar' => 'محمد حكيم', 'name_en' => 'Mohammad Hakim', 'email' => 'head@caesar-road.com'];
+        $message = (new \ReflectionMethod(ArgoDelivery::class, 'compose'))->invoke(app(ArgoDelivery::class), $ticket, $sender, ['dev@example.test']);
+        $body = quoted_printable_decode($message['bytes']);
+        $this->assertStringContainsString('From: Mohammad Hakim <head@caesar-road.com>', $body);
+        $this->assertStringContainsString('Subject: [Argo ARG-ABCDEFGH] Flight search', $body);
+        $this->assertStringContainsString('Issue title: Flight search', $body);
+        $this->assertStringContainsString('<html lang="en" dir="ltr">', $body);
+        $this->assertMatchesRegularExpression('~No results &lt;tag&gt;<br>\s*تفاصيل~u', $body);
+        $this->assertMatchesRegularExpression('/Issue title.*Flight search.*Issue description.*No results.*Reference.*Reported by.*Mohammad Hakim/s', $body);
+        $this->assertSame('ar', app()->getLocale());
+    }
 
     private function client(ArgoImapFake $fake): ArgoImapClient
     {
