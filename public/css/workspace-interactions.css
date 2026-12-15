@@ -1,0 +1,94 @@
+/* CRM-UI-DEC15: the shared workspace surface and microinteractions for every role, loaded after vuexy-workspace.css and before
+   page or theme sheets, so the Owner overview and the scoped Argo theme keep their own rules. Ivory page with an original
+   Caesar Road lattice (eight-point stars joined by dashed roads, about 5% gold), white cards with soft shadows and navy text.
+   Motion is 150-250ms, paired with keyboard focus, never hides an action, never blocks input, and stops with reduced motion
+   (vuexy-workspace.css also flattens every transition and animation under prefers-reduced-motion). --caesar-accent turns blue
+   on Argo screens so shared hover edges follow that theme. */
+:root{--caesar-gold:#a98243;--caesar-gold-light:#e2c58f;--caesar-navy:#1b2d40;--caesar-ease:cubic-bezier(.22,1,.36,1);--caesar-fast:.16s;--caesar-mid:.22s;--caesar-accent:#a98243;--caesar-accent-soft:#e9dcc2;--caesar-row:#f9f4ea}
+.workspace-theme-argo{--caesar-accent:#1767b8;--caesar-accent-soft:#cfe3f7;--caesar-row:#f0f6fd}
+
+/* Surface: two soft champagne lights under the lattice; the Argo theme's own background rule is more specific and wins. */
+body.vuexy-workspace{background-color:var(--bs-body-bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%238c692f' stroke-opacity='.05' stroke-width='1.2'%3E%3Cpath d='M45 45h30v30H45zM60 38.8 81.2 60 60 81.2 38.8 60z'/%3E%3Ccircle cx='60' cy='60' r='6'/%3E%3Cpath d='M-15-15h30v30h-30zM105-15h30v30h-30zM-15 105h30v30h-30zM105 105h30v30h-30zM0-21.2 21.2 0 0 21.2-21.2 0zM120-21.2 141.2 0 120 21.2 98.8 0zM0 98.8 21.2 120 0 141.2-21.2 120zM120 98.8 141.2 120 120 141.2 98.8 120zM15 15l30 30M105 15 75 45M15 105l30-30M105 105 75 75'/%3E%3Cpath d='M21.2 0h77.6M21.2 120h77.6M0 21.2v77.6M120 21.2v77.6' stroke-dasharray='2 6'/%3E%3C/g%3E%3C/svg%3E"),radial-gradient(70rem 36rem at 100% 0,#fffdf8e6,#fffdf800 70%),radial-gradient(60rem 40rem at 0 100%,#efe5d2a6,#efe5d200 70%);background-repeat:repeat,no-repeat,no-repeat}
+[dir=rtl] body.vuexy-workspace{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%238c692f' stroke-opacity='.05' stroke-width='1.2'%3E%3Cpath d='M45 45h30v30H45zM60 38.8 81.2 60 60 81.2 38.8 60z'/%3E%3Ccircle cx='60' cy='60' r='6'/%3E%3Cpath d='M-15-15h30v30h-30zM105-15h30v30h-30zM-15 105h30v30h-30zM105 105h30v30h-30zM0-21.2 21.2 0 0 21.2-21.2 0zM120-21.2 141.2 0 120 21.2 98.8 0zM0 98.8 21.2 120 0 141.2-21.2 120zM120 98.8 141.2 120 120 141.2 98.8 120zM15 15l30 30M105 15 75 45M15 105l30-30M105 105 75 75'/%3E%3Cpath d='M21.2 0h77.6M21.2 120h77.6M0 21.2v77.6M120 21.2v77.6' stroke-dasharray='2 6'/%3E%3C/g%3E%3C/svg%3E"),radial-gradient(70rem 36rem at 0 0,#fffdf8e6,#fffdf800 70%),radial-gradient(60rem 40rem at 100% 100%,#efe5d2a6,#efe5d200 70%)}
+/* Visual movement without animation: on large pointer screens the lattice stays put while the content scrolls over it. */
+@media(min-width:1200px) and (hover:hover) and (prefers-reduced-motion:no-preference){body.vuexy-workspace{background-attachment:fixed,fixed,fixed}}
+.vuexy-workspace .card{border:1px solid #eee8dc;box-shadow:0 1px 2px #1b2d400a,0 8px 22px -12px #1b2d4026}
+.vuexy-workspace .layout-menu{border-inline-end:1px solid #efe9dd;box-shadow:0 0 24px -12px #1b2d4026}
+
+/* Sidebar: gold-gradient hover and focus on every entry, a gold active bar that grows in, and the group disclosure. */
+.vuexy-workspace .menu-inner .menu-link{transition:background-color var(--caesar-fast) ease,color var(--caesar-fast) ease,box-shadow var(--caesar-fast) ease}
+.vuexy-workspace .menu-inner .menu-item:not(.active)>.menu-link:hover,.vuexy-workspace .menu-inner .menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(90deg,#f1e6d1,#faf6ee 70%,#fff0);color:var(--caesar-navy)}
+[dir=rtl] .vuexy-workspace .menu-inner .menu-item:not(.active)>.menu-link:hover,[dir=rtl] .vuexy-workspace .menu-inner .menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(270deg,#f1e6d1,#faf6ee 70%,#fff0)}
+.vuexy-workspace .menu-inner .menu-item.active>a.menu-link{position:relative}
+.vuexy-workspace .menu-inner .menu-item.active>a.menu-link::after{content:"";position:absolute;inset-block:.55rem;inset-inline-start:.3rem;inline-size:3px;border-radius:3px;background:linear-gradient(180deg,var(--caesar-gold-light),var(--caesar-gold))}
+.vuexy-workspace .menu-inner .menu-link:active{box-shadow:inset 0 0 0 999px #1b2d400d}
+/* A closed group whose links hold a visible count shows a small gold dot; its text stays readable to screen readers. */
+.workspace-nav-group-hint{display:none}
+.vuexy-workspace .menu-item:not(.open):has(>.menu-sub .badge:not([hidden]))>.menu-toggle>.workspace-nav-group-hint{display:inline-block;flex:0 0 auto;inline-size:.5rem;block-size:.5rem;margin-inline:auto 1.75rem;border-radius:50%;background:var(--caesar-gold);box-shadow:0 0 0 3px #a982432e;overflow:hidden;white-space:nowrap;text-indent:1rem}
+.workspace-theme-argo .menu-item:not(.open):has(>.menu-sub .badge:not([hidden]))>.menu-toggle>.workspace-nav-group-hint{background:var(--caesar-accent);box-shadow:0 0 0 3px #1767b82e}
+
+/* Icon gestures, only while the pointer or keyboard focus is on the control: take-off, folder opening, settings turning. */
+.vuexy-workspace .ti{transition:transform var(--caesar-mid) var(--caesar-ease)}
+:is(.vuexy-workspace .menu-link,.vuexy-workspace .btn,.vuexy-workspace a):is(:hover,:focus-visible) .tabler-folder{--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m5 19 2.757-7.351A1 1 0 0 1 8.693 11H21a1 1 0 0 1 .986 1.164l-.996 5.211A2 2 0 0 1 19.026 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E")}
+@media(prefers-reduced-motion:no-preference){
+    :is(.vuexy-workspace .menu-link,.vuexy-workspace .btn,.vuexy-workspace a):is(:hover,:focus-visible) .tabler-plane{transform:translate(2px,-2px) rotate(-10deg)}
+    :is(.vuexy-workspace .menu-link,.vuexy-workspace .btn,.vuexy-workspace a):is(:hover,:focus-visible) .tabler-settings{transform:rotate(60deg)}
+    :is(.vuexy-workspace .menu-link,.vuexy-workspace .btn,.vuexy-workspace a):is(:hover,:focus-visible) :is(.tabler-refresh,.tabler-history){transform:rotate(-45deg)}
+    :is(.vuexy-workspace .menu-link,.vuexy-workspace .btn,.vuexy-workspace a):is(:hover,:focus-visible) :is(.tabler-smart-home,.tabler-calendar,.tabler-calendar-stats,.tabler-chart-bar,.tabler-chart-donut){transform:translateY(-1px) scale(1.06)}
+    /* The bell rings once only when workspace-interactions.js saw the unread total rise. */
+    .calendar-notification-bell.is-ringing .tabler-bell{transform-origin:50% 8%;animation:caesar-bell .45s var(--caesar-ease)}
+}
+@keyframes caesar-bell{20%{transform:rotate(14deg)}45%{transform:rotate(-11deg)}70%{transform:rotate(6deg)}to{transform:none}}
+
+/* Buttons: an eased colour change, a light sweep across primary buttons on hover, and a press. Busy forms keep form-feedback.js. */
+.vuexy-workspace .btn{transition:color var(--caesar-fast) ease,background-color var(--caesar-fast) ease,border-color var(--caesar-fast) ease,box-shadow var(--caesar-fast) ease,transform .12s ease}
+.vuexy-workspace .btn:active:not(:disabled){transform:translateY(1px) scale(.985)}
+.vuexy-workspace .btn-primary:not(.dropdown-toggle){position:relative;overflow:hidden;isolation:isolate}
+.vuexy-workspace .btn-primary:is(:hover,:focus-visible):not(:disabled){box-shadow:0 6px 16px -8px #1b2d4080}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+    .vuexy-workspace .btn-primary:not(.dropdown-toggle)::before{content:"";position:absolute;z-index:-1;inset-block:0;inset-inline-start:-60%;inline-size:45%;background:linear-gradient(100deg,#fff0,#ffffff2e,#fff0);transform:skewX(-18deg);transition:inset-inline-start .25s var(--caesar-ease);pointer-events:none}
+    .vuexy-workspace .btn-primary:not(.dropdown-toggle):is(:hover,:focus-visible):not(:disabled)::before{inset-inline-start:115%}
+}
+.vuexy-workspace form[aria-busy=true] [data-submit-button]{cursor:progress}
+.vuexy-workspace .form-control,.vuexy-workspace .form-select,.vuexy-workspace .form-check-input{transition:border-color var(--caesar-fast) ease,box-shadow var(--caesar-fast) ease,background-color var(--caesar-fast) ease}
+
+/* Clickable cards lift a little and take a gold edge; hover lifts only where a pointer hovers, keyboard focus always shows it. */
+body.vuexy-workspace :is(.owner-overview .owner-panel-card,.visa-home-stage,a.card,.card:has(.stretched-link)){transition:transform var(--caesar-mid) var(--caesar-ease),box-shadow var(--caesar-mid) var(--caesar-ease),border-color var(--caesar-fast) ease}
+body.vuexy-workspace :is(.owner-overview .owner-panel-card,.visa-home-stage,a.card,.card:has(.stretched-link)):focus-within{border-color:var(--caesar-accent);box-shadow:0 0 0 1px var(--caesar-accent-soft),0 10px 24px -14px #1b2d4040}
+@media(hover:hover){body.vuexy-workspace :is(.owner-overview .owner-panel-card,.visa-home-stage,a.card,.card:has(.stretched-link)):hover{transform:translateY(-2px);border-color:var(--caesar-accent);box-shadow:0 0 0 1px var(--caesar-accent-soft),0 12px 26px -14px #1b2d404d}}
+body.vuexy-workspace :is(.owner-overview .owner-panel-card,.visa-home-stage,a.card,.card:has(.stretched-link)):active{transform:translateY(0)}
+
+/* Tables: the row under the pointer or holding focus is tinted and its actions take the accent; nothing is hidden at rest. */
+.vuexy-workspace .table>tbody>tr>*{transition:background-color var(--caesar-fast) ease,box-shadow var(--caesar-fast) ease}
+.vuexy-workspace .table>tbody>tr:is(:hover,:focus-within)>*{--bs-table-bg-state:var(--caesar-row)}
+.vuexy-workspace .table>tbody>tr:is(:hover,:focus-within) :is(.btn-outline-secondary,.btn-outline-primary,.btn-label-primary,.btn-label-secondary){border-color:var(--caesar-accent)}
+.vuexy-workspace .table>tbody>tr:is(:hover,:focus-within) a:not(.btn){text-decoration:underline;text-underline-offset:3px}
+
+/* Disclosures open smoothly; a chevron in their summary turns with them. */
+.vuexy-workspace summary .tabler-chevron-down{transition:transform var(--caesar-mid) var(--caesar-ease)}
+.vuexy-workspace details[open]>summary .tabler-chevron-down{transform:rotate(180deg)}
+
+/* A real outcome flashed after a submit: it slides in with a check, stays, and closes only through its own button. */
+.vuexy-workspace [data-status-dismiss]{position:relative;display:flex;align-items:center;gap:.625rem;padding-inline-end:3.25rem}
+.vuexy-workspace [data-status-dismiss]::before{content:"";flex:0 0 1.25rem;block-size:1.25rem;background:currentColor;-webkit-mask:var(--svg) center/100% 100% no-repeat;mask:var(--svg) center/100% 100% no-repeat;--svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/g%3E%3C/svg%3E")}
+.workspace-status-dismiss{position:absolute;inset-block-start:50%;inset-inline-end:.5rem;display:inline-flex;align-items:center;justify-content:center;inline-size:44px;block-size:44px;margin-block-start:-22px;padding:0;border:0;border-radius:.375rem;background:transparent;color:inherit;cursor:pointer;transition:background-color var(--caesar-fast) ease}
+.workspace-status-dismiss:hover,.workspace-status-dismiss:focus-visible{background:#1b2d4014}
+
+/* Gentle entry for the page, the flashed outcome, opened disclosures and the account panel. The Owner overview keeps its own. */
+@media(prefers-reduced-motion:no-preference){
+    body.vuexy-workspace:not(.owner-overview-page) main#content{animation:caesar-enter var(--caesar-mid) var(--caesar-ease) both}
+    .vuexy-workspace .menu-inner .menu-item.active>a.menu-link::after{animation:caesar-grow .24s .05s var(--caesar-ease) both}
+    .vuexy-workspace [data-status-dismiss]{animation:caesar-slide .24s var(--caesar-ease) both}
+    .vuexy-workspace [data-status-dismiss]::before{animation:caesar-pop .24s .08s var(--caesar-ease) both}
+    .vuexy-workspace main details[open]>summary~*,.workspace-account[open]>.workspace-account-panel{animation:caesar-enter .2s var(--caesar-ease) both}
+}
+@keyframes caesar-enter{from{opacity:0;transform:translateY(4px)}}
+@keyframes caesar-slide{from{opacity:0;transform:translateY(-6px)}}
+@keyframes caesar-pop{from{opacity:0;transform:scale(.6)}}
+@keyframes caesar-grow{from{opacity:0;transform:scaleY(0)}}
+
+/* Counters animated by workspace-interactions.js keep their width; the final integer is what assistive technology reads. */
+.workspace-count-visual{display:inline-block;font-variant-numeric:tabular-nums;text-align:center}
+
+/* Touch: no hover-only states; a press gives the feedback instead and 44px targets stay as they are. */
+@media(hover:none){.vuexy-workspace .menu-inner .menu-link,.vuexy-workspace .btn,.vuexy-workspace .table a{-webkit-tap-highlight-color:#a982431f}}

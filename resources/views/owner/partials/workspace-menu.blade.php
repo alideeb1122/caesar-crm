@@ -47,19 +47,13 @@
     if (isset($financeRecipientsUrl)) {
         $workspaceGroups['finance'][1][] = ['finance-recipients', $financeRecipientsUrl, __('finance_recipients.owner_title'), 'users'];
     }
+    // CRM-UI-DEC15: drawn by the shared sidebar partial every role uses; the entries above are unchanged.
+    $navEntries = [['url' => $overviewUrl, 'label' => __('owner_preview.overview'), 'icon' => 'smart-home', 'active' => $current === 'overview']];
+    foreach ($workspaceGroups as $group => [$groupIcon, $groupLinks]) {
+        $navEntries[] = ['group' => $group, 'label' => __('owner_navigation.groups.'.$group), 'icon' => $groupIcon,
+            'links' => array_map(fn (array $link): array => ['url' => $link[1], 'label' => $link[2], 'icon' => $link[3], 'active' => $current === $link[0]], $groupLinks)];
+    }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">
-    <li class="menu-item {{ $current === 'overview' ? 'active' : '' }}"><a class="menu-link" href="{{ $overviewUrl }}" title="{{ __('owner_preview.overview') }}" @if($current === 'overview') aria-current="page" @endif><i class="menu-icon icon-base ti tabler-smart-home" aria-hidden="true"></i><div>{{ __('owner_preview.overview') }}</div></a></li>
-    @foreach($workspaceGroups as $group => [$groupIcon, $groupLinks])
-        @php($groupOpen = in_array($current, array_column($groupLinks, 0), true))
-        <li @class(['menu-item', 'active' => $groupOpen, 'open' => $groupOpen]) data-owner-nav-group="{{ $group }}">
-            {{-- vuexy-workspace-menu.js keeps aria-expanded in step with the vendor menu; without JS every group is shown. --}}
-            <button type="button" class="menu-link menu-toggle" aria-expanded="{{ $groupOpen ? 'true' : 'false' }}" title="{{ __('owner_navigation.groups.'.$group) }}"><i class="menu-icon icon-base ti tabler-{{ $groupIcon }}" aria-hidden="true"></i><div>{{ __('owner_navigation.groups.'.$group) }}</div></button>
-            <ul class="menu-sub">
-                @foreach($groupLinks as [$key, $url, $label, $icon])
-                    <li class="menu-item {{ $current === $key ? 'active' : '' }}"><a class="menu-link" href="{{ $url }}" title="{{ $label }}" @if($current === $key) aria-current="page" @endif><i class="menu-icon icon-base ti tabler-{{ $icon }}" aria-hidden="true"></i><div>{{ $label }}</div></a></li>
-                @endforeach
-            </ul>
-        </li>
-    @endforeach
+    @include('layouts.partials.workspace-nav', ['navEntries' => $navEntries, 'navGroupAttribute' => 'data-owner-nav-group'])
 </ul>

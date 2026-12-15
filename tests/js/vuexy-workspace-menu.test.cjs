@@ -29,7 +29,7 @@ function fixture(mobile, groupedLinks) {
     account.querySelector = () => accountSummary;
     const links = (groupedLinks ?? [{ href: '/staff', textContent: 'Home' }, { href: '/staff/sessions', textContent: 'Sessions' }])
         .map(({ group, ...link }) => Object.assign(element(), link, { closest: selector => selector === '.menu-sub' && group
-            ? { parentElement: { querySelector: query => query === '.menu-toggle' ? { textContent: ` ${group} ` } : null } } : null }));
+            ? { parentElement: { querySelector: query => query === '.menu-toggle > div' ? { textContent: ` ${group} ` } : null } } : null }));
     sidebar.querySelector = () => desktopToggle;
     sidebar.querySelectorAll = selector => selector.includes('menu-inner') ? links : [desktopToggle, ...(selector.includes('input') ? [search] : []), ...links];
     panel.querySelector = selector => selector === 'ul' ? list : selector === 'a' ? list.children[0]?.children[0] : empty;

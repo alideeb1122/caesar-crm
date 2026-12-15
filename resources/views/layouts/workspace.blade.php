@@ -7,13 +7,14 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $workspaceTitle }} | {{ __('caesar_ui.brand') }}</title>
-    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css'] as $sheet)
+    {{-- CRM-UI-DEC15: the shared surface and microinteractions load after the workspace sheet and before any page or theme sheet. --}}
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css'] as $sheet)
         <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
     @endforeach
     <script src="{{ asset('ui/vuexy/perfect-scrollbar.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/perfect-scrollbar.js')), 0, 12) }}"></script>
     <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
-    {{-- sound-cues.js listens before the badge poller's first summary arrives. --}}
-    @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'calendar-notification-badge.js'] as $script)
+    {{-- sound-cues.js and workspace-interactions.js listen before the badge poller's first summary arrives. --}}
+    @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'workspace-interactions.js', 'calendar-notification-badge.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
     @stack('workspace_styles')
@@ -99,7 +100,7 @@
                         <p>{{ __('owner.idle_warning') }}</p><button class="btn btn-primary" id="stay-active" type="button">{{ __('owner.stay_active') }}</button><p id="session-feedback" role="status"></p>
                     </section>
                     @if($errors->any() && empty($hasLinkedErrorSummary))<div class="alert alert-danger" role="alert" tabindex="-1" data-error-summary><strong>{{ __('owner_ui.check_fields') }}</strong><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-                    @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
+                    @if(session('status'))<div class="alert alert-success" role="status" data-status-dismiss data-dismiss-label="{{ __('caesar_ui.dismiss') }}">{{ session('status') }}</div>@endif
                     @yield('content')
                 </main>
                 <footer class="content-footer footer bg-footer-theme"><div class="container-xxl py-4"><small>{{ __('caesar_ui.copyright', ['year' => now()->year]) }}</small></div></footer>

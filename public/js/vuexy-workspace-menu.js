@@ -73,8 +73,9 @@ smallScreen.addEventListener('change', () => {
 });
 
 const menuLinks = Array.from(sidebar.querySelectorAll('.menu-inner a[href]'));
-// A link inside a closed group is still found, by its own name or its group's, and its result names that group.
-const groupOf = link => link.closest('.menu-sub')?.parentElement.querySelector('.menu-toggle')?.textContent.trim() ?? '';
+// A link inside a closed group is still found, by its own name or its group's, and its result names that group. The
+// group's name is its label alone, never the closed-group count hint beside it.
+const groupOf = link => link.closest('.menu-sub')?.parentElement.querySelector('.menu-toggle > div')?.textContent.trim() ?? '';
 function updateMenuResults() {
     const query = search.value.trim().toLocaleLowerCase();
     const matches = query ? menuLinks.filter(link => `${link.textContent} ${groupOf(link)}`.toLocaleLowerCase().includes(query)) : [];

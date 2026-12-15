@@ -39,7 +39,8 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertWorkspaceShell($xpath, $html, $locale, 'staff', 3);
         $this->assertSessionControls($xpath, $html, $locale, 'staff');
         $hrefs = array_map(fn ($link) => $link->getAttribute('href'), iterator_to_array($xpath->query($this->desktopLinks())));
-        $this->assertSame([route('staff.calendar.index', ['lang' => $locale]), route('staff.home', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
+        // CRM-UI-DEC15: home leads as the Owner's overview does; a group left with one permitted link shows it directly.
+        $this->assertSame([route('staff.home', ['lang' => $locale]), route('staff.calendar.index', ['lang' => $locale]), route('staff.sessions', ['lang' => $locale])], $hrefs);
         $this->assertDoesNotMatchRegularExpression('~href="https?://[^/]+/owner(?:[/?"]|$)~', $html);
         $this->assertStringNotContainsString(e(route('owner.accounts')), $html);
         // OWNER-NAV: the Owner's menu groups never reach a staff page.
@@ -108,15 +109,19 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertGreaterThan(0, $xpath->query('//*['.$this->cls('layout-navbar').']//text()[contains(., "'.$code.'")][not(ancestor::*['.$this->cls('sr-only').' or '.$this->cls('visually-hidden').'])]')->length);
 
         $offset = 0;
-        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css'] as $sheet) {
+        // CRM-UI-DEC15: the shared surface and motion sheet follows the workspace sheet, ahead of page and theme sheets.
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css', 'css/owner-notification-menu.css'] as $sheet) {
             $position = strpos($html, $sheet.'?v=', $offset);
             $this->assertNotFalse($position, $sheet);
             $offset = $position + 1;
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js'];
+        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js', 'workspace-interactions.js'];
         $this->assertSame($expectedScripts, $scripts);
+        // It listens for the poller's summaries, so it is deferred ahead of the poller.
+        $this->assertLessThan(strpos($html, 'js/calendar-notification-badge.js?v='), strpos($html, 'js/workspace-interactions.js?v='));
+        $this->assertSame(2, $xpath->query('//script[@defer][contains(@src,"js/workspace-interactions.js?v=") or contains(@src,"js/calendar-notification-badge.js?v=")]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-owner-notification-menu]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-owner-menu-panel][@hidden][@id="'.$role.'-notifications-panel"]')->length);
         $this->assertLessThan(strpos($html, 'js/vuexy-workspace-menu.js?v='), strpos($html, 'ui/vuexy/perfect-scrollbar.js?v='));

@@ -12,4 +12,5 @@ return [
     'copyright' => '© :year Caesar Road',
     'tagline' => 'Designed around your day',
     'signed_in_as' => 'Signed in as:',
+    'dismiss' => 'Dismiss message',
 ];

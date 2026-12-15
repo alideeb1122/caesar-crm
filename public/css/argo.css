@@ -20,19 +20,21 @@ body.vuexy-workspace.workspace-theme-argo{background:linear-gradient(180deg,#e8f
 .vuexy-workspace.workspace-theme-argo .layout-navbar .workspace-request-search input:focus{border-color:#cfe3f7;box-shadow:0 0 0 .2rem #92bde966}
 .vuexy-workspace.workspace-theme-argo .layout-navbar .owner-notification-panel :focus-visible,.vuexy-workspace.workspace-theme-argo .layout-navbar .workspace-account-panel :focus-visible{outline-color:var(--argo-blue)}
 
-/* Sidebar: light blue gradient on hover and focus, a gentle icon nudge toward the reading direction, a slim active mark. */
+/* Sidebar: light blue gradient on hover and focus, a gentle icon nudge toward the reading direction, a slim active mark.
+   CRM-UI-DEC15: the same at every depth, now that the Argo entries sit inside their sidebar group, whose header is tinted blue. */
 .vuexy-workspace.workspace-theme-argo .layout-menu{background:#fff;border-inline-end:1px solid #e3ebf3}
 .vuexy-workspace.workspace-theme-argo .menu-header-text{color:#14589e}
-.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link{position:relative;transition:background-color .18s ease,color .18s ease}
-.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link .menu-icon{transition:transform .18s ease,color .18s ease}
-.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item:not(.active)>.menu-link:hover,.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(90deg,#e8f1fb,#f3f8fd);color:#14589e}
-[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item:not(.active)>.menu-link:hover,[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(270deg,#e8f1fb,#f3f8fd)}
-.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:hover .menu-icon,.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:focus-visible .menu-icon{transform:translateX(3px);color:var(--argo-blue-strong)}
-[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:hover .menu-icon,[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:focus-visible .menu-icon{transform:translateX(-3px)}
-.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:focus-visible{outline:2px solid var(--argo-blue);outline-offset:-2px}
+.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link{position:relative;transition:background-color .18s ease,color .18s ease}
+.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link .menu-icon{transition:transform .18s ease,color .18s ease}
+.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item:not(.active)>.menu-link:hover,.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(90deg,#e8f1fb,#f3f8fd);color:#14589e}
+[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner .menu-item:not(.active)>.menu-link:hover,[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner .menu-item:not(.active)>.menu-link:focus-visible{background:linear-gradient(270deg,#e8f1fb,#f3f8fd)}
+.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:hover .menu-icon,.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:focus-visible .menu-icon{transform:translateX(3px);color:var(--argo-blue-strong)}
+[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:hover .menu-icon,[dir=rtl] .vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:focus-visible .menu-icon{transform:translateX(-3px)}
+.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:focus-visible{outline:2px solid var(--argo-blue);outline-offset:-2px}
+body.vuexy-workspace.workspace-theme-argo .menu-item.active>button.menu-toggle{background:#e8f1fb;color:#14589e}
 body.vuexy-workspace.workspace-theme-argo .menu-item.active>.menu-link:not(.menu-toggle){background:#e3eefa!important;color:#0f4c8a!important;box-shadow:none!important;font-weight:600}
-body.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item.active>.menu-link::after{content:"";position:absolute;inset-block:.5rem;inset-inline-start:0;inline-size:3px;border-radius:3px;background:var(--argo-blue)}
-@media(prefers-reduced-motion:reduce){.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link,.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link .menu-icon{transition:none}.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:hover .menu-icon,.vuexy-workspace.workspace-theme-argo .menu-inner>.menu-item>.menu-link:focus-visible .menu-icon{transform:none}}
+body.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item.active>.menu-link:not(.menu-toggle)::after{content:"";position:absolute;inset-block:.5rem;inset-inline-start:0;inline-size:3px;border-radius:3px;background:var(--argo-blue)}
+@media(prefers-reduced-motion:reduce){.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link,.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link .menu-icon{transition:none}.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:hover .menu-icon,.vuexy-workspace.workspace-theme-argo .menu-inner .menu-item>.menu-link:focus-visible .menu-icon{transform:none}}
 
 /* Argo screens. */
 .argo-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem}
