@@ -13,7 +13,7 @@ use SensitiveParameter;
 
 /**
  * Google Calendar v3 events on the organizer's primary calendar, fixed endpoints only. The CRM sends the title and period, never
- * a description, location, attendee or recipient, and asks Google to send no update mail. The event ID chosen by the CRM is
+ * a description or location. Only explicit guest lists are shared after Meet is ready. The event ID chosen by the CRM is
  * also the conference requestId, so retried inserts are duplicate-safe. Only a canonical meet.google.com video URL is accepted.
  */
 final class GoogleCalendarClient
@@ -54,12 +54,50 @@ final class GoogleCalendarClient
     }
 
     /** Cancels the Google event; an event that never existed or is already gone counts as done. */
-    public function cancel(#[SensitiveParameter] string $token, string $id): void
+    public function cancel(#[SensitiveParameter] string $token, string $id, bool $notify = false): void
     {
-        $response = $this->send(fn () => $this->http($token)->delete(self::EVENTS_URL.'/'.$id.'?sendUpdates=none'));
+        $response = $this->send(fn () => $this->http($token)->delete(self::EVENTS_URL.'/'.$id.'?sendUpdates='.($notify ? 'all' : 'none')));
         if (! $response->successful() && ! in_array($response->status(), [404, 410], true)) {
             $this->resource($response);
         }
+    }
+
+    /** Set the exact guest list only once a verified Meet URL exists. A version marker and If-Match protect retries. */
+    public function invite(#[SensitiveParameter] string $token, string $id, object $event, array $guests): array
+    {
+        $url = self::EVENTS_URL.'/'.$id;
+        $remote = $this->resource($this->send(fn () => $this->http($token)->get($url)));
+        $conference = $this->conference($remote, $id);
+        $version = (string) $event->version;
+        $last = $remote['extendedProperties']['private']['caesarVersion'] ?? null;
+        $digest = hash('sha256', json_encode([$this->body($event), $guests], JSON_THROW_ON_ERROR));
+        if ($conference['state'] !== 'ready' || $last === $version) {
+            return $conference;
+        }
+        if (! is_string($remote['etag'] ?? null) || (int) $last > (int) $version || ! empty($remote['attendeesOmitted'])) {
+            throw new GoogleMeetFailure('invalid_response');
+        }
+        if (($remote['extendedProperties']['private']['caesarDigest'] ?? null) === $digest) {
+            return $conference;
+        }
+        $existing = [];
+        foreach ($remote['attendees'] ?? [] as $person) {
+            if (isset($person['email']) && empty($person['organizer'])) {
+                $existing[strtolower($person['email'])] = $person['responseStatus'] ?? 'needsAction';
+            }
+        }
+        $attendees = [];
+        foreach ($guests as $email) {
+            $attendees[] = ['email' => $email, 'responseStatus' => $existing[$email] ?? 'needsAction'];
+        }
+        $payload = $this->body($event) + [
+            'attendees' => $attendees, 'guestsCanSeeOtherGuests' => false, 'guestsCanInviteOthers' => false, 'guestsCanModify' => false,
+            'extendedProperties' => ['private' => ['caesarVersion' => $version, 'caesarDigest' => $digest]],
+        ];
+        $response = $this->send(fn () => $this->http($token)->withHeaders(['If-Match' => $remote['etag']])
+            ->patch($url.'?conferenceDataVersion=1&sendUpdates=all', $payload));
+
+        return $this->conference($this->resource($response), $id);
     }
 
     /** Google ends an all-day event on the exclusive next day; CRM all-day ends are inclusive. Times are sent in UTC. */

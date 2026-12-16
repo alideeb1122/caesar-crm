@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Calendar\GoogleMeet\GoogleMeetConnections;
 use App\Calendar\GoogleMeet\GoogleOAuthClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -68,6 +69,19 @@ class GoogleMeetConnectionHttpTest extends ActiveOwnerTestCase
     private function outcome(string $key): string
     {
         return __('google_meet.outcomes.'.$key, [], 'ar');
+    }
+
+    public function test_owner_calendar_warns_until_the_organizer_reconnects(): void
+    {
+        $this->signInHttp();
+        $this->fakeGoogle();
+        $state = $this->startConnection();
+        $this->httpRequest('/owner/calendar/google-meet/callback?state='.$state.'&code=placeholder-code')->assertRedirect();
+        app(GoogleMeetConnections::class)->markReauthRequired();
+        $this->httpRequest('/owner/calendar')->assertOk()->assertSee('data-meet-reauth', false);
+        $state = $this->startConnection();
+        $this->httpRequest('/owner/calendar/google-meet/callback?state='.$state.'&code=placeholder-code')->assertRedirect();
+        $this->httpRequest('/owner/calendar')->assertOk()->assertDontSee('data-meet-reauth', false);
     }
 
     public function test_owner_connects_once_with_an_owner_bound_state_and_the_token_is_stored_encrypted(): void

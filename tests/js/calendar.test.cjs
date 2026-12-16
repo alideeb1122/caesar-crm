@@ -111,3 +111,22 @@ test('a late failure from the old period cannot hide the successfully loaded cur
     assert.equal(nodes['[data-calendar-error]'].hidden, true);
     assert.equal(nodes['[data-calendar-fallback]'].hidden, true);
 });
+
+test('guest addresses are submitted only for an explicitly enabled meeting', () => {
+    const email = {}, checkbox = { checked: false }, label = { value: 'meeting' };
+    const field = { querySelectorAll: () => [email] };
+    const guests = { querySelectorAll: () => [email, checkbox], querySelector: key => key === 'textarea' ? email : field };
+    const nodes = { '[data-external-guests]': guests, '#calendar-label': label, '#calendar-external': checkbox };
+    let change;
+    const form = { querySelector: key => nodes[key], querySelectorAll: () => [], addEventListener(type, cb) { if (type === 'change') change = cb; } };
+    load().enhanceForm({ querySelector: () => form });
+    assert.equal(email.disabled, true);
+    checkbox.checked = true;
+    change({ target: { matches: () => true } });
+    assert.equal(email.required, true);
+    assert.equal(email.disabled, false);
+    label.value = 'business';
+    change({ target: { matches: () => true } });
+    assert.equal(email.disabled, true);
+    assert.equal(checkbox.disabled, true);
+});

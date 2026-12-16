@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'reauth_warning' => 'Reconnect Google Meet to resume meeting links and guest invitations.',
+    'external' => 'Meeting guests',
+    'invite' => 'Invite external guests via Google Calendar',
+    'emails' => 'Guest email addresses',
+    'guest_hint' => 'Separate up to 20 addresses with commas or new lines. The organizer sends the meeting title, time and Meet link once ready. The internal description and guest list stay private.',
+    'invalid_guests' => 'Enter 1 to 20 valid email addresses for a meeting only.',
+    'check_organizer' => 'Check Google Meet configuration and remove the organizer from the guest list.',
+    'guests_synced' => 'Google was asked to send the guest invitations.',
+    'guests_pending' => 'Guest invitations are waiting for synchronization.',
+    'guests_failed' => 'Guest invitation synchronization failed.',
     'title' => 'Google Meet connection',
     'owner_link' => 'Google Meet connection',
     'state_title' => 'Meetings organizer account',

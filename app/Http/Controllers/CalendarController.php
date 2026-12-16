@@ -207,6 +207,7 @@ final class CalendarController extends Controller
             return $this->view('calendar.show', $shell + [
                 // The link state is read only after detail() authorized this viewer; the feed and lists never carry it.
                 'event' => $event, 'meet' => app(GoogleMeetLinks::class)->forEvent((int) $event->id),
+                'hasExternalGuests' => property_exists($event, 'department_ids') && $event->label === 'meeting' && app(GoogleMeetLinks::class)->guestEmails((int) $event->id) !== [],
                 'manageable' => $manageable && $event->status === 'active',
                 'chosen' => $manageable ? $this->screens->chosen($request->session(), $shell['asOwner'], $event->department_ids, $event->user_ids) : null,
                 'cancelKey' => is_string($request->old('idempotency_key')) ? $request->old('idempotency_key') : $this->key(),
@@ -282,6 +283,9 @@ final class CalendarController extends Controller
 
     private function form(Request $request, array $shell, ?object $event, array $values): Response
     {
+        $guests = $event && $event->label === 'meeting' ? app(GoogleMeetLinks::class)->guestEmails((int) $event->id) : [];
+        $values['invite_external'] = $guests ? '1' : '0';
+        $values['external_emails'] = implode("\n", $guests);
         $old = $request->session()->getOldInput();
         if ($old !== []) {
             foreach (array_keys($values) as $field) {

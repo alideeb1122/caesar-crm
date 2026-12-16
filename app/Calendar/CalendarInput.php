@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Pure normalization of the shared calendar event fields (D-264, S-12-CAL1). No database: whether the departments or users
  * exist, and whether the actor may publish to them, belong to the locked command. Creator, version, status and every
- * notification, attendance, recurrence or invitation field are never accepted; the audience lists are the only recipients.
+ * notification, attendance or recurrence field are never accepted. Meet guests grant no CRM access.
  * Text bounds are checked on the cleaned value; nothing is truncated. The URL is checked as text and never requested.
  */
 final class CalendarInput
@@ -36,7 +36,7 @@ final class CalendarInput
 
     public const FIELDS = [
         'title', 'location', 'description', 'url', 'label', 'audience', 'department_ids', 'user_ids',
-        'all_day', 'start_date', 'end_date', 'starts_at', 'ends_at',
+        'all_day', 'start_date', 'end_date', 'starts_at', 'ends_at', 'invite_external', 'external_emails',
     ];
 
     /** Joiners are valid in names; unlike bidi overrides, they must not be rejected with other format controls. */
@@ -79,6 +79,28 @@ final class CalendarInput
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+
+        if (isset($input['invite_external']) || isset($input['external_emails'])) {
+            $enabled = $input['invite_external'] ?? '0';
+            $raw = $input['external_emails'] ?? '';
+            if (! is_string($raw) || strlen($raw) > 6000 || ! in_array($enabled, ['0', '1'], true)
+                || ($enabled === '1' && $values['label'] !== 'meeting') || ($enabled === '0' && trim($raw) !== '')) {
+                throw ValidationException::withMessages(['external_emails' => __('google_meet.invalid_guests')]);
+            }
+            if ($values['label'] === 'meeting') {
+                $emails = $enabled === '1' ? array_unique(preg_split('/[ ,;،؛\r\n\t]+/u', strtolower(trim($raw)), -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+                if (($enabled === '1' && ! $emails) || count($emails) > 20) {
+                    throw ValidationException::withMessages(['external_emails' => __('google_meet.invalid_guests')]);
+                }
+                foreach ($emails as $email) {
+                    if (strlen($email) > 254 || ! filter_var($email, FILTER_VALIDATE_EMAIL) || str_contains($email, '"')) {
+                        throw ValidationException::withMessages(['external_emails' => __('google_meet.invalid_guests')]);
+                    }
+                }
+                sort($emails);
+                $values['external_guests'] = $emails;
+            }
         }
 
         return $values;

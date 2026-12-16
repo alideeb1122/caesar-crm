@@ -1,5 +1,10 @@
 # سجل التحقق
 
+### CAL-MEET-GUESTS — 2026-12-16
+
+محلياً على MariaDB مع محاكاة Google فقط، نجحت 238 حالة PHP ضمن Calendar وGoogleMeet وGoogleOAuth و208 اختبارات JavaScript. نجح الرجوع عن 000090 وإعادة تطبيقه على قاعدة الاختبار ونجح Pint للملفات المعدلة. لم تُختبر دعوة حقيقية ولا وصول البريد أو إعداد Audience الفعلي.
+
+
 2026-12-15 — CRM-UI-DEC15 محلياً فوق `52ef52e` (Herd PHP 8.4، دون MariaDB، بيانات اصطناعية فقط، لا شبكة ولا حسابات حقيقية): مقارنة مؤقتة غير محفوظة لقائمة الفريق القديمة والجديدة في 30 تركيبة (موظف/رئيس/HR × الفيزا/الحجوزات/المالية/HR/قسم آخر × فعّال/غير فعّال) أعطت المجموعة نفسها من الروابط وعدد العدادات الحية وشارات المالية وعلامتي أرغو والتقرير اليومي. Unit كامل 987/987 (6211 تأكيداً)، منها `WorkspaceNavigationTest` 30/30 و`WorkspaceInteractionsStyleTest` 4/4. Feature الموجّه (`VuexyWorkspacePresentation|OwnerNavigation|ReferencePresentation|StaffHttp|OwnerWorkspace|DepartmentFilesHttp|NotificationCenterHttp|ArgoTicketsHttp|DepartmentDailyReportsHttp|OwnerOverviewHttp|OwnerDepartmentsPresentation|VuexyAuthPresentation`): 137 حالة، 75 ناجحة و62 متخطاة (MariaDB) دون إخفاق، وطوبق تعبيرا الصياغة الحرفية في `DepartmentFilesHttpTest` و`ArgoViewsTest` على عرض اصطناعي. JavaScript 207/207. Pint على ملفات PHP المتغيرة و`git diff --check` نظيفان. لقطات Edge headless بحركة مخفضة لعروض اصطناعية AR/EN (رئيس الحجوزات، صفحة أرغو، موظف المالية بعداد، HR) وعرض جوال 390px: المجموعة الحالية مفتوحة بمؤشرها، الشبكة الذهبية خافتة، أرغو أزرق دون الشبكة، والتأكيد بعلامة وزر إخفاء. لم يُختبر: حالات الهوفر والحركة الفعلية واللمس وقارئ الشاشة في متصفح حقيقي، وفتح الدرج على الجوال، وصفحات تتطلب قاعدة بيانات؛ تنتظر CI/MariaDB ومعاينة Staging.
 
 2026-12-14 — ARGO-CI-557 — نجح composer validate --strict وcomposer audit --locked بلا تنبيهات وPint. PHP 8.4 Unit 953/953، Feature باستثناء VisaPendingUploadsTest نجح 614 وتخطى 2754 دون إخفاق، وVisaPendingUploadsTest منفصلاً 19/19. التشغيل المعزول على MariaDB 10.11.18 لأرغو ومسارات المالية والموظفين والإشعارات 47/47. JavaScript 201/201. لم تُختبر خدمة بريد حقيقية.

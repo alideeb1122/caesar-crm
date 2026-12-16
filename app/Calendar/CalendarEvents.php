@@ -78,6 +78,8 @@ final class CalendarEvents
             'actor_user_id' => $viewer->id, 'command_type' => self::COMMAND, 'scope_key' => 'new',
             'idempotency_key' => $identity['key'], 'payload_hash' => $identity['hash'], 'state' => 'processing', 'created_at' => $now,
         ]);
+        $guests = $draft['external_guests'] ?? null;
+        unset($draft['external_guests']);
         $eventId = (int) $database->table('calendar_events')->insertGetId(array_diff_key($draft, ['department_ids' => true, 'user_ids' => true]) + [
             'creator_user_id' => $viewer->id, 'creator_role' => $viewer->role,
             'owner_department_id' => $viewer->role === 'department_head' ? $viewer->department_id : null,
@@ -101,7 +103,7 @@ final class CalendarEvents
             'result' => 'success', 'occurred_at' => $now,
         ]);
         // A meeting only notes its pending Google link here; Google is called after the commit (GoogleMeetSync).
-        $this->meets->record($eventId, $draft['label'], 1, $now);
+        $this->meets->record($eventId, $draft['label'], 1, $now, $guests);
         $this->notifications->record($revisionId, 'created', $viewer->id, $this->audience->recipients($eventId), [], $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event', 'result_id' => $eventId, 'completed_at' => $now,

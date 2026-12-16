@@ -209,7 +209,7 @@ final class CalendarChanges
         $revisionId = $this->appendRevision($change, $commandId, $snapshot, $now);
         $this->recordAudit($change, $now);
         // The same Google event follows the new version (schedule, title or cancellation) after the commit.
-        $this->meets->record((int) $change['event']->id, $change['draft']['label'] ?? $change['event']->label, $change['expected'] + 1, $now);
+        $this->meets->record((int) $change['event']->id, $change['draft']['label'] ?? $change['event']->label, $change['expected'] + 1, $now, $change['draft']['external_guests'] ?? null);
         $this->notifications->record($revisionId, $change['action'], $change['viewer']->id, $this->audience->recipients((int) $change['event']->id), $previous, $now);
         $database->table('command_attempts')->where('id', $commandId)->update([
             'state' => 'completed', 'result_kind' => 'calendar_event_revision', 'result_id' => $revisionId, 'completed_at' => $now,
@@ -234,11 +234,11 @@ final class CalendarChanges
             return $database->table('calendar_event_revisions')->where('event_id', $id)->where('version', $change['expected'])->value('snapshot_json')
                 ?? throw new RuntimeException('Calendar revision history is inconsistent.');
         }
-        $database->table('calendar_events')->where('id', $id)->update(array_diff_key($change['draft'], ['department_ids' => true, 'user_ids' => true])
+        $database->table('calendar_events')->where('id', $id)->update(array_diff_key($change['draft'], ['external_guests' => true, 'department_ids' => true, 'user_ids' => true])
             + ['audience_department_id' => $change['boundary'], 'version' => $version, 'updated_at' => $now]);
         $this->audience->saveAudience($id, $change['draft']);
 
-        return json_encode($change['draft'] + ['audience_department_id' => $change['boundary']], JSON_THROW_ON_ERROR);
+        return json_encode(array_diff_key($change['draft'], ['external_guests' => true]) + ['audience_department_id' => $change['boundary']], JSON_THROW_ON_ERROR);
     }
 
     private function appendRevision(array $change, int $commandId, string $snapshot, string $now): int

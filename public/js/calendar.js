@@ -163,6 +163,14 @@
         const form = doc.querySelector('[data-calendar-form]');
         if (!form) return;
         const sync = () => {
+            const guests = form.querySelector('[data-external-guests]');
+            if (guests) {
+                const meeting = form.querySelector('#calendar-label').value === 'meeting';
+                const enabled = meeting && form.querySelector('#calendar-external').checked;
+                toggleGroup(guests, meeting);
+                toggleGroup(guests.querySelector('[data-guest-input]'), enabled);
+                guests.querySelector('textarea').required = enabled;
+            }
             const period = form.querySelector('[data-period-choice]:checked');
             for (const group of form.querySelectorAll('[data-period]')) toggleGroup(group, !period || group.dataset.period === period.value);
             const audience = form.querySelector('[data-audience-choice]:checked');
@@ -170,7 +178,7 @@
         };
         for (const hint of form.querySelectorAll('[data-period-nojs]')) hint.hidden = true;
         form.addEventListener('change', event => {
-            if (event.target.matches('[data-period-choice], [data-audience-choice]')) sync();
+            if (event.target.matches('[data-period-choice], [data-audience-choice], #calendar-label, #calendar-external')) sync();
         });
         sync();
     }

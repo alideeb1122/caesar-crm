@@ -39,6 +39,9 @@
                 {{-- CAL-GOOGLE-MEET: only this authorized view offers the verified link, and never once the meeting is cancelled. --}}
                 <dt>{{ __('google_meet.link_title') }}</dt>
                 <dd data-google-meet>
+                    @if(!$cancelled && $manageable && ($hasExternalGuests ?? false))
+                        <p role="status">{{ __('google_meet.guests_'.$meet->state) }}</p>
+                    @endif
                     @if($cancelled){{ __('google_meet.link_cancelled') }}
                     @elseif($meet->meet_url !== null)<a class="btn btn-sm btn-success" href="{{ $meet->meet_url }}" target="_blank" rel="noopener noreferrer"><i class="ti tabler-messages" aria-hidden="true"></i> {{ __('google_meet.join') }}</a> <span class="text-body-secondary small">({{ __('google_meet.join_note') }})</span>
                     @elseif($meet->state === 'failed'){{ __('google_meet.link_stopped') }}

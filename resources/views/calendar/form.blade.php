@@ -93,6 +93,20 @@
                 <textarea class="form-control{{ $invalid('description') }}" id="calendar-description" name="description" rows="4" dir="auto" @if($errors->has('description')) aria-invalid="true" aria-describedby="calendar-description-error" @endif>{{ $values['description'] }}</textarea>
                 {!! $error('description') !!}
             </div>
+            <fieldset class="mb-4 border rounded p-3" data-external-guests>
+                <legend class="form-label">{{ __('google_meet.external') }}</legend>
+                <input type="hidden" name="invite_external" value="0">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="calendar-external" name="invite_external" value="1" @checked(($values['invite_external'] ?? '0') === '1')>
+                    <label class="form-check-label" for="calendar-external">{{ __('google_meet.invite') }}</label>
+                </div>
+                <div data-guest-input class="mt-2">
+                    <label class="form-label" for="calendar-external_emails">{{ __('google_meet.emails') }}</label>
+                    <textarea dir="ltr" rows="3" maxlength="6000" class="form-control{{ $invalid('external_emails') }}" name="external_emails" id="calendar-external_emails" placeholder="guest@example.com" aria-describedby="{{ $describe('external_emails','guest-help') }}" @if($errors->has('external_emails')) aria-invalid="true" @endif>{{ $values['external_emails'] ?? '' }}</textarea>
+                    {!! $error('external_emails') !!}
+                    <div class="form-text" id="guest-help">{{ __('google_meet.guest_hint') }}</div>
+                </div>
+            </fieldset>
             <fieldset class="mb-4" id="calendar-audience" aria-describedby="{{ $describe('audience', 'calendar-audience-help') }}">
                 <legend class="form-label">{{ __('calendar_ui.fields.audience') }}</legend>
                 @foreach($audiences as $option)

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Calendar\CalendarChanges;
 use App\Calendar\CalendarEvents;
 use App\Calendar\GoogleMeet\GoogleCalendarClient;
+use App\Calendar\GoogleMeet\GoogleMeetLinks;
 use App\Calendar\GoogleMeet\GoogleMeetSync;
 use App\Calendar\GoogleMeet\GoogleOAuthClient;
 use App\Organization\Departments;
@@ -93,6 +94,55 @@ class CalendarGoogleMeetTest extends CalendarTestCase
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
         $this->httpRequest('/login?lang=ar', ['account_code' => $this->staff['account_code'], 'password' => self::PASSWORD]);
+    }
+
+    public function test_external_guests_wait_for_meet_and_retries_do_not_repeat_the_google_invitation(): void
+    {
+        $this->publisher();
+        $this->connect();
+        $draft = ['label' => 'meeting', 'invite_external' => '1', 'external_emails' => "A@example.test، b@example.test\na@example.test", 'description' => 'private note'];
+        $id = $this->createEvent($draft)['id'];
+        $link = $this->link($id);
+        $this->assertStringNotContainsString('example.test', $link->external_guests_encrypted);
+        $this->assertSame(['a@example.test', 'b@example.test'], app(GoogleMeetLinks::class)->guestEmails($id));
+        $this->assertStringNotContainsString('example.test', $this->database->table('calendar_event_revisions')->where('event_id', $id)->value('snapshot_json'));
+        $remote = ['id' => $link->google_event_id, 'etag' => '"first"'];
+        $url = GoogleCalendarClient::EVENTS_URL.'/'.$link->google_event_id;
+        $this->google([GoogleCalendarClient::EVENTS_URL.'?*' => Http::response(GoogleCalendarClientTest::resource('pending', self::URL, $remote))]);
+        $this->assertSame('pending', app(GoogleMeetSync::class)->process($id));
+        Http::assertNotSent(fn (Request $r) => isset($r['attendees']));
+        $ready = GoogleCalendarClientTest::resource('success', self::URL, $remote);
+        $this->google([$url.'*' => Http::sequence()->push($ready)->push([], 503)]);
+        $this->assertSame('pending', app(GoogleMeetSync::class)->process($id));
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), 'sendUpdates=all')
+            && array_column($r['attendees'], 'email') === ['a@example.test', 'b@example.test'] && $r['guestsCanSeeOtherGuests'] === false
+            && $r['guestsCanInviteOthers'] === false && ! isset($r['description']) && $r['extendedProperties']['private']['caesarVersion'] === '1');
+        $sentDigest = Http::recorded(fn (Request $r) => $r->method() === 'PATCH')->first()[0]['extendedProperties']['private']['caesarDigest'];
+        $this->google([$url.'*' => Http::response($ready + ['extendedProperties' => ['private' => ['caesarVersion' => '1']]])]);
+        $this->assertSame('synced', app(GoogleMeetSync::class)->process($id));
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'PATCH');
+        $this->change($id, '2', 1, ['description' => 'private update']);
+        $this->google([$url.'*' => Http::sequence()->push($ready + ['extendedProperties' => ['private' => ['caesarVersion' => '1', 'caesarDigest' => $sentDigest]]])]);
+        $this->assertSame('synced', app(GoogleMeetSync::class)->process($id));
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'PATCH');
+        $this->change($id, '3', 2, ['invite_external' => '0']);
+        $this->google([$url.'*' => Http::sequence()->push($ready)->push($ready)]);
+        $this->assertSame('synced', app(GoogleMeetSync::class)->process($id));
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && $r['attendees'] === []);
+    }
+
+    public function test_guest_validation_prevents_invalid_or_unintended_invitations(): void
+    {
+        $this->publisher();
+        foreach ([['external_emails' => 'bad'], ['external_emails' => 'meetings@example.test'], ['label' => 'business'], ['invite_external' => '0'], ['external_emails' => implode(',', array_map(fn ($i) => 'guest'.$i.'@example.test', range(1, 21)))]] as $invalid) {
+            try {
+                $this->createEvent($invalid + ['label' => 'meeting', 'invite_external' => '1', 'external_emails' => 'test@example.test']);
+                $this->fail('Invalid invitation was accepted.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('external_emails', $e->errors());
+            }
+        }
+        $this->assertSame(0, $this->database->table('calendar_events')->count());
     }
 
     public function test_one_google_event_survives_a_failed_and_a_duplicate_attempt_and_keeps_its_link_through_updates(): void
@@ -217,6 +267,27 @@ class CalendarGoogleMeetTest extends CalendarTestCase
         $this->assertSame('meeting', $this->database->table('calendar_events')->where('id', $meeting)->value('label'));
         $this->assertSame(0, $this->artisan('calendar:google-meet-sync', ['--limit' => '5'])->run());
         Http::assertNothingSent();
+    }
+
+    public function test_head_invites_a_guest_via_the_calendar_form(): void
+    {
+        $this->staffHttp('department_head');
+        $this->connect();
+        $this->google([GoogleCalendarClient::EVENTS_URL.'*' => function (Request $request) {
+            $id = $request['id'] ?? basename(parse_url($request->url(), PHP_URL_PATH));
+
+            return Http::response(GoogleCalendarClientTest::resource('success', self::URL, ['id' => $id, 'etag' => '"one"']));
+        }]);
+        $html = $this->httpRequest('/staff/calendar/create?lang=en')->assertOk()->assertSee('name="external_emails"', false)->getContent();
+        preg_match('/name="idempotency_key" value="([0-9a-f]{32})"/', $html, $match);
+        $form = ['idempotency_key' => $match[1], 'title' => 'Client call', 'label' => 'meeting', 'all_day' => '0',
+            'starts_at' => '2026-11-01T09:00', 'ends_at' => '2026-11-01T09:45', 'audience' => 'departments', 'department_ids' => [(string) $this->staff['department']],
+            'invite_external' => '1', 'external_emails' => 'external@example.test'];
+        $this->httpRequest('/staff/calendar?lang=en', $form)->assertStatus(303);
+        $id = $this->database->table('calendar_events')->value('id');
+        Http::assertSent(fn (Request $r) => ($r['attendees'][0]['email'] ?? null) === 'external@example.test');
+        $this->httpRequest('/staff/calendar/'.$id.'?lang=en')->assertOk()->assertSee(__('google_meet.guests_synced', [], 'en'))->assertDontSee('external@example.test');
+        $this->httpRequest('/staff/calendar/'.$id.'/edit?lang=en')->assertOk()->assertSee('external@example.test');
     }
 
     public function test_head_publishes_a_meeting_now_over_http_and_gets_the_link_after_the_commit(): void

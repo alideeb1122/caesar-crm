@@ -1,5 +1,10 @@
 # نموذج البيانات
 
+### CAL-MEET-GUESTS — 2026-12-16
+
+يضيف 000090 الحقل google_meet_events.external_guests_encrypted من نوع TEXT اختياري. NULL للاجتماعات دون إدارة ضيوف، وتشفير مصفوفة فارغة عند حذف آخر ضيف لمزامنة الإزالة. لا تُنسخ العناوين إلى سجل مراجعات التقويم. يُرفض إسقاط الحقل عند وجود قيم.
+
+
 2026-12-14 — ARGO-INCIDENT-TICKETS مرشح، غير مطبق على أي قاعدة حية: الترحيل 089 يضيف ستة جداول (D-288). `argo_tickets`: مرجع `ARG-` عشوائي فريد، القسم، العنوان والوصف (≤10000)، الحالة (`open`/`under_review`/`closed` مع `closed_at` متلازم)، المُبلّغ و`(submitted_by_user_id, idempotency_key)` فريد، ومن غيّر الحالة ومتى. `argo_ticket_attachments`: موضع 1..10 ومفتاح تخزين فريد ونوع وحجم (≤10MB) وSHA-256 واسم أصلي منقّى. `argo_ticket_deliveries` (صف لكل بلاغ): المُرسل، ولقطة المرسل والمستلمين وMessage-ID ومفتاح/حجم/SHA-256 بايتات الرسالة معاً أو لا شيء، وحالة SMTP (`pending`/`sending`/`accepted`/`failed`/`unknown`) وحالة النسخة (لا وجود لها قبل `accepted`؛ `pending`/`saving`/`saved`/`failed`/`unknown`) ولكل منهما محاولات وأوقات وخطأ آمن. `argo_recipients`: فترات سريان على نمط `finance_routes` بعنوان مفتوح فريد. `argo_mailboxes`: صف لكل مستخدم بالعنوان والسر المشفر فقط. `argo_reminder_days`: مفتاح `(user_id, reminder_date)`. 11 مفتاحاً أجنبياً RESTRICT و16 قيد CHECK، ورفض التراجع عند وجود أي صف. [البطاقة](../00-context/ARGO_INCIDENT_TICKETS.md).
 
 2026-12-08 — DEPARTMENT-DAILY-REPORTS مرشح، غير مطبق على أي قاعدة حية: الترحيل 088 يضيف `department_daily_reports` (D-287): صف واحد لكل `(department_id, report_date)` فريد؛ `status` بين `draft` و`submitted`؛ العنوان والملخص (≤10000) والعقبات (≤5000) و`lock_version`؛ المنشئ وآخر محرر والمرسل و`submitted_at`؛ عند الإرسال فقط `payload_json` وSHA-256 ومفتاح/حجم/SHA-256 ملف Word إلزامياً وملف Excel معاً أو لا شيء؛ حالة البريد (`pending`/`sending`/`delivered`/`failed`/`unknown`) و`delivery_attempts` والمستلم وأوقات المحاولة وخطأ آمن. قيود CHECK تمنع مسودة تحمل حمولة أو بريداً وتقريراً مرسلاً بلا ملخص أو ملف، وخمسة مفاتيح أجنبية RESTRICT، ورفض التراجع عند وجود أي صف. التفاصيل في [البطاقة](../00-context/DEPARTMENT_DAILY_REPORTS.md).

@@ -2,6 +2,7 @@
 
 namespace App\Calendar\GoogleMeet;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -63,8 +64,22 @@ final class GoogleMeetSync
         try {
             $access = $this->access();
             if ($event->status === 'cancelled') {
-                $this->calendar->cancel($access, $link->google_event_id);
+                $this->calendar->cancel($access, $link->google_event_id, isset($link->external_guests_encrypted));
                 $result = ['state' => 'ready', 'meet_url' => null, 'conference_id' => null, 'cancelled' => true];
+            } elseif (isset($link->external_guests_encrypted)) {
+                $guests = json_decode(Crypt::decryptString($link->external_guests_encrypted), true, 4, JSON_THROW_ON_ERROR);
+                if ($link->remote_created_at === null) {
+                    $result = $this->calendar->create($access, $link->google_event_id, $event);
+                }
+                if (! isset($result) || $result['state'] === 'ready') {
+                    // A concurrent edit or cancellation must not notify a superseded list.
+                    $current = DB::connection('mariadb')->table('google_meet_events')->where('calendar_event_id', $eventId)
+                        ->where('claim_token', $token)->where('desired_version', $event->version)->where('claimed_until', '>', DB::raw('UTC_TIMESTAMP(6)'))->exists();
+                    if (! $current) {
+                        return $this->finish($eventId, $token, fn () => [['state' => 'pending'], 'pending']);
+                    }
+                    $result = $this->calendar->invite($access, $link->google_event_id, $event, $guests);
+                }
             } else {
                 $result = $link->remote_created_at === null ? $this->calendar->create($access, $link->google_event_id, $event)
                     : $this->calendar->update($access, $link->google_event_id, $event);
