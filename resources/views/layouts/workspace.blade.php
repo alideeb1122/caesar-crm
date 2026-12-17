@@ -102,7 +102,7 @@
                     @if($errors->any() && empty($hasLinkedErrorSummary))<div class="alert alert-danger" role="alert" tabindex="-1" data-error-summary><strong>{{ __('owner_ui.check_fields') }}</strong><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
                     @if(($workspaceRole ?? '') === 'owner' && request()->attributes->get('meet_reauth') && !request()->routeIs('owner.calendar.google-meet.show'))
                         <div class="alert alert-warning d-flex flex-wrap gap-2 align-items-center" role="alert" data-meet-reauth>
-                            <i class="ti tabler-video-off" aria-hidden="true"></i>
+                            <i class="ti tabler-alert-triangle" aria-hidden="true"></i>
                             <strong>{{ __('google_meet.reauth_warning') }}</strong>
                             <a class="btn btn-sm btn-primary ms-auto" href="{{ route('owner.calendar.google-meet.show', ['lang'=>$locale]) }}">{{ __('google_meet.reconnect') }}</a>
                         </div>
