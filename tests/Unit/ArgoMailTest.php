@@ -38,10 +38,18 @@ class ArgoMailTest extends TestCase
             'description' => "No results <tag>\nتفاصيل", 'submitted_at' => '2026-12-15 09:23:00'];
         $sender = ['name_ar' => 'محمد حكيم', 'name_en' => 'Mohammad Hakim', 'email' => 'head@caesar-road.com'];
         $message = (new \ReflectionMethod(ArgoDelivery::class, 'compose'))->invoke(app(ArgoDelivery::class), $ticket, $sender, ['dev@example.test']);
-        $body = quoted_printable_decode($message['bytes']);
-        $this->assertStringContainsString('From: Mohammad Hakim <head@caesar-road.com>', $body);
-        $this->assertStringContainsString('Subject: [Argo ARG-ABCDEFGH] Flight search', $body);
-        $this->assertStringContainsString('Issue title: Flight search', $body);
+        // Only the two text parts are quoted-printable. A random boundary starting with
+        // two hex digits can otherwise turn the header's boundary= value into a binary byte.
+        [$headers, $multipart] = explode("\r\n\r\n", $message['bytes'], 2);
+        $this->assertStringContainsString('From: Mohammad Hakim <head@caesar-road.com>', $headers);
+        $this->assertStringContainsString('Subject: [Argo ARG-ABCDEFGH] Flight search', $headers);
+        $this->assertSame(1, preg_match('/boundary="?([^"\s;]+)/i', $headers, $match));
+        $parts = explode('--'.$match[1], $multipart);
+        $this->assertCount(4, $parts);
+        [, $plain] = explode("\r\n\r\n", $parts[1], 2);
+        [, $html] = explode("\r\n\r\n", $parts[2], 2);
+        $this->assertStringContainsString('Issue title: Flight search', quoted_printable_decode($plain));
+        $body = quoted_printable_decode($html);
         $this->assertStringContainsString('<html lang="en" dir="ltr">', $body);
         $this->assertMatchesRegularExpression('~No results &lt;tag&gt;<br>\s*تفاصيل~u', $body);
         $this->assertMatchesRegularExpression('/Issue title.*Flight search.*Issue description.*No results.*Reference.*Reported by.*Mohammad Hakim/s', $body);
