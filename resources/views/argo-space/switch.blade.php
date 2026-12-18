@@ -1,5 +1,5 @@
 @php
-    $inSpace = request()->routeIs('*.argo-space', 'owner.argo-access.*');
+    $inSpace = request()->routeIs('*.argo-space', '*.argo-space.*', 'owner.argo-access.*');
     $spaceUrl = route($workspaceRole.'.argo-space', ['lang' => $locale]);
     $caesarUrl = route($workspaceRole.'.home', ['lang' => $locale]);
 @endphp

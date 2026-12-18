@@ -1,5 +1,9 @@
 # نموذج البيانات
 
+### ARGO-SPACE-2 — 2026-12-18
+
+Migration 000092 adds six tables without touching existing ones. argo_clients holds the 22 original fields: option values stored as the original text, external_id and agency_code separately unique, branch and optional team of migration 091, owner_name text apart from assigned_user_id, parent_id, five dates with first issue not after last, and a manual activity_status. Also argo_client_notes, argo_client_followups (one client, due date, done_at, results), argo_client_metrics (one row per client and month), argo_client_events, and argo_daily_tasks (unique per day, assignee, department, branch and template item, with a blocked task requiring notes). All foreign keys RESTRICT, version columns guard edits, and rollback refuses any row. No seed or import. See ARGO-SPACE-2 in DECISIONS.
+
 ### ARGO-SPACE-1 — 2026-12-18
 
 Migration 000091 adds argo_branches, argo_teams, argo_roles, argo_grants and argo_access_changes. No seeds or legacy imports. Apply before enabling the new shell. Rollback refuses any nonempty table, including history. Keep the schema on application rollback after first use.

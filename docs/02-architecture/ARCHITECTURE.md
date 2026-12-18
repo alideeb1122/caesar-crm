@@ -1,5 +1,9 @@
 # المعمارية
 
+### ARGO-SPACE-2 — 2026-12-18
+
+Inside ArgoWorkspace, Reach turns a reader's grants from WorkspaceAccess::reach into per-grant conditions, never merged. ClientDirectory (reads) and DailyPlan apply those conditions in SQL; ClientCommands, FollowUps and DailyPlan recheck the target row and the receiver's own grants inside the session transaction. ClientFields, ClientRules and SalesHome are pure. Thin controllers share the ArgoSpacePages concern for Owner and staff routes. No other module depends on these classes.
+
 ### ARGO-SPACE-1 — 2026-12-18
 
 ArgoWorkspace uses current Owner and staff middleware with one explicit grant per scope. Business handlers must resolve target IDs server-side and call WorkspaceAccess::allows for a single permission at the target. An entry check alone never authorizes operations. Existing Argo tickets stay independent.

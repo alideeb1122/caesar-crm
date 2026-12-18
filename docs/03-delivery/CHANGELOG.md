@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+### ARGO-SPACE-2 — 2026-12-18
+
+Local, not committed. Argo role homes replace the temporary landing: the sales workspace and "My day" routing, the client directory with cards and table, stage board, profile, form, notes, monthly performance and follow-up centre for Owner and staff. Requires migration 000092. No deployment, import or real grants.
+
 ### ARGO-SPACE-1 — 2026-12-18
 
 Local Argo workspace switch, localized grant summary and owner access management. Requires migration 000091. No deployment.

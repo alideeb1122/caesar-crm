@@ -55,6 +55,15 @@ final class WorkspaceAccess
             && in_array($permission, $grant->effective, true));
     }
 
+    /** ARGO-SPACE-2: the account's usable grants as client and daily plan scope rules; an account without access reaches nothing. */
+    public function reach(int $userId): Reach
+    {
+        return Reach::staff($userId, $this->grants($userId)->map(fn (object $grant): array => [
+            'scope' => (string) $grant->scope, 'branch_id' => $grant->branch_id === null ? null : (int) $grant->branch_id,
+            'team_id' => $grant->team_id === null ? null : (int) $grant->team_id, 'template_key' => $grant->template_key, 'permissions' => $grant->effective,
+        ])->all());
+    }
+
     /** @return Collection<int, object> the account's usable grants with their effective permissions */
     private function grants(int $userId): Collection
     {
@@ -75,7 +84,7 @@ final class WorkspaceAccess
                     ->orWhere(fn ($q) => $q->where('r.scope', 'team')->whereColumn('t.branch_id', 'g.branch_id'));
             })
             ->orderBy('g.id')
-            ->get(['g.branch_id', 'g.team_id', 'g.allow_permissions', 'g.deny_permissions', 'r.permissions', 'r.name_ar as role_ar', 'r.name_en as role_en',
+            ->get(['g.branch_id', 'g.team_id', 'g.allow_permissions', 'g.deny_permissions', 'r.permissions', 'r.scope', 'r.template_key', 'r.name_ar as role_ar', 'r.name_en as role_en',
                 'b.name_ar as branch_ar', 'b.name_en as branch_en', 't.name_ar as team_ar', 't.name_en as team_en'])
             ->map(function (object $grant): object {
                 $grant->effective = ArgoPermissions::effective(AccessRows::decode($grant->permissions), AccessRows::decode($grant->allow_permissions),
