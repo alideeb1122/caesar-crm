@@ -30,8 +30,15 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.workspace', function ($view): void {
             $area = $view->getData()['workspaceRole'] ?? '';
             $actor = request()->attributes->get($area);
-            $visible = $actor && ($area === 'owner' || ($area === 'staff'
-                && app(WorkspaceAccess::class)->canEnter((int) $actor->id)));
+            $visible = $actor && $area === 'owner';
+            if ($actor && $area === 'staff') {
+                // Optional navigation must not break a form redraw during a database outage.
+                try {
+                    $visible = app(WorkspaceAccess::class)->canEnter((int) $actor->id);
+                } catch (\RuntimeException $exception) {
+                    report($exception);
+                }
+            }
             $view->with('canSwitchSpace', $visible);
         });
 
