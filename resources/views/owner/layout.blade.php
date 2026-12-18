@@ -5,8 +5,8 @@
     $workspaceName = \App\Identity\AccountName::display($owner->display_name_ar, $owner->display_name_en, $locale);
     // The shared ticket screens (S-06-O1) pass their own catalog title and language URL, as they do in the staff shell.
     $workspaceTitle = $pageTitle ?? $catalogTitle ?? ($current === 'departments' ? __('owner_departments.title') : ($current === 'sessions' ? __('owner.sessions') : __('owner_preview.'.($current === 'overview' ? 'title' : $current))));
-    $workspaceArea = __('ui_reference.owner_workspace');
     $argoAccessPage = $current === 'argo-access';
+    $workspaceArea = $argoAccessPage ? __('argo_space.title') : __('ui_reference.owner_workspace');
     $workspaceHomeUrl = $argoAccessPage ? route('owner.argo-space', ['lang' => $locale]) : $overviewUrl;
     if ($argoAccessPage) {
         $workspaceTheme = 'argo';

@@ -1359,3 +1359,4 @@ AUTH5 مقبولة ككود ومراجعة وCI على 88b28d9: Claude أغلق 
 2026-11-14 — VR2-B: PDF and XLSX archive guards passed CI; one Excel text assertion needed consistent XML escaping. Re-run pending.
 
 2026-12-15 — راجع Codex دمج القوائم والتفاعلات مع قالب بلاغ أرغو الإنجليزي وعدّل حجز مساحة عدسة البحث حسب اتجاه الصفحة. التالي متابعة GitHub ثم اختبار الجوال والبريد على Staging. يبقى تأكيد سلوك اللمس والحركة مفتوحاً.
+ARGO-SPACE-1 • 2026-12-18 • Local visual review complete for synthetic fixtures, see VERIFICATION.md. Next GitHub checks. No staging deployment.

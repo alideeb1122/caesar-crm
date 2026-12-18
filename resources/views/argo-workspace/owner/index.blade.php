@@ -20,10 +20,10 @@
                     <tbody>
                     @foreach($staff as $person)
                         <tr data-argo-staff="{{ $person->account_code }}">
-                            <td><bdi>{{ \App\Identity\AccountName::display($person->display_name_ar, $person->display_name_en, $locale) }}</bdi></td>
-                            <td dir="ltr">{{ $person->account_code }}</td>
-                            <td>{{ $locale === 'ar' ? $person->department_ar : $person->department_en }}</td>
-                            <td>@if($person->status !== 'active')<span class="badge bg-label-warning">{{ __('argo_space.inactive') }}</span>@elseif($person->grant_count > 0)<span class="badge bg-label-success">{{ $person->grant_count }}</span>@else<span class="badge bg-label-secondary">{{ __('argo_workspace.staff.no_access') }}</span>@endif</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.staff.name') }}</span><bdi>{{ \App\Identity\AccountName::display($person->display_name_ar, $person->display_name_en, $locale) }}</bdi></td>
+                            <td dir="ltr"><span class="space-field" aria-hidden="true">{{ __('argo_workspace.staff.code') }}</span>{{ $person->account_code }}</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.staff.department') }}</span>{{ $locale === 'ar' ? $person->department_ar : $person->department_en }}</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.staff.grants') }}</span>@if($person->status !== 'active')<span class="badge bg-label-warning">{{ __('argo_space.inactive') }}</span>@elseif($person->grant_count > 0)<span class="badge bg-label-success">{{ $person->grant_count }}</span>@else<span class="badge bg-label-secondary">{{ __('argo_workspace.staff.no_access') }}</span>@endif</td>
                             <td><a class="btn btn-sm btn-outline-primary" href="{{ route('owner.argo-access.staff', ['user' => $person->id, 'lang' => $locale]) }}"><i class="ti tabler-users" aria-hidden="true"></i>{{ __('argo_workspace.staff.open') }}</a></td>
                         </tr>
                     @endforeach
@@ -58,11 +58,11 @@
                     <tbody>
                     @foreach($roles as $role)
                         <tr data-argo-role="{{ $role->id }}" data-argo-role-status="{{ $role->status }}">
-                            <td><a href="{{ route('owner.argo-access.roles.edit', ['id' => $role->id, 'lang' => $locale]) }}"><bdi>{{ $name($role) }}</bdi></a>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.grants.role') }}</span><a href="{{ route('owner.argo-access.roles.edit', ['id' => $role->id, 'lang' => $locale]) }}"><bdi>{{ $name($role) }}</bdi></a>
                                 @if($role->status === 'archived')<span class="badge bg-label-secondary ms-1">{{ __('argo_workspace.archived') }}</span>@endif</td>
-                            <td>{{ __('argo_workspace.scopes.'.$role->scope) }}</td>
-                            <td>{{ __('argo_workspace.roles.count', ['count' => count($role->permission_list)]) }}</td>
-                            <td>{{ $role->grant_count }}</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.roles.scope') }}</span>{{ __('argo_workspace.scopes.'.$role->scope) }}</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.roles.permissions') }}</span>{{ __('argo_workspace.roles.count', ['count' => count($role->permission_list)]) }}</td>
+                            <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.staff.grants') }}</span>{{ $role->grant_count }}</td>
                             <td class="d-flex flex-wrap gap-2">
                                 <form method="post" action="{{ route('owner.argo-access.roles.copy', ['id' => $role->id, 'lang' => $locale]) }}" data-busy-form>@csrf
                                     <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('argo_workspace.roles.copy') }}</button></form>

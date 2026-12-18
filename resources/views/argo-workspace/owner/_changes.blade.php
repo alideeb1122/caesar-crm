@@ -21,9 +21,9 @@
             <tbody>
             @foreach($changes as $change)
                 <tr data-argo-change="{{ $change->id }}" data-argo-change-action="{{ $change->action }}">
-                    <td dir="ltr">{{ $local($change->created_at) }}</td>
-                    <td><bdi>{{ \App\Identity\AccountName::display($change->actor_name_ar, $change->actor_name_en, $locale) }}</bdi></td>
-                    <td>{{ __('argo_workspace.history.subjects.'.$change->subject_type) }}:
+                    <td dir="ltr"><span class="space-field" aria-hidden="true">{{ __('argo_workspace.history.when') }}</span>{{ $local($change->created_at) }}</td>
+                    <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.history.actor') }}</span><bdi>{{ \App\Identity\AccountName::display($change->actor_name_ar, $change->actor_name_en, $locale) }}</bdi></td>
+                    <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.history.subject') }}</span>{{ __('argo_workspace.history.subjects.'.$change->subject_type) }}:
                         @if($change->subject_type === 'grant')
                             <a href="{{ route('owner.argo-access.staff', ['user' => $change->after['user_id'], 'lang' => $locale]) }}">{{ $label($change) }}</a>
                         @elseif($change->subject_type === 'role')
@@ -32,10 +32,10 @@
                             <bdi>{{ $label($change) }}</bdi>
                         @endif
                     </td>
-                    <td>{{ __('argo_workspace.history.actions.'.$change->action) }}
+                    <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.history.action') }}</span>{{ __('argo_workspace.history.actions.'.$change->action) }}
                         @if($change->undone_by_change_id !== null)<span class="badge bg-label-secondary ms-1">{{ __('argo_workspace.history.undone_label') }}</span>@endif
                     </td>
-                    <td>{{ $change->reason ?? '' }}</td>
+                    <td><span class="space-field" aria-hidden="true">{{ __('argo_workspace.reason') }}</span>{{ $change->reason ?? '' }}</td>
                     <td>
                         @if(\App\ArgoWorkspace\AccessUndo::offered($change, $latest))
                             <form method="post" action="{{ route('owner.argo-access.history.undo', ['id' => $change->id, 'lang' => $locale]) }}" data-busy-form>
