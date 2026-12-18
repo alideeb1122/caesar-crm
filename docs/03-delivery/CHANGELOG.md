@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+### ARGO-SPACE-1 — 2026-12-18
+
+Local Argo workspace switch, localized grant summary and owner access management. Requires migration 000091. No deployment.
+
 ### CAL-MEET-GUESTS — 2026-12-16
 
 تنبيه إعادة الربط على صفحات الأونر. دعوة حتى 20 بريداً مختلفاً من نموذج الاجتماع، مع تعديل القائمة والإلغاء عبر Google Calendar وإخفاء قائمة الضيوف. تجنب تكرار الإرسال بالتحقق من نسخة الحدث وبصمة الحقول المرسلة.

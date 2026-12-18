@@ -1,5 +1,9 @@
 # المعمارية
 
+### ARGO-SPACE-1 — 2026-12-18
+
+ArgoWorkspace uses current Owner and staff middleware with one explicit grant per scope. Business handlers must resolve target IDs server-side and call WorkspaceAccess::allows for a single permission at the target. An entry check alone never authorizes operations. Existing Argo tickets stay independent.
+
 2026-12-14 ARGO-INCIDENT-TICKETS مرشح: وحدة `app/Argo` مستقلة تعتمد على `StaffSessions` و`DepartmentFileIntake` (فحص الرفع) و`TicketPendingUploads::MAX_FILES` (الحد) و`IdentityEmailTransport::LEASE_SECONDS` (المهلة) للقراءة فقط، ولا يعتمد عليها غير مسارات `staff/argo` ومدخل القائمة في `staff/layout`. `ArgoAccess` (رئيس الحجوزات)، `ArgoTickets` (السجل والإنشاء والحالة والمرفقات وإعادة المحاولة)، `ArgoRecipients` (نمط FinanceRoutes على جدوله)، `ArgoMailboxes` (ربط الصندوق والهوية والتشفير)، `ArgoDelivery` (حالتا SMTP والنسخة)، `ArgoMailServer` (SMTP/IMAP لكل صندوق من Symfony Mailer بخادم ثابت وTLS ضمني، مع نقطة حقن تدفقات للاختبار)، `ArgoImapClient` (أوامر IMAP اللازمة فقط فوق `AbstractStream`)، `ArgoFiles`، و`ArgoReminders`. لا اعتمادية Composer جديدة؛ البريد العام لا يُستعمل ولا يتغير. (D-288)
 
 2026-12-08 DEPARTMENT-DAILY-REPORTS مرشح: وحدة `app/DepartmentReports` مستقلة تعتمد على `StaffSessions`/`OwnerSessions` و`AttendanceToday` للقراءة فقط ولا يعتمد عليها أي وحدة أخرى عدا مدخل الرئيسية في `StaffController`. `DepartmentReportAccess` (الكاتب والأونر)، `DepartmentReportFacts` (أرقام كل قسم من مصدره وعرضها، والقسم بلا مصدر نص فقط)، `DepartmentDailyReports` (المسودة والمعاينة والتجميد والإرسال وإعادة المحاولة والقراءات)، `DepartmentReportDocument` (كاتب DOCX داخلي على `ZipArchive` دون اعتمادية جديدة) و`DepartmentReportWorkbook` (XLSX بـOpenSpout)، `DepartmentReportFiles` (مجلد خاص وبصمات)، و`DepartmentReportMail` (قناة SMTP المحروسة نفسها لـD-284). لا وحدة تكتب في جداول غيرها.

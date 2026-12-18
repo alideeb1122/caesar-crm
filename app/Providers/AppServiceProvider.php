@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use App\ArgoWorkspace\WorkspaceAccess;
 use App\DepartmentFiles\DepartmentFileScanner;
 use App\DepartmentFiles\UnavailableDepartmentFileScanner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +27,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('layouts.workspace', function ($view): void {
+            $area = $view->getData()['workspaceRole'] ?? '';
+            $actor = request()->attributes->get($area);
+            $visible = $actor && ($area === 'owner' || ($area === 'staff'
+                && app(WorkspaceAccess::class)->canEnter((int) $actor->id)));
+            $view->with('canSwitchSpace', $visible);
+        });
+
         // Staff sessions do not populate Laravel's auth guard; an IP quota would be shared by the whole office.
         RateLimiter::for('visa-options', fn (Request $request) => Limit::perMinute(120)
             ->by(hash('sha256', $request->session()->getId())));

@@ -1,0 +1,27 @@
+/* Popovers escape the compact sidebar's clipping and work with the keyboard without scripts. */
+.space-trigger{background:transparent;color:inherit;border:0;padding:0;min-width:0;cursor:pointer}
+.space-trigger:focus-visible,.space-option:focus-visible{outline:3px solid #2279cc;outline-offset:3px}
+.space-logo{width:clamp(64px,9vw,142px);height:auto;object-fit:contain;transform:scale(1.38)}
+.layout-menu-collapsed:not(.layout-menu-hover) .space-logo{width:44px}
+#space-choice{position:fixed;inset:0;margin:auto;padding:1.4rem;width:min(23rem,92vw);height:fit-content;border:1px solid #dfe7ef;border-radius:1rem;background:#fff;color:#12344f;box-shadow:0 20px 70px #112c4826}
+#space-choice::backdrop{background:#122c474a}
+.space-option{display:flex;align-items:center;gap:1rem;border:1px solid #dbe5ed;color:#17364e;border-radius:.75rem;padding:.7rem 1rem;margin-top:.7rem;font-weight:600}
+.space-option img{object-fit:contain}
+.space-option:last-child img{transform:scale(1.65)}
+.space-option[aria-current]{background:#f0f7ff;border-color:#94bfe7}
+.space-option[aria-current]::after{content:"✓";margin-inline-start:auto;color:#1265b8}
+.space-option:hover{border-color:#1674cc;color:#125ea6}
+.space-option:focus-visible{outline-offset:1px}
+.workspace-theme-argo .card.space-hero{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:1rem;padding:clamp(1.4rem,4vw,4rem);background:radial-gradient(ellipse at 75% 100%,#e0f2ff,transparent 65%),#fff}
+.space-hero img{width:35%;max-width:23rem}
+@media(max-width:600px){.workspace-theme-argo .card.space-hero{flex-direction:column-reverse;align-items:start}.space-hero img{width:10rem}}
+@media(prefers-reduced-motion:no-preference){
+    .space-intro{position:fixed;inset:0;z-index:5000;background:#fff url('../ui/vuexy/brand/argo.gif') center/min(90vw,36rem) auto no-repeat;pointer-events:none;animation:argo-arrive 1.65s both}
+    @keyframes argo-arrive{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+    .space-option{transition:background .15s,border-color .15s}
+}
+
+.workspace-theme-argo .card.space-shortcut{height:100%;padding:1.35rem;gap:1rem;color:#17364e}
+.space-shortcut i{color:#14589e;background:#e8f1fb;padding:.6rem;border-radius:.8rem;align-self:start}
+.workspace-theme-argo .card.space-shortcut:is(:hover,:focus-visible){border-color:#65a3e0;box-shadow:0 6px 16px #1e78d21f}
+.workspace-theme-argo [id^="argo-"]{scroll-margin-top:7rem}

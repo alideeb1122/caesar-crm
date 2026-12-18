@@ -17,6 +17,9 @@
     @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'workspace-interactions.js', 'calendar-notification-badge.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
+    @if($canSwitchSpace)
+        <link rel="stylesheet" href="{{ asset('css/argo-space.css').'?v='.substr(hash_file('sha256', public_path('css/argo-space.css')), 0, 12) }}">
+    @endif
     @stack('workspace_styles')
     @stack('workspace_scripts')
 </head>
@@ -36,10 +39,14 @@
     <div class="layout-container">
         <aside id="layout-menu" class="layout-menu menu-vertical menu" role="navigation" aria-label="{{ __('owner_preview.navigation') }}">
             <div class="app-brand demo">
-                <a class="app-brand-link" href="{{ $workspaceHomeUrl }}">
-                    <img class="caesar-logo" src="{{ asset('ui/vuexy/brand/emblem.webp') }}" width="45" height="48" alt="{{ __('caesar_ui.brand') }}">
-                    <span class="app-brand-text demo menu-text fw-bold ms-3">{{ __('caesar_ui.brand') }}</span>
-                </a>
+                @if($canSwitchSpace)
+                    @include('argo-space.switch')
+                @else
+                    <a class="app-brand-link" href="{{ $workspaceHomeUrl }}">
+                        <img class="caesar-logo" src="{{ asset('ui/vuexy/brand/emblem.webp') }}" width="45" height="48" alt="{{ __('caesar_ui.brand') }}">
+                        <span class="app-brand-text demo menu-text fw-bold ms-3">{{ __('caesar_ui.brand') }}</span>
+                    </a>
+                @endif
                 <button type="button" class="layout-menu-toggle menu-link text-large ms-auto" aria-label="{{ __('ui_reference.toggle_menu') }}" aria-controls="layout-menu" aria-expanded="true" hidden>
                     <i class="ti menu-toggle-icon d-none d-xl-block" aria-hidden="true"></i><i class="ti tabler-x d-xl-none" aria-hidden="true"></i>
                 </button>

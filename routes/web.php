@@ -22,6 +22,7 @@ use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlyOfficeController;
+use App\Http\Controllers\OwnerArgoAccessController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerDepartmentReportController;
 use App\Http\Controllers\OwnerHrController;
@@ -66,6 +67,7 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 if (app()->environment(['local', 'testing', 'staging'])) {
+    require __DIR__.'/argo_space.php';
     require __DIR__.'/calendar.php';
     require __DIR__.'/attendance.php';
     require __DIR__.'/attendance_hr.php';
@@ -409,6 +411,26 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::prefix('reservations/ground')->name('reservation-ground.')->group(function (): void {
             Route::get('/', [GroundController::class, 'ownerIndex'])->name('index');
             Route::get('{publicId}', [GroundController::class, 'ownerShow'])->where('publicId', GroundController::PUBLIC_ID)->name('show');
+        });
+        // ARGO-SPACE-1: the Owner's Argo workspace access: roles, branches and teams, staff grants, history and undo.
+        // Role and grant forms post intent=preview first; only a previewed state is saved.
+        Route::prefix('argo-access')->name('argo-access.')->group(function (): void {
+            $id = '[1-9][0-9]{0,17}';
+            Route::get('/', [OwnerArgoAccessController::class, 'index'])->name('index');
+            Route::get('roles/new', [OwnerArgoAccessController::class, 'roleCreate'])->name('roles.create');
+            Route::post('roles', [OwnerArgoAccessController::class, 'roleSave'])->name('roles.store');
+            Route::get('roles/{id}', [OwnerArgoAccessController::class, 'roleEdit'])->where('id', $id)->name('roles.edit');
+            Route::post('roles/{id}', [OwnerArgoAccessController::class, 'roleSave'])->where('id', $id)->name('roles.update');
+            Route::post('roles/{id}/copy', [OwnerArgoAccessController::class, 'roleCopy'])->where('id', $id)->name('roles.copy');
+            Route::post('roles/{id}/status', [OwnerArgoAccessController::class, 'roleStatus'])->where('id', $id)->name('roles.status');
+            Route::post('branches', [OwnerArgoAccessController::class, 'branchStore'])->name('branches.store');
+            Route::post('teams', [OwnerArgoAccessController::class, 'teamStore'])->name('teams.store');
+            Route::post('places/{kind}/{id}/status', [OwnerArgoAccessController::class, 'placeStatus'])->whereIn('kind', ['branch', 'team'])->where('id', $id)->name('places.status');
+            Route::get('staff/{user}', [OwnerArgoAccessController::class, 'person'])->where('user', $id)->name('staff');
+            Route::post('staff/{user}/grants', [OwnerArgoAccessController::class, 'grantSave'])->where('user', $id)->name('grants.save');
+            Route::post('staff/{user}/grants/{grant}/revoke', [OwnerArgoAccessController::class, 'grantRevoke'])->where(['user' => $id, 'grant' => $id])->name('grants.revoke');
+            Route::get('history', [OwnerArgoAccessController::class, 'history'])->name('history');
+            Route::post('history/{id}/undo', [OwnerArgoAccessController::class, 'undo'])->where('id', $id)->name('history.undo');
         });
         Route::post('accounts', [OwnerController::class, 'createAccount'])->name('accounts.create');
         Route::post('sessions/revoke-all', [OwnerController::class, 'revokeAll'])->name('sessions.revoke-all');

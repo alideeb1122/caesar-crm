@@ -1,5 +1,9 @@
 # نموذج البيانات
 
+### ARGO-SPACE-1 — 2026-12-18
+
+Migration 000091 adds argo_branches, argo_teams, argo_roles, argo_grants and argo_access_changes. No seeds or legacy imports. Apply before enabling the new shell. Rollback refuses any nonempty table, including history. Keep the schema on application rollback after first use.
+
 ### CAL-MEET-GUESTS — 2026-12-16
 
 يضيف 000090 الحقل google_meet_events.external_guests_encrypted من نوع TEXT اختياري. NULL للاجتماعات دون إدارة ضيوف، وتشفير مصفوفة فارغة عند حذف آخر ضيف لمزامنة الإزالة. لا تُنسخ العناوين إلى سجل مراجعات التقويم. يُرفض إسقاط الحقل عند وجود قيم.

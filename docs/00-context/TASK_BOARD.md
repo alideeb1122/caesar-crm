@@ -1546,3 +1546,7 @@ Claude للتنفيذ في عمل معزول، والمراجعة بعد الت�
 - 2026-11-20 الحالة: `بانتظار المراجعة`. نفّذ Claude الفرق محلياً دون commit: ترحيل 077 `finance_reports`، وخدمة ومتحكم وواجهات AR/EN للمالية والأونر، وتحديث `mariadb-contract.yml` (77 ترحيلاً، 73 جدولاً، نقطة تراجع 077). Unit كامل ناجح؛ `FinanceReportsHttpTest` متخطى محلياً لغياب MariaDB. مطلوب من Codex: المراجعة ثم بوابتا CI. التفاصيل والفرق عن الملفات الإدارية في [FIN_REPORTS.md](FIN_REPORTS.md).
 
 2026-12-15 — CRM-UI-DEC15 اكتملت مراجعة Codex المحلية والاختبارات المستهدفة مع MariaDB. بانتظار نتائج GitHub وتجربة الأجهزة.
+
+## ARGO-SPACE-1 2026-12-18
+Claude Code implements isolated Argo authorization and owner editor (app/ArgoWorkspace, migration 91, owner access routes/controller/views, translations, tests). Codex reviews and implements workspace shell, navigation, switch, integration tests and docs. Accept scoped grants, preview, history and undo, explicit access only, same login, no change to legacy tickets. Local only.
+2026-12-18 Local implementation and Codex review complete. See VERIFICATION.md for isolated tests and remaining checks. No external deployment.
