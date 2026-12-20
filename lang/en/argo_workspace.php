@@ -3,13 +3,11 @@
 return [
     'title' => 'Argo workspace access',
     'help' => 'Choose who enters the Argo workspace, with which role, in which branch and team. Nobody enters without an explicit grant, and this page never changes Caesar permissions.',
-    'future_note' => 'These permissions describe upcoming Argo work only; nothing in Caesar acts on them yet.',
     'stale' => 'This record changed since you opened the page. Open it again and review the change.',
     'no_change' => 'There is nothing to save.',
     'preview_required' => 'The details changed after the preview. Preview again before saving.',
     'invalid_name' => 'Enter a name of 1 to 120 characters.',
     'invalid_reason' => 'Enter a reason of 1 to 500 characters.',
-    'errors_title' => 'The change was not saved',
     'reason' => 'Reason',
     'reason_optional' => 'Reason (optional)',
     'version' => 'Version',
@@ -26,7 +24,7 @@ return [
     'saved' => 'Saved.',
 
     'sections' => [
-        'staff' => 'Team',
+        'staff' => 'Staff',
         'roles' => 'Roles',
         'places' => 'Branches and teams',
         'history' => 'Latest changes',
@@ -73,6 +71,9 @@ return [
         'affected' => 'Active grants this change affects',
         'no_affected' => 'This role has no active grants.',
         'optional' => 'Suggested by the template with approval',
+        'search' => 'Search permissions',
+        'selected' => ':selected of :total',
+        'sensitive' => 'Sensitive',
     ],
 
     'scopes' => [
@@ -117,6 +118,8 @@ return [
         'deny_help' => 'Role permissions withheld in this grant only.',
         'effective' => 'Effective permissions',
         'effective_help' => 'What this person can do within this grant’s scope only.',
+        'employee' => 'Staff member',
+        'scope' => 'Scope',
         'other_grants' => 'Their other grants stay separate',
         'revoke' => 'Revoke',
         'revoke_reason' => 'Reason for revoking',

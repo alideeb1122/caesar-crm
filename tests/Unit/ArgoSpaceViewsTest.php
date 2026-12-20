@@ -32,6 +32,7 @@ class ArgoSpaceViewsTest extends TestCase
         app()->setLocale($locale);
         $request = Request::create($uri, 'GET');
         $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+        $request->setLaravelSession($this->app['session.store']);
         $this->app->instance('request', $request);
         $user = (object) ['id' => 7, 'display_name_ar' => 'نور', 'display_name_en' => 'Nour', 'account_code' => 'CR-000007'];
 
@@ -53,7 +54,7 @@ class ArgoSpaceViewsTest extends TestCase
         return (object) ($values + ['id' => 5, 'name' => 'وكالة النور', 'external_id' => '00123', 'agency_code' => 'AG-7', 'type' => 'وكالة سفر', 'stage' => 'Completed Active',
             'country' => 'العراق', 'city' => null, 'branch_id' => 3, 'team_id' => 30, 'owner_name' => 'سارة', 'assigned_user_id' => 7, 'source' => null, 'parent_id' => null,
             'contact' => 'Ali', 'phone' => null, 'email' => null, 'priority' => 'عالية', 'registered_on' => '2026-12-02', 'contracted_on' => null, 'first_issue_on' => null,
-            'last_issue_on' => null, 'followup_on' => '2026-12-01', 'reason' => null, 'notes' => null, 'activity_status' => null, 'version' => 2, 'updated_at' => '2026-12-17 10:00:00',
+            'last_issue_on' => null, 'followup_on' => null, 'next_due' => '2026-12-01', 'reason' => null, 'notes' => null, 'activity_status' => null, 'version' => 2, 'updated_at' => '2026-12-17 10:00:00',
             'branch' => 'Erbil', 'team' => 'Team A', 'assignee' => 'Nour']);
     }
 
@@ -115,13 +116,49 @@ class ArgoSpaceViewsTest extends TestCase
         $this->assertStringContainsString(__('argo_clients.late', [], $locale), $html, 'an overdue next follow-up');
     }
 
+    /** ARGO-CLOSE-20: the next date is the earliest open task; a legacy profile date is marked, never overdue; an empty directory reads differently from no results. */
+    #[DataProvider('locales')]
+    public function test_directory_marks_legacy_dates_and_tells_an_empty_directory_from_an_empty_search(string $locale): void
+    {
+        $reach = self::staff(['see', 'edit', 'add']);
+        $legacy = self::client(['id' => 6, 'name' => 'وكالة قديمة', 'next_due' => null, 'followup_on' => '2026-11-01']);
+        $filters = array_fill_keys(['q', 'type', 'stage', 'country', 'owner_name', 'branch_id', 'source', 'priority', 'segment', 'scope', 'from', 'to'], null) + ['month' => '2026-12', 'sort' => 'name'];
+        $page = fn (array $clients, int $all, string $layout): string => $this->render('clients.index', '/staff/argo-space/clients', 'staff', $locale, $reach, ['directory' => ['clients' => $clients,
+            'total' => count($clients), 'all' => $all, 'page' => 1, 'pages' => 1, 'options' => ClientDirectory::options($clients), 'branches' => []], 'filters' => $filters,
+            'layout' => $layout, 'today' => self::TODAY, 'pageTitle' => 'x']);
+        foreach (['cards', 'table'] as $layout) {
+            $html = $page([$legacy], 1, $layout);
+            $this->assertStringContainsString(__('argo_clients.legacy_date', [], $locale), $html);
+            $this->assertStringNotContainsString('argo-overdue', $html, 'a legacy date has no task, so it is never overdue');
+            $this->assertStringContainsString(e(__('argo_clients.activity_labels.unspecified', [], $locale)), $html);
+            $this->assertStringContainsString('data-argo-empty="base"', $page([], 0, $layout));
+            $this->assertStringNotContainsString('data-argo-empty="base"', $page([], 3, $layout));
+        }
+        $this->assertStringContainsString(__('argo_clients.no_results', [], $locale), $page([], 3, 'cards'));
+        $this->assertStringContainsString(__('argo_clients.empty_base', [], $locale), $page([], 0, 'cards'));
+    }
+
+    /** ARGO-CLOSE-20: activity reads with its source, and a future issue date is flagged for review instead of counting as active. */
+    #[DataProvider('locales')]
+    public function test_cards_show_the_activity_source_and_flag_a_future_issue(string $locale): void
+    {
+        $reach = self::staff(['see']);
+        $html = $this->render('clients.show', '/staff/argo-space/clients/5', 'staff', $locale, $reach, ['client' => self::client(['last_issue_on' => '2099-01-01', 'activity_status' => 'inactive']),
+            'parent' => null, 'children' => [], 'notes' => [], 'followups' => [], 'events' => [], 'metrics' => ['known' => false, 'tickets' => 0, 'gmv' => null, 'revenue' => null],
+            'can' => ['edit' => false, 'task' => false, 'metrics' => false, 'money' => false], 'today' => self::TODAY, 'pageTitle' => 'x']);
+        $this->assertStringContainsString(e(__('argo_clients.activity_labels.inactive_manual', [], $locale)), $html);
+        $this->assertStringContainsString(e(__('argo_clients.activity_filters.invalid', [], $locale)), $html);
+        $this->assertStringContainsString($locale === 'ar' ? 'مكتمل ونشط' : 'Completed Active', $html, 'the legacy stage is labelled');
+        $this->assertStringNotContainsString('Agency Code', $html);
+    }
+
     #[DataProvider('locales')]
     public function test_the_profile_hides_profits_and_shows_history(string $locale): void
     {
         $reach = self::staff(['see', 'edit', 'task']);
         $html = $this->render('clients.show', '/staff/argo-space/clients/5', 'staff', $locale, $reach, ['client' => self::client(['reason' => 'تأخر التمويل']), 'parent' => null,
             'children' => [(object) ['id' => 6, 'name' => 'فرع النور']], 'notes' => [(object) ['body' => 'اتصال أول', 'author' => 'Nour', 'created_at' => '2026-12-17 09:30:00.000000']],
-            'followups' => [(object) ['id' => 9, 'title' => 'متابعة العقد', 'owner_name' => null, 'due_on' => '2026-12-20', 'done_at' => null, 'results' => null]],
+            'followups' => [(object) ['id' => 9, 'title' => 'متابعة العقد', 'owner_name' => null, 'due_on' => '2026-12-20', 'done_at' => null, 'results' => null, 'version' => 3]],
             'events' => [(object) ['action' => 'stage', 'detail' => 'تفاوض', 'actor' => 'Nour', 'created_at' => '2026-12-17 09:00:00.000000']],
             'metrics' => ['known' => true, 'tickets' => 12, 'gmv' => null, 'revenue' => null], 'can' => ['edit' => true, 'task' => true, 'metrics' => false, 'money' => false],
             'today' => self::TODAY, 'pageTitle' => 'x']);
@@ -135,7 +172,16 @@ class ArgoSpaceViewsTest extends TestCase
         foreach (['00123', 'AG-7', 'Team A', 'Nour', 'فرع النور', 'تأخر التمويل'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        $this->assertStringContainsString(route('staff.argo-space.followups.done', ['followup' => 9, 'lang' => $locale]), $html, 'an open task completes from the profile');
+        $this->assertStringContainsString('<span dir="ltr">2026-12-01</span><span class="badge argo-overdue">', $html, 'the next date is the earliest open task');
+        $this->assertStringNotContainsString('legacy=1', $html);
         $this->assertStringNotContainsString('argo_clients.', $html);
+
+        $legacy = $this->render('clients.show', '/staff/argo-space/clients/5', 'staff', $locale, $reach, ['client' => self::client(['next_due' => null, 'followup_on' => '2026-11-01']),
+            'parent' => null, 'children' => [], 'notes' => [], 'followups' => [], 'events' => [], 'metrics' => ['known' => false, 'tickets' => 0, 'gmv' => null, 'revenue' => null],
+            'can' => ['edit' => true, 'task' => true, 'metrics' => false, 'money' => false], 'today' => self::TODAY, 'pageTitle' => 'x']);
+        $this->assertStringContainsString(e(route('staff.argo-space.followups.create', ['client' => 5, 'legacy' => 1, 'lang' => $locale])), $legacy, 'a legacy date converts only on request');
+        $this->assertStringContainsString(__('argo_clients.legacy_date', [], $locale), $legacy);
     }
 
     #[DataProvider('locales')]
@@ -143,16 +189,62 @@ class ArgoSpaceViewsTest extends TestCase
     {
         $reach = self::staff(['see', 'edit']);
         $html = $this->render('clients.form', '/staff/argo-space/clients/5/edit', 'staff', $locale, $reach, ['client' => self::client(), 'assigns' => false,
-            'places' => [['id' => 3, 'name' => 'Erbil', 'teams' => [['id' => 30, 'name' => 'Team A']]]], 'assignees' => [], 'parents' => [['id' => 6, 'name' => 'فرع النور']],
-            'options' => [], 'pageTitle' => 'x']);
+            'places' => [['id' => 3, 'name' => 'Erbil', 'whole' => false, 'teams' => [['id' => 30, 'name' => 'Team A']]]], 'assignees' => [], 'parents' => [['id' => 6, 'name' => 'فرع النور']],
+            'options' => [], 'tasks' => false, 'today' => self::TODAY, 'pageTitle' => 'x']);
         preg_match_all('/for="argo-([a-z_]+)"/', $html, $labels);
-        $this->assertSame(['name', 'external_id', 'type', 'stage', 'country', 'city', 'branch_id', 'team_id', 'owner_name', 'assigned_user_id', 'source', 'parent_id', 'contact', 'phone',
-            'email', 'priority', 'registered_on', 'contracted_on', 'first_issue_on', 'last_issue_on', 'followup_on', 'reason', 'notes', 'agency_code', 'activity_status'], $labels[1]);
-        foreach (['branch_id', 'team_id', 'assigned_user_id', 'owner_name'] as $locked) {
-            $this->assertStringNotContainsString('name="'.$locked.'"', $html, $locked.' is not editable without assign');
+        // ARGO-CLOSE-20: every original field stays, grouped as identity, responsibility, contact, dates and more.
+        $this->assertSame(['name', 'external_id', 'agency_code', 'type', 'stage', 'country', 'city', 'branch_id', 'team_id', 'owner_name', 'assigned_user_id', 'source', 'parent_id',
+            'contact', 'phone', 'email', 'priority', 'registered_on', 'contracted_on', 'first_issue_on', 'last_issue_on', 'followup_on', 'activity_status', 'reason', 'notes'], $labels[1]);
+        $this->assertSame(5, substr_count($html, 'class="argo-form-section"'));
+        foreach (['branch_id', 'team_id', 'assigned_user_id', 'owner_name', 'followup_on'] as $locked) {
+            $this->assertStringNotContainsString('name="'.$locked.'"', $html, $locked.' is not editable here');
         }
         $this->assertStringContainsString('<option value="Completed Active" selected', $html, 'the custom stage stays selectable');
         $this->assertStringContainsString('name="version" value="2"', $html);
+        $this->assertStringContainsString(e(__('argo_clients.next_followup', [], $locale)), $html, 'an edit points to the follow-up tasks');
+        foreach (['argo_clients.', 'Agency Code', 'alert alert-info'] as $absent) {
+            $this->assertStringNotContainsString($absent, $html);
+        }
+        $this->assertStringContainsString(__('argo_clients.fields.activity_status', [], $locale), $html);
+    }
+
+    /**
+     * ARGO-CLOSE-20, ARGO-QA-19 item 1: a team grant without the whole branch preselects its sole team and requires a team;
+     * several branches tag their teams for the branch filter; a rejected save keeps the input and names the team field.
+     */
+    #[DataProvider('locales')]
+    public function test_the_add_form_defaults_the_sole_team_and_shows_the_team_error_on_its_field(string $locale): void
+    {
+        $reach = self::staff(ArgoPermissions::TEMPLATES['sales_employee']['base'], 'sales_employee');
+        $form = fn (array $places, array $data = []): string => $this->render('clients.form', '/staff/argo-space/clients/create', 'staff', $locale, $reach, $data + ['client' => null,
+            'assigns' => false, 'places' => $places, 'assignees' => [], 'parents' => [], 'options' => [], 'tasks' => true, 'today' => self::TODAY, 'pageTitle' => 'x']);
+        $erbil = ['id' => 3, 'name' => 'Erbil', 'whole' => false, 'teams' => [['id' => 30, 'name' => 'Team A']]];
+        $html = $form([$erbil]);
+        $this->assertMatchesRegularExpression('/<select[^>]*name="team_id"[^>]*required/', $html, 'a team is required without the whole branch');
+        $this->assertStringContainsString('<option value="30" data-branch="3" selected>Team A</option>', $html, 'the sole team is chosen');
+        $this->assertStringContainsString('<option value="">'.e(__('argo_clients.choose_team', [], $locale)).'</option>', $html);
+        $this->assertStringContainsString('<option value="3" data-whole="0" selected>Erbil</option>', $html);
+        $this->assertStringContainsString('name="followup_on"', $html, 'a date may create the first task');
+        $this->assertStringContainsString(e(__('argo_clients.hints.followup_on', [], $locale)), $html);
+
+        $homs = ['id' => 4, 'name' => 'Homs', 'whole' => true, 'teams' => [['id' => 40, 'name' => 'Team H'], ['id' => 41, 'name' => 'Team I']]];
+        $html = $form([$erbil, $homs]);
+        $this->assertStringContainsString('<option value="40" data-branch="4" >Team H · Homs</option>', $html, 'teams name their branch and carry it for the filter');
+        $this->assertStringContainsString('data-whole="1"', $html);
+
+        $this->app['session.store']->flashInput(['branch_id' => '4', 'team_id' => '41', 'name' => 'Rejected']);
+        $errors = (new ViewErrorBag)->put('default', new MessageBag(['team_id' => [__('argo_clients.errors.team_required', [], $locale)]]));
+        $html = $form([$erbil, $homs], ['errors' => $errors]);
+        $this->assertStringContainsString('<option value="4" data-whole="1" selected>Homs</option>', $html, 'the rejected branch comes back');
+        $this->assertStringContainsString('<option value="41" data-branch="4" selected>', $html, 'the rejected team comes back');
+        $this->assertStringContainsString('id="argo-team_id-error">'.e(__('argo_clients.errors.team_required', [], $locale)).'</div>', $html);
+        $this->assertMatchesRegularExpression('/name="team_id"[^>]*aria-describedby="argo-team_id-hint argo-team_id-error" aria-invalid="true"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<select[^>]*name="team_id"[^>]*required/', $html, 'the whole branch is granted there');
+        $this->assertStringContainsString('value="Rejected"', $html);
+        $this->assertStringNotContainsString('argo_clients.', $html);
+
+        $html = $form([$erbil], ['tasks' => false]);
+        $this->assertStringNotContainsString('name="followup_on"', $html, 'no date without task permission');
     }
 
     #[DataProvider('locales')]
@@ -161,7 +253,8 @@ class ArgoSpaceViewsTest extends TestCase
         $reach = self::staff(['see', 'edit', 'task']);
         $client = self::client();
         $html = $this->render('clients.pipeline', '/staff/argo-space/clients/pipeline', 'staff', $locale, $reach, ['clients' => [$client],
-            'stages' => ClientDirectory::stages([$client]), 'canEdit' => fn (): bool => true, 'pageTitle' => 'x']);
+            'stages' => ClientDirectory::stages([$client]), 'canEdit' => fn (): bool => true, 'today' => self::TODAY, 'pageTitle' => 'x']);
+        $this->assertStringContainsString('<span class="badge argo-overdue">', $html, 'the board shows the same next task as the directory');
         $this->assertSame(10, substr_count($html, 'class="card argo-board-column"'), 'nine original stages and the custom one');
         $this->assertStringContainsString(route('staff.argo-space.clients.change', ['client' => 5, 'lang' => $locale]), $html);
         $rows = [(object) ['id' => 9, 'client_id' => 5, 'client_name' => 'وكالة النور', 'title' => 'متابعة', 'owner_name' => 'سارة', 'assignee' => 'Nour', 'due_on' => '2026-12-01',

@@ -3,11 +3,10 @@
      sub-accounts, follow-ups and relationship history. Profit figures arrive only with permission; otherwise "Hidden". --}}
 @php
     $label = fn (string $column, ?string $value): string => $value === null || $value === '' ? __('argo_clients.not_recorded') : \App\ArgoWorkspace\ClientFields::label($column, $value);
-    $active = \App\ArgoWorkspace\ClientRules::active($client, $today);
     $words = preg_split('/\s+/u', trim($client->name)) ?: [];
     $monogram = implode('', array_map(fn (string $word): string => mb_substr($word, 0, 1), array_slice($words, 0, 2)));
     $info = [
-        'stage' => $label('stage', $client->stage), 'owner_name' => $label('owner_name', $client->owner_name), 'followup_on' => $label('followup_on', $client->followup_on),
+        'stage' => $label('stage', $client->stage), 'owner_name' => $label('owner_name', $client->owner_name), 'followup_on' => null,
         'contact' => $label('contact', $client->contact), 'phone' => $label('phone', $client->phone), 'email' => $label('email', $client->email),
         'branch_id' => $client->branch ?? __('argo_clients.not_recorded'), 'source' => $label('source', $client->source), 'parent_id' => $parent?->name ?? __('argo_clients.not_recorded'),
         'registered_on' => $label('registered_on', $client->registered_on), 'first_issue_on' => $label('first_issue_on', $client->first_issue_on), 'last_issue_on' => $label('last_issue_on', $client->last_issue_on),
@@ -27,7 +26,7 @@
             <span class="argo-monogram argo-monogram-lg" aria-hidden="true">{{ $monogram }}</span>
             <div><h1 class="h4 mb-1"><bdi>{{ $client->name }}</bdi></h1>
                 <p class="argo-micro mb-0"><bdi>{{ \App\ArgoWorkspace\ClientFields::label('type', $client->type) }}</bdi> · {{ $client->country ? \App\ArgoWorkspace\ClientFields::label('country', $client->country) : __('argo_clients.no_market') }}
-                    · <span @class(['badge', 'bg-label-success' => $active, 'bg-label-secondary' => !$active])>{{ __('argo_clients.activity.'.\App\ArgoWorkspace\ClientRules::activityLabel($client, $today)) }}</span></p></div>
+                    · @include('argo-space.clients._activity')</p></div>
         </div>
         <div class="argo-profile-actions">
             @if($can['edit'])<a class="btn btn-primary" href="{{ $space('clients.edit', ['client' => $client->id]) }}">{{ __('argo_clients.edit_profile') }}</a>@endif
@@ -37,16 +36,26 @@
                 <form class="argo-inline" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
                     @csrf<input type="hidden" name="field" value="activity_status"><input type="hidden" name="version" value="{{ $client->version }}">
                     <label for="argo-activity">{{ __('argo_clients.activity_status') }}</label>
-                    <select class="form-select form-select-sm" id="argo-activity" name="value">
+                    <select class="form-select form-select-sm" id="argo-activity" name="value" aria-describedby="argo-activity-hint">
                         <option value="">{{ __('argo_clients.activity_unset') }}</option>
                         @foreach(\App\ArgoWorkspace\ClientFields::ACTIVITY as $status)<option value="{{ $status }}" @selected($client->activity_status === $status)>{{ __('argo_clients.activity.'.$status) }}</option>@endforeach
                     </select>
                     <button class="btn btn-sm btn-label-secondary" type="submit">{{ __('argo_clients.apply') }}</button>
+                    <small class="argo-micro w-100" id="argo-activity-hint">{{ __('argo_clients.hints.activity_status') }}</small>
                 </form>
             @endif
         </div>
         <dl class="argo-info">
-            @foreach($info + $more as $column => $value)<div><dt>{{ __('argo_clients.fields.'.$column) }}</dt><dd><bdi>{{ $value }}</bdi></dd></div>@endforeach
+            @foreach($info + $more as $column => $value)
+                <div><dt>{{ __('argo_clients.fields.'.$column) }}</dt>
+                    @if($column === 'followup_on')
+                        <dd>@include('argo-space.clients._next')
+                            @if(($client->next_due ?? null) === null && $client->followup_on && $can['task'])<a class="d-block" href="{{ $space('followups.create', ['client' => $client->id, 'legacy' => 1]) }}">{{ __('argo_clients.legacy_convert') }}</a>@endif</dd>
+                    @else
+                        <dd><bdi>{{ $value }}</bdi></dd>
+                    @endif
+                </div>
+            @endforeach
         </dl>
         <div class="argo-summary" id="performance">
             <div class="card card-body"><span class="argo-micro">{{ __('argo_clients.tickets') }}</span><strong>{{ $metrics['known'] ? $number($metrics['tickets']) : '—' }}</strong></div>
@@ -94,15 +103,17 @@
             @endif
             <h2 class="h5">{{ __('argo_clients.open_followups') }}</h2>
             @forelse($open as $row)
-                <p class="argo-followup"><bdi>{{ $row->title }}</bdi> — <bdi>{{ $row->owner_name ?: __('argo_clients.unassigned') }}</bdi> — <span dir="ltr">{{ $row->due_on }}</span>
-                    @if($can['task'])<a href="{{ $space('followups.edit', ['followup' => $row->id]) }}">{{ __('argo_clients.edit_short') }}</a>@endif</p>
+                <div class="argo-followup"><p class="mb-1"><bdi>{{ $row->title }}</bdi> — <bdi>{{ $row->owner_name ?: __('argo_clients.unassigned') }}</bdi> — <span dir="ltr">{{ $row->due_on }}</span>
+                    @if($row->due_on < $today)<span class="badge argo-overdue">{{ __('argo_clients.late') }}</span>@endif</p>
+                    @if($can['task'])@include('argo-space.followups._controls', ['row' => $row])@endif</div>
             @empty
                 <p class="text-body-secondary">{{ __('argo_clients.no_open') }}</p>
             @endforelse
             @if($closed !== [])
                 <h2 class="h5">{{ __('argo_clients.followup_history') }}</h2>
                 @foreach($closed as $row)
-                    <p class="argo-followup"><span aria-hidden="true">✓</span> <bdi>{{ $row->title }}</bdi> — <span dir="ltr">{{ $row->due_on }}</span>@if($row->results)<br><bdi class="argo-pre">{{ $row->results }}</bdi>@endif</p>
+                    <div class="argo-followup"><p class="mb-1"><span aria-hidden="true">✓</span> <bdi>{{ $row->title }}</bdi> — <span dir="ltr">{{ $row->due_on }}</span>@if($row->results)<br><bdi class="argo-pre">{{ $row->results }}</bdi>@endif</p>
+                        @if($can['task'])@include('argo-space.followups._controls', ['row' => $row])@endif</div>
                 @endforeach
             @endif
             <h2 class="h5">{{ __('argo_clients.history') }}</h2>

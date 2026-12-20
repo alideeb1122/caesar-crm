@@ -7,6 +7,7 @@ use App\ArgoWorkspace\ClientCommands;
 use App\ArgoWorkspace\ClientDirectory;
 use App\ArgoWorkspace\ClientFields;
 use App\ArgoWorkspace\ClientRules;
+use App\ArgoWorkspace\FollowUps;
 use App\ArgoWorkspace\Reach;
 use App\Http\Controllers\Concerns\ArgoSpacePages;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,8 @@ final class ArgoClientsController extends Controller
 {
     use ArgoSpacePages;
 
-    public function __construct(private readonly ClientDirectory $clients, private readonly ClientCommands $commands, private readonly ArgoStaff $staff) {}
+    public function __construct(private readonly ClientDirectory $clients, private readonly ClientCommands $commands, private readonly ArgoStaff $staff,
+        private readonly FollowUps $followups) {}
 
     public function index(Request $request): Response
     {
@@ -52,7 +54,8 @@ final class ArgoClientsController extends Controller
         $clients = $this->clients->visible($reach);
 
         return $this->screen($request, $reach, 'clients.pipeline', ['clients' => $clients, 'stages' => ClientDirectory::stages($clients),
-            'canEdit' => fn (object $client): bool => Reach::matches($reach->clients('edit'), ...ClientCommands::place($client)), 'pageTitle' => __('argo_clients.pipeline')]);
+            'canEdit' => fn (object $client): bool => Reach::matches($reach->clients('edit'), ...ClientCommands::place($client)), 'today' => ClientRules::today(),
+            'pageTitle' => __('argo_clients.pipeline')]);
     }
 
     public function show(Request $request, string $client): Response
@@ -80,9 +83,11 @@ final class ArgoClientsController extends Controller
         return $this->form($request, $reach, $row);
     }
 
+    /** A new client and, with a follow-up date, its first task are written in one transaction. */
     public function store(Request $request): RedirectResponse
     {
-        return $this->write($request, fn (Reach $reach, int $actor, string $name): int => $this->commands->save($reach, $actor, $name, $request->all(), null),
+        return $this->write($request, fn (Reach $reach, int $actor, string $name): int => tap($this->commands->save($reach, $actor, $name, $request->all(), null),
+            fn (int $id) => $this->followups->first($reach, $actor, $name, $id, $request->input('followup_on'))),
             $this->to($request, 'argo-space.clients.create'), fn (int $id): string => $this->to($request, 'argo-space.clients.show', ['client' => $id]), 'argo_clients.saved');
     }
 
@@ -132,15 +137,20 @@ final class ArgoClientsController extends Controller
         $assigns = $client === null ? $reach->mayClients('assign') : Reach::matches($reach->clients('assign'), ...ClientCommands::place($client));
         $this->locale($request);
 
-        return $this->screen($request, $reach, 'clients.form', ['client' => $client, 'assigns' => $assigns,
-            'places' => $this->places($reach, $client === null ? 'add' : 'assign', $client),
+        return $this->screen($request, $reach, 'clients.form', ['client' => $client, 'assigns' => $assigns, 'tasks' => $client === null && $reach->mayClients('task'),
+            'places' => $this->places($reach, $client === null ? 'add' : 'assign', $client), 'today' => ClientRules::today(),
             'assignees' => $assigns ? $this->staff->candidates(fn (Reach $person): bool => $person->mayClients('see')) : [],
             'parents' => $this->clients->choices($reach, $client === null ? null : (int) $client->id),
             'options' => ClientDirectory::options($client === null ? [] : [$client]),
             'pageTitle' => $client === null ? __('argo_clients.create') : __('argo_clients.edit', ['name' => $client->name])]);
     }
 
-    /** @return list<array{id: int, name: string, teams: list<array{id: int, name: string}>}> active branches and teams the reader may place a client in */
+    /**
+     * Active branches and teams the reader may place a client in; "whole" tells whether the branch without a team is
+     * granted, so the form offers it only then. The save checks the place again.
+     *
+     * @return list<array{id: int, name: string, whole: bool, teams: list<array{id: int, name: string}>}>
+     */
     private function places(Reach $reach, string $permission, ?object $client): array
     {
         $conditions = $reach->clients($permission);
@@ -153,9 +163,11 @@ final class ArgoClientsController extends Controller
             if ($allowed === [] && (int) ($client?->branch_id) !== (int) $branch->id) {
                 continue;
             }
-            $places[] = ['id' => (int) $branch->id, 'name' => (string) $branch->name, 'teams' => array_values(($teams[$branch->id] ?? collect())
-                ->filter(fn (object $team): bool => in_array(null, $allowed, true) || in_array((int) $team->id, $allowed, true) || (int) ($client?->team_id) === (int) $team->id)
-                ->map(fn (object $team): array => ['id' => (int) $team->id, 'name' => (string) $team->name])->all())];
+            $places[] = ['id' => (int) $branch->id, 'name' => (string) $branch->name,
+                'whole' => in_array(null, $allowed, true) || ($client !== null && $client->team_id === null && (int) $client->branch_id === (int) $branch->id),
+                'teams' => array_values(($teams[$branch->id] ?? collect())
+                    ->filter(fn (object $team): bool => in_array(null, $allowed, true) || in_array((int) $team->id, $allowed, true) || (int) ($client?->team_id) === (int) $team->id)
+                    ->map(fn (object $team): array => ['id' => (int) $team->id, 'name' => (string) $team->name])->all())];
         }
 
         return $places;

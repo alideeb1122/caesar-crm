@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - a parent account must be visible to the reader, never the client itself or one of its sub-accounts.
  * - external id and agency code are separate and each unique when entered.
  * - monthly performance needs "metrics" and "money" at the client.
+ * - ARGO-CLOSE-20: a place refused inside a granted branch is a team error (missing or outside the grant), otherwise a
+ *   branch error. A new client's follow-up date is not stored; the caller turns it into the first task.
  */
 final class ClientCommands
 {
@@ -45,7 +47,14 @@ final class ClientCommands
         $this->checkPlace($place, $before);
         $permission = $old === null ? 'add' : 'edit';
         if (! Reach::matches($reach->clients($permission), ...$place)) {
-            throw ValidationException::withMessages(['branch_id' => __('argo_clients.errors.outside')]);
+            // Inside a granted branch only the team is wrong: name the team field, and say when the whole branch is not granted.
+            $inBranch = $place[0] !== null && in_array($place[0], array_column($reach->clients($permission) ?? [], 'branch'), true);
+            throw ValidationException::withMessages($inBranch ? ['team_id' => __('argo_clients.errors.'.($place[1] === null ? 'team_required' : 'team_outside'))]
+                : ['branch_id' => __('argo_clients.errors.outside')]);
+        }
+        if ($old === null) {
+            // A new client's next follow-up date becomes its first task (FollowUps::first), not a separate profile date.
+            $values['followup_on'] = null;
         }
         $moved = $before !== null && $before !== $place;
         $handedOver = $place[2] !== null && $place[2] !== $reach->userId;

@@ -24,6 +24,9 @@ final class ArgoPermissions
         'finance' => ['request', 'finance', 'approve', 'balance'],
     ];
 
+    /** ARGO-CLOSE-20: keys the Owner screens mark as sensitive: money, finance and moving client data in or out. */
+    public const SENSITIVE = ['import', 'export', 'money', 'metrics', 'request', 'finance', 'approve', 'balance'];
+
     /** A permission that is meaningless, or unsafe, without another one. */
     public const REQUIRES = [
         'metrics' => 'money',

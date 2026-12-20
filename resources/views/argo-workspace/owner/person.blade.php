@@ -20,7 +20,6 @@
     <p><bdi>{{ \App\Identity\AccountName::display($person->display_name_ar, $person->display_name_en, $locale) }}</bdi> · <span dir="ltr">{{ $person->account_code }}</span></p>
     <p class="text-body-secondary mb-0">{{ __('argo_workspace.grants.help') }}</p></div>
     <a class="btn btn-outline-secondary" href="{{ route('owner.argo-access.index', ['lang' => $locale]) }}">{{ __('argo_workspace.back') }}</a></div>
-@include('argo-workspace.owner._messages')
 @if(! $person->active_staff)<div class="alert alert-warning" role="alert" data-argo-not-staff>{{ __('argo_workspace.grants.not_active_staff') }}</div>@endif
 
 <section class="mb-6" aria-label="{{ __('argo_workspace.staff.grants') }}" data-argo-grants="{{ count($active) }}">
@@ -58,7 +57,17 @@
         <div class="card-header"><h2 id="argo-grant-preview-title" class="h5 mb-1">{{ __('argo_workspace.preview') }}: {{ __('argo_workspace.grants.effective') }}</h2>
             <p class="mb-0 text-body-secondary">{{ __('argo_workspace.grants.effective_help') }}</p></div>
         <div class="card-body">
-            @if($preview['role'] !== null)<p><bdi>{{ $name($preview['role']->name_ar, $preview['role']->name_en) }}</bdi></p>@endif
+            @php
+                $previewBranch = collect($branches)->firstWhere('id', (int) $preview['state']['branch_id']);
+                $previewTeam = $previewBranch === null ? null : collect($previewBranch->teams)->firstWhere('id', (int) $preview['state']['team_id']);
+                $previewScope = $editing !== null ? $place($editing) : ($previewBranch === null ? __('argo_workspace.grants.company_wide')
+                    : $name($previewBranch->name_ar, $previewBranch->name_en).' / '.($previewTeam === null ? __('argo_workspace.grants.whole_branch') : $name($previewTeam->name_ar, $previewTeam->name_en)));
+            @endphp
+            <dl class="argo-facts" data-argo-preview-summary>
+                <dt>{{ __('argo_workspace.grants.employee') }}</dt><dd><bdi>{{ \App\Identity\AccountName::display($person->display_name_ar, $person->display_name_en, $locale) }}</bdi> · <span dir="ltr">{{ $person->account_code }}</span></dd>
+                @if($preview['role'] !== null)<dt>{{ __('argo_workspace.grants.role') }}</dt><dd><bdi>{{ $name($preview['role']->name_ar, $preview['role']->name_en) }}</bdi></dd>@endif
+                <dt>{{ __('argo_workspace.grants.scope') }}</dt><dd><bdi>{{ $previewScope }}</bdi></dd>
+            </dl>
             <ul class="d-flex flex-wrap gap-2 list-unstyled" data-argo-preview-effective>{!! $badges($preview['effective'], 'primary') !!}</ul>
             @if($preview['problems'] !== [])
                 <div class="alert alert-danger" role="alert" data-argo-preview-problems><ul class="mb-0">@foreach($preview['problems'] as $problem)<li>{{ $problem }}</li>@endforeach</ul></div>
@@ -99,17 +108,16 @@
                             @foreach($roles as $role)<option value="{{ $role->id }}" @selected((string) $draft['role_id'] === (string) $role->id)>{{ $name($role->name_ar, $role->name_en) }} · {{ __('argo_workspace.scopes.'.$role->scope) }}</option>@endforeach
                         </select></div>
                     <div class="col-md-4"><label class="form-label" for="grant-branch">{{ __('argo_workspace.grants.branch') }}</label>
-                        <select class="form-select" id="grant-branch" name="branch_id">
-                            <option value="">{{ __('argo_workspace.grants.company_wide') }}</option>
-                            @foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((string) $draft['branch_id'] === (string) $branch->id)>{{ $name($branch->name_ar, $branch->name_en) }}</option>@endforeach
+                        <select class="form-select" id="grant-branch" name="branch_id" data-argo-branch>
+                            <option value="" data-whole="1">{{ __('argo_workspace.grants.company_wide') }}</option>
+                            @foreach($branches as $branch)<option value="{{ $branch->id }}" data-whole="1" @selected((string) $draft['branch_id'] === (string) $branch->id)>{{ $name($branch->name_ar, $branch->name_en) }}</option>@endforeach
                         </select></div>
+                    {{-- ARGO-CLOSE-20: the teams follow the chosen branch (argo-space.js); the role's scope is still checked on preview. --}}
                     <div class="col-md-4"><label class="form-label" for="grant-team">{{ __('argo_workspace.grants.team') }}</label>
-                        <select class="form-select" id="grant-team" name="team_id">
+                        <select class="form-select" id="grant-team" name="team_id" data-argo-team data-whole-label="{{ __('argo_workspace.grants.whole_branch') }}" data-choose-label="{{ __('argo_workspace.grants.whole_branch') }}">
                             <option value="">{{ __('argo_workspace.grants.whole_branch') }}</option>
                             @foreach($branches as $branch)
-                                <optgroup label="{{ $name($branch->name_ar, $branch->name_en) }}">
-                                    @foreach($branch->teams as $team)@if($team->status === 'active')<option value="{{ $team->id }}" @selected((string) $draft['team_id'] === (string) $team->id)>{{ $name($team->name_ar, $team->name_en) }}</option>@endif @endforeach
-                                </optgroup>
+                                @foreach($branch->teams as $team)@if($team->status === 'active')<option value="{{ $team->id }}" data-branch="{{ $branch->id }}" @selected((string) $draft['team_id'] === (string) $team->id)>{{ $name($team->name_ar, $team->name_en) }} · {{ $name($branch->name_ar, $branch->name_en) }}</option>@endif @endforeach
                             @endforeach
                         </select></div>
                 </div>
@@ -140,3 +148,6 @@
     </section>
 @endif
 @endsection
+@push('workspace_scripts')
+    <script src="{{ asset('js/argo-space.js').'?v='.substr(hash_file('sha256', public_path('js/argo-space.js')), 0, 12) }}" defer></script>
+@endpush

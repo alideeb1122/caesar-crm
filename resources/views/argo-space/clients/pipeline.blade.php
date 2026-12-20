@@ -17,8 +17,8 @@
                         <h3 class="h6 mb-1"><a href="{{ $space('clients.show', ['client' => $client->id]) }}"><bdi>{{ $client->name }}</bdi></a></h3>
                         <p class="mb-1"><bdi>{{ \App\ArgoWorkspace\ClientFields::label('type', $client->type) }}</bdi> · {{ $client->country ? \App\ArgoWorkspace\ClientFields::label('country', $client->country) : __('argo_clients.unspecified') }}</p>
                         <p class="mb-1"><bdi>{{ $client->owner_name ?: __('argo_clients.unassigned') }}</bdi></p>
-                        <p class="mb-1" dir="ltr">Agency Code: {{ $client->agency_code ?: '—' }}</p>
-                        <small>{{ __('argo_clients.fields.followup_on') }}: <span dir="ltr">{{ $client->followup_on ?: __('argo_clients.no_followup') }}</span></small>
+                        <p class="mb-1">{{ __('argo_clients.fields.agency_code') }}: <bdi dir="ltr">{{ $client->agency_code ?: '—' }}</bdi></p>
+                        <small>{{ __('argo_clients.fields.followup_on') }}: @include('argo-space.clients._next')</small>
                         @if($canEdit($client))
                             <form class="argo-move" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
                                 @csrf<input type="hidden" name="field" value="stage"><input type="hidden" name="from" value="pipeline"><input type="hidden" name="version" value="{{ $client->version }}">

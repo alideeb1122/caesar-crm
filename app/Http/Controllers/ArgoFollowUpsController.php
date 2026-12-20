@@ -95,8 +95,12 @@ final class ArgoFollowUpsController extends Controller
         $assigns = Reach::matches($reach->clients('tasks'), ...ClientCommands::place($client));
         $this->locale($request);
 
-        return $this->screen($request, $reach, 'followups.form', ['client' => $client, 'followup' => $followup, 'assigns' => $assigns,
+        // A legacy profile date opens the new task with that date; saving it moves the date into the task (FollowUps::save).
+        $legacy = $followup === null && $request->query('legacy') === '1' && $client->followup_on !== null;
+
+        return $this->screen($request, $reach, 'followups.form', ['client' => $client, 'followup' => $followup, 'assigns' => $assigns, 'legacy' => $legacy,
             'assignees' => $assigns ? $this->staff->candidates(fn (Reach $person): bool => Reach::matches($person->clients('see'), ...ClientCommands::place($client))) : [],
-            'today' => ClientRules::today(), 'pageTitle' => $followup === null ? __('argo_clients.followups.new') : __('argo_clients.followups.edit')]);
+            'due' => $legacy ? substr((string) $client->followup_on, 0, 10) : ClientRules::today(), 'today' => ClientRules::today(),
+            'pageTitle' => $followup === null ? __('argo_clients.followups.new') : __('argo_clients.followups.edit')]);
     }
 }

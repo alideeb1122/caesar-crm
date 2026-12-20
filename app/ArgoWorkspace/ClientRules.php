@@ -9,19 +9,24 @@ use Carbon\CarbonImmutable;
  * count the same clients. Pure: a client is any object with the argo_clients columns; dates are Y-m-d strings.
  *
  * - Days and months follow the original clock (Asia/Dubai).
- * - Completed: the stage equals "Completed" or "Completed Active" ignoring case and outer spaces. No default stage
- *   matches; a signed contract is not Completed.
- * - Activity: the manual status wins; unset, the last issue within 30 days is active, 31-90 declining, older dormant, and
- *   no last issue "not issued".
+ * - Completed (ARGO-CLOSE-20): the relationship is complete from the first issue on, so the stages "أول إصدار" and
+ *   "متابعة الاستخدام" count, and so do the legacy stored values "Completed" and "Completed Active" ignoring case and outer
+ *   spaces. A signed contract or a lost client is not Completed.
+ * - Activity (ARGO-CLOSE-20): a valid last issue (not after today) decides: within 0-30 days inclusive active, 31-90
+ *   declining, older dormant, all three from the issue history. Only without a valid last issue does the stored manual
+ *   status apply, marked as manual. A future last issue is not history: it is the "invalid" segment and never active.
  */
 final class ClientRules
 {
     public const ZONE = 'Asia/Dubai';
 
-    public const SEGMENTS = ['never', 'active', 'declining', 'dormant'];
+    public const SEGMENTS = ['never', 'active', 'declining', 'dormant', 'invalid'];
 
-    /** The original directory activity filter, in order: manual status first, then the issue segments. */
-    public const ACTIVITY_FILTERS = ['Active', 'Inactive', 'never', 'active', 'declining', 'dormant'];
+    /** Stages that mean the first issue happened, compared ignoring case and outer spaces. */
+    public const COMPLETED = ['أول إصدار', 'متابعة الاستخدام', 'completed', 'completed active'];
+
+    /** The original directory activity filter, in order: the derived status first, then the issue segments. */
+    public const ACTIVITY_FILTERS = ['Active', 'Inactive', 'never', 'active', 'declining', 'dormant', 'invalid'];
 
     /** The original insight routes into the directory. */
     public const SCOPES = ['completed', 'completedActive', 'all', 'new', 'issued', 'active', 'inactive'];
@@ -33,13 +38,22 @@ final class ClientRules
 
     public static function completed(object $client): bool
     {
-        return in_array(mb_strtolower(trim((string) $client->stage)), ['completed', 'completed active'], true);
+        return in_array(mb_strtolower(trim((string) $client->stage)), self::COMPLETED, true);
+    }
+
+    /** Whether a stored issue date is history: a date that is not after today. */
+    public static function issued(mixed $date, string $today): bool
+    {
+        return $date !== null && $date !== '' && substr((string) $date, 0, 10) <= $today;
     }
 
     public static function segment(object $client, string $today): string
     {
         if ($client->last_issue_on === null || $client->last_issue_on === '') {
             return 'never';
+        }
+        if (! self::issued($client->last_issue_on, $today)) {
+            return 'invalid';
         }
         $days = intdiv(strtotime($today.' 00:00:00 UTC') - strtotime(substr((string) $client->last_issue_on, 0, 10).' 00:00:00 UTC'), 86400);
 
@@ -50,20 +64,33 @@ final class ClientRules
         };
     }
 
-    public static function active(object $client, string $today): bool
+    /** @return array{0: ?string, 1: ?string} the status (active, inactive or null) and its source (issue, manual or null) */
+    public static function activity(object $client, string $today): array
     {
-        return $client->activity_status === 'active' || ($client->activity_status !== 'inactive' && self::segment($client, $today) === 'active');
+        $segment = self::segment($client, $today);
+        if (in_array($segment, ['active', 'declining', 'dormant'], true)) {
+            return [$segment === 'active' ? 'active' : 'inactive', 'issue'];
+        }
+
+        return in_array($client->activity_status, ClientFields::ACTIVITY, true) ? [$client->activity_status, 'manual'] : [null, null];
     }
 
-    /** active / inactive (manual), active_issue (from the last issue) or unspecified, as the original activity label. */
+    public static function active(object $client, string $today): bool
+    {
+        return self::activity($client, $today)[0] === 'active';
+    }
+
+    public static function inactive(object $client, string $today): bool
+    {
+        return self::activity($client, $today)[0] === 'inactive';
+    }
+
+    /** active_issue, inactive_issue, active_manual, inactive_manual or unspecified: the shown activity and where it comes from. */
     public static function activityLabel(object $client, string $today): string
     {
-        return match (true) {
-            $client->activity_status === 'active' => 'active',
-            $client->activity_status === 'inactive' => 'inactive',
-            self::active($client, $today) => 'active_issue',
-            default => 'unspecified',
-        };
+        [$status, $source] = self::activity($client, $today);
+
+        return $status === null ? 'unspecified' : $status.'_'.$source;
     }
 
     /** Joined: registered inside the from/to window when either is set, otherwise in the selected month. */
@@ -88,7 +115,7 @@ final class ClientRules
             'completed' => self::completed($client),
             'completedActive' => self::completed($client) && self::active($client, $today),
             'active' => self::active($client, $today),
-            'inactive' => $client->activity_status === 'inactive',
+            'inactive' => self::inactive($client, $today),
             'issued' => isset($issued[(int) $client->id]),
             default => true,
         };
@@ -98,7 +125,7 @@ final class ClientRules
     {
         return match ($filter) {
             'Active' => self::active($client, $today),
-            'Inactive' => $client->activity_status === 'inactive',
+            'Inactive' => self::inactive($client, $today),
             default => self::segment($client, $today) === $filter,
         };
     }

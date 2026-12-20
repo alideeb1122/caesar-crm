@@ -1,8 +1,13 @@
 @extends('argo-space.layout')
-{{-- ARGO-SPACE-2: the original sales workspace, in its order: period filters, six insights, growth and priorities, client pulse. --}}
+{{-- ARGO-SPACE-2: the original sales workspace, in its order: period filters, six insights, growth and priorities, client pulse.
+     ARGO-CLOSE-20: one title, the scope in one line (several grants fold), the joined window folds under the month, a month
+     without records draws no bar, and a reader who sees only their assigned clients reads "my" rather than "the team". --}}
 @php
     $cards = $home['cards'];
     $chart = $home['chart'];
+    $own = $reach->assignedOnly();
+    $scopeText = fn (array $grant): string => implode(' · ', array_filter([$grant['role'], $grant['branch'] ?: __('argo_space.company'), $grant['team']]));
+    $noData = collect($chart['series'])->every(fn (array $row): bool => $row['value'] === null);
     $here = fn (array $change): string => request()->fullUrlWithQuery($change);
     $insights = [
         'completed' => $space('clients', ['scope' => 'completed']),
@@ -15,36 +20,36 @@
 @endphp
 @section('content')
     @if(request()->routeIs('*.argo-space'))<div class="space-intro" aria-hidden="true"></div>@endif
-    @if($workspaceRole === 'owner')
-        <section class="card argo-owner-bar mb-4">
-            <p class="mb-0">{{ __('argo_space.intro') }}</p>
-            <a class="btn btn-primary" href="{{ route('owner.argo-access.index', ['lang' => $locale]) }}"><i class="ti tabler-users me-2" aria-hidden="true"></i>{{ __('argo_space.manage') }}</a>
-        </section>
-    @elseif($grants !== [])
-        <p class="argo-scope mb-3"><span>{{ __('argo_home.scope') }}:</span>
-            @foreach($grants as $grant)<bdi class="badge bg-label-primary">{{ implode(' · ', array_filter([$grant['role'], $grant['branch'] ?: __('argo_space.company'), $grant['team']])) }}</bdi>@endforeach
-        </p>
-    @endif
     <div class="argo-intro">
-        <div><span class="argo-eyebrow">{{ __('argo_home.sales.eyebrow') }}</span><h1 class="h3 mb-0">{{ __('argo_home.sales.headline') }}</h1></div>
-        <span class="argo-period" dir="ltr">{{ $month }}<small>{{ __('argo_home.sales.period') }}</small></span>
+        <h1 class="h4 mb-0">{{ __('argo_home.sales.title') }}</h1>
+        @if($workspaceRole === 'owner')
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('owner.argo-access.index', ['lang' => $locale]) }}"><i class="ti tabler-users me-1" aria-hidden="true"></i>{{ __('argo_space.manage') }}</a>
+        @elseif(count($grants) === 1)
+            <p class="argo-scope mb-0"><span>{{ __('argo_home.scope') }}:</span> <bdi class="badge bg-label-primary">{{ $scopeText($grants[0]) }}</bdi></p>
+        @elseif($grants !== [])
+            <details class="argo-scope argo-more mb-0"><summary>{{ __('argo_home.scope') }} <span class="badge bg-label-primary">{{ count($grants) }}</span></summary>
+                @foreach($grants as $grant)<bdi class="badge bg-label-primary">{{ $scopeText($grant) }}</bdi>@endforeach</details>
+        @endif
     </div>
     <form class="argo-filters" method="get" action="{{ url()->current() }}">
         <input type="hidden" name="lang" value="{{ $locale }}">
         <input type="hidden" name="pulse" value="{{ $home['pulse']['selected'] }}"><input type="hidden" name="metric" value="{{ $chart['metric'] }}">
         <label>{{ __('argo_home.sales.month') }}<input class="form-control" type="month" name="month" value="{{ $month }}"></label>
-        <label>{{ __('argo_home.sales.joined_from') }}<input class="form-control" type="date" name="from" value="{{ $from }}"></label>
-        <label>{{ __('argo_home.sales.joined_to') }}<input class="form-control" type="date" name="to" value="{{ $to }}"></label>
+        <details class="argo-more argo-joined" @if($from !== null || $to !== null) open @endif>
+            <summary>{{ __('argo_home.sales.joined') }}</summary>
+            <label>{{ __('argo_home.sales.joined_from') }}<input class="form-control" type="date" name="from" value="{{ $from }}"></label>
+            <label>{{ __('argo_home.sales.joined_to') }}<input class="form-control" type="date" name="to" value="{{ $to }}"></label>
+            @if($from !== null || $to !== null)<a href="{{ $here(['from' => null, 'to' => null]) }}">{{ __('argo_home.sales.selected_month') }}</a>@endif
+        </details>
         <button class="btn btn-primary" type="submit">{{ __('argo_home.sales.apply') }}</button>
-        <a class="btn btn-label-secondary" href="{{ $here(['from' => null, 'to' => null]) }}">{{ __('argo_home.sales.selected_month') }}</a>
     </form>
     @if($reversed)<div class="alert alert-warning" role="alert">{{ __('argo_home.sales.reversed') }}</div>@endif
     <div class="argo-insights" data-argo-insights>
         @foreach($cards as $key => $value)
             <a class="card argo-insight" href="{{ $insights[$key] }}" data-insight="{{ $key }}">
-                <span class="argo-insight-label" @if(in_array($key, ['completed', 'completedActive'], true)) dir="ltr" @endif>{{ __('argo_home.cards.'.$key)[0] }}</span>
+                <span class="argo-insight-label">{{ __('argo_home.cards.'.$key)[0] }}</span>
                 <strong>{{ $number($value) }}</strong>
-                <span class="argo-insight-foot">{{ __('argo_home.cards.'.$key)[1] }}<span aria-hidden="true">↗</span></span>
+                <span class="argo-insight-foot">{{ $key === 'all' && $own ? __('argo_home.cards.all_own') : __('argo_home.cards.'.$key)[1] }}<span aria-hidden="true">↗</span></span>
             </a>
         @endforeach
     </div>
@@ -60,20 +65,20 @@
             <p class="argo-chart-summary"><strong>{{ $number($chart['current']) }}</strong> {{ __('argo_home.chart.'.$chart['metric'].'_unit') }}</p>
             <div class="argo-chart">
                 @foreach($chart['series'] as $row)
-                    <a class="argo-column" href="{{ $here(['month' => $row['month']]) }}#argo-growth" aria-label="{{ $row['month'] }} · {{ __('argo_home.chart.view_month') }}"
-                        title="{{ $row['month'] }} · {{ $row['value'] === null ? __('argo_home.chart.no_data') : $number($row['value']) }}" @if($row['month'] === $month) aria-current="true" @endif>
+                    <a @class(['argo-column', 'argo-column-empty' => $row['value'] === null]) href="{{ $here(['month' => $row['month']]) }}#argo-growth"
+                        aria-label="{{ $row['month'] }} · {{ $row['value'] === null ? __('argo_home.chart.no_data') : $number($row['value']) }} · {{ __('argo_home.chart.view_month') }}" @if($row['month'] === $month) aria-current="true" @endif>
                         <span class="argo-column-value">{{ $number($row['value']) }}</span>
-                        <span class="argo-column-track"><span class="argo-column-fill" style="height: {{ $row['height'] }}%"></span></span>
+                        <span class="argo-column-track">@if($row['value'] !== null)<span class="argo-column-fill" style="height: {{ $row['height'] }}%"></span>@endif</span>
                         <span class="argo-column-month" dir="ltr">{{ substr($row['month'], 5) }}</span>
                     </a>
                 @endforeach
             </div>
-            <p class="argo-caption mb-0">{{ __('argo_home.chart.caption') }}</p>
+            <p class="argo-caption mb-0">{{ $noData ? __('argo_home.chart.empty') : __('argo_home.chart.caption') }}</p>
             @if($chart['metric'] === 'revenue' && $home['partialRevenue'])<p class="argo-caption mb-0">{{ __('argo_home.chart.partial') }}</p>@endif
         </section>
         <section class="card argo-panel">
             <div class="argo-panel-head">
-                <div><span class="argo-eyebrow">{{ __('argo_home.priorities.eyebrow') }}</span><h2 class="h5 mb-0">{{ __('argo_home.priorities.title') }}</h2></div>
+                <div><span class="argo-eyebrow">{{ __('argo_home.priorities.eyebrow') }}</span><h2 class="h5 mb-0">{{ $own ? __('argo_home.priorities.title_own') : __('argo_home.priorities.title') }}</h2></div>
                 <span class="badge rounded-pill bg-label-primary">{{ $home['priorities']['open'] }}</span>
             </div>
             <div class="argo-priority-tabs">
@@ -108,5 +113,4 @@
             @include('argo-space.clients.table', ['list' => $home['pulse']['clients'], 'today' => $home['today']])
         @endif
     </section>
-    <div class="argo-bottom"><span>{{ __('argo_home.sales.bottom') }}</span><span dir="ltr">WORKSPACE / 02</span></div>
 @endsection

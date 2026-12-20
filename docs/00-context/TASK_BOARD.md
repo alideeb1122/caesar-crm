@@ -1554,3 +1554,12 @@ Claude للتنفيذ في عمل معزول، والمراجعة بعد الت�
 ## ARGO-SPACE-1 2026-12-18
 Claude Code implements isolated Argo authorization and owner editor (app/ArgoWorkspace, migration 91, owner access routes/controller/views, translations, tests). Codex reviews and implements workspace shell, navigation, switch, integration tests and docs. Accept scoped grants, preview, history and undo, explicit access only, same login, no change to legacy tickets. Local only.
 2026-12-18 Local implementation and Codex review complete. See VERIFICATION.md for isolated tests and remaining checks. No external deployment.
+
+## ARGO-QA-19 — 2026-12-19
+Codex يختبر مساحة أرغو على نسخة محلية من ead7683. Claude يراجع التقرير للقراءة فقط. المسارات هي توثيق الحالة والتحقق وهذه اللوحة، والتقرير والأدلة خارج المستودع. القبول بتوثيق نتائج الدور والنطاق والعملاء والمتابعات والمؤشرات والواجهات مع فصل النتائج عن القرارات. لا تعديل تطبيقي أو نشر.
+اكتمل الفحص والمراجعة بالقراءة فقط. سُلّم التقرير الموحّد Argo-QA-19-ead7683.md، والتنفيذ خارج هذه المهمة.
+
+## ARGO-CLOSE-20 — 2026-12-20
+قيد التنفيذ بتكليف من المالك. Claude Code ينفذ وCodex يراجع ويختبر. النطاق مساحة أرغو ومنحها فقط ضمن app وresources/views وlang وpublic وroutes واختباراتها ووثائقها. القبول بمعالجة تقرير ARGO-QA-19 ومراجعة كلود، توحيد المواعيد وتفعيل احتساب أول إصدار والنشاط، حفظ العزل والفحص باللغتين والجوال. لا نقل بيانات أو منح حقيقية أو نشر.
+2026-12-20 نفّذ Claude Code الجولة محلياً دون commit ونجحت اختبارات الوحدة. بانتظار مراجعة Codex وفلتر MariaDB والفحص البصري. راجع VERIFICATION.md.
+اكتملت المراجعة المحلية وتصحيح سجل الموعد وفحص أرغو المعزول ومعاينة ست شاشات. متابعة الفحوصات البعيدة بعد الرفع.

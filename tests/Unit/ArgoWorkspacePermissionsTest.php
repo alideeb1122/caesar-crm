@@ -85,6 +85,14 @@ class ArgoWorkspacePermissionsTest extends TestCase
 
             $limited = view('argo-workspace.owner._permissions', ['name' => 'deny', 'checked' => [], 'only' => ['see', 'add']])->render();
             $this->assertSame(2, substr_count($limited, 'name="deny[]"'));
+
+            // ARGO-CLOSE-20: groups fold with a selected count, a group with a selection opens, sensitive keys are marked, no select-all.
+            $this->assertSame(count(ArgoPermissions::GROUPS), substr_count($html, 'data-argo-group'));
+            $this->assertSame(1, preg_match_all('/data-argo-group\s+open/', $html), 'only the group holding "see"');
+            $this->assertStringContainsString(__('argo_workspace.roles.selected', ['selected' => '<span data-argo-count>1</span>', 'total' => count(ArgoPermissions::GROUPS['sales'])]), $html);
+            $this->assertSame(count(ArgoPermissions::SENSITIVE), substr_count($html, e(__('argo_workspace.roles.sensitive'))));
+            $this->assertStringContainsString('data-argo-permission-search="allow" hidden', $html);
+            $this->assertDoesNotMatchRegularExpression('/select[-_ ]?all|تحديد الكل/i', $html);
         }
     }
 

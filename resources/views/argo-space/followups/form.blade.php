@@ -1,5 +1,6 @@
 @extends('argo-space.layout')
-{{-- ARGO-SPACE-2: the original follow-up form of one client; owner text and assignee only with permission to assign follow-ups. --}}
+{{-- ARGO-SPACE-2: the original follow-up form of one client; owner text and assignee only with permission to assign follow-ups.
+     ARGO-CLOSE-20: opened from a legacy profile date, it carries "legacy" so saving moves that date into this task. --}}
 @php
     $new = $followup === null;
     $value = fn (string $column, mixed $default = null): string => (string) old($column, $new ? $default : ($followup->{$column} ?? ''));
@@ -11,6 +12,7 @@
     <form class="card card-body" method="post" action="{{ $new ? $space('followups.store', ['client' => $client->id]) : $space('followups.update', ['followup' => $followup->id]) }}" data-busy-form>
         @csrf
         @unless($new)<input type="hidden" name="version" value="{{ $followup->version }}">@endunless
+        @if($legacy ?? false)<input type="hidden" name="legacy" value="1"><p class="form-text mt-0">{{ __('argo_clients.legacy_convert_help') }}</p>@endif
         <div class="argo-form-grid">
             <div class="argo-field"><label class="form-label" for="argo-title">{{ __('argo_clients.followups.subject') }}</label>
                 <input class="form-control" id="argo-title" name="title" value="{{ $value('title') }}" maxlength="250" required dir="auto">@error('title')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
@@ -23,7 +25,7 @@
                     </select>@error('assigned_user_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
             @endif
             <div class="argo-field"><label class="form-label" for="argo-due">{{ __('argo_clients.followups.due') }}</label>
-                <input class="form-control" id="argo-due" type="date" name="due_on" value="{{ $value('due_on', $today) }}" required dir="ltr">@error('due_on')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
+                <input class="form-control" id="argo-due" type="date" name="due_on" value="{{ $value('due_on', $due ?? $today) }}" required dir="ltr">@error('due_on')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
             <div class="argo-field"><label class="form-label" for="argo-priority">{{ __('argo_clients.followups.priority') }}</label>
                 <select class="form-select" id="argo-priority" name="priority">
                     @foreach(array_unique([...\App\ArgoWorkspace\ClientFields::OPTIONS['priority'], ...($priority !== '' ? [$priority] : [])]) as $option)<option value="{{ $option }}" @selected($priority === $option)>{{ \App\ArgoWorkspace\ClientFields::label('priority', $option) }}</option>@endforeach

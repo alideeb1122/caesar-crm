@@ -11,13 +11,15 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * ARGO-SPACE-2: every read of the Argo client directory. Each query starts from the reader's Reach conditions, so the
  * list, search, filters, counts, home figures, profile and pickers see the same clients; a client outside them is 404.
  * Profit figures (GMV, revenue) leave this class only for clients the reader may see profits of.
+ * ARGO-CLOSE-20: every client row carries next_due, the earliest due date of its open follow-ups (they are visible with
+ * their client), so the cards, table, stage board, profile and follow-up sort show the same next date as the centre.
  */
 final class ClientDirectory
 {
     public const PER_PAGE = 40;
 
     private const SEARCHED = ['name', 'external_id', 'agency_code', 'type', 'stage', 'country', 'city', 'owner_name', 'source', 'contact', 'phone', 'email',
-        'priority', 'registered_on', 'contracted_on', 'first_issue_on', 'last_issue_on', 'followup_on', 'reason', 'notes', 'branch', 'team', 'assignee'];
+        'priority', 'registered_on', 'contracted_on', 'first_issue_on', 'last_issue_on', 'next_due', 'followup_on', 'reason', 'notes', 'branch', 'team', 'assignee'];
 
     /** Limits a query on argo_clients (as $alias) to the conditions of one permission. */
     public static function scope(Builder $query, ?array $conditions, string $alias = 'c'): Builder
@@ -114,7 +116,7 @@ final class ClientDirectory
         }));
         usort($matching, match ($filters['sort'] ?? 'name') {
             'recent' => fn (object $a, object $b): int => strcmp((string) $b->updated_at, (string) $a->updated_at),
-            'followup' => fn (object $a, object $b): int => strcmp((string) ($a->followup_on ?? '9999'), (string) ($b->followup_on ?? '9999')),
+            'followup' => fn (object $a, object $b): int => strcmp(self::nextKey($a), self::nextKey($b)),
             default => fn (object $a, object $b): int => strcmp(self::normalize($a->name), self::normalize($b->name)),
         });
         $pages = max(1, (int) ceil(count($matching) / self::PER_PAGE));
@@ -224,7 +226,9 @@ final class ClientDirectory
         $query = DB::connection('mariadb')->table('argo_clients as c')
             ->leftJoin('argo_branches as b', 'b.id', '=', 'c.branch_id')->leftJoin('argo_teams as t', 't.id', '=', 'c.team_id')
             ->leftJoin('users as a', 'a.id', '=', 'c.assigned_user_id')
-            ->select(['c.*', 'b.name_'.$suffix.' as branch', 't.name_'.$suffix.' as team', 'a.display_name_ar as assignee_ar', 'a.display_name_en as assignee_en']);
+            ->select(['c.*', 'b.name_'.$suffix.' as branch', 't.name_'.$suffix.' as team', 'a.display_name_ar as assignee_ar', 'a.display_name_en as assignee_en'])
+            ->selectSub(fn (Builder $next) => $next->from('argo_client_followups as nf')->whereColumn('nf.client_id', 'c.id')->whereNull('nf.done_at')
+                ->selectRaw('MIN(nf.due_on)'), 'next_due');
 
         return self::scope($query, $reach->clients('see'));
     }
@@ -234,6 +238,16 @@ final class ClientDirectory
         $client->assignee = $client->assigned_user_id === null ? '' : AccountName::display($client->assignee_ar, $client->assignee_en, app()->getLocale());
 
         return $client;
+    }
+
+    /** The follow-up sort: the earliest open task first, then clients with only a legacy profile date, then the rest. */
+    private static function nextKey(object $client): string
+    {
+        return match (true) {
+            ($client->next_due ?? null) !== null => '0'.$client->next_due,
+            $client->followup_on !== null => '1'.$client->followup_on,
+            default => '2',
+        };
     }
 
     private static function normalize(string $text): string

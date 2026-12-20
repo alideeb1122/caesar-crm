@@ -11,7 +11,6 @@
 @endphp
 <div class="page-heading"><div><h1>{{ $role === null ? __('argo_workspace.roles.new') : __('argo_workspace.roles.edit') }}</h1><p>{{ __('argo_workspace.roles.help') }}</p></div>
     <a class="btn btn-outline-secondary" href="{{ route('owner.argo-access.index', ['lang' => $locale]) }}#argo-roles">{{ __('argo_workspace.back') }}</a></div>
-@include('argo-workspace.owner._messages')
 
 @if($preview !== null)
     <section class="card mb-6 border border-primary" aria-labelledby="argo-role-preview-title" data-argo-role-preview>
@@ -100,3 +99,6 @@
     </section>
 @endif
 @endsection
+@push('workspace_scripts')
+    <script src="{{ asset('js/argo-space.js').'?v='.substr(hash_file('sha256', public_path('js/argo-space.js')), 0, 12) }}" defer></script>
+@endpush

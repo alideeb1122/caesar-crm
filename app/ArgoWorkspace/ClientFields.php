@@ -57,10 +57,15 @@ final class ClientFields
      * The plain profile values of a save, keyed by column, without the scope fields. Empty text is null; an empty type or
      * stage keeps the current value or takes the first option. Refusals name the column.
      *
+     * ARGO-CLOSE-20: an issue date may not be after today, except a stored one left unchanged (shown as needing review,
+     * never silently changed). The next follow-up is a task: a new client's date is checked here and becomes its first
+     * task (FollowUps::first); an edit keeps the stored legacy date and ignores the input.
+     *
      * @return array<string, string|null>
      */
-    public static function values(array $input, ?object $old): array
+    public static function values(array $input, ?object $old, ?string $today = null): array
     {
+        $today ??= ClientRules::today();
         $values = [];
         $errors = [];
         foreach (self::FIELDS as $column => [, $kind, $max]) {
@@ -79,10 +84,17 @@ final class ClientFields
                 }
             } elseif ($kind === 'date' && $value !== null && ! self::date($value)) {
                 $errors[$column] = __('argo_clients.errors.date');
+            } elseif (in_array($column, ['first_issue_on', 'last_issue_on'], true) && $value !== null && $value > $today
+                && $value !== substr((string) ($old?->{$column} ?? ''), 0, 10)) {
+                $errors[$column] = __('argo_clients.errors.issue_future');
             } elseif ($kind === 'email' && $value !== null && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
                 $errors[$column] = __('argo_clients.errors.email');
             }
             $values[$column] = $value;
+        }
+        if ($old !== null) {
+            unset($errors['followup_on']);
+            $values['followup_on'] = isset($old->followup_on) ? substr((string) $old->followup_on, 0, 10) : null;
         }
         if ($values['name'] === null) {
             $errors['name'] = __('argo_clients.errors.name');
@@ -149,11 +161,18 @@ final class ClientFields
         return checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
     }
 
-    /** The label of a stored option in the current language; a custom value shows as stored. */
+    /** The label of a stored option in the current language; a custom value shows as stored, the legacy Completed stages translated. */
     public static function label(string $column, ?string $value): string
     {
-        if ($value === null || $value === '' || app()->getLocale() !== 'en') {
+        if ($value === null || $value === '') {
             return (string) $value;
+        }
+        $legacy = __('argo_clients.legacy_stages');
+        if ($column === 'stage' && is_array($legacy) && isset($legacy[mb_strtolower(trim($value))])) {
+            return (string) $legacy[mb_strtolower(trim($value))];
+        }
+        if (app()->getLocale() !== 'en') {
+            return $value;
         }
         $labels = __('argo_clients.options.'.$column);
 

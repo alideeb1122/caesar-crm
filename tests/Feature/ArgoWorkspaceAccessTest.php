@@ -221,13 +221,18 @@ class ArgoWorkspaceAccessTest extends AttendanceTestCase
 
         $form = ['lang' => 'ar', 'role_id' => $role, 'team_id' => $places['team'], 'allow' => ['export'], 'reason' => 'بداية العمل'];
         $preview = $this->httpRequest('/owner/argo-access/staff/'.$seller.'/grants?lang=ar', $form + ['intent' => 'preview'])->assertOk()
-            ->assertSee('data-argo-grant-preview', false)->assertSee('data-argo-grant-save', false)->assertSee(__('argo_workspace.permissions.export'));
+            ->assertSee('data-argo-grant-preview', false)->assertSee('data-argo-grant-save', false)->assertSee(__('argo_workspace.permissions.export'))
+            ->assertSee('data-argo-preview-summary', false)->assertSee($this->actors['seller']['code'])->assertSee(__('argo_workspace.grants.scope'));
         $this->assertSame(0, $this->database->table('argo_grants')->count(), 'a preview never saves');
         preg_match('/name="preview_token" value="([0-9a-f]{64})"/', $preview->getContent(), $token);
         $this->httpRequest('/owner/argo-access/staff/'.$seller.'/grants?lang=ar', $form + ['intent' => 'save', 'preview_token' => $token[1]])
             ->assertRedirect(route('owner.argo-access.staff', ['user' => $seller, 'lang' => 'ar']));
         $this->assertTrue(app(WorkspaceAccess::class)->canEnter($seller));
-        $this->httpRequest('/owner/argo-access/staff/'.$seller.'?lang=ar')->assertOk()->assertSee('data-argo-grants="1"', false);
+        $saved = $this->httpRequest('/owner/argo-access/staff/'.$seller.'?lang=ar')->assertOk()->assertSee('data-argo-grants="1"', false)->getContent();
+        $this->assertSame(1, substr_count($saved, e(__('argo_workspace.grants.saved'))), 'ARGO-CLOSE-20: the saved status shows once');
+        $this->httpRequest('/owner/argo-access/branches?lang=ar', ['name_ar' => '', 'name_en' => ''])->assertRedirect();
+        $refused = $this->httpRequest('/owner/argo-access?lang=ar')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($refused, 'role="alert" tabindex="-1" data-error-summary'), 'ARGO-CLOSE-20: one error summary');
         $this->httpRequest('/owner/argo-access/history?lang=en')->assertOk()->assertSee('data-argo-change-action="created"', false)->assertSee('بداية العمل');
         $this->httpRequest('/owner/argo-access/staff/999999?lang=ar')->assertNotFound();
     }

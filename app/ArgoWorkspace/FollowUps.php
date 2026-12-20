@@ -12,6 +12,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * follow-up is visible with its client; managing it needs "task" at the client and giving it to someone else "tasks",
  * checked against the receiver's own grants. Without "tasks" the assignee and the owner text stay as they were (or the
  * reader), as in the original.
+ *
+ * ARGO-CLOSE-20: open follow-ups are the one source of a client's next date (ClientDirectory's next_due). A legacy profile
+ * date stays as stored until a reader turns it into a task (input "legacy"), never deleted or converted in bulk.
  */
 final class FollowUps
 {
@@ -121,8 +124,35 @@ final class FollowUps
             $database->table('argo_client_followups')->where('id', $id)->update($row + ['version' => (int) $old->version + 1]);
         }
         $this->clients->event($clientId, $actorId, 'followup', $title);
+        if ($old === null && ($input['legacy'] ?? null) === '1' && $client->followup_on !== null) {
+            // The reader turned the client's legacy profile date into this task: the date now lives only in the task.
+            $database->table('argo_clients')->where('id', $clientId)->update(['followup_on' => null, 'version' => (int) $client->version + 1,
+                'updated_by_user_id' => $actorId, 'updated_at' => $now]);
+            $this->clients->event($clientId, $actorId, 'updated', __('argo_clients.events.legacy_date', ['detail' => substr((string) $client->followup_on, 0, 10)]));
+        }
 
         return $clientId;
+    }
+
+    /**
+     * ARGO-CLOSE-20: the first task of a client just created with a follow-up date, in the same transaction, so the client
+     * and its task are saved together or not at all. It follows save(): "task" at the client, and the client's assignee
+     * and account owner only with "tasks". Without "task" the date is refused on the form field.
+     */
+    public function first(Reach $reach, int $actorId, string $actorName, int $clientId, mixed $due): void
+    {
+        $due = ClientFields::text($due, false, 'followup_on');
+        if ($due === null) {
+            return;
+        }
+        $client = $this->clients->lock($reach, $clientId, 'see');
+        $place = ClientCommands::place($client);
+        if (! Reach::matches($reach->clients('task'), ...$place)) {
+            throw ValidationException::withMessages(['followup_on' => __('argo_clients.errors.followup_task')]);
+        }
+        $this->save($reach, $actorId, $actorName, ['title' => mb_substr(__('argo_clients.followups.first_title', ['name' => $client->name]), 0, 250), 'due_on' => $due,
+            'priority' => in_array($client->priority, ClientFields::OPTIONS['priority'], true) ? $client->priority : null,
+            'assigned_user_id' => $place[2], 'owner_name' => $client->owner_name ?? $actorName], null, $clientId);
     }
 
     /** Marks a follow-up done or opens it again; returns its client id. */

@@ -102,6 +102,14 @@ final class Reach
         return $this->clients($permission) !== [];
     }
 
+    /** Whether every client the reader sees is assigned to them, so the screens speak of "my" clients rather than the team's. */
+    public function assignedOnly(): bool
+    {
+        $conditions = $this->clients('see');
+
+        return $conditions !== null && $conditions !== [] && ! in_array(null, array_column($conditions, 'assignee'), true);
+    }
+
     /**
      * Where a daily plan permission applies: null means everything; [] nothing. "own" limits to the reader's tasks and a
      * team narrows to tasks of that team's members.

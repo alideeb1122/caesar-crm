@@ -1,5 +1,6 @@
 @extends('argo-space.layout')
-{{-- ARGO-SPACE-2: the original client directory: search, primary and extra filters, activity level, sort, cards or table, 40 per page. --}}
+{{-- ARGO-SPACE-2: the original client directory: search, primary and extra filters, activity level, sort, cards or table, 40 per page.
+     ARGO-CLOSE-20: the filters fold under one count, and an empty directory reads differently from a search without results. --}}
 @php
     $options = $directory['options'];
     $primary = ['type', 'stage', 'country'];
@@ -7,7 +8,8 @@
     $editable = $reach->clients('edit');
     $kept = array_filter(['scope' => $filters['scope'], 'month' => $filters['scope'] ? $filters['month'] : null, 'from' => $filters['from'], 'to' => $filters['to']]);
     $page = fn (int $number): string => request()->fullUrlWithQuery(['page' => $number]);
-    $extraCount = count(array_filter($extra, fn (string $column): bool => $filters[$column] !== null));
+    $filterCount = count(array_filter([...$primary, ...$extra, 'segment'], fn (string $column): bool => $filters[$column] !== null));
+    $empty = $directory['all'] === 0;
 @endphp
 @section('content')
     <div class="page-heading d-flex justify-content-between align-items-center gap-3 mb-3">
@@ -19,19 +21,17 @@
         @foreach($kept as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
         <label class="argo-search"><i class="ti tabler-search" aria-hidden="true"></i><span class="visually-hidden">{{ __('argo_clients.search_label') }}</span>
             <input class="form-control" type="search" name="q" value="{{ $filters['q'] }}" maxlength="120" dir="auto" placeholder="{{ __('argo_clients.search') }}"></label>
-        <div class="argo-filter-grid">
-            @foreach($primary as $column)
-                <label>{{ __('argo_clients.fields.'.$column) }}<select class="form-select" name="{{ $column }}"><option value="">{{ __('argo_clients.all') }}</option>
-                    @foreach($options[$column] as $value)<option value="{{ $value }}" @selected($filters[$column] === $value)>{{ \App\ArgoWorkspace\ClientFields::label($column, $value) }}</option>@endforeach
-                </select></label>
-            @endforeach
-            <label>{{ __('argo_clients.activity_level') }}<select class="form-select" name="segment"><option value="">{{ __('argo_clients.all') }}</option>
-                @foreach(\App\ArgoWorkspace\ClientRules::ACTIVITY_FILTERS as $value)<option value="{{ $value }}" @selected($filters['segment'] === $value)>{{ __('argo_clients.activity_filters.'.$value) }}</option>@endforeach
-            </select></label>
-        </div>
-        <details class="argo-more" @if($extraCount > 0) open @endif>
-            <summary>{{ __('argo_clients.more_filters') }}@if($extraCount > 0) · {{ $extraCount }}@endif</summary>
+        <details class="argo-more" @if($filterCount > 0) open @endif>
+            <summary>{{ __('argo_clients.filters') }}@if($filterCount > 0) <span class="badge bg-label-primary">{{ $filterCount }}</span>@endif</summary>
             <div class="argo-filter-grid">
+                @foreach($primary as $column)
+                    <label>{{ __('argo_clients.fields.'.$column) }}<select class="form-select" name="{{ $column }}"><option value="">{{ __('argo_clients.all') }}</option>
+                        @foreach($options[$column] as $value)<option value="{{ $value }}" @selected($filters[$column] === $value)>{{ \App\ArgoWorkspace\ClientFields::label($column, $value) }}</option>@endforeach
+                    </select></label>
+                @endforeach
+                <label>{{ __('argo_clients.activity_level') }}<select class="form-select" name="segment"><option value="">{{ __('argo_clients.all') }}</option>
+                    @foreach(\App\ArgoWorkspace\ClientRules::ACTIVITY_FILTERS as $value)<option value="{{ $value }}" @selected($filters['segment'] === $value)>{{ __('argo_clients.activity_filters.'.$value) }}</option>@endforeach
+                </select></label>
                 @foreach($extra as $column)
                     <label>{{ __('argo_clients.fields.'.$column) }}<select class="form-select" name="{{ $column }}"><option value="">{{ __('argo_clients.all') }}</option>
                         @if($column === 'branch_id')
@@ -59,7 +59,10 @@
                 <a href="{{ request()->fullUrlWithQuery(['scope' => null, 'month' => null, 'from' => null, 'to' => null, 'page' => null]) }}">{{ __('argo_clients.clear') }}</a></p>
         @endif
     </form>
-    @if($layout === 'table')
+    @if($empty)
+        <div class="card card-body argo-quiet text-center" data-argo-empty="base"><h2 class="h5">{{ __('argo_clients.empty_base') }}</h2><p class="mb-0">{{ __('argo_clients.empty_base_text') }}</p>
+            @if($reach->mayClients('add'))<p class="mt-3 mb-0"><a class="btn btn-primary" href="{{ $space('clients.create') }}">{{ __('argo_clients.add') }}</a></p>@endif</div>
+    @elseif($layout === 'table')
         <section class="card">@include('argo-space.clients.table', ['list' => $directory['clients']])</section>
     @elseif($directory['clients'] === [])
         <div class="card card-body argo-quiet text-center"><h2 class="h5">{{ __('argo_clients.no_results') }}</h2><p class="mb-0">{{ __('argo_clients.no_results_text') }}</p></div>

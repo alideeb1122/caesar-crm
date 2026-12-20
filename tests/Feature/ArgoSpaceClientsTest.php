@@ -188,7 +188,7 @@ class ArgoSpaceClientsTest extends AttendanceTestCase
 
         $this->refusedField('assigned_user_id', fn () => $this->save('lead', ['name' => 'Mine', 'version' => $version(), 'branch_id' => $this->places['homs'], 'team_id' => $this->places['a'],
             'assigned_user_id' => $this->actors['staff']['id']], $mine));
-        $this->refusedField('branch_id', fn () => $this->save('lead', ['name' => 'Mine', 'version' => $version(), 'branch_id' => $this->places['homs'], 'team_id' => $this->places['b'],
+        $this->refusedField('team_id', fn () => $this->save('lead', ['name' => 'Mine', 'version' => $version(), 'branch_id' => $this->places['homs'], 'team_id' => $this->places['b'],
             'assigned_user_id' => $this->actors['seller']['id']], $mine));
         $this->save('lead', ['name' => 'Mine', 'version' => $version(), 'branch_id' => $this->places['homs'], 'team_id' => $this->places['a'], 'assigned_user_id' => $this->actors['peer']['id']], $mine);
         $this->assertSame([], $this->names('seller'), 'the previous assignee loses the client');
@@ -200,7 +200,7 @@ class ArgoSpaceClientsTest extends AttendanceTestCase
         $created = $this->save('seller', ['name' => 'New lead', 'branch_id' => $this->places['homs'], 'team_id' => $this->places['a'], 'assigned_user_id' => $this->actors['peer']['id']]);
         $row = $this->database->table('argo_clients')->where('id', $created)->first();
         $this->assertSame([$this->actors['seller']['id'], 'Actor seller'], [(int) $row->assigned_user_id, $row->owner_name]);
-        $this->refusedField('branch_id', fn () => $this->save('seller', ['name' => 'Elsewhere', 'branch_id' => $this->places['homs'], 'team_id' => $this->places['b']]));
+        $this->refusedField('team_id', fn () => $this->save('seller', ['name' => 'Elsewhere', 'branch_id' => $this->places['homs'], 'team_id' => $this->places['b']])); // ARGO-CLOSE-20: a team outside the grant is a team error
         $this->refusedField('branch_id', fn () => $this->save('seller', ['name' => 'Elsewhere', 'branch_id' => $this->places['erbil']]));
     }
 
@@ -278,6 +278,94 @@ class ArgoSpaceClientsTest extends AttendanceTestCase
         $this->assertSame(0, $followups->counts($this->reach('seller'))['open']);
     }
 
+    /** ARGO-CLOSE-20, ARGO-QA-19 item 1: without the whole branch a team is required and the refusal names the team field. */
+    public function test_a_team_grant_must_choose_its_team_and_the_refusal_names_the_team(): void
+    {
+        $this->company();
+        $this->refusedField('team_id', fn () => $this->save('seller', ['name' => 'Whole branch', 'branch_id' => $this->places['homs']]));
+        $this->refusedField('team_id', fn () => $this->save('seller', ['name' => 'Other branch team', 'branch_id' => $this->places['erbil'], 'team_id' => $this->places['a']]));
+        $this->refusedField('branch_id', fn () => $this->save('seller', ['name' => 'Other branch', 'branch_id' => $this->places['erbil']]));
+        $this->assertSame(0, $this->database->table('argo_clients')->count(), 'a refused place writes nothing');
+        $id = $this->save('seller', ['name' => 'In team', 'branch_id' => $this->places['homs'], 'team_id' => $this->places['a']]);
+        $row = $this->database->table('argo_clients')->where('id', $id)->first();
+        $this->assertSame([$this->places['a'], $this->actors['seller']['id']], [(int) $row->team_id, (int) $row->assigned_user_id]);
+    }
+
+    /** ARGO-CLOSE-20: a new client's date is one real assigned task; open tasks alone give the next date; edits never duplicate it. */
+    public function test_a_new_clients_date_becomes_one_task_that_drives_the_next_date(): void
+    {
+        $this->company();
+        $create = fn (string $actor, array $input, ?Reach $reach = null): int => $this->database->transaction(function () use ($actor, $input, $reach): int {
+            $reach ??= $this->reach($actor);
+            $id = app(ClientCommands::class)->save($reach, $this->actors[$actor]['id'], 'Actor '.$actor, $input, null);
+            app(FollowUps::class)->first($reach, $this->actors[$actor]['id'], 'Actor '.$actor, $id, $input['followup_on'] ?? null);
+
+            return $id;
+        });
+        $next = fn (string $actor, int $id): ?string => app(ClientDirectory::class)->find($this->reach($actor), $id)->next_due;
+        $place = ['branch_id' => $this->places['homs'], 'team_id' => $this->places['a']];
+        $mine = $create('seller', ['name' => 'Dated', 'followup_on' => '2026-12-20'] + $place);
+        $tasks = fn (int $client) => $this->database->table('argo_client_followups')->where('client_id', $client)->orderBy('id')->get();
+        $this->assertCount(1, $tasks($mine));
+        $task = $tasks($mine)[0];
+        $this->assertSame([$this->actors['seller']['id'], '2026-12-20', __('argo_clients.followups.first_title', ['name' => 'Dated']), null],
+            [(int) $task->assigned_user_id, (string) $task->due_on, $task->title, $task->done_at]);
+        $this->assertNull($this->database->table('argo_clients')->where('id', $mine)->value('followup_on'), 'the date lives in the task only');
+        $this->assertSame('2026-12-20', $next('seller', $mine));
+        $this->assertCount(1, app(FollowUps::class)->list($this->reach('seller'), 'open', 'Dated'), 'the centre shows the same task');
+
+        foreach ([1, 2] as $version) {
+            $this->save('seller', ['name' => 'Dated', 'version' => $version, 'followup_on' => '2027-01-01'] + $place, $mine);
+        }
+        $this->assertCount(1, $tasks($mine), 'repeated saves never add a task');
+        $this->assertNull($this->database->table('argo_clients')->where('id', $mine)->value('followup_on'));
+
+        $followups = app(FollowUps::class);
+        $this->database->transaction(fn () => $followups->save($this->reach('seller'), $this->actors['seller']['id'], 'Seller', ['title' => 'Earlier', 'due_on' => '2026-12-19'], null, $mine));
+        $earlier = (int) $tasks($mine)[1]->id;
+        $this->assertSame('2026-12-19', $next('seller', $mine), 'several tasks: the earliest open one');
+        $this->database->transaction(fn () => $followups->setDone($this->reach('seller'), $this->actors['seller']['id'], $earlier, 1, true));
+        $this->assertSame('2026-12-20', $next('seller', $mine), 'completing refreshes the next date');
+        $this->database->transaction(fn () => $followups->setDone($this->reach('seller'), $this->actors['seller']['id'], $earlier, 2, false));
+        $this->assertSame('2026-12-19', $next('seller', $mine), 'reopening brings it back');
+        $this->database->transaction(fn () => $followups->save($this->reach('seller'), $this->actors['seller']['id'], 'Seller', ['title' => 'Earlier', 'due_on' => '2026-12-28', 'version' => 3], $earlier, null));
+        $this->assertSame('2026-12-20', $next('seller', $mine), 'editing a due date refreshes it');
+
+        // With "tasks" the first task goes to the client's assignee; without "task" the date is refused and nothing is written.
+        $forPeer = $create('lead', ['name' => 'For peer', 'assigned_user_id' => $this->actors['peer']['id'], 'followup_on' => '2026-12-22'] + $place);
+        $this->assertSame($this->actors['peer']['id'], (int) $tasks($forPeer)[0]->assigned_user_id);
+        $this->assertSame('2026-12-22', $next('peer', $forPeer));
+        $noTask = Reach::staff($this->actors['seller']['id'], [['scope' => 'team', 'branch_id' => $this->places['homs'], 'team_id' => $this->places['a'], 'template_key' => 'sales_employee',
+            'permissions' => ['see', 'add', 'edit']]]);
+        $this->refusedField('followup_on', fn () => $create('seller', ['name' => 'No task', 'followup_on' => '2026-12-23'] + $place, $noTask));
+        $this->assertSame(0, $this->database->table('argo_clients')->where('name', 'No task')->count(), 'the client and its task are saved together or not at all');
+        $theirs = $this->homsClient('Theirs', 'peer');
+        $this->httpStatus(404, fn () => $followups->first($this->reach('seller'), $this->actors['seller']['id'], 'Seller', $theirs, '2026-12-25'));
+        $this->assertCount(0, $tasks($theirs), 'no task outside the reader\'s scope');
+    }
+
+    /** ARGO-CLOSE-20: a legacy profile date is kept and marked, never converted in bulk; one reader's explicit conversion moves it into a task. */
+    public function test_a_legacy_profile_date_stays_until_it_is_turned_into_a_task(): void
+    {
+        $this->company();
+        $legacy = $this->homsClient('Legacy', 'seller');
+        $other = $this->homsClient('Legacy two', 'seller');
+        $this->database->table('argo_clients')->whereIn('id', [$legacy, $other])->update(['followup_on' => '2026-12-05']);
+        $client = app(ClientDirectory::class)->find($this->reach('seller'), $legacy);
+        $this->assertSame([null, '2026-12-05'], [$client->next_due, substr((string) $client->followup_on, 0, 10)]);
+        $this->save('seller', ['name' => 'Legacy', 'version' => 1, 'followup_on' => ''], $legacy);
+        $this->assertSame('2026-12-05', substr((string) $this->database->table('argo_clients')->where('id', $legacy)->value('followup_on'), 0, 10), 'an edit keeps it');
+
+        $this->database->transaction(fn () => app(FollowUps::class)->save($this->reach('seller'), $this->actors['seller']['id'], 'Seller',
+            ['title' => 'Call', 'due_on' => '2026-12-05', 'legacy' => '1'], null, $legacy));
+        $this->assertNull($this->database->table('argo_clients')->where('id', $legacy)->value('followup_on'));
+        $this->assertSame('2026-12-05', app(ClientDirectory::class)->find($this->reach('seller'), $legacy)->next_due);
+        $this->assertSame(1, $this->database->table('argo_client_events')->where('client_id', $legacy)->where('action', 'updated')
+            ->where('detail', __('argo_clients.events.legacy_date', ['detail' => '2026-12-05']))->count());
+        $this->assertSame('2026-12-05', substr((string) $this->database->table('argo_clients')->where('id', $other)->value('followup_on'), 0, 10), 'other legacy dates stay');
+        $this->assertSame(0, $this->database->table('argo_client_followups')->where('client_id', $other)->count());
+    }
+
     public function test_http_screens_apply_the_same_scope(): void
     {
         $this->company();
@@ -297,6 +385,20 @@ class ArgoSpaceClientsTest extends AttendanceTestCase
         $this->assertSame(0, $this->database->table('argo_clients')->where('name', 'Outside')->count());
         $this->httpRequest('/staff/argo-space/clients/'.$mine.'/notes?lang=ar', ['note' => 'اتصال أول'])->assertRedirect();
         $this->assertSame(1, $this->database->table('argo_client_notes')->where('client_id', $mine)->count());
+
+        // ARGO-CLOSE-20: the sole team is preselected, a whole-branch save names the team once, and a date creates one task.
+        $this->httpRequest('/staff/argo-space/clients/create?lang=ar')->assertOk()
+            ->assertSee('<option value="'.$this->places['a'].'" data-branch="'.$this->places['homs'].'" selected>', false)->assertDontSee('Agency Code');
+        $this->httpRequest('/staff/argo-space/clients?lang=ar', ['name' => 'Whole', 'branch_id' => (string) $this->places['homs']])
+            ->assertRedirect(route('staff.argo-space.clients.create', ['lang' => 'ar']));
+        $refused = $this->httpRequest('/staff/argo-space/clients/create?lang=ar')->assertOk()->assertSee('id="argo-team_id-error"', false)->getContent();
+        $this->assertSame(1, substr_count($refused, 'data-error-summary'));
+        $this->assertSame(0, $this->database->table('argo_clients')->where('name', 'Whole')->count());
+        $this->httpRequest('/staff/argo-space/clients?lang=en', ['name' => 'Dated', 'branch_id' => (string) $this->places['homs'], 'team_id' => (string) $this->places['a'],
+            'followup_on' => '2026-12-21'])->assertRedirect();
+        $dated = (int) $this->database->table('argo_clients')->where('name', 'Dated')->value('id');
+        $this->assertSame(1, $this->database->table('argo_client_followups')->where('client_id', $dated)->count());
+        $this->httpRequest('/staff/argo-space/clients/'.$dated.'?lang=en')->assertOk()->assertSee('2026-12-21')->assertDontSee('argo_clients.', false);
         $this->httpRequest('/owner/argo-space')->assertRedirect();
     }
 }

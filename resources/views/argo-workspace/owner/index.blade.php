@@ -1,12 +1,17 @@
 @extends('owner.layout')
 @section('content')
-{{-- ARGO-SPACE-1: the Owner's Argo access overview: staff, roles, branches and teams, and the latest changes. --}}
+{{-- ARGO-SPACE-1: the Owner's Argo access overview: staff, roles, branches and teams, and the latest changes.
+     ARGO-CLOSE-20: the four sections are tabs (argo-space.js; all visible without scripts), new branches and teams open on
+     demand, and the layout alone shows the saved status and refusals. --}}
 @php
     $name = fn (object $row): string => (string) ($locale === 'ar' ? $row->name_ar : $row->name_en);
 @endphp
-<div class="page-heading"><div><h1>{{ __('argo_workspace.title') }}</h1><p>{{ __('argo_workspace.help') }}</p><p class="text-body-secondary mb-0">{{ __('argo_workspace.future_note') }}</p></div></div>
-@include('argo-workspace.owner._messages')
+<div class="page-heading"><div><h1>{{ __('argo_workspace.title') }}</h1><p class="mb-0">{{ __('argo_workspace.help') }}</p></div></div>
 
+<div data-argo-tabs>
+<div class="argo-tabs mb-4" data-argo-tablist aria-label="{{ __('argo_workspace.title') }}" hidden>
+    @foreach(['staff', 'roles', 'places', 'history'] as $section)<button type="button" aria-controls="argo-{{ $section }}">{{ __('argo_workspace.sections.'.$section) }}</button>@endforeach
+</div>
 <section class="card mb-6" id="argo-staff" aria-labelledby="argo-staff-title" data-argo-access-staff>
     <div class="card-header"><h2 id="argo-staff-title" class="h5 mb-1">{{ __('argo_workspace.sections.staff') }}</h2><p class="mb-0 text-body-secondary">{{ __('argo_workspace.staff.help') }}</p></div>
     <div class="card-body">
@@ -103,19 +108,22 @@
             </ul>
         @endif
         <div class="row g-6">
-            <form class="col-lg-6" method="post" action="{{ route('owner.argo-access.branches.store', ['lang' => $locale]) }}" data-busy-form>
+            <details class="col-lg-6 argo-add" @if($errors->hasAny(['name_ar', 'name_en']) && old('branch_id') === null) open @endif>
+            <summary class="btn btn-outline-primary"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('argo_workspace.places.add_branch') }}</summary>
+            <form class="mt-3" method="post" action="{{ route('owner.argo-access.branches.store', ['lang' => $locale]) }}" data-busy-form>
                 @csrf
-                <h3 class="h6">{{ __('argo_workspace.places.add_branch') }}</h3>
                 <div class="row g-3">
                     <div class="col-sm-6"><label class="form-label" for="branch-name-ar">{{ __('argo_workspace.roles.name_ar') }}</label><input class="form-control" id="branch-name-ar" name="name_ar" maxlength="120" required dir="rtl"></div>
                     <div class="col-sm-6"><label class="form-label" for="branch-name-en">{{ __('argo_workspace.roles.name_en') }}</label><input class="form-control" id="branch-name-en" name="name_en" maxlength="120" required dir="ltr"></div>
                 </div>
                 <x-vuexy-submit class="mt-3" :label="__('argo_workspace.places.add_branch')" :busy-label="__('argo_workspace.saving')" icon="plus" />
             </form>
+            </details>
             @if(collect($branches)->contains('status', 'active'))
-                <form class="col-lg-6" method="post" action="{{ route('owner.argo-access.teams.store', ['lang' => $locale]) }}" data-busy-form>
+                <details class="col-lg-6 argo-add" @if($errors->hasAny(['name_ar', 'name_en', 'branch_id']) && old('branch_id') !== null) open @endif>
+                <summary class="btn btn-outline-primary"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('argo_workspace.places.add_team') }}</summary>
+                <form class="mt-3" method="post" action="{{ route('owner.argo-access.teams.store', ['lang' => $locale]) }}" data-busy-form>
                     @csrf
-                    <h3 class="h6">{{ __('argo_workspace.places.add_team') }}</h3>
                     <div class="row g-3">
                         <div class="col-12"><label class="form-label" for="team-branch">{{ __('argo_workspace.places.branch') }}</label>
                             <select class="form-select" id="team-branch" name="branch_id" required>
@@ -126,6 +134,7 @@
                     </div>
                     <x-vuexy-submit class="mt-3" :label="__('argo_workspace.places.add_team')" :busy-label="__('argo_workspace.saving')" icon="plus" />
                 </form>
+                </details>
             @endif
         </div>
     </div>
@@ -138,4 +147,8 @@
     </div>
     <div class="card-body">@include('argo-workspace.owner._changes')</div>
 </section>
+</div>
 @endsection
+@push('workspace_scripts')
+    <script src="{{ asset('js/argo-space.js').'?v='.substr(hash_file('sha256', public_path('js/argo-space.js')), 0, 12) }}" defer></script>
+@endpush

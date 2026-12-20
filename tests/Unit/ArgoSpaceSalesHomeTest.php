@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * ARGO-SPACE-2 calculations of the original sales workspace without a database: Completed matching, the 30/90-day activity
- * segments and manual status, the joined window that never changes the month's performance, missing versus zero, the six
+ * segments and manual status (ARGO-CLOSE-20: first issue completes, issue history before manual status), the joined window that never changes the month's performance, missing versus zero, the six
  * growth months, priorities and the pulse. Scoped inputs are ArgoSpaceClientsTest's on MariaDB.
  */
 class ArgoSpaceSalesHomeTest extends TestCase
@@ -26,29 +26,57 @@ class ArgoSpaceSalesHomeTest extends TestCase
         return (object) ['client_id' => $client, 'month' => $month, 'tickets' => $tickets, 'revenue' => $revenue];
     }
 
-    public function test_completed_ignores_case_and_outer_spaces_and_no_default_stage_is_completed(): void
+    /** ARGO-CLOSE-20: completion starts at the first issue; the legacy stored values still count; signing or losing does not. */
+    public function test_completed_starts_at_the_first_issue_and_keeps_the_legacy_values(): void
     {
-        foreach (['Completed', ' completed ', 'COMPLETED ACTIVE', 'Completed Active'] as $stage) {
+        foreach (['أول إصدار', ' متابعة الاستخدام ', 'Completed', ' completed ', 'COMPLETED ACTIVE', 'Completed Active'] as $stage) {
             $this->assertTrue(ClientRules::completed(self::client(1, ['stage' => $stage])), $stage);
         }
-        foreach (['تم التعاقد', 'أول إصدار', 'Complete', 'Completed  Active', 'Completed-Active'] as $stage) {
+        foreach (['عميل محتمل', 'تم التعاقد', 'تمويل الرصيد', 'مفقود', 'Complete', 'Completed  Active', 'Completed-Active'] as $stage) {
             $this->assertFalse(ClientRules::completed(self::client(1, ['stage' => $stage])), $stage);
         }
     }
 
-    public function test_activity_segments_follow_the_original_day_boundaries_and_the_manual_status_wins(): void
+    /** ARGO-CLOSE-20: a valid last issue decides (0-30 days inclusive active); a manual status applies only without one; a future issue is never activity. */
+    public function test_activity_follows_valid_issue_history_before_a_manual_status(): void
     {
         $at = fn (?string $last, ?string $status = null): object => self::client(1, ['last_issue_on' => $last, 'activity_status' => $status]);
         $this->assertSame('never', ClientRules::segment($at(null), self::TODAY));
+        $this->assertSame('active', ClientRules::segment($at(self::TODAY), self::TODAY), 'today, 0 days');
         $this->assertSame('active', ClientRules::segment($at('2026-11-18'), self::TODAY), '30 days');
         $this->assertSame('declining', ClientRules::segment($at('2026-11-17'), self::TODAY), '31 days');
         $this->assertSame('declining', ClientRules::segment($at('2026-09-19'), self::TODAY), '90 days');
         $this->assertSame('dormant', ClientRules::segment($at('2026-09-18'), self::TODAY), '91 days');
-        $this->assertTrue(ClientRules::active($at('2026-12-01'), self::TODAY));
-        $this->assertFalse(ClientRules::active($at('2026-12-01', 'inactive'), self::TODAY), 'manual inactive wins over a recent issue');
+        foreach (['2026-12-19', '2099-01-01'] as $future) {
+            $this->assertSame('invalid', ClientRules::segment($at($future), self::TODAY), $future);
+            $this->assertFalse(ClientRules::active($at($future), self::TODAY), 'a future issue is not recent activity');
+        }
+        $this->assertTrue(ClientRules::active($at('2026-12-01', 'inactive'), self::TODAY), 'a stale manual inactive never hides a recent issue');
+        $this->assertFalse(ClientRules::active($at('2026-01-01', 'active'), self::TODAY), 'a stale manual active never hides an old issue');
+        $this->assertTrue(ClientRules::inactive($at('2026-11-17'), self::TODAY));
         $this->assertTrue(ClientRules::active($at(null, 'active'), self::TODAY), 'manual active without any issue');
-        $this->assertSame('active_issue', ClientRules::activityLabel($at('2026-12-01'), self::TODAY));
-        $this->assertSame('unspecified', ClientRules::activityLabel($at('2026-01-01'), self::TODAY));
+        $this->assertTrue(ClientRules::active($at('2099-01-01', 'active'), self::TODAY), 'manual status is the fallback when the issue date needs review');
+        $this->assertSame('active_issue', ClientRules::activityLabel($at('2026-12-01', 'inactive'), self::TODAY));
+        $this->assertSame('inactive_issue', ClientRules::activityLabel($at('2026-01-01'), self::TODAY));
+        $this->assertSame('active_manual', ClientRules::activityLabel($at(null, 'active'), self::TODAY));
+        $this->assertSame('inactive_manual', ClientRules::activityLabel($at(null, 'inactive'), self::TODAY));
+        $this->assertSame('unspecified', ClientRules::activityLabel($at(null), self::TODAY));
+    }
+
+    /** ARGO-CLOSE-20: the cards, the directory scopes and the activity filters count the same clients. */
+    public function test_cards_scopes_and_filters_agree_on_completed_and_active(): void
+    {
+        $clients = [self::client(1, ['stage' => 'أول إصدار', 'last_issue_on' => '2026-12-18']), self::client(2, ['stage' => 'متابعة الاستخدام', 'last_issue_on' => '2026-11-17']),
+            self::client(3, ['stage' => 'Completed Active', 'activity_status' => 'active']), self::client(4, ['stage' => 'تم التعاقد', 'last_issue_on' => '2026-12-10']),
+            self::client(5, ['stage' => 'أول إصدار', 'last_issue_on' => '2099-01-01', 'first_issue_on' => '2099-01-01'])];
+        $cards = SalesHome::build($clients, [], [], '2026-12', null, null, 'never', 'tickets', self::TODAY);
+        $this->assertSame([4, 2], [$cards['cards']['completed'], $cards['cards']['completedActive']]);
+        foreach (['completed' => [1, 2, 3, 5], 'completedActive' => [1, 3], 'active' => [1, 3, 4], 'inactive' => [2]] as $scope => $ids) {
+            $this->assertSame($ids, array_column(array_values(array_filter($clients, fn (object $client): bool => ClientRules::inScope($client, $scope, '2026-12', null, null, [], self::TODAY))), 'id'), $scope);
+        }
+        $this->assertSame([1, 3, 4], array_column(array_values(array_filter($clients, fn (object $client): bool => ClientRules::inActivity($client, 'Active', self::TODAY))), 'id'));
+        $this->assertSame([5], array_column(array_values(array_filter($clients, fn (object $client): bool => ClientRules::inActivity($client, 'invalid', self::TODAY))), 'id'));
+        $this->assertContains(5, array_column($cards['pulse']['clients'], 'id'), 'a future first issue still awaits its first issue');
     }
 
     public function test_six_cards_keep_order_and_missing_performance_is_null_not_zero(): void
@@ -89,7 +117,9 @@ class ArgoSpaceSalesHomeTest extends TestCase
         $this->assertSame([100.0, null, null, null, null, 50.5], array_column($home['chart']['series'], 'value'));
         $this->assertSame(50.5, $home['chart']['current']);
         $this->assertSame(100.0, $home['chart']['series'][0]['height']);
-        $this->assertSame(3, $home['chart']['series'][1]['height'], 'empty months keep the original minimum bar');
+        $this->assertSame(0, $home['chart']['series'][1]['height'], 'a month without records draws no bar');
+        $zero = SalesHome::build([self::client(1)], [self::metric(1, '2026-12', 0)], [], '2026-12', null, null, 'all', 'tickets', self::TODAY);
+        $this->assertSame(3, $zero['chart']['series'][5]['height'], 'a recorded zero keeps the minimum bar');
         $this->assertNull(SalesHome::summary([self::metric(2, '2026-07', 3, null)], '2026-07')['revenue'], 'hidden profits never become zero');
         $this->assertSame(['2026-01', '2025-12'], [ClientRules::previousMonth('2026-02'), ClientRules::previousMonth('2026-01')]);
         $this->assertSame('2026-02', ClientRules::previousMonth('2026-03'), 'no day overflow from the 31st');

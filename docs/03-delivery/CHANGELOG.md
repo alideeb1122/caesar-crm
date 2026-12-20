@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+### ARGO-CLOSE-20 — 2026-12-20
+
+Local, not committed. Argo closing pass: team defaults and team-field errors, first follow-up task on client creation with the next date from open tasks, legacy profile dates kept and convertible, completion from the first issue, activity from valid issue history with future dates flagged, Arabic labels for agency code, activity and completed, single status and error banners on owner pages, employee, role and scope in the grant preview, access tabs, folding permission groups and grouped client form. No migration, deployment or data change.
+
 ### ARGO-SPACE-2 — 2026-12-18
 
 Local, not committed. Argo role homes replace the temporary landing: the sales workspace and "My day" routing, the client directory with cards and table, stage board, profile, form, notes, monthly performance and follow-up centre for Owner and staff. Requires migration 000092. No deployment, import or real grants.

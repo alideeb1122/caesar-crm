@@ -9,10 +9,11 @@ namespace App\ArgoWorkspace;
  * - Six cards in the original order: Completed, Completed Active, clients, joined in the period, issuing clients and
  *   tickets. The last two come from the recorded monthly performance and are null (shown "—") when the month has none.
  * - The joined window (registration from/to) changes only the joined card and never the month's performance.
- * - Growth: the six months ending with the selected month, tickets or revenue; a month without records is null, not zero.
- *   Revenue exists only for rows the reader may see the profits of (the caller nulls the rest).
+ * - Growth: the six months ending with the selected month, tickets or revenue; a month without records is null, not zero,
+ *   and draws no bar. Revenue exists only for rows the reader may see the profits of (the caller nulls the rest).
  * - Priorities: open follow-ups by due date, with the overdue and due-today counts and the first three.
- * - Pulse: all, active, awaiting first issue and reactivation (dormant over 90 days), with the first five of the chosen one.
+ * - Pulse: all, active, awaiting first issue (no first issue up to today) and reactivation (dormant over 90 days), with the
+ *   first five of the chosen one. Completed and activity follow ClientRules, as the directory filters do.
  */
 final class SalesHome
 {
@@ -45,14 +46,15 @@ final class SalesHome
         }, ClientRules::sixMonths($month));
         $max = max(1, ...array_map(fn (array $row): float => (float) ($row['value'] ?? 0), $series));
         foreach ($series as &$row) {
-            $row['height'] = max(3, round(((float) ($row['value'] ?? 0)) / $max * 100, 2));
+            // A month without records draws no bar, so it never looks like activity; a recorded zero keeps the minimum bar.
+            $row['height'] = $row['value'] === null ? 0 : max(3, round(((float) $row['value']) / $max * 100, 2));
         }
         unset($row);
         usort($followups, fn (object $a, object $b): int => strcmp((string) $a->due_on, (string) $b->due_on));
         $segments = [
             'all' => $clients,
             'active' => array_values(array_filter($clients, fn (object $client): bool => ClientRules::active($client, $today))),
-            'never' => array_values(array_filter($clients, fn (object $client): bool => $client->first_issue_on === null || $client->first_issue_on === '')),
+            'never' => array_values(array_filter($clients, fn (object $client): bool => ! ClientRules::issued($client->first_issue_on, $today))),
             'dormant' => array_values(array_filter($clients, fn (object $client): bool => ClientRules::segment($client, $today) === 'dormant')),
         ];
 
