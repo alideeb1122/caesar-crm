@@ -1,0 +1,198 @@
+/* CRM-MOTION-21: shell motion for every role in Caesar and Argo, loaded after workspace-interactions.css. Page changes use the
+   browser's cross-document view transitions (header and sidebar stay, the content moves, a history step back reverses it,
+   a workspace switch is the V5 plane reveal), a fine progress bar follows real navigations, the collapsed sidebar opens
+   compact flyouts, and icons make the gesture of their meaning on hover, keyboard focus or press. Every movement sits inside
+   prefers-reduced-motion:no-preference; states and labels never depend on it. */
+:root{--motion-shift:14px;--motion-navy:#192d44;--motion-gold:#c99b43;--motion-blue:#0f6fcd;--motion-yellow:#ffdc1f}
+[dir=rtl]{--motion-shift:-14px}
+
+/* Page transitions. */
+@media(prefers-reduced-motion:no-preference){
+    @view-transition{navigation:auto}
+    #layout-menu{view-transition-name:workspace-menu}
+    #layout-navbar{view-transition-name:workspace-header}
+    #content{view-transition-name:workspace-content}
+    @media(min-width:1200px){#layout-menu .menu-inner .menu-item.active>a.menu-link{view-transition-name:workspace-menu-active}}
+    ::view-transition-group(workspace-menu),::view-transition-group(workspace-header){animation-duration:0s}
+    ::view-transition-group(workspace-menu-active){animation-duration:.26s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+    ::view-transition-old(workspace-content){animation:motion-content-out .16s ease-in both}
+    ::view-transition-new(workspace-content){animation:motion-content-in .24s cubic-bezier(.22,1,.36,1) both}
+    html:active-view-transition-type(back){--motion-shift:-14px}
+    html[dir=rtl]:active-view-transition-type(back){--motion-shift:14px}
+
+    /* Workspace switch (travel4.js of V5): the destination surface is revealed behind a small plane that changes colours. */
+    html:active-view-transition-type(space-switch) :is(#layout-menu,#layout-navbar,#content,#layout-menu .menu-item.active>a.menu-link){view-transition-name:none}
+    html:active-view-transition-type(space-switch)::view-transition-old(root){animation:none}
+    html:active-view-transition-type(sweep-ltr)::view-transition-new(root){animation:motion-reveal-ltr 1.1s cubic-bezier(.65,0,.35,1) both}
+    html:active-view-transition-type(sweep-rtl)::view-transition-new(root){animation:motion-reveal-rtl 1.1s cubic-bezier(.65,0,.35,1) both}
+    .space-glider{position:fixed;inset-block-start:0;left:0;z-index:2000;inline-size:84px;block-size:84px;pointer-events:none;view-transition-name:space-glider;color:var(--motion-navy);filter:drop-shadow(0 3px 4px #14304938);animation:motion-glider-life 1.1s steps(1,end) both}
+    .space-glider-trim{stroke:var(--motion-gold)}
+    .space-glider[data-to=argo]{animation:motion-glider-life 1.1s steps(1,end) both,motion-to-blue 1.1s ease both}
+    .space-glider[data-to=argo] .space-glider-trim{animation:motion-to-yellow 1.1s ease both}
+    .space-glider[data-to=caesar]{animation:motion-glider-life 1.1s steps(1,end) both,motion-to-navy 1.1s ease both}
+    .space-glider[data-to=caesar] .space-glider-trim{animation:motion-to-gold 1.1s ease both}
+    ::view-transition-group(space-glider){animation:motion-glide-ltr 1.1s cubic-bezier(.65,0,.35,1) both}
+    html:active-view-transition-type(sweep-rtl)::view-transition-group(space-glider){animation-name:motion-glide-rtl}
+    ::view-transition-image-pair(space-glider){animation:motion-glide-arc 1.1s ease-in-out both}
+    ::view-transition-new(space-glider){animation:motion-glide-tilt-ltr 1.1s linear both}
+    html:active-view-transition-type(sweep-rtl)::view-transition-new(space-glider){animation-name:motion-glide-tilt-rtl}
+}
+@keyframes motion-content-out{to{opacity:0}}
+@keyframes motion-content-in{from{opacity:0;translate:var(--motion-shift) 0}}
+@keyframes motion-reveal-ltr{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes motion-reveal-rtl{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+@keyframes motion-glide-ltr{from{transform:none;translate:-42px 0}to{transform:none;translate:calc(100vw - 42px) 0}}
+@keyframes motion-glide-rtl{from{transform:none;translate:calc(100vw - 42px) 0}to{transform:none;translate:-42px 0}}
+@keyframes motion-glide-arc{0%,100%{translate:0 58vh}50%{translate:0 36vh}}
+@keyframes motion-glide-tilt-ltr{0%{rotate:-22deg;opacity:0}10%,90%{opacity:1}100%{rotate:22deg;opacity:0}}
+@keyframes motion-glide-tilt-rtl{0%{scale:-1 1;rotate:22deg;opacity:0}10%,90%{scale:-1 1;opacity:1}100%{scale:-1 1;rotate:-22deg;opacity:0}}
+@keyframes motion-glider-life{to{visibility:hidden}}
+@keyframes motion-to-blue{from{color:var(--motion-navy)}to{color:var(--motion-blue)}}
+@keyframes motion-to-navy{from{color:var(--motion-blue)}to{color:var(--motion-navy)}}
+@keyframes motion-to-yellow{from{stroke:var(--motion-gold)}to{stroke:var(--motion-yellow)}}
+@keyframes motion-to-gold{from{stroke:var(--motion-yellow)}to{stroke:var(--motion-gold)}}
+
+/* Fine progress bar and the busy current page while the next one loads; geometry never changes. */
+.motion-progress{position:fixed;inset-block-start:0;inset-inline:0;z-index:2100;block-size:3px;pointer-events:none;background:linear-gradient(90deg,var(--caesar-gold-light,#e2c58f),var(--caesar-accent,#a98243));transform:scaleX(0);transform-origin:0 50%;opacity:0}
+[dir=rtl] .motion-progress{transform-origin:100% 50%}
+.motion-loading .motion-progress{opacity:1;transform:scaleX(.85)}
+.motion-pending #content{position:relative}
+.motion-pending #content>:not(.motion-skeleton,#idle-warning){visibility:hidden}
+.motion-skeleton{position:absolute;inset:1.5rem;overflow:hidden;pointer-events:none;display:grid;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;--sk-ink:#e7e4df;--sk-edge:#e5dfd6}
+.workspace-theme-argo .motion-skeleton{--sk-ink:#e3edf7;--sk-edge:#d6e5f3}
+.motion-skeleton :is(header,section,div){display:grid;align-items:center;gap:1rem;padding:1.25rem;background:var(--bs-paper-bg,#fff);border:1px solid var(--sk-edge);border-radius:.7rem}
+.motion-skeleton header{grid-column:1/-1;grid-template-columns:35% 18%;justify-content:space-between;background:none;border:0;padding:0 0 .5rem}
+.motion-skeleton i{display:block;background:var(--sk-ink);border-radius:.32rem;height:.7rem}
+.motion-skeleton header i{height:1.65rem}
+.motion-skeleton div i:first-child{width:72%;height:1rem}
+.motion-skeleton div:nth-child(even) i:first-child{width:85%}
+.motion-skeleton div i:last-child{width:55%}
+.motion-skeleton[data-shape=rows]{gap:.5rem}
+.motion-skeleton[data-shape=rows] div{grid-column:1/-1;grid-template-columns:2fr 1fr 1fr 1fr}
+.motion-skeleton[data-shape=overview] div i:nth-child(2){height:1.8rem;width:40%}
+.motion-skeleton[data-shape=overview] div i:last-child{display:none}
+.motion-skeleton section{grid-column:1/-1;height:14rem;grid-template-columns:repeat(12,1fr);align-items:end;gap:2%}
+.motion-skeleton section i{height:55%}
+.motion-skeleton section i:nth-child(3n){height:80%}
+.motion-skeleton section i:nth-child(4n+1){height:35%}
+.motion-skeleton section i:nth-child(5n){height:95%}
+@media(max-width:680px){
+    .motion-skeleton{inset:1rem;grid-template-columns:1fr;gap:.65rem}
+    .motion-skeleton[data-shape=overview] div{grid-template-columns:2fr 1fr;gap:.5rem}
+    .motion-skeleton[data-shape=overview] div i:nth-child(2){width:85%}
+    .motion-skeleton[data-shape=rows] div{grid-template-columns:2fr 1fr 1fr}
+    .motion-skeleton[data-shape=rows] div i:last-child{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+    .motion-loading .motion-progress{transition:transform 6s cubic-bezier(.08,.82,.17,1),opacity .15s ease}
+    .motion-skeleton::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#ffffffa6 50%,transparent 70%);animation:motion-sweep 1.65s linear infinite}
+}
+@keyframes motion-sweep{from{transform:translateX(-90%)}to{transform:translateX(90%)}}
+
+/* Collapsed sidebar flyouts: beside the sidebar, never clipped, readable, with a bridge so the pointer can cross the gap. */
+.menu-flyout{position:fixed;inset:auto;margin:0;min-inline-size:13rem;max-inline-size:18rem;max-block-size:calc(100vh - 16px);overflow:visible auto;padding:.5rem;border:1px solid #e7e0d2;border-radius:.75rem;background:var(--bs-paper-bg,#fff);color:var(--bs-body-color);box-shadow:0 18px 44px -18px #1b2d4059,0 2px 6px #1b2d4012;white-space:normal;text-align:start;opacity:1}
+.menu-flyout::before{content:"";position:absolute;inset-block:0;inset-inline-start:-12px;inline-size:12px}
+.menu-flyout-title{margin:0;padding:.35rem .6rem .45rem;font-size:.8125rem;font-weight:600;color:var(--bs-secondary-color,#6d7a88)}
+.menu-flyout.is-label{min-inline-size:0;padding:.4rem .75rem}
+.menu-flyout.is-label .menu-flyout-title{padding:0;color:var(--bs-heading-color,#1b2d40);font-size:.875rem}
+.menu-flyout ul{margin:0;padding:0;list-style:none}
+.menu-flyout-link{display:flex;align-items:center;gap:.6rem;min-block-size:40px;padding:.45rem .6rem;border-radius:.5rem;color:var(--bs-heading-color,#1b2d40);text-decoration:none;transition:background-color var(--caesar-fast,.16s) ease,color var(--caesar-fast,.16s) ease}
+.menu-flyout-link .ti{font-size:1.15rem;flex:0 0 auto}
+.menu-flyout-link:is(:hover,:focus-visible){background:var(--caesar-row,#f9f4ea);color:var(--caesar-navy,#1b2d40)}
+.menu-flyout-link:focus-visible{outline:2px solid var(--caesar-accent,#a98243);outline-offset:-2px}
+.menu-flyout-link[aria-current=page]{background:#1b2d40;color:#fffefa}
+.workspace-theme-argo .menu-flyout-link[aria-current=page]{background:#1767b8}
+.vuexy-workspace .menu-item.is-flyout-open>.menu-link{background:var(--caesar-row,#f9f4ea)}
+@media(prefers-reduced-motion:no-preference){.menu-flyout:popover-open{animation:motion-flyout .18s cubic-bezier(.22,1,.36,1) both}}
+@keyframes motion-flyout{from{opacity:0;translate:calc(var(--motion-shift) * -.5) 0}}
+
+/* Dropdowns, the workspace chooser and flashed outcomes enter gently; the saved outcome keeps its existing check. */
+@media(prefers-reduced-motion:no-preference){
+    #space-choice:popover-open{animation:motion-pop .2s cubic-bezier(.22,1,.36,1) both}
+    .vuexy-workspace [data-owner-menu-panel]:not([hidden]){animation:caesar-enter .2s cubic-bezier(.22,1,.36,1) both}
+    .vuexy-workspace .alert-success[data-status-dismiss]{animation:caesar-slide .24s cubic-bezier(.22,1,.36,1) both,motion-saved .9s .2s ease-out both}
+    .vuexy-workspace .form-control:focus,.vuexy-workspace .form-select:focus{transition-duration:.2s}
+}
+@keyframes motion-pop{from{opacity:0;transform:scale(.96) translateY(6px)}}
+@keyframes motion-saved{0%{box-shadow:0 0 0 0 #21876f55}100%{box-shadow:0 0 0 10px #21876f00}}
+
+/* Lordicon files from public/ui/lordicon replace the glyph they stand for; a failed file brings the glyph back. */
+.ti.has-lordicon,[data-submit-icon][hidden]+.lordicon,[aria-busy="true"] [data-submit-icon]+.lordicon{display:none!important}
+.lordicon{display:inline-block;inline-size:1.25rem;block-size:1.25rem;flex:0 0 auto;vertical-align:middle}
+.lordicon{pointer-events:none;--icon-detail:#b38427}
+/* CRM-ICONS-21: the holder keeps the glyph's footprint; the art is drawn a fifth larger because Lordicon canvases carry
+   more padding than the 24px Tabler grid, so both read at the same optical size. */
+.lordicon svg{scale:1.2;overflow:visible}
+.workspace-theme-argo .lordicon{--icon-detail:#1477cb}
+:is(.layout-navbar,.btn-primary,.menu-item.active>.menu-link) .lordicon{--icon-detail:#f1ca70}
+.workspace-theme-argo :is(.layout-navbar,.btn-primary,.menu-item.active>.menu-link) .lordicon{--icon-detail:#f2cb17}
+.lordicon svg{display:block}
+.lordicon [stroke^="rgb(18,19,"]{stroke:currentColor}
+.lordicon [fill^="rgb(18,19,"]{fill:currentColor}
+.lordicon [stroke^="rgb(7,16"],.lordicon [stroke^="rgb(8,16"]{stroke:var(--icon-detail)}
+.lordicon [fill^="rgb(7,16"],.lordicon [fill^="rgb(8,16"]{fill:var(--icon-detail)}
+
+/* Icon gestures of their meaning: plane takes off, bell rings, calendar flips, folder opens, gear turns, chart rises. */
+@media(prefers-reduced-motion:no-preference){
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-plane,.tabler-plane-departure){animation:motion-takeoff .6s cubic-bezier(.22,1,.36,1) both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-bell{transform-origin:50% 8%;animation:caesar-bell .45s cubic-bezier(.22,1,.36,1)}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-calendar,.tabler-calendar-stats,.tabler-calendar-event){animation:motion-flip .5s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-folder{animation:motion-open .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-settings{animation:motion-turn .7s cubic-bezier(.22,1,.36,1) both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-chart-bar,.tabler-trending-up,.tabler-table){transform-origin:50% 90%;animation:motion-rise .5s cubic-bezier(.22,1,.36,1) both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-chart-donut{animation:motion-turn .6s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-smart-home{animation:motion-hop .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-e-passport{animation:motion-stamp .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-bus{animation:motion-drive .5s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-users,.tabler-user){animation:motion-hop .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-clock,.tabler-history,.tabler-refresh){animation:motion-tick .6s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-list-check,.tabler-circle-check,.tabler-check){animation:motion-check .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-speakerphone,.tabler-messages){animation:motion-shout .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-mail{animation:motion-send .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-eye{animation:motion-blink .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-devices,.tabler-sitemap){animation:motion-pulse .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-lock,.tabler-alert-triangle){animation:motion-shake .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-search){animation:motion-scan .5s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-plus,.tabler-x){animation:motion-turn-quarter .3s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-arrow-left,.tabler-arrow-right,.tabler-logout,.tabler-chevron-left,.tabler-chevron-right){animation:motion-nudge .35s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-arrow-left{--motion-nudge:-3px}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-arrow-right,.tabler-logout,.tabler-chevron-right){--motion-nudge:3px}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-chevron-left{--motion-nudge:-3px}
+    /* CRM-ICONS-21: the remaining controls, one short gesture each, never repeated. */
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-eye-off,.tabler-volume,.tabler-volume-3){animation:motion-blink .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-alert-circle,.tabler-ban){animation:motion-shake .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-trash{transform-origin:50% 100%;animation:motion-shake .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-device-floppy,.tabler-edit){animation:motion-stamp .45s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-checklist,.tabler-list){animation:motion-check .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-language,.tabler-menu-2){animation:motion-pulse .4s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) :is(.tabler-adjustments-horizontal,.tabler-plug-connected){animation:motion-nudge .35s ease both}
+    :is(a,button,summary):is(:hover,:focus-visible,:active) .tabler-chevron-down{animation:motion-drop .35s ease both}
+}
+/* translate, not transform: an open disclosure keeps its rotated chevron while it dips. */
+@keyframes motion-drop{0%,100%{translate:none}50%{translate:0 2px}}
+@keyframes motion-takeoff{0%{transform:none}35%{transform:translate(-1px,1px) rotate(4deg)}100%{transform:translate(3px,-3px) rotate(-12deg)}}
+@keyframes motion-flip{0%{transform:perspective(40px) rotateX(0)}50%{transform:perspective(40px) rotateX(-75deg)}100%{transform:perspective(40px) rotateX(0)}}
+@keyframes motion-open{0%{transform:none}50%{transform:skewX(-8deg) scaleY(.92)}100%{transform:translateY(-1px)}}
+@keyframes motion-turn{to{transform:rotate(90deg)}}
+@keyframes motion-turn-quarter{to{transform:rotate(90deg)}}
+@keyframes motion-rise{0%{transform:scaleY(.5)}65%{transform:scaleY(1.14)}100%{transform:scaleY(1)}}
+@keyframes motion-hop{0%,100%{transform:none}45%{transform:translateY(-3px)}}
+@keyframes motion-stamp{0%{transform:none}40%{transform:scale(.86) rotate(-6deg)}75%{transform:scale(1.08)}100%{transform:none}}
+@keyframes motion-drive{0%{transform:none}30%{transform:translateX(calc(var(--motion-shift) * -.15))}70%{transform:translateX(calc(var(--motion-shift) * .2))}100%{transform:none}}
+@keyframes motion-tick{to{transform:rotate(-360deg)}}
+@keyframes motion-check{0%{transform:scale(.8)}60%{transform:scale(1.15)}100%{transform:none}}
+@keyframes motion-shout{0%,100%{transform:none}30%{transform:scale(1.12) rotate(-8deg)}60%{transform:scale(1.04) rotate(4deg)}}
+@keyframes motion-send{0%{transform:none}45%{transform:translate(4px,-2px) rotate(-6deg)}100%{transform:none}}
+@keyframes motion-blink{0%,100%{transform:none}50%{transform:scaleY(.15)}}
+@keyframes motion-pulse{0%,100%{transform:none}50%{transform:scale(1.14)}}
+@keyframes motion-shake{0%,100%{transform:none}25%{transform:rotate(-10deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-4deg)}}
+@keyframes motion-scan{0%,100%{transform:none}35%{transform:translate(-2px,-1px)}70%{transform:translate(2px,1px)}}
+@keyframes motion-nudge{0%,100%{transform:none}50%{transform:translateX(var(--motion-nudge,3px))}}
+
+/* Offline notice: pinned above the content, never covering the header; the scene comes from motion-scenes.css. */
+.motion-offline{position:fixed;inset-block-end:1rem;inset-inline-end:1rem;z-index:1090;display:flex;align-items:center;gap:1rem;inline-size:min(26rem,calc(100vw - 2rem));padding:.9rem 1rem;border:1px solid #e7e0d2;border-radius:1rem;background:var(--bs-paper-bg,#fff);box-shadow:0 18px 44px -18px #1b2d4059}
+.motion-offline[hidden]{display:none}
+.motion-offline .motion-scene{flex:0 0 6.5rem;inline-size:6.5rem;aspect-ratio:1}
+.motion-offline p{margin:.15rem 0 .5rem}
+@media(prefers-reduced-motion:no-preference){.motion-offline:not([hidden]){animation:caesar-slide .24s cubic-bezier(.22,1,.36,1) both}}
+@media(max-width:575.98px){.motion-offline{inset-inline:.75rem;inline-size:auto}.motion-offline .motion-scene{flex-basis:4.5rem;inline-size:4.5rem}}

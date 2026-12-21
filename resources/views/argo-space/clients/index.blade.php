@@ -60,12 +60,13 @@
         @endif
     </form>
     @if($empty)
-        <div class="card card-body argo-quiet text-center" data-argo-empty="base"><h2 class="h5">{{ __('argo_clients.empty_base') }}</h2><p class="mb-0">{{ __('argo_clients.empty_base_text') }}</p>
+        {{-- CRM-MOTION-21: the V5 travel agent (empty directory) and map search (no results) illustrate the existing wording. --}}
+        <div class="card card-body argo-quiet text-center" data-argo-empty="base"><div class="motion-scene motion-empty-scene" data-motion-scene="empty" aria-hidden="true"></div><h2 class="h5">{{ __('argo_clients.empty_base') }}</h2><p class="mb-0">{{ __('argo_clients.empty_base_text') }}</p>
             @if($reach->mayClients('add'))<p class="mt-3 mb-0"><a class="btn btn-primary" href="{{ $space('clients.create') }}">{{ __('argo_clients.add') }}</a></p>@endif</div>
     @elseif($layout === 'table')
         <section class="card">@include('argo-space.clients.table', ['list' => $directory['clients']])</section>
     @elseif($directory['clients'] === [])
-        <div class="card card-body argo-quiet text-center"><h2 class="h5">{{ __('argo_clients.no_results') }}</h2><p class="mb-0">{{ __('argo_clients.no_results_text') }}</p></div>
+        <div class="card card-body argo-quiet text-center"><div class="motion-scene motion-empty-scene" data-motion-scene="search" aria-hidden="true"></div><h2 class="h5">{{ __('argo_clients.no_results') }}</h2><p class="mb-0">{{ __('argo_clients.no_results_text') }}</p></div>
     @else
         <div class="argo-client-grid">
             @foreach($directory['clients'] as $client)

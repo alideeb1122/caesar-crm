@@ -10,6 +10,11 @@
         <link rel="stylesheet" href="{{ asset('ui/vuexy/'.$sheet).'?v='.substr(hash_file('sha256', public_path('ui/vuexy/'.$sheet)), 0, 12) }}">
     @endforeach
     <link rel="stylesheet" href="{{ asset('css/vuexy-auth.css').'?v='.substr(hash_file('sha256', public_path('css/vuexy-auth.css')), 0, 12) }}">
+    {{-- CRM-ICONS-21: the same heavier glyph strokes as the workspace. --}}
+    <link rel="stylesheet" href="{{ asset('css/workspace-icons.css').'?v='.substr(hash_file('sha256', public_path('css/workspace-icons.css')), 0, 12) }}">
+    {{-- CRM-MOTION-21: the V5 login loading scene; motion-scenes.js shows it only after a marked form really submits. --}}
+    <link rel="stylesheet" href="{{ asset('css/motion-scenes.css').'?v='.substr(hash_file('sha256', public_path('css/motion-scenes.css')), 0, 12) }}">
+    <script src="{{ asset('js/motion-scenes.js').'?v='.substr(hash_file('sha256', public_path('js/motion-scenes.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/vuexy-auth.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-auth.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/reference-navigation.js').'?v='.substr(hash_file('sha256', public_path('js/reference-navigation.js')), 0, 12) }}" defer></script>
     <script src="{{ asset('js/form-feedback.js').'?v='.substr(hash_file('sha256', public_path('js/form-feedback.js')), 0, 12) }}" defer></script>
@@ -52,6 +57,11 @@
             </div>
         </aside>
     </div>
+</div>
+<div class="motion-loading-screen" data-motion-loading-screen role="status" aria-live="polite" hidden>
+    <div class="motion-scene" data-motion-scene="login" aria-hidden="true"></div>
+    <h2>{{ __('motion.login.title') }}</h2>
+    <p>{{ __('motion.login.text') }}</p>
 </div>
 </body>
 </html>

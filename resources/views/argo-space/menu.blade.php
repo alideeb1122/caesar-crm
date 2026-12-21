@@ -25,5 +25,5 @@
             @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route('staff.argo-space.access', ['lang' => $locale]), 'label' => __('argo_space.my_access'), 'icon' => 'lock',
                 'active' => request()->routeIs('staff.argo-space.access') || (request()->routeIs('staff.argo-space') && $reach->landing() === 'access')]])
         @endif
-        @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route($workspaceRole.'.home', ['lang' => $locale]), 'label' => __('argo_space.return'), 'icon' => 'arrow-left', 'active' => false]])
+        @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route($workspaceRole.'.home', ['lang' => $locale]), 'label' => __('argo_space.return'), 'icon' => 'arrow-left', 'active' => false, 'marker' => 'data-space-switch=caesar']])
     </ul>

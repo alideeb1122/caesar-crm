@@ -29,4 +29,4 @@
         'pending' => 'M9 5v14M15 5v14',
     ];
 @endphp
-<svg {{ $attributes->class(['owner-icon']) }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ $paths[$name] ?? $paths['overview'] }}"/></svg>
+<svg {{ $attributes->class(['owner-icon']) }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ $paths[$name] ?? $paths['overview'] }}"/></svg>

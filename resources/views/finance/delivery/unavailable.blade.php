@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ __('finance_delivery.unavailable_title') }} | {{ __('caesar_ui.brand') }}</title>
-    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css'] as $sheet)
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css', 'css/workspace-icons.css'] as $sheet)
         <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
     @endforeach
 </head>

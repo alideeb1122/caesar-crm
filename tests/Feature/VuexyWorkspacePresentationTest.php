@@ -79,6 +79,56 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertStringNotContainsString(e(__('owner_workspace.unconnected')), $html);
     }
 
+    #[DataProvider('locales')]
+    public function test_every_glyph_has_a_heavier_stroke_and_lordicon_exports_stay_original(string $locale): void
+    {
+        // CRM-ICONS-21: the heavier glyph sheet follows every sheet that defines a glyph, in the workspace and on the login.
+        $html = view('owner.sessions', $this->owner($locale, 'sessions') + ['sessions' => $this->sessions()])->render();
+        $offset = 0;
+        foreach (['ui/vuexy/icons.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css', 'css/workspace-motion.css', 'css/workspace-icons.css'] as $sheet) {
+            $position = strpos($html, $sheet.'?v=', $offset);
+            $this->assertNotFalse($position, $sheet);
+            $offset = $position + 1;
+        }
+        config()->set('onboarding.http_enabled', true);
+        $this->assertStringContainsString('css/workspace-icons.css?v=', $this->get('/login?lang='.$locale)->assertOk()->getContent());
+
+        $heavy = file_get_contents(public_path('css/workspace-icons.css'));
+        $this->assertStringNotContainsString("stroke-width='2'", $heavy);
+        $sources = file_get_contents(public_path('ui/vuexy/icons.css')).file_get_contents(public_path('css/vuexy-workspace.css'));
+        preg_match_all('~\.(tabler-[a-z0-9-]+)\s*\{\s*--svg~', $sources, $glyphs);
+        $this->assertGreaterThan(40, count($glyphs[1]));
+        foreach (array_merge($glyphs[1], ['tabler-checklist', 'tabler-list']) as $glyph) {
+            $this->assertMatchesRegularExpression('~\.'.$glyph.'\{--svg:url\("[^"]+stroke-width=\'2\.5\'~', $heavy, $glyph);
+        }
+
+        // The original Lordicon exports are kept byte for byte; the heavier strokes are applied to a parsed copy.
+        preg_match_all('~^([a-z]+\.json) \| \S+ \| ([0-9a-f]{64})\r?$~m', file_get_contents(public_path('ui/lordicon/README.md')), $exports, PREG_SET_ORDER);
+        $this->assertCount(count(glob(public_path('ui/lordicon/*.json'))), $exports);
+        foreach ($exports as [, $file, $hash]) {
+            $this->assertSame($hash, hash_file('sha256', public_path('ui/lordicon/'.$file)), $file);
+        }
+        $script = file_get_contents(public_path('js/workspace-motion.js'));
+        $this->assertStringContainsString('JSON.stringify(embolden(data))', $script);
+        $this->assertStringContainsString("if (glyph.closest('tbody')) return;", $script);
+    }
+
+    #[DataProvider('locales')]
+    public function test_motion_error_pages_render_without_account_data_and_do_not_replay_a_post(string $locale): void
+    {
+        $request = request();
+        $request->query->set('lang', $locale);
+        $request->setMethod('POST');
+        foreach ([401, 403, 404, 419, 429, 500, 502, 503, 504] as $status) {
+            $html = view('errors.'.$status)->render();
+            $this->assertStringContainsString('lang="'.$locale.'"', $html);
+            $this->assertStringContainsString('data-motion-scene="'.$status.'"', $html);
+            $this->assertStringNotContainsString('motion.errors.', $html);
+            $this->assertStringNotContainsString('<form', $html);
+            $this->assertStringContainsString('class="motion-action" href="'.e(in_array($status, [401, 419], true) ? route('login', ['lang' => $locale]) : url('/').'?lang='.$locale).'"', $html);
+        }
+    }
+
     private function assertWorkspaceShell(DOMXPath $xpath, string $html, string $locale, string $role, int $links): void
     {
         $this->assertSame(1, $xpath->query('//body['.$this->cls('vuexy-workspace').']')->length);
@@ -117,7 +167,8 @@ class VuexyWorkspacePresentationTest extends TestCase
         }
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
-        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js', 'workspace-interactions.js'];
+        // CRM-MOTION-21: the V5 scenes (deferred) and the shell motion (in the head, before the first render).
+        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'motion-scenes.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js', 'workspace-interactions.js', 'workspace-motion.js'];
         $this->assertSame($expectedScripts, $scripts);
         // It listens for the poller's summaries, so it is deferred ahead of the poller.
         $this->assertLessThan(strpos($html, 'js/calendar-notification-badge.js?v='), strpos($html, 'js/workspace-interactions.js?v='));

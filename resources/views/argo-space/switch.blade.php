@@ -17,11 +17,12 @@
         <h2 class="h5 mb-0" id="space-heading">{{ __('argo_space.switch') }}</h2>
         <button type="button" class="btn-close" aria-label="{{ __('caesar_ui.dismiss') }}" popovertarget="space-choice" popovertargetaction="hide"></button>
     </div>
-    <a class="space-option" href="{{ $caesarUrl }}" @if(!$inSpace) aria-current="true" @endif>
+    {{-- CRM-MOTION-21: data-space-switch asks workspace-motion.js for the V5 plane reveal when the link changes space. --}}
+    <a class="space-option" href="{{ $caesarUrl }}" @if(!$inSpace) aria-current="true" @else data-space-switch="caesar" @endif>
         <img width="46" height="42" src="{{ asset('ui/vuexy/brand/emblem.webp') }}" alt="">
         {{ $inSpace ? __('argo_space.return') : __('caesar_ui.brand') }}
     </a>
-    <a class="space-option" href="{{ $spaceUrl }}" @if($inSpace) aria-current="true" @endif>
+    <a class="space-option" href="{{ $spaceUrl }}" @if($inSpace) aria-current="true" @else data-space-switch="argo" @endif>
         <img width="46" height="42" src="{{ asset('ui/vuexy/brand/argo.png') }}" alt="">
         {{ $inSpace ? __('argo_space.title') : __('argo_space.enter') }}
     </a>

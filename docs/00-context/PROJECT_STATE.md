@@ -1,5 +1,27 @@
 # حالة المشروع
 
+## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
+
+Local implementation and focused review complete. The workspace shares one Lottie player for icons and V5 scenes. Slow GET navigation has three skeleton layouts. Next verify CI and review on staging before deployment. Remaining limitation: 15 original Lordicon files with heavier local fallbacks for other glyphs.
+
+## CRM-ICONS-21 | 2026-12-21 | Claude Code / Codex review
+
+Approved by owner. Starting from 15 local Lordicon exports, Claude owns icon presentation across Caesar and Argo in resources/views, public/css, public/js, public/ui/lordicon and related presentation tests. Acceptance: clear heavier strokes, semantic animated icons across roles and actions, accessible fallback, verified coverage report. Codex reviews and documents next. Availability of matching free exports remains open. Local work only.
+
+## CRM-MOTION-21 | 2026-12-21 | Lordicon
+
+Integrated 15 official free Lordicon exports in the shared Caesar and Argo workspace with footer attribution, viewport loading and Tabler fallback for unavailable or unmatched icons. Local only. See public/ui/lordicon/README.md.
+
+### CRM-MOTION-21 — 2026-12-21
+سُجّل التكليف بعد استكمال مراجعة ARGO-CLOSE-20. العمل الحالي بتوجيه صريح من المالك، ينفذ Claude Code محلياً على feature/argo-workspace ويراجع Codex لاحقاً. المسارات المحجوزة لواجهات العرض فقط ضمن resources/views وpublic/css وpublic/js وpublic/ui وlang واختبارات الواجهة والتوثيق المعني. القبول يشمل Lordicon المناسب للوظيفة، القوائم المطوية والتفاعلات، التنقل والتحميل والأخطاء وتبديل الهوية وفق V5 لكل الأدوار واللغتين دون تغيير الصلاحيات. الحفاظ على إصلاح الشعار المحلي. الخطوة التالية مراجعة مستقلة قبل الرفع. المفتوح توافر أصول Lordicon المرخصة.
+
+نفّذ Claude Code الدفعة محلياً دون commit أو نشر: صفحات أخطاء V5 مستقلة عن قاعدة البيانات، تحميل الدخول، حالة انقطاع الاتصال، رسوم العملاء الفارغة وانعدام النتائج، قوائم منبثقة للشريط المطوي، شريط تقدم وانتقالات صفحات أصلية للمتصفح، كشف تبديل المساحة بالطائرة، وإيماءات أيقونات بحسب معناها. لم تُضَف ملفات Lordicon: بُني المحمّل والجدول وبقيت رموز Tabler بإيماءات CSS. لم تُشغّل الاختبارات الكاملة ولا مراجعة بصرية؛ هي على Codex.
+
+
+### رأس القائمة الجانبية — 2026-12-20
+
+فُصل زر الطي عن شعار القيصر وأرغو محلياً في الشريط المصغّر. لم يُنشر التعديل.
+
 ### ARGO-CLOSE-20 — 2026-12-20
 
 أتم Codex المراجعة المحلية وأصلح تسجيل تحويل الموعد القديم ضمن حدث تحديث الملف المعتمد. نجح فحص MariaDB والمعاينة المختصرة. التالي متابعة GitHub قبل أي نشر.

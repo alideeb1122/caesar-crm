@@ -8,13 +8,16 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $workspaceTitle }} | {{ __('caesar_ui.brand') }}</title>
     {{-- CRM-UI-DEC15: the shared surface and microinteractions load after the workspace sheet and before any page or theme sheet. --}}
-    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css'] as $sheet)
+    {{-- CRM-MOTION-21: the V5 scenes and the shell motion follow the shared surface; workspace-motion.js is not deferred so its
+         page-transition listeners exist before the first render. --}}
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css', 'css/motion-scenes.css', 'css/workspace-motion.css', 'css/workspace-icons.css'] as $sheet)
         <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
     @endforeach
+    <script src="{{ asset('js/workspace-motion.js').'?v='.substr(hash_file('sha256', public_path('js/workspace-motion.js')), 0, 12) }}"></script>
     <script src="{{ asset('ui/vuexy/perfect-scrollbar.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/perfect-scrollbar.js')), 0, 12) }}"></script>
     <script type="module" src="{{ asset('js/vuexy-workspace-menu.js').'?v='.substr(hash_file('sha256', public_path('js/vuexy-workspace-menu.js')), 0, 12) }}"></script>
     {{-- sound-cues.js and workspace-interactions.js listen before the badge poller's first summary arrives. --}}
-    @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'workspace-interactions.js', 'calendar-notification-badge.js'] as $script)
+    @foreach(['owner-session.js', 'form-feedback.js', 'sound-cues.js', 'workspace-interactions.js', 'calendar-notification-badge.js', 'motion-scenes.js'] as $script)
         <script src="{{ asset('js/'.$script).'?v='.substr(hash_file('sha256', public_path('js/'.$script)), 0, 12) }}" defer></script>
     @endforeach
     @if($canSwitchSpace)
@@ -31,8 +34,10 @@
         session()->has('status') => 'success',
         default => null,
     };
+    // CRM-MOTION-21: the licensed Lordicon files present in public/ui/lordicon; workspace-motion.js upgrades only these glyphs.
+    $lordicons = implode(' ', array_map(fn (string $file): string => basename($file, '.json'), glob(public_path('ui/lordicon/*.json')) ?: []));
 @endphp
-<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}{{ ($workspaceTheme ?? null) === 'argo' ? ' workspace-theme-argo' : '' }}" @if($soundOutcome) data-sound-outcome="{{ $soundOutcome }}" @endif>
+<body class="vuexy-workspace{{ ($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview' ? ' owner-overview-page' : '' }}{{ ($workspaceTheme ?? null) === 'argo' ? ' workspace-theme-argo' : '' }}" @if($soundOutcome) data-sound-outcome="{{ $soundOutcome }}" @endif @if($lordicons !== '') data-lordicons="{{ $lordicons }}" @endif>
 <a class="skip" href="#content">{{ __('caesar_ui.skip') }}</a>
 @if(($workspaceRole ?? '') === 'owner' && ($current ?? '') === 'overview')@include('owner.partials.loading')@endif
 <div class="layout-wrapper layout-content-navbar">
@@ -117,12 +122,26 @@
                     @if(session('status'))<div class="alert alert-success" role="status" data-status-dismiss data-dismiss-label="{{ __('caesar_ui.dismiss') }}">{{ session('status') }}</div>@endif
                     @yield('content')
                 </main>
-                <footer class="content-footer footer bg-footer-theme"><div class="container-xxl py-4"><small>{{ __('caesar_ui.copyright', ['year' => now()->year]) }}</small></div></footer>
+                <footer class="content-footer footer bg-footer-theme"><div class="container-xxl py-4"><small>{{ __('caesar_ui.copyright', ['year' => now()->year]) }}</small>
+                    @if($lordicons !== '')
+                        <small class="ms-2" dir="ltr"><a href="https://lordicon.com/" target="_blank" rel="noopener noreferrer">Animated icons by Lordicon.com</a></small>
+                    @endif
+                </div></footer>
                 <div class="content-backdrop fade"></div>
             </div>
         </div>
     </div>
     <button type="button" class="layout-overlay layout-menu-toggle" aria-label="{{ __('ui_reference.close_menu') }}" tabindex="-1" hidden></button>
 </div>
+{{-- CRM-MOTION-21: the V5 offline state, shown by workspace-motion.js only while the browser reports no connection. --}}
+<section class="motion-offline" data-motion-offline role="status" aria-live="polite" hidden>
+    <div class="motion-scene" data-motion-scene="offline" aria-hidden="true"></div>
+    <div>
+        <strong>{{ __('motion.offline.title') }}</strong>
+        <p class="small text-body-secondary">{{ __('motion.offline.text') }}</p>
+        <button type="button" class="btn btn-sm btn-primary" data-motion-recheck>{{ __('motion.offline.action') }}</button>
+        <span class="small d-block mt-1" data-motion-offline-status data-still="{{ __('motion.offline.still') }}"></span>
+    </div>
+</section>
 </body>
 </html>

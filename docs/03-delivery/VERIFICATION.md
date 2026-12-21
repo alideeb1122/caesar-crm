@@ -1,5 +1,21 @@
 # سجل التحقق
 
+## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
+
+Chrome checked local Blade fixtures with simulated HTTP responses for owner, department head and Argo staff, desktop and narrow screens, RTL and LTR. Checked flyout, switch, offline, login loading and delayed GET states. Verified the full travel agent after sharing the Lottie player. 15 icons animated in both palettes, reduced motion and missing file fallback checked. 208 JS tests and 91 focused PHP tests passed under PHP 8.4 with 3444 assertions. Pint passed for changed PHP. UnifiedLoginHttpTest (19 cases) and Argo client HTTP integration need isolated MariaDB CI. No live server tests.
+
+## CRM-MOTION-21 | 2026-12-21 | Lordicon
+
+Local Chrome fixture checked all 15 Lordicon exports in both palettes (30 animated instances), reduced motion, missing asset fallback and hidden logout icon while busy. VuexyWorkspacePresentationTest passed (8 tests, 400 assertions). Full signed-in browser review pending.
+
+### CRM-MOTION-21 — 2026-12-21
+
+فحوص Claude Code الخفيفة فقط بطلب المالك: نجح node --check على workspace-motion.js وmotion-scenes.js، وphp -l على ملفات اللغة وصفحات الأخطاء والاختبار المعدّل، وترجمة Blade مع php -l لكل قالب معدّل، وgit diff --check. عُرضت صفحات الأخطاء في الذاكرة دون قاعدة بيانات: 404 عامة بحالة 404 وبقية الرموز بتخطيطها الصحيح. مسارات owner/* وstaff/* غير الموجودة تعيد «Not Found» نصياً من EnsureIdentityHttp قبل هذه الصفحات، ولم يُغيَّر ذلك. لم تُشغَّل PHPUnit أو اختبارات JS أو Pint أو لقطات المتصفح، ولم يُختبر سلوك القوائم المنبثقة أو انتقالات الصفحات في متصفح حقيقي.
+
+### رأس القائمة الجانبية — 2026-12-20
+
+اختُبر رأس القائمة محلياً في Chrome بصفحات اصطناعية للقيصر وأرغو بالعربية والإنجليزية عند الطي والتوسعة وفتح قائمة الهاتف. نجح 20 اختبار وحدة و214 تحققاً.
+
 ### ARGO-CLOSE-20 — 2026-12-20
 
 تحقق Codex من ArgoSpace وArgoWorkspace على MariaDB معزولة. رُفض نوع الحدث legacy_date، فاستُخدم updated مع حفظ وصف التحويل والتاريخ واختبارهما دون تعديل المخطط. نجح 73 اختباراً و1189 تحققاً وPint وnode --check. فُحصت ست لقطات Chrome محلية ببيانات اصطناعية بعرض 1440 أو 390 مع اختيار الفريق الوحيد تلقائياً، دون تجاوز أفقي في العينة.

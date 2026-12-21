@@ -1,0 +1,77 @@
+/* CRM-MOTION-21: the illustrated states of the approved Flight Atlas V5 reference: error pages, offline, empty clients, no
+   results, login loading and saved. Caesar is navy and gold, Argo blue and yellow. Scenes are drawn by motion-scenes.js and
+   stay decorative; without script the page keeps its code, title, text and actions. Fonts and art are local. */
+@font-face{font-family:"Motion Plex";src:url(../ui/vuexy/brand/IBMPlexSansArabic-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Motion Plex";src:url(../ui/vuexy/brand/IBMPlexSansArabic-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+
+.motion-scene{--ink:#172e43;--gold:#b7812b;--pale:#fbf2df;position:relative;inline-size:min(100%,760px);aspect-ratio:760/340;margin-inline:auto}
+:is([data-motion-brand=argo],.workspace-theme-argo) .motion-scene,.motion-scene[data-motion-brand=argo]{--ink:#114b90;--gold:#146dcd;--pale:#e7f2ff}
+.motion-scene>svg,.motion-scene.is-lottie>svg{position:absolute;inset:0;inline-size:100%;block-size:100%;overflow:visible}
+.motion-scene.is-split{aspect-ratio:1;inline-size:min(100%,420px)}
+.motion-scene.is-skyview{inline-size:100%;aspect-ratio:750/434;overflow:hidden}
+.motion-scene.is-skyview.is-lottie>svg{-webkit-mask-image:linear-gradient(to right,#0000,#000 22%,#000 78%,#0000);mask-image:linear-gradient(to right,#0000,#000 22%,#000 78%,#0000)}
+.motion-scene.is-ticket{inline-size:min(87%,600px);aspect-ratio:2.55;margin-block-end:1.5rem;border-radius:13px;background:linear-gradient(90deg,#fff 73%,var(--ink) 73%);box-shadow:0 12px 32px #22374918;transform:rotate(-4deg);direction:ltr}
+.motion-scene.is-ticket::before{content:"BOARDING PASS";position:absolute;left:4%;top:9%;font:700 clamp(9px,1vw,14px) monospace;letter-spacing:1px;color:var(--ink)}
+.motion-scene.is-ticket::after{content:"";position:absolute;left:5%;top:40%;block-size:44%;inline-size:16%;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,#0000 2px 4px,var(--ink) 4px 5px,#0000 5px 8px)}
+.motion-scene.is-ticket>b{position:absolute;right:4%;top:36%;inline-size:19%;color:#fff;font:700 clamp(18px,3.8vw,52px) monospace}
+.motion-agent{position:absolute;inset:0}
+.motion-agent+svg{position:absolute;inset:0;inline-size:100%;block-size:100%;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.motion-miniflight{animation:motion-hop-flight 4s ease-in-out infinite}}
+@media(prefers-reduced-motion:reduce){.motion-miniflight{transform:translate(180px,80px)}}
+@keyframes motion-hop-flight{0%,12%{transform:translate(119px,103px) rotate(-30deg);opacity:0}22%{opacity:1}50%{transform:translate(180px,80px) rotate(0)}78%{opacity:1}88%,100%{transform:translate(240px,103px) rotate(30deg);opacity:0}}
+
+/* Standalone error pages: rendered without the database, the session or the workspace shell. */
+.motion-page{--ink:#172e43;--gold:#b7812b;--pale:#fbf2df;--line:#e4e6e9;--muted:#607284;--bg:#f6f5f1;margin:0;min-block-size:100vh;display:flex;flex-direction:column;color:var(--ink);background:var(--bg);font:16px/1.55 "Motion Plex",system-ui,Arial,sans-serif}
+.motion-page[data-motion-brand=argo]{--ink:#114b90;--gold:#146dcd;--pale:#e7f2ff;--bg:#f1f6fc}
+.motion-page *{box-sizing:border-box}
+.motion-page-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;block-size:74px;padding:0 4vw;background:#fff;border-block-end:1px solid var(--line)}
+.motion-page-brand{display:flex;align-items:center;gap:.75rem;color:inherit;text-decoration:none;font-weight:700;font-size:1.1rem}
+.motion-page-brand img{block-size:52px;inline-size:auto;max-inline-size:110px;object-fit:contain}
+.motion-page-language{color:var(--muted);text-decoration:none;font-size:.95rem;padding:.5rem .75rem;border-radius:.5rem}
+.motion-page-language:is(:hover,:focus-visible){background:var(--pale);color:var(--ink)}
+.motion-state{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:2rem 1rem 3rem;text-align:center;background:radial-gradient(ellipse at 50% 34%,var(--pale),#0000 65%)}
+.motion-state.is-split{display:grid;grid-template-columns:minmax(0,46%) minmax(0,52%);gap:2%;padding:4%;text-align:start}
+.motion-state.is-split .motion-scene{grid-column:2;grid-row:1}
+.motion-state.is-split .motion-copy{grid-column:1;grid-row:1;align-self:center}
+.motion-state.is-split .motion-actions{justify-content:flex-start}
+.motion-state.is-skyview{justify-content:flex-start;padding:clamp(24px,5vh,58px) 0 0;overflow:hidden;background:#fff}
+.motion-state.is-skyview .motion-scene{order:4;margin-block-start:auto}
+.motion-code{display:block;margin:6px auto 12px;color:var(--gold);font:700 14px monospace;letter-spacing:3px}
+.is-split .motion-code,.is-skyview .motion-code{font:700 19px "Motion Plex",system-ui,sans-serif;letter-spacing:0;margin-inline:0}
+.is-skyview .motion-code{margin-inline:auto}
+.motion-copy h1{margin:4px 0 0;font-size:clamp(25px,2.5vw,38px);line-height:1.28;letter-spacing:-.4px}
+.motion-copy p{max-inline-size:530px;margin:8px auto 22px;color:var(--muted);font-size:18px}
+.is-split .motion-copy p{margin-inline:0}
+.motion-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.75rem}
+.motion-action,.motion-back{display:inline-flex;align-items:center;justify-content:center;min-block-size:44px;padding:.75rem 1.4rem;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-weight:700;text-decoration:none;cursor:pointer;transition:background-color .16s ease,transform .16s ease,box-shadow .16s ease}
+.motion-action{border-color:var(--ink);background:var(--ink);color:#fff;box-shadow:0 5px 12px #16324b24}
+.motion-back:is(:hover,:focus-visible){background:var(--pale)}
+.motion-action:focus-visible,.motion-back:focus-visible,.motion-page-brand:focus-visible,.motion-page-language:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.motion-back[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+    .motion-action:hover{transform:translateY(-2px)}
+    .motion-action:active,.motion-back:active{transform:scale(.97)}
+    .motion-copy{animation:motion-enter .35s ease-out both}
+}
+@keyframes motion-enter{from{opacity:0;transform:translateY(6px)}}
+@media(max-width:850px){
+    .motion-state.is-split{display:flex;text-align:center;padding:22px 12px 46px}
+    .motion-state.is-split .motion-actions{justify-content:center}
+    .motion-state.is-split .motion-scene{inline-size:min(260px,100%);order:-1}
+    .is-split .motion-copy p{margin-inline:auto}
+    .motion-copy h1{font-size:23px}
+    .motion-copy p{font-size:16px}
+    .motion-page-head{block-size:64px;padding:0 12px}
+    .motion-page-brand img{block-size:40px}
+}
+
+/* Login loading: shown while the browser waits for the sign-in answer, removed when the page comes back from history. */
+.motion-loading-screen{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:.25rem;padding:1.5rem;text-align:center;background:#fffffff0;color:#172e43}
+.motion-loading-screen[hidden]{display:none}
+.motion-loading-screen .motion-scene{inline-size:min(80vw,360px);aspect-ratio:1}
+.motion-loading-screen h2{margin:0;font-size:1.5rem}
+.motion-loading-screen p{margin:0;color:#607284}
+@media(prefers-reduced-motion:no-preference){.motion-loading-screen:not([hidden]){animation:motion-enter .2s ease-out both}}
+
+/* Empty and no-result states inside the workspace: the illustration sits above the existing wording. */
+.motion-scene.motion-empty-scene{inline-size:min(100%,240px);aspect-ratio:1;margin:0 auto .75rem}

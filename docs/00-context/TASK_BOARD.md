@@ -1,5 +1,23 @@
 # لوحة مهام التعاون
 
+## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
+
+Claude completed icon styling. Codex reviewed the shared shell, added navigation skeletons and resolved SVG clipping and workspace switch overlay issues. Local review complete. Hosted checks pending.
+
+## CRM-ICONS-21 | 2026-12-21 | Claude Code / Codex review
+
+Approved by owner. Starting from 15 local Lordicon exports, Claude owns icon presentation across Caesar and Argo in resources/views, public/css, public/js, public/ui/lordicon and related presentation tests. Acceptance: clear heavier strokes, semantic animated icons across roles and actions, accessible fallback, verified coverage report. Codex reviews and documents next. Availability of matching free exports remains open. Local work only.
+
+## CRM-MOTION-21 | 2026-12-21 | Lordicon
+
+Integrated 15 official free Lordicon exports in the shared Caesar and Argo workspace with footer attribution, viewport loading and Tabler fallback for unavailable or unmatched icons. Local only. See public/ui/lordicon/README.md.
+
+### CRM-MOTION-21 — 2026-12-21
+سُجّل التكليف بعد استكمال مراجعة ARGO-CLOSE-20. العمل الحالي بتوجيه صريح من المالك، ينفذ Claude Code محلياً على feature/argo-workspace ويراجع Codex لاحقاً. المسارات المحجوزة لواجهات العرض فقط ضمن resources/views وpublic/css وpublic/js وpublic/ui وlang واختبارات الواجهة والتوثيق المعني. القبول يشمل Lordicon المناسب للوظيفة، القوائم المطوية والتفاعلات، التنقل والتحميل والأخطاء وتبديل الهوية وفق V5 لكل الأدوار واللغتين دون تغيير الصلاحيات. الحفاظ على إصلاح الشعار المحلي. الخطوة التالية مراجعة مستقلة قبل الرفع. المفتوح توافر أصول Lordicon المرخصة.
+
+الحالة: نُفّذ محلياً، بانتظار مراجعة Codex واختباراته ولقطاته. الملفات: resources/views/errors، layouts/workspace وauth، argo-space/switch وmenu وclients/index، identity/owner-login/login، public/js/workspace-motion.js وmotion-scenes.js، public/css/workspace-motion.css وmotion-scenes.css وworkspace-interactions.css، public/ui/lottie وmotion وlordicon، lang/*/motion.php، واختبار VuexyWorkspacePresentationTest. المفتوح: ملفات Lordicon، تأكيد رخصة LottieFiles، واختبارات جديدة للأخطاء والقوائم المنبثقة.
+
+
 ## ARGO-SPACE-2 — 2026-12-18
 منفذ محلياً بتكليف صريح. Claude Code ينفذ وCodex يراجع على feature/argo-workspace. المسارات محصورة بأرغو ضمن app وroutes وresources/views وlang وpublic واختباراته وملفات الترحيل الجديدة ووثائقه. القبول بمطابقة رئيسيات المالك والموظفين للمصدر القديم، ودليل العملاء بحقول المصدر الـ22 وتطبيق نطاق الصلاحيات واختبارات العزل. لا نقل بيانات أو تعيين موظفين أو نشر.
 2026-12-19 راجع Codex النطاق والصلاحيات واختبر MariaDB وحدّث سير العمل للترحيل 000092. المطابقات المقترحة في قرار ARGO-SPACE-2.

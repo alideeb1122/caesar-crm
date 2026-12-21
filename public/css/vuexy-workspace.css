@@ -8,7 +8,20 @@
 body.vuexy-workspace{font-family:var(--bs-body-font-family);font-size:1rem;background:var(--bs-body-bg)}
 .vuexy-workspace .layout-menu,.vuexy-workspace .card,.vuexy-workspace .bg-navbar-theme{background:var(--bs-paper-bg)}
 .caesar-logo{height:48px;width:45px;object-fit:contain}
-.app-brand.demo{height:100px}.app-brand-text.demo{text-transform:none!important;font-size:1.12rem}
+.app-brand.demo{height:100px}
+.vuexy-workspace #layout-menu .app-brand.demo{padding-inline:14px 8px;gap:6px;transition:none}
+.vuexy-workspace .app-brand>.layout-menu-toggle{flex:0 0 44px;width:44px;padding:0}
+.vuexy-workspace .app-brand>.layout-menu-toggle:not([hidden]){display:flex;align-items:center}
+.vuexy-workspace .app-brand-link{min-height:44px;justify-content:center}
+@media(min-width:1200px){
+  html.layout-menu-collapsed:not(.layout-menu-hover) .vuexy-workspace #layout-menu .app-brand.demo{
+    flex-direction:column;justify-content:center;padding:0;gap:4px
+  }
+  html.layout-menu-collapsed:not(.layout-menu-hover) .app-brand>.app-brand-link{width:100%;height:48px}
+  html.layout-menu-collapsed:not(.layout-menu-hover) .app-brand-link>.menu-text{display:none}
+  html.layout-menu-collapsed:not(.layout-menu-hover) .app-brand>.layout-menu-toggle{margin-inline:0!important}
+}
+.app-brand-text.demo{text-transform:none!important;font-size:1.12rem}
 .vuexy-workspace .menu-item.active>.menu-link:not(.menu-toggle){background:#1b2d40!important;color:#fffefa!important;box-shadow:0 2px 5px #1b2d4022!important}
 /* OWNER-NAV: a group header is a real button styled as the vendor menu link; the group holding the current page is tinted, its page carries the active fill. Without JS every group stays open. */
 .vuexy-workspace button.menu-toggle{inline-size:calc(100% - 1.5rem);border:0;background:transparent;color:var(--bs-menu-color);font:inherit;text-align:start;cursor:pointer}

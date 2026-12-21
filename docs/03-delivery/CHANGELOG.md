@@ -1,5 +1,21 @@
 # سجل التغييرات
 
+## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
+
+Applied heavier icon strokes across workspace and sign-in views. Added delayed overview, card and row skeletons. Closed the space chooser before the plane reveal. Shared the local player to prevent duplicate SVG clip identifiers.
+
+## CRM-MOTION-21 | 2026-12-21 | Lordicon
+
+Integrated 15 official free Lordicon exports in the shared Caesar and Argo workspace with footer attribution, viewport loading and Tabler fallback for unavailable or unmatched icons. Local only. See public/ui/lordicon/README.md.
+
+### CRM-MOTION-21 — 2026-12-21
+
+محلي، غير مرفوع. صفحات أخطاء مرسومة وفق V5 لـ 401 و403 و404 و419 و429 و500 و502 و503 و504 وبقية 4xx و5xx، بالعربية والإنجليزية وبهوية القيصر أو أرغو حسب المسار، تعمل دون قاعدة البيانات أو الجلسة، وتحفظ رمز الحالة، وأفعالها روابط GET آمنة. شاشة تحميل الدخول وإشعار انقطاع الاتصال ورسمتا العملاء الفارغة وانعدام النتائج من V5. أُضيفت قائمة منبثقة لكل عنصر في الشريط المطوي تعرض روابطه المصرّح بها، وأُوقف توسّع الشريط عند المرور. أُضيف شريط تقدم وانتقال المحتوى عبر انتقالات المتصفح الأصلية مع عكس الاتجاه عند الرجوع، وكشف تبديل المساحة بطائرة تتغير ألوانها. أُضيفت إيماءات أيقونات بحسب معناها مع احترام تقليل الحركة. lottie-web 5.12.2 ورسوم LottieFiles مستضافة محلياً مع إشعاراتها. ملفات Lordicon غير متوفرة، والمحمّل جاهز. لا تغيير في الصلاحيات أو المجال أو قاعدة البيانات.
+
+### رأس القائمة الجانبية — 2026-12-20
+
+توسيط الشعار وزر التوسعة في صفين عند الطي، وزيادة وضوح شعار أرغو. لا تغيير في الصلاحيات أو التبديل.
+
 ### ARGO-CLOSE-20 — 2026-12-20
 
 Local, not committed. Argo closing pass: team defaults and team-field errors, first follow-up task on client creation with the next date from open tasks, legacy profile dates kept and convertible, completion from the first issue, activity from valid issue history with future dates flagged, Arabic labels for agency code, activity and completed, single status and error banners on owner pages, employee, role and scope in the grant preview, access tabs, folding permission groups and grouped client form. No migration, deployment or data change.
