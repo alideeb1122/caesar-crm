@@ -1,5 +1,9 @@
 # حالة المشروع
 
+## CRM-ICONS-21 | CI follow-up
+
+The footer credit now uses same-tab navigation. The presentation test sets the same safe login configuration as the existing staff fixture. VisaReviewViewsTest and VuexyWorkspacePresentationTest passed locally with APP_DEBUG=true (27 tests, 785 assertions). Next check both hosted workflows.
+
 ## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
 
 Local implementation and focused review complete. The workspace shares one Lottie player for icons and V5 scenes. Slow GET navigation has three skeleton layouts. Next verify CI and review on staging before deployment. Remaining limitation: 15 original Lordicon files with heavier local fallbacks for other glyphs.

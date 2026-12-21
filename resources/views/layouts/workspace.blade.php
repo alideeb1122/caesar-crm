@@ -124,7 +124,7 @@
                 </main>
                 <footer class="content-footer footer bg-footer-theme"><div class="container-xxl py-4"><small>{{ __('caesar_ui.copyright', ['year' => now()->year]) }}</small>
                     @if($lordicons !== '')
-                        <small class="ms-2" dir="ltr"><a href="https://lordicon.com/" target="_blank" rel="noopener noreferrer">Animated icons by Lordicon.com</a></small>
+                        <small class="ms-2" dir="ltr"><a href="https://lordicon.com/" rel="noopener noreferrer">Animated icons by Lordicon.com</a></small>
                     @endif
                 </div></footer>
                 <div class="content-backdrop fade"></div>

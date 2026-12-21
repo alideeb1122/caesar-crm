@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## CRM-ICONS-21 | CI follow-up
+
+The footer credit now uses same-tab navigation. The presentation test sets the same safe login configuration as the existing staff fixture. VisaReviewViewsTest and VuexyWorkspacePresentationTest passed locally with APP_DEBUG=true (27 tests, 785 assertions). Next check both hosted workflows.
+
 ## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
 
 Applied heavier icon strokes across workspace and sign-in views. Added delayed overview, card and row skeletons. Closed the space chooser before the plane reveal. Shared the local player to prevent duplicate SVG clip identifiers.

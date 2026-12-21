@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## CRM-ICONS-21 | CI follow-up
+
+The footer credit now uses same-tab navigation. The presentation test sets the same safe login configuration as the existing staff fixture. VisaReviewViewsTest and VuexyWorkspacePresentationTest passed locally with APP_DEBUG=true (27 tests, 785 assertions). Next check both hosted workflows.
+
 ## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
 
 Chrome checked local Blade fixtures with simulated HTTP responses for owner, department head and Argo staff, desktop and narrow screens, RTL and LTR. Checked flyout, switch, offline, login loading and delayed GET states. Verified the full travel agent after sharing the Lottie player. 15 icons animated in both palettes, reduced motion and missing file fallback checked. 208 JS tests and 91 focused PHP tests passed under PHP 8.4 with 3444 assertions. Pint passed for changed PHP. UnifiedLoginHttpTest (19 cases) and Argo client HTTP integration need isolated MariaDB CI. No live server tests.

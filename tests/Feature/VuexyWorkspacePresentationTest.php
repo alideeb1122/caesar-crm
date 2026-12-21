@@ -91,6 +91,8 @@ class VuexyWorkspacePresentationTest extends TestCase
             $offset = $position + 1;
         }
         config()->set('onboarding.http_enabled', true);
+        config()->set('app.debug', false);
+        config()->set('session.http_only', true);
         $this->assertStringContainsString('css/workspace-icons.css?v=', $this->get('/login?lang='.$locale)->assertOk()->getContent());
 
         $heavy = file_get_contents(public_path('css/workspace-icons.css'));
