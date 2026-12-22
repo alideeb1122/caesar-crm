@@ -60,6 +60,13 @@ final class FollowUps
         return ['open' => (clone $query)->count(), 'late' => (clone $query)->where('f.due_on', '<', $today)->count(), 'today' => (clone $query)->where('f.due_on', $today)->count()];
     }
 
+    /** The user's own open follow-ups due today or late, for the menu; null when the user reaches no clients. */
+    public function due(Reach $reach, int $userId): ?int
+    {
+        return ! $reach->mayClients('see') ? null : ClientDirectory::scope(DB::connection('mariadb')->table('argo_client_followups as f')->join('argo_clients as c', 'c.id', '=', 'f.client_id')
+            ->whereNull('f.done_at')->where('f.assigned_user_id', $userId)->where('f.due_on', '<=', ClientRules::today()), $reach->clients('see'))->count();
+    }
+
     /** The visible follow-up, or 404. */
     public function find(Reach $reach, int $id): object
     {

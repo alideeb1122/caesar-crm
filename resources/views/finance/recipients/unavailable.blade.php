@@ -7,14 +7,16 @@
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ __('finance_recipients.unavailable_title') }} | {{ __('caesar_ui.brand') }}</title>
-    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css', 'css/workspace-icons.css'] as $sheet)
+    @foreach(['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'css/vuexy-workspace.css', 'css/workspace-icons.css', 'css/motion-scenes.css'] as $sheet)
         <link rel="stylesheet" href="{{ asset($sheet).'?v='.substr(hash_file('sha256', public_path($sheet)), 0, 12) }}">
     @endforeach
+    <script src="{{ asset('js/motion-scenes.js').'?v='.substr(hash_file('sha256', public_path('js/motion-scenes.js')), 0, 12) }}" defer></script>
 </head>
 <body>
 <main class="container-xxl py-6">
     <section class="card" aria-labelledby="finance-unavailable-title">
         <div class="card-body">
+            <x-motion-scene name="503" />
             <div class="alert alert-warning" role="alert">
                 <h1 id="finance-unavailable-title" class="h4"><i class="ti tabler-alert-circle" aria-hidden="true"></i> {{ __('finance_recipients.unavailable_title') }}</h1>
                 <p class="mb-0">{{ __('finance_recipients.unavailable') }}</p>

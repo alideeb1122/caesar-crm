@@ -1,5 +1,21 @@
 # سجل التحقق
 
+## CRM-V5-22 | 2026-12-22 | Codex targeted review
+
+HR retries cover only additional copies, preserving D-284 for the owner. Recheck verified owner before copy delivery. Local checks passed (138 targeted unit tests, 210 JS tests, then 89 targeted unit tests after the adjustment). Next: MariaDB CI and browser review remain unverified. No deployment.
+
+## CRM-V5-22 | 2026-12-22 | Claude Code, local
+
+PHP 8.4, no MariaDB:
+
+- Pint `--test`: passed.
+- Unit suite with `--fail-on-warning --fail-on-empty-test-suite`: 1049 passed. Run through `vendor/bin/phpunit` with a raised memory limit, not `php artisan test`.
+- Full PHPUnit: 4483 tests, 1686 passed, 2797 skipped, 0 failed.
+- JS tests: 210 passed. `git diff --check`: clean.
+- `mariadb-contract.yml`: 101 migration counts agree with their rollback steps, checked by arithmetic only. The workflow was not run.
+
+**Not verified:** no isolated MariaDB was available, so migrations 000093 and 000094 and every database test of this task (authorization, concurrency, delivery isolation, dot lifecycle, schema) have never run. The skips are not acceptance. No browser or visual review, no real mail.
+
 ## CRM-ICONS-21 | CI follow-up
 
 The footer credit now uses same-tab navigation. The presentation test sets the same safe login configuration as the existing staff fixture. VisaReviewViewsTest and VuexyWorkspacePresentationTest passed locally with APP_DEBUG=true (27 tests, 785 assertions). Next check both hosted workflows.

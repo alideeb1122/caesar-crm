@@ -1,5 +1,9 @@
 # المعمارية
 
+### CRM-V5-22 — 2026-12-22
+
+ArgoReports owns internal reports and authorizes through ArgoAccess (asEmployee, asHead). Escalation is its only path to mail: it opens one ArgoTickets ticket from the reviewed English copy (ArgoEnglish), and ArgoDelivery sends it as before. ReportRecipients holds the Owner's settings. ReportCopies freezes and delivers copies for DepartmentDailyReports and AttendanceDaySummaries, which keep authorization and the mail body; it depends on neither. PendingWork combines each service's own authorized count into the existing notification summary, with no second poll. Views use the shared x-motion-scene component and data-busy-form.
+
 ### ARGO-SPACE-2 — 2026-12-18
 
 Inside ArgoWorkspace, Reach turns a reader's grants from WorkspaceAccess::reach into per-grant conditions, never merged. ClientDirectory (reads) and DailyPlan apply those conditions in SQL; ClientCommands, FollowUps and DailyPlan recheck the target row and the receiver's own grants inside the session transaction. ClientFields, ClientRules and SalesHome are pure. Thin controllers share the ArgoSpacePages concern for Owner and staff routes. No other module depends on these classes.

@@ -31,7 +31,7 @@
             </dl>
             <p class="small text-body-secondary mb-0">{{ __('attendance_reminders.boundary_note') }}</p>
             @if($pending === null && $form !== null)
-                <form method="post" action="{{ route('staff.attendance-hr.reminders.set', ['lang' => $locale]) }}" class="mt-6" novalidate>
+                <form data-busy-form method="post" action="{{ route('staff.attendance-hr.reminders.set', ['lang' => $locale]) }}" class="mt-6" novalidate>
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ $form['idempotency_key'] }}"><input type="hidden" name="user_id" value="{{ $chosen->id }}">
                     <div class="attendance-filters mb-4">

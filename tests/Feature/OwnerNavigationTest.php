@@ -74,7 +74,7 @@ class OwnerNavigationTest extends TestCase
         $groups = [];
         foreach (iterator_to_array($xpath->query($menu.'/li[@data-owner-nav-group]')) as $group) {
             $key = $group->getAttribute('data-owner-nav-group');
-            $this->assertSame(__('owner_navigation.groups.'.$key), trim($xpath->query('./button', $group)->item(0)?->textContent ?? ''));
+            $this->assertSame(__('owner_navigation.groups.'.$key), trim($xpath->query('./button/div', $group)->item(0)?->textContent ?? ''));
             $groups[$key] = array_map(fn (DOMElement $link): string => trim($link->textContent), iterator_to_array($xpath->query('./ul['.$this->cls('menu-sub').']/li/a', $group)));
         }
         $this->assertSame($expected, $groups);
@@ -109,8 +109,9 @@ class OwnerNavigationTest extends TestCase
             route('owner.department-files.index', ['lang' => $locale]), route('owner.announcements.index', ['lang' => $locale]), route('owner.sessions', ['lang' => $locale]),
             route('owner.finance-recipients', ['lang' => $locale]), route('owner.finance-delivery', ['lang' => $locale]), route('owner.visa-finance-report.index', ['lang' => $locale]),
             route('owner.reservation-report.index', ['lang' => $locale]), route('owner.finance-reports.index', ['lang' => $locale]),
-            route('owner.department-reports.index', ['lang' => $locale])];
-        foreach (['visa', 'reservations', 'transport', 'reports', 'assignments', 'conversations', 'audit', 'settings'] as $page) {
+            // CRM-V5-22: the settings entry opens the report recipients instead of the status page.
+            route('owner.department-reports.index', ['lang' => $locale]), route('owner.report-recipients.index', ['lang' => $locale])];
+        foreach (['visa', 'reservations', 'transport', 'reports', 'assignments', 'conversations', 'audit'] as $page) {
             $previous[] = route('owner.page', ['page' => $page, 'lang' => $locale]);
         }
         foreach ($previous as $url) {

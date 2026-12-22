@@ -17,7 +17,7 @@
 <section class="card" aria-labelledby="finance-inbox-list-title">
     <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
         <h2 id="finance-inbox-list-title" class="h5 mb-0"><i class="ti tabler-mail" aria-hidden="true"></i> {{ __('finance_inbox.list_title') }}</h2>
-        <form method="post" action="{{ route('staff.finance-inbox.read-all') }}">
+        <form data-busy-form method="post" action="{{ route('staff.finance-inbox.read-all') }}">
             @csrf
             <input type="hidden" name="lang" value="{{ $locale }}">
             @if($module !== null)<input type="hidden" name="module" value="{{ $module }}">@endif
@@ -48,6 +48,7 @@
         </form>
         <p class="small text-body-secondary">{{ __('finance_inbox.utc_note') }}</p>
         @if($list->isEmpty())
+            <x-motion-scene :name="$filtered || $list->currentPage() > 1 ? 'search' : 'empty'" />
             <p class="mb-0" role="status">{{ $filtered || $list->currentPage() > 1 ? __('finance_inbox.empty_filtered') : __('finance_inbox.empty') }}</p>
         @else
             <div class="table-responsive">

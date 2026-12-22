@@ -47,6 +47,7 @@
     <div class="card-body">
         <h2 class="visually-hidden" id="ticket-list-title">{{ __('reservation_ticket_ui.list_title') }}</h2>
         @if($items->isEmpty())
+            <x-motion-scene :name="$q !== null || $operation !== null ? 'search' : 'empty'" />
             <p class="mb-0 text-body-secondary" role="status">{{ __($q !== null || $operation !== null ? 'reservation_ticket_ui.empty_search' : 'reservation_ticket_ui.empty') }}</p>
         @else
             <div class="table-responsive ticket-table-scroll" role="region" aria-label="{{ __('reservation_ticket_ui.list_title') }}" tabindex="0">

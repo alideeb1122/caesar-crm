@@ -2,16 +2,20 @@
 
 (function () {
     function displayNavigation(document, payload) {
-        const fields = { calendar: 'unread_calendar', finance: 'finance_attention', visa_returned: 'visa_returned', announcements: 'unread_announcements' };
+        // One entry may lead to two kinds of work; its badge adds the counts that apply to this user.
+        const fields = { calendar: ['unread_calendar'], finance: ['finance_attention'], visa_returned: ['visa_returned'], announcements: ['unread_announcements'],
+            attendance: ['unread_attendance', 'leave_decisions'], attendance_reviews: ['attendance_reviews'], complaints: ['complaints'], complaints_hr: ['complaints_hr'],
+            visa_reviews: ['visa_reviews'], visa_changes: ['visa_changes'], ground_reminders: ['ground_reminders'],
+            argo_reports: ['argo_reports'], argo_updates: ['argo_updates'], argo_followups: ['argo_followups'] };
+        const counts = badge => (fields[badge.dataset.navAttention] || []).map(field => payload[field]).filter(count => count !== undefined && count !== null);
         const badges = document.querySelectorAll('[data-nav-attention]');
         // Validate all fields before rendering any of them: a broken response must not leave mixed stale counts.
         for (const badge of badges) {
-            const count = payload[fields[badge.dataset.navAttention]];
-            if (count !== undefined && count !== null && (!Number.isSafeInteger(count) || count < 0)) throw new Error('Invalid attention count');
+            if (counts(badge).some(count => !Number.isSafeInteger(count) || count < 0)) throw new Error('Invalid attention count');
         }
         for (const badge of badges) {
-            const count = payload[fields[badge.dataset.navAttention]];
-            badge.hidden = count === undefined || count === null || count === 0;
+            const count = counts(badge).reduce((total, value) => total + value, 0);
+            badge.hidden = count === 0;
             badge.textContent = badge.hidden ? '' : badge.dataset.attentionShort.replace(':count', count > 99 ? '99+' : String(count));
             badge.setAttribute('aria-label', badge.hidden ? '' : badge.dataset.attentionLabel.replace(':count', String(count)));
             badge.title = badge.hidden ? '' : badge.dataset.attentionLabel.replace(':count', String(count));

@@ -28,7 +28,7 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             @if($report !== null || $template !== 'none')
-                <form method="post" action="{{ route('staff.finance-daily-report.open') }}">
+                <form data-busy-form method="post" action="{{ route('staff.finance-daily-report.open') }}">
                     @csrf
                     <input type="hidden" name="lang" value="{{ $locale }}">
                     <input type="hidden" name="date" value="{{ $today }}">

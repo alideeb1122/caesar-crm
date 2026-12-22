@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tests\Support\RestoresArgoReports;
 use Tests\Support\StaffSetupTestCase;
 
 /** ATT2-HRa schema only (migration 66): rows are written directly to prove the invariants below the HR command service. */
 class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
 {
+    use RestoresArgoReports;
+
     private const DAY = '2026-11-01';
 
     private const IN = '2026-11-01 07:00:00.000000';
@@ -35,6 +38,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
         parent::setUp();
         // 81 widens 71's kind/source and department checks; roll it back before 71, restore it after.
         if (Schema::connection('mariadb')->hasTable('announcements')) {
+            $this->rollBackArgoReports();
             (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
             $this->restoreAnnouncements = true;
         }
@@ -97,6 +101,7 @@ class AttendanceAdjustmentSchemaTest extends StaffSetupTestCase
             }
             if ($this->restoreAnnouncements) {
                 (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
+                $this->restoreArgoReports();
             }
         }
         parent::tearDown();

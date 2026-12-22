@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="{{ asset('css/visa-request.css').'?v='.substr(hash_file('sha256', public_path('css/visa-request.css')), 0, 12) }}">
 <section class="card" aria-labelledby="review-denied-title">
     <div class="card-body">
+        <x-motion-scene name="403" />
         <div class="alert alert-danger" role="alert">
             <h1 id="review-denied-title" class="h4"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('visa_review_ui.forbidden_title') }}</h1>
             <p class="mb-0">{{ $message }}</p>

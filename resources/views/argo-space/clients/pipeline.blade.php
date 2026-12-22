@@ -20,7 +20,7 @@
                         <p class="mb-1">{{ __('argo_clients.fields.agency_code') }}: <bdi dir="ltr">{{ $client->agency_code ?: '—' }}</bdi></p>
                         <small>{{ __('argo_clients.fields.followup_on') }}: @include('argo-space.clients._next')</small>
                         @if($canEdit($client))
-                            <form class="argo-move" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
+                            <form data-busy-form class="argo-move" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
                                 @csrf<input type="hidden" name="field" value="stage"><input type="hidden" name="from" value="pipeline"><input type="hidden" name="version" value="{{ $client->version }}">
                                 <label class="visually-hidden" for="argo-move-{{ $client->id }}">{{ __('argo_clients.stage_of', ['name' => $client->name]) }}</label>
                                 <select class="form-select form-select-sm" id="argo-move-{{ $client->id }}" name="value">

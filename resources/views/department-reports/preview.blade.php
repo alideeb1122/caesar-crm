@@ -11,7 +11,7 @@
     <div class="card-body d-flex flex-wrap align-items-center gap-2">
         <a class="btn btn-outline-secondary" href="{{ route('staff.daily-report.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('department_reports.actions.edit') }}</a>
         @if($ready)
-            <form method="post" action="{{ route('staff.daily-report.send') }}" class="d-inline" data-daily-report-preview-send>
+            <form data-busy-form method="post" action="{{ route('staff.daily-report.send') }}" class="d-inline" data-daily-report-preview-send>
                 @csrf
                 <input type="hidden" name="lang" value="{{ $locale }}">
                 <input type="hidden" name="lock_version" value="{{ $lock_version }}">

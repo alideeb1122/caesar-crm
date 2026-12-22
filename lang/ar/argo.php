@@ -204,6 +204,7 @@ return [
         'intro' => 'بلاغ عطل في أرغو',
         'reference' => 'المرجع',
         'reporter' => 'المُبلّغ',
+        'reporter_unnamed' => 'حجوزات قيصر رود',
         'submitted_at' => 'وقت الإبلاغ',
         'timezone' => '(بتوقيت دمشق)',
         'attachments' => 'المرفقات',

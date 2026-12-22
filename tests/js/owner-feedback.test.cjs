@@ -146,3 +146,36 @@ test('session polling and explicit activity are AJAX requests; only activity car
     assert.equal(calls[0].options.headers['X-CSRF-TOKEN'], undefined);
     assert.equal(calls[1].options.headers['X-CSRF-TOKEN'], 'test-only-csrf');
 });
+
+test('a marked form with ordinary buttons spins the pressed one, stops a second submit and recovers on browser back', () => {
+    const window = new EventTarget();
+    const timers = [];
+    window.setTimeout = callback => timers.push(callback);
+    const attributes = new Map();
+    const button = () => ({ disabled: false, children: [], prepend(child) { child.owner = this; this.children.unshift(child); } });
+    const save = button();
+    const send = button();
+    const form = new EventTarget();
+    form.querySelector = () => null;
+    form.querySelectorAll = () => [save, send];
+    form.setAttribute = (name, value) => attributes.set(name, value);
+    form.removeAttribute = name => attributes.delete(name);
+    runInNewContext(readFileSync(join(__dirname, '../../public/js/form-feedback.js'), 'utf8'), {
+        window,
+        document: {
+            querySelectorAll: () => [form],
+            createElement: () => ({ setAttribute() {}, remove() { if (this.owner) this.owner.children = []; } }),
+        },
+    });
+    const submit = submitter => { const event = new Event('submit', { cancelable: true }); event.submitter = submitter; form.dispatchEvent(event); return event; };
+    assert.equal(submit(send).defaultPrevented, false);
+    assert.equal(send.children.length, 1);
+    assert.equal(save.children.length, 0);
+    assert.equal(send.disabled, false, 'The pressed name and value are read before anything is disabled.');
+    timers.splice(0).forEach(callback => callback());
+    assert.deepEqual([save.disabled, send.disabled, attributes.get('aria-busy')], [true, true, 'true']);
+    assert.equal(submit(send).defaultPrevented, true);
+    window.dispatchEvent(new Event('pageshow'));
+    assert.deepEqual([save.disabled, send.disabled, send.children.length, attributes.has('aria-busy')], [false, false, 0, false]);
+    assert.equal(submit(save).defaultPrevented, false);
+});

@@ -1,5 +1,15 @@
 # لوحة مهام التعاون
 
+## CRM-V5-22 | 2026-12-22 | Codex targeted review
+
+HR retries cover only additional copies, preserving D-284 for the owner. Recheck verified owner before copy delivery. Local checks passed (138 targeted unit tests, 210 JS tests, then 89 targeted unit tests after the adjustment). Next: MariaDB CI and browser review remain unverified. No deployment.
+
+## CRM-V5-22 | 2026-12-22 | Claude Code implementation, Codex review
+
+Owner delegated local work in app, routes, database/migrations, resources/views, public UI, lang, tests and related docs. Acceptance: owner-only additional daily report recipients, internal reservations Argo triage before explicit English escalation, shared V5 and scoped unread/action dots across roles. No live operations. Codex reviews before landing.
+
+Status 2026-12-22: implemented locally by Claude Code, uncommitted, ready for Codex review. MariaDB tests and visual review not run. See decision CRM-V5-22 and VERIFICATION.
+
 ## CRM-MOTION-21 / CRM-ICONS-21 | 2026-12-21 | Local review
 
 Claude completed icon styling. Codex reviewed the shared shell, added navigation skeletons and resolved SVG clipping and workspace switch overlay issues. Local review complete. Hosted checks pending.

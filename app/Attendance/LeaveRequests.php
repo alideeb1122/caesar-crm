@@ -52,6 +52,13 @@ final class LeaveRequests
         return config('employee_leave.enabled') === true;
     }
 
+    /** The requests waiting for this viewer's decision, for the menu; null while employee leave is off. */
+    public function waiting(string $area, Session $session): ?int
+    {
+        return ! self::enabled() ? null : $this->as($area, $session, fn (object $viewer): int => $this->access->visible($this->database()->table('employee_leave_requests as l'), $viewer)
+            ->whereIn('l.status', LeaveAccess::waiting($viewer))->where('l.user_id', '<>', $viewer->id)->count());
+    }
+
     /**
      * The viewer's requests, newest first: an Employee's own, a head's department, HR and the Owner everything. 'waiting'
      * keeps only the requests pending at the viewer's own stage; an Employee always sees their whole history.

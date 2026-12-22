@@ -1,0 +1,1 @@
+<span class="badge bg-label-{{ match ($status) { 'resolved' => 'success', 'escalated', 'under_review' => 'info', default => 'primary' } }}" data-argo-report-status="{{ $status }}">{{ __('argo_reports.statuses.'.$status) }}</span>

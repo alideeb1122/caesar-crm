@@ -28,6 +28,7 @@
             <button class="btn btn-outline-primary" type="submit">{{ __('visa_request_ui.apply') }}</button>
         </form>
         @if($items->isEmpty())
+            <x-motion-scene />
             <p class="visa-request-empty mb-0" role="status">{{ __('visa_change_ui.queue_empty') }}</p>
         @else
             <div class="table-responsive">

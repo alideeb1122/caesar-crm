@@ -23,7 +23,7 @@
                         @if(old('type') === $type && $errors->any())
                             <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
                         @endif
-                        <form method="post" action="{{ route('staff.finance-reports.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
+                        <form data-busy-form method="post" action="{{ route('staff.finance-reports.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
                             @csrf
                             <input type="hidden" name="lang" value="{{ $locale }}">
                             <input type="hidden" name="type" value="{{ $type }}">

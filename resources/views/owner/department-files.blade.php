@@ -21,7 +21,7 @@
     </div>
 </section>
 @if($files->isEmpty())
-    <section class="card"><div class="card-body"><p class="mb-0" role="status">{{ __('department_files.empty') }}</p></div></section>
+    <section class="card"><div class="card-body"><x-motion-scene /><p class="mb-0" role="status">{{ __('department_files.empty') }}</p></div></section>
 @endif
 @foreach($groups as $departmentFiles)
     @php($first = $departmentFiles->first())

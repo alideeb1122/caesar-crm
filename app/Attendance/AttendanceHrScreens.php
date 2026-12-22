@@ -41,6 +41,12 @@ final class AttendanceHrScreens
         });
     }
 
+    /** The sessions waiting for HR's review, for the menu. */
+    public function waiting(Session $session): int
+    {
+        return $this->access->asHrViewer($session, fn (): int => $this->sessions()->where('attendance_sessions.status', 'pending_review')->count());
+    }
+
     /**
      * One session in one read transaction: its person and recorded department, its HR adjustments oldest first (bounded,
      * with their total) and the names of their actors, so the page never mixes states. An unknown session is refused.

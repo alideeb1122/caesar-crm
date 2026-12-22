@@ -205,6 +205,9 @@
                     const text = document.createElement('span');
                     text.textContent = (link.querySelector(':scope > div') || link).textContent.trim();
                     copy.append(text);
+                    // A live count keeps its data-nav-attention, so later refreshes update the copy too.
+                    const count = link.querySelector('.badge');
+                    if (count) copy.append(count.cloneNode(true));
                     row.append(copy);
                     list.append(row);
                 }

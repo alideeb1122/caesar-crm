@@ -209,7 +209,7 @@ final class ArgoDelivery
     }
 
     /**
-     * The message in the sender's language: subject with the reference, the ticket text, who reported it and when, and the
+     * The message with English labels: subject with the reference, the ticket text, who reported it and when, and the
      * stored attachments themselves. Argo's developers reply by email; there is no CRM link they could open.
      *
      * @param  array{email: string, name_ar: string, name_en: string}  $sender
@@ -218,8 +218,9 @@ final class ArgoDelivery
      */
     private function compose(object $ticket, array $sender, array $to): array
     {
-        $name = trim($sender['name_en']) ?: trim($sender['name_ar']);
         $t = fn (string $key, array $replace = []): string => trans('argo.mail.'.$key, $replace, 'en');
+        // Argo's developers read English: an account without an English name is introduced by the company's name instead.
+        $name = ArgoEnglish::is($sender['name_en']) ? trim($sender['name_en']) : $t('reporter_unnamed');
         $submitted = (new DateTimeImmutable($ticket->submitted_at, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(self::TIMEZONE))->format('Y-m-d H:i');
         $attachments = $this->database()->table('argo_ticket_attachments')->where('ticket_id', $ticket->id)->orderBy('position')
             ->get(['original_name', 'storage_key', 'mime_type', 'size_bytes', 'sha256']);

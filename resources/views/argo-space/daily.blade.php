@@ -60,7 +60,7 @@
                         @foreach(['resolved' => 'complete', 'blocked' => 'block'] as $status => $label)
                             <details>
                                 <summary class="btn btn-sm btn-label-{{ $status === 'resolved' ? 'success' : 'danger' }}" aria-label="{{ __('argo_home.daily.'.$label) }}">{{ $status === 'resolved' ? '✓' : '✕' }}</summary>
-                                <form method="post" action="{{ $space('daily.outcome', ['task' => $task->id]) }}">
+                                <form data-busy-form method="post" action="{{ $space('daily.outcome', ['task' => $task->id]) }}">
                                     @csrf<input type="hidden" name="status" value="{{ $status }}"><input type="hidden" name="version" value="{{ $task->version }}">
                                     @foreach($filters as $name => $kept)<input type="hidden" name="{{ $name }}" value="{{ $kept }}">@endforeach
                                     <label class="form-label" for="argo-outcome-{{ $task->id }}-{{ $status }}">{{ __('argo_home.daily.outcome_notes') }}</label>

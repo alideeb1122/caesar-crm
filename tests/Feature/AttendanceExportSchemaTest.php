@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\Support\AttendanceExportTestCase;
+use Tests\Support\RestoresArgoReports;
 
 /**
  * Migration 71 only: an empty schema rolls back to the exact 70 contract and recreates exactly; any export history refuses
@@ -14,6 +15,8 @@ use Tests\Support\AttendanceExportTestCase;
  */
 class AttendanceExportSchemaTest extends AttendanceExportTestCase
 {
+    use RestoresArgoReports;
+
     private const HISTORY = 'Refusing rollback of attendance exports with export history.';
 
     private bool $restoreAnnouncements = false;
@@ -23,6 +26,7 @@ class AttendanceExportSchemaTest extends AttendanceExportTestCase
         parent::setUp();
         // 81 widens 71's kind/source and department checks; roll it back first so 71 round-trips its own contract, restore it last.
         if (Schema::connection('mariadb')->hasTable('announcements')) {
+            $this->rollBackArgoReports();
             (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
             $this->restoreAnnouncements = true;
         }
@@ -35,6 +39,7 @@ class AttendanceExportSchemaTest extends AttendanceExportTestCase
         }
         if (isset($this->database) && $this->restoreAnnouncements) {
             (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
+            $this->restoreArgoReports();
         }
         parent::tearDown();
     }

@@ -33,6 +33,9 @@ class AttendanceDaySummarySchemaTest extends StaffSetupTestCase
             if (! Schema::connection('mariadb')->hasTable('attendance_day_summaries')) {
                 $this->migration()->up();
             }
+            if (! Schema::connection('mariadb')->hasTable('report_recipients')) {
+                $this->recipients()->up();
+            }
             $this->database->table('attendance_day_summaries')->delete();
         }
         parent::tearDown();
@@ -88,9 +91,12 @@ class AttendanceDaySummarySchemaTest extends StaffSetupTestCase
 
     public function test_an_empty_schema_round_trips_and_history_refuses_rollback_before_any_ddl(): void
     {
+        // Migration 94 references the summaries, so it steps aside as in a real rollback.
+        $this->recipients()->down();
         $this->migration()->down();
         $this->assertFalse(Schema::connection('mariadb')->hasTable('attendance_day_summaries'));
         $this->migration()->up();
+        $this->recipients()->up();
         $this->summary([]);
         try {
             $this->migration()->down();
@@ -110,6 +116,11 @@ class AttendanceDaySummarySchemaTest extends StaffSetupTestCase
             'on_duty_count' => 0, 'people_count' => 0, 'payload_json' => $payload, 'payload_sha256' => hash('sha256', $payload),
             'delivery_state' => 'pending', 'created_at' => self::NOW,
         ]);
+    }
+
+    private function recipients(): object
+    {
+        return require database_path('migrations/2026_12_22_000094_create_report_recipients.php');
     }
 
     private function migration(): object

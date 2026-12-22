@@ -95,6 +95,19 @@ test('navigation updates both menu copies with contextual text and keeps action 
     assert.ok(badges.every(node => node.hidden));
 });
 
+test('an entry with two kinds of work adds only the counts that apply, and an absent key shows nothing', () => {
+    const badge = key => ({ dataset: { navAttention: key, attentionShort: ':count', attentionLabel: key + ': :count' }, setAttribute(name, value) { this[name] = value; } });
+    const badges = ['attendance', 'complaints_hr', 'argo_reports', 'argo_updates', 'argo_followups', 'unknown'].map(badge);
+    const document = { querySelectorAll: () => badges };
+    displayNavigation(document, { unread_attendance: 2, leave_decisions: 3, complaints_hr: 1, argo_reports: 0, argo_followups: 4 });
+    assert.deepEqual(badges.map(node => node.textContent), ['5', '1', '', '', '4', '']);
+    assert.deepEqual(badges.map(node => node.hidden), [false, false, true, true, false, true]);
+    displayNavigation(document, { leave_decisions: 1 });
+    assert.deepEqual(badges.map(node => node.textContent), ['1', '', '', '', '', '']);
+    assert.throws(() => displayNavigation(document, { unread_attendance: 1, leave_decisions: -1 }));
+    assert.equal(badges[0].textContent, '1', 'a broken response changes nothing');
+});
+
 test('a count response started before read-all cannot restore stale unread badges', async () => {
     const node = link();
     const document = new EventTarget();

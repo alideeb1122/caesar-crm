@@ -57,6 +57,8 @@ return [
             'delivery_interrupted' => 'The sending attempt stopped unexpectedly.',
         ],
         'error_hint' => 'The summary is saved and the director sees it in their workspace. You can download it and send it yourself, or take a new snapshot later.',
+        'retry' => 'Retry additional copies',
+        'not_retryable' => 'Sending cannot be retried: the mail was sent, is still in progress, or its outcome is uncertain.',
         'recent_title' => 'Recently sent summaries',
         'recent_empty' => 'You have not sent a summary yet.',
         'recent_unavailable' => 'Earlier summaries cannot be shown right now.',

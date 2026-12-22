@@ -22,6 +22,7 @@
                 </details>
             @endif
         @empty
+            <x-motion-scene />
             <p class="department-empty">{{ __($departments->total() === 0 ? 'owner_departments.empty' : 'owner_departments.empty_page') }}</p>
         @endforelse
         <nav class="department-pagination" aria-label="{{ __('owner_departments.pages') }}">

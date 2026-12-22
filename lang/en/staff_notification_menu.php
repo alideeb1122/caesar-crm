@@ -3,7 +3,7 @@
 return [
     'empty' => 'No notifications yet.',
     'read_all' => 'Mark updates as read',
-    'read_done' => 'Calendar, attendance and announcement notices marked as read. Alerts requiring action remain open, and an announcement counts as opened only once you open it.',
+    'read_done' => 'Calendar, attendance, announcement and Argo report notices marked as read. Alerts requiring action remain open, and an announcement counts as opened only once you open it.',
     'action_help' => 'Reading updates does not resolve delivery alerts or follow trip reminders.',
     'read' => 'Read',
     'attention' => 'Needs attention',
@@ -14,4 +14,14 @@ return [
     'visa_returned' => 'Returned requests: :count',
     'returned_short' => 'Returned :count',
     'announcements' => 'Unread new announcements: :count',
+    'attendance' => 'Attendance updates or requests waiting for you: :count',
+    'attendance_reviews' => 'Attendance records to review: :count',
+    'complaints' => 'Complaints waiting for your answer: :count',
+    'complaints_hr' => 'Complaints waiting for HR: :count',
+    'visa_reviews' => 'Visa requests waiting for your review: :count',
+    'visa_changes' => 'Change requests waiting for your decision: :count',
+    'ground_reminders' => 'Trip reminders to follow up: :count',
+    'argo_reports' => 'Employee Argo reports waiting for an answer: :count',
+    'argo_updates' => 'New updates on your Argo reports: :count',
+    'argo_followups' => 'Your follow-ups due today or late: :count',
 ];

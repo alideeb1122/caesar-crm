@@ -14,7 +14,8 @@ use Throwable;
 
 /**
  * DEPARTMENT-DAILY-REPORTS: one sent report mailed to the company director, the single active Owner account at its verified
- * recovery address, exactly as AttendanceDaySummaryMail does (the recipient never comes from the request or from code). The
+ * recovery address, exactly as AttendanceDaySummaryMail does (the recipient never comes from the request or from code). $copyTo
+ * sends the same report privately to one additional recipient (ReportCopies) instead, in Arabic and without the Owner link. The
  * message is short (department, writer, date, time, the counts and a link to the Owner's report page) and carries the stored
  * files themselves, the Word document and the spreadsheet when there is one, never a new rendering, so every retry sends
  * the same bytes. Outcomes: delivered when the SMTP server accepted it (not an inbox receipt), failed when it certainly did
@@ -33,18 +34,18 @@ final class DepartmentReportMail
      * @param  list<array{0: string, 1: string, 2: string}>  $files
      * @return array{0: 'delivered'|'failed'|'unknown', 1: ?string, 2: ?int} outcome, safe code and recipient account
      */
-    public function send(int $reportId, array $payload, array $files, callable $claimed): array
+    public function send(int $reportId, array $payload, array $files, callable $claimed, ?string $copyTo = null): array
     {
         if (DB::connection('mariadb')->transactionLevel() !== 0) {
             throw new RuntimeException('A department report is never mailed inside a database transaction.');
         }
-        $recipients = $this->owners->owners()->whereNotNull('users.recovery_email')->whereNotNull('users.recovery_email_verified_at')
-            ->limit(2)->get(['users.id', 'users.recovery_email', 'users.preferred_locale']);
-        if ($recipients->count() !== 1 || filter_var($recipients->first()->recovery_email, FILTER_VALIDATE_EMAIL) === false) {
+        [$address, $locale, $recipient] = $this->owner();
+        if ($address === null) {
             return ['failed', 'recipient_unavailable', null];
         }
-        $owner = $recipients->first();
-        $locale = in_array($owner->preferred_locale, ['ar', 'en'], true) ? $owner->preferred_locale : 'ar';
+        if ($copyTo !== null) {
+            [$address, $locale, $recipient] = [$copyTo, 'ar', null];
+        }
         try {
             $transport = $this->guard->mailer()->getSymfonyTransport();
             $from = config('mail.from.address');
@@ -53,21 +54,34 @@ final class DepartmentReportMail
             }
             $transport->setRestartThreshold(PHP_INT_MAX);
         } catch (Throwable) {
-            return ['failed', 'transport_unavailable', (int) $owner->id];
+            return ['failed', 'transport_unavailable', $recipient];
         }
         try {
-            $content = $this->content($reportId, $payload, $locale);
-            $message = (new Email)->from(new Address($from, (string) config('mail.from.name')))->to($owner->recovery_email)
+            $content = $this->content($reportId, $payload, $locale, $copyTo === null);
+            $message = (new Email)->from(new Address($from, (string) config('mail.from.name')))->to($address)
                 ->subject($content['subject'])->html($content['html'])->text($content['text'])
                 ->embedFromPath(public_path('ui/vuexy/brand/logo.webp'), self::LOGO_CID, 'image/webp');
             foreach ($files as [$path, $name, $mime]) {
                 $message->attachFromPath($path, $name, $mime);
             }
         } catch (Throwable) {
-            return ['failed', 'message_unavailable', (int) $owner->id];
+            return ['failed', 'message_unavailable', $recipient];
         }
 
-        return [...$this->deliver($transport, $message, $claimed), (int) $owner->id];
+        return [...$this->deliver($transport, $message, $claimed), $recipient];
+    }
+
+    /** @return array{0: ?string, 1: string, 2: ?int} the single active Owner's verified address, language and account */
+    private function owner(): array
+    {
+        $recipients = $this->owners->owners()->whereNotNull('users.recovery_email')->whereNotNull('users.recovery_email_verified_at')
+            ->limit(2)->get(['users.id', 'users.recovery_email', 'users.preferred_locale']);
+        if ($recipients->count() !== 1 || filter_var($recipients->first()->recovery_email, FILTER_VALIDATE_EMAIL) === false) {
+            return [null, 'ar', null];
+        }
+        $owner = $recipients->first();
+
+        return [$owner->recovery_email, in_array($owner->preferred_locale, ['ar', 'en'], true) ? $owner->preferred_locale : 'ar', (int) $owner->id];
     }
 
     /**
@@ -75,14 +89,14 @@ final class DepartmentReportMail
      *
      * @return array{subject: string, html: string, text: string}
      */
-    public function content(int $reportId, array $payload, string $locale): array
+    public function content(int $reportId, array $payload, string $locale, bool $link = true): array
     {
         $t = fn (string $key, array $replace = []): string => trans('department_reports.mail.'.$key, $replace, $locale);
         $department = DepartmentReportPayload::lines($payload, $locale)[0][1];
         $subject = $t('subject', ['department' => $department, 'date' => $payload['report_date']]);
         $facts = DepartmentReportFacts::present($payload['facts'], $locale);
         $lines = DepartmentReportPayload::lines($payload, $locale);
-        $url = route('owner.department-reports.show', ['id' => $reportId, 'lang' => $locale]);
+        $url = $link ? route('owner.department-reports.show', ['id' => $reportId, 'lang' => $locale]) : null;
         $attachments = $t(DepartmentReportFacts::hasRows($payload['facts']) ? 'attachments_both' : 'attachments_document');
         $view = ['emailLocale' => $locale, 'logoCid' => self::LOGO_CID, 'subject' => $subject, 'title' => $payload['title'], 'lines' => $lines,
             'note' => $facts['note'], 'counts' => $facts['counts'], 'url' => $url, 'attachments' => $attachments];
@@ -97,7 +111,7 @@ final class DepartmentReportMail
         }
 
         return ['subject' => $subject, 'html' => view('mail.department-report', $view)->render(),
-            'text' => implode("\n", [...$text, '', $t('open').': '.$url, '', $attachments, '', $t('automatic')])];
+            'text' => implode("\n", [...$text, '', ...($url === null ? [] : [$t('open').': '.$url, '']), $attachments, '', $t('automatic')])];
     }
 
     /** Nothing was transmitted if the handshake fails or the claim lapsed; inside send only an SMTP 4xx/5xx reply proves refusal. */

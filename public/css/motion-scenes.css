@@ -75,3 +75,5 @@
 
 /* Empty and no-result states inside the workspace: the illustration sits above the existing wording. */
 .motion-scene.motion-empty-scene{inline-size:min(100%,240px);aspect-ratio:1;margin:0 auto .75rem}
+/* CRM-V5-22: the words of an empty state sit under its scene. */
+.motion-empty-scene+p{text-align:center}

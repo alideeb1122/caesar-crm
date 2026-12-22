@@ -41,7 +41,7 @@
                         <li class="text-body-secondary">{{ __('department_files.no_folders') }}</li>
                     @endforelse
                 </ul>
-                <form method="post" action="{{ route('staff.department-files.folders.store') }}" class="d-grid gap-3">
+                <form data-busy-form method="post" action="{{ route('staff.department-files.folders.store') }}" class="d-grid gap-3">
                     @csrf
                     <input type="hidden" name="lang" value="{{ $locale }}">
                     <h3 class="h6 mb-0">{{ __('department_files.new_folder') }}</h3>
@@ -62,7 +62,7 @@
             <section class="card mb-6" aria-labelledby="department-upload-title">
                 <div class="card-header"><h2 id="department-upload-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.upload_title') }}</h2></div>
                 <div class="card-body">
-                    <form method="post" action="{{ route('staff.department-files.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
+                    <form data-busy-form method="post" action="{{ route('staff.department-files.store') }}" enctype="multipart/form-data" class="d-grid gap-3">
                         @csrf
                         <input type="hidden" name="lang" value="{{ $locale }}">
                         <div><label class="form-label" for="upload-folder">{{ __('department_files.folder') }}</label>
@@ -77,7 +77,7 @@
                 <section class="card mb-6" aria-labelledby="department-blank-title">
                     <div class="card-header"><h2 id="department-blank-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.blank_title') }}</h2></div>
                     <div class="card-body">
-                        <form method="post" action="{{ route('staff.department-files.blank') }}" class="d-grid gap-3">
+                        <form data-busy-form method="post" action="{{ route('staff.department-files.blank') }}" class="d-grid gap-3">
                             @csrf
                             <input type="hidden" name="lang" value="{{ $locale }}">
                             <div><label class="form-label" for="blank-folder">{{ __('department_files.folder') }}</label>

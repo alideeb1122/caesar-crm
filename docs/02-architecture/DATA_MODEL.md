@@ -1,5 +1,9 @@
 # نموذج البيانات
 
+### CRM-V5-22 — 2026-12-22
+
+Migration 000093 adds argo_reports (unique form key, optional ticket_id, status submitted, under_review, escalated or resolved), argo_report_attachments and argo_report_messages (reply, note or solution), and notification_events.argo_report_id with its kind checks. Migration 000094 adds report_recipients (active, disabled or removed; a generated marker keeps one listed row per address) and report_copies (one per recipient and report, exactly one source, with its own delivery state). Both are additive, seed nothing and refuse rollback once their tables hold history.
+
 ### ARGO-SPACE-2 — 2026-12-18
 
 Migration 000092 adds six tables without touching existing ones. argo_clients holds the 22 original fields: option values stored as the original text, external_id and agency_code separately unique, branch and optional team of migration 091, owner_name text apart from assigned_user_id, parent_id, five dates with first issue not after last, and a manual activity_status. Also argo_client_notes, argo_client_followups (one client, due date, done_at, results), argo_client_metrics (one row per client and month), argo_client_events, and argo_daily_tasks (unique per day, assignee, department, branch and template item, with a blocked task requiring notes). All foreign keys RESTRICT, version columns guard edits, and rollback refuses any row. No seed or import. See ARGO-SPACE-2 in DECISIONS.

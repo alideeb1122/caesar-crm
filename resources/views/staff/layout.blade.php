@@ -29,6 +29,8 @@
     // Presentation only: ArgoAccess independently re-checks the active RESERVATIONS head on every read and command.
     // The Argo-inspired theme is scoped to the Argo screens of an eligible head; every other screen keeps the CRM palette.
     $argoLink = \App\Argo\ArgoAccess::eligible($role ?? null, $department ?? null);
+    // Presentation only: ArgoReports independently re-checks the active RESERVATIONS employee on every read and command.
+    $argoReportsLink = \App\Argo\ArgoAccess::reports($role ?? null, $department ?? null);
     $workspaceTheme = $argoLink && request()->routeIs('staff.argo.*') ? 'argo' : null;
     // Request search for the two visa readers only; the list re-authorizes. The head searches every department request.
     // A module screen may pass its own scoped destination (the ground screens search ground orders).
@@ -58,8 +60,8 @@
     if ($visaCatalogLink) {
         $visaGroup[] = $navLink($navUrl('staff.visa-catalog.index', ['kind' => 'country']), 'visa_catalog.catalog_title', 'e-passport', request()->routeIs('staff.visa-catalog.*'));
         // Presentation only: HeadVisaReviews and VisaChangeReviews independently reject every role except the active VISA head.
-        $visaGroup[] = $navLink($navUrl('staff.visa-reviews.index'), 'visa_review_ui.menu', 'list-check', request()->routeIs('staff.visa-reviews.*'));
-        $visaGroup[] = $navLink($navUrl('staff.visa-changes.index'), 'visa_change_ui.menu', 'history', request()->routeIs('staff.visa-changes.*'));
+        $visaGroup[] = $navLink($navUrl('staff.visa-reviews.index'), 'visa_review_ui.menu', 'list-check', request()->routeIs('staff.visa-reviews.*'), ['attention' => 'visa_reviews']);
+        $visaGroup[] = $navLink($navUrl('staff.visa-changes.index'), 'visa_change_ui.menu', 'history', request()->routeIs('staff.visa-changes.*'), ['attention' => 'visa_changes']);
         // Presentation only: FinanceRouteAccess and FinanceDeliveryReads independently reject every role except the active head.
         $visaGroup[] = $navLink($navUrl('staff.finance-recipients.index'), 'finance_recipients.menu', 'mail', request()->routeIs('staff.finance-recipients.*'));
         $visaGroup[] = $navLink($navUrl('staff.finance-delivery.index'), 'finance_delivery.menu', 'list-check', request()->routeIs('staff.finance-delivery.*'), ['attention' => 'finance']);
@@ -73,7 +75,7 @@
             $reservationsGroup[] = $navLink($navUrl('staff.reservation-tickets.corrections'), 'reservation_ticket_ui.corrections_menu', 'settings', request()->routeIs('staff.reservation-tickets.corrections'));
         }
         // Presentation only: GroundRequests and GroundCreation independently re-check the active RESERVATIONS role.
-        $reservationsGroup[] = $navLink($navUrl('staff.reservation-ground.index'), 'reservation_ground_ui.menu', 'bus', request()->routeIs('staff.reservation-ground.*'));
+        $reservationsGroup[] = $navLink($navUrl('staff.reservation-ground.index'), 'reservation_ground_ui.menu', 'bus', request()->routeIs('staff.reservation-ground.*'), ['attention' => 'ground_reminders']);
         if ($role === 'department_head') {
             // Presentation only: ReservationReport independently allows only the active RESERVATIONS head.
             $reservationsGroup[] = $navLink($navUrl('staff.reservation-report.index'), 'reservation_report.menu', 'chart-bar', request()->routeIs('staff.reservation-report.*'));
@@ -81,6 +83,9 @@
             $reservationsGroup[] = $navLink($navUrl('staff.finance-delivery.index'), 'finance_delivery.menu', 'list-check', request()->routeIs('staff.finance-delivery.*'), ['attention' => 'finance']);
             $reservationsGroup[] = $navLink($navUrl('staff.reservation-suppliers.index'), 'reservation_ticket_ui.suppliers_menu', 'sitemap', request()->routeIs('staff.reservation-suppliers.*'));
         }
+    }
+    if ($argoReportsLink) {
+        $reservationsGroup[] = $navLink($navUrl('staff.argo-reports.index'), 'argo_reports.menu', 'alert-triangle', request()->routeIs('staff.argo-reports.*'), ['attention' => 'argo_updates']);
     }
     if ($financeLink) {
         // Presentation only: FinanceDailyReports and FinanceReports independently re-check the Finance account on every read.
@@ -91,24 +96,25 @@
         $financeGroup[] = $navLink($navUrl('staff.finance-reports.index'), 'finance_reports.menu', 'chart-bar', request()->routeIs('staff.finance-reports.*'));
     }
     if ($argoLink) {
-        $argoGroup[] = $navLink($navUrl('staff.argo.index'), 'argo.menu', 'alert-triangle', request()->routeIs('staff.argo.*') && ! request()->routeIs('staff.argo.settings'));
+        $argoGroup[] = $navLink($navUrl('staff.argo.index'), 'argo.menu', 'alert-triangle', request()->routeIs('staff.argo.*') && ! request()->routeIs('staff.argo.settings', 'staff.argo.reports.*'));
+        $argoGroup[] = $navLink($navUrl('staff.argo.reports.index'), 'argo_reports.tab_reports', 'messages', request()->routeIs('staff.argo.reports.*'), ['attention' => 'argo_reports']);
         $argoGroup[] = $navLink($navUrl('staff.argo.settings'), 'argo.settings_menu', 'settings', request()->routeIs('staff.argo.settings'));
     }
     $workdayGroup[] = $navLink($navUrl('staff.calendar.index'), 'calendar_inbox.menu', 'calendar', request()->routeIs('staff.calendar.*'), ['attention' => 'calendar']);
     if (in_array($role ?? null, ['employee', 'department_head', 'hr'], true) && $activeDepartment) {
-        $workdayGroup[] = $navLink($navUrl('staff.attendance.index'), 'attendance_ui.title', 'clock', request()->routeIs('staff.attendance.*'));
+        $workdayGroup[] = $navLink($navUrl('staff.attendance.index'), 'attendance_ui.title', 'clock', request()->routeIs('staff.attendance.*'), ['attention' => 'attendance']);
     }
     if (($role ?? null) === 'hr' && $activeDepartment) {
-        $workdayGroup[] = $navLink($navUrl('staff.attendance-hr.index'), 'attendance_hr_ui.title', 'list-check', request()->routeIs('staff.attendance-hr.*'));
+        $workdayGroup[] = $navLink($navUrl('staff.attendance-hr.index'), 'attendance_hr_ui.title', 'list-check', request()->routeIs('staff.attendance-hr.*'), ['attention' => 'attendance_reviews']);
     }
     if ($complaintsHrLink) {
-        $workdayGroup[] = $navLink($navUrl('staff.complaints.hr.index'), 'complaints.menu_hr', 'users', request()->routeIs('staff.complaints.hr.*'));
+        $workdayGroup[] = $navLink($navUrl('staff.complaints.hr.index'), 'complaints.menu_hr', 'users', request()->routeIs('staff.complaints.hr.*'), ['attention' => 'complaints_hr']);
     }
     if ($announcementsLink) {
         $workdayGroup[] = $navLink($navUrl('staff.announcements.index'), 'announcements.menu', 'speakerphone', request()->routeIs('staff.announcements.*'), ['attention' => 'announcements']);
     }
     if ($complaintsLink) {
-        $servicesGroup[] = $navLink($navUrl('staff.complaints.index'), 'complaints.menu', 'messages', request()->routeIs('staff.complaints.*') && ! request()->routeIs('staff.complaints.hr.*'));
+        $servicesGroup[] = $navLink($navUrl('staff.complaints.index'), 'complaints.menu', 'messages', request()->routeIs('staff.complaints.*') && ! request()->routeIs('staff.complaints.hr.*'), ['attention' => 'complaints']);
     }
     if ($departmentFilesLink) {
         $servicesGroup[] = $navLink($navUrl('staff.department-files.index'), 'department_files.menu', 'folder', request()->routeIs('staff.department-files.*'));
@@ -144,6 +150,8 @@
         <link rel="stylesheet" href="{{ asset('css/argo.css').'?v='.substr(hash_file('sha256', public_path('css/argo.css')), 0, 12) }}">
         <script defer src="{{ asset('js/argo-reminder.js').'?v='.substr(hash_file('sha256', public_path('js/argo-reminder.js')), 0, 12) }}"></script>
         <meta name="argo-reminder" content="{{ route('staff.argo.reminder', ['lang' => $locale]) }}">
+    @elseif($argoReportsLink && request()->routeIs('staff.argo-reports.*'))
+        <link rel="stylesheet" href="{{ asset('css/argo.css').'?v='.substr(hash_file('sha256', public_path('css/argo.css')), 0, 12) }}">
     @endif
 @endpush
 @section('workspace_menu')

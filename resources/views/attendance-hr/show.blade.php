@@ -61,7 +61,7 @@
             @foreach($forms as $command => $form)
                 <details class="attendance-hr-action" @if($old === $command || (count($forms) > 0 && $loop->first && $old === null && $row->status === 'pending_review')) open @endif>
                     <summary>{{ __('attendance_hr_ui.actions.'.$command) }}</summary>
-                    <form method="post" action="{{ route('staff.attendance-hr.'.$routesByCommand[$command], ['lang' => $locale]) }}" novalidate>
+                    <form data-busy-form method="post" action="{{ route('staff.attendance-hr.'.$routesByCommand[$command], ['lang' => $locale]) }}" novalidate>
                         @csrf
                         @foreach(['idempotency_key', 'session_id', 'version'] as $hidden)<input type="hidden" name="{{ $hidden }}" value="{{ $form[$hidden] }}">@endforeach
                         <p class="form-text">{{ __('attendance_hr_ui.action_help.'.($command === 'correct_time' && $row->status === 'open' ? 'correct_time_open' : $command)) }}</p>

@@ -69,7 +69,7 @@
                     $old = $form['old'];
                     $fieldError = fn (string $name): bool => $old !== [] && $commandErrors->has($name);
                 @endphp
-                <form method="post" action="{{ route('staff.attendance-hr.add-session', ['lang' => $locale]) }}" novalidate>
+                <form data-busy-form method="post" action="{{ route('staff.attendance-hr.add-session', ['lang' => $locale]) }}" novalidate>
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ $form['idempotency_key'] }}">
                     <input type="hidden" name="user_id" value="{{ $form['user_id'] }}">

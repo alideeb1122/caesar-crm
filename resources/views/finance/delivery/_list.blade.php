@@ -39,6 +39,7 @@
             @if($filtered)<a class="btn btn-label-secondary" href="{{ route($listRoute, ['lang' => $locale, 'per_page' => $filters['per_page']]) }}">{{ __('finance_delivery.reset') }}</a>@endif
         </form>
         @if($list->isEmpty())
+            <x-motion-scene :name="$filtered || $list->currentPage() > 1 ? 'search' : 'empty'" />
             <p class="mb-0" role="status">{{ $filtered || $list->currentPage() > 1 ? __('finance_delivery.empty_filtered') : __('finance_delivery.empty') }}</p>
         @else
             <div class="table-responsive">

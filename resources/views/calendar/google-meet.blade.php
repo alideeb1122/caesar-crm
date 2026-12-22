@@ -34,12 +34,12 @@
                 <dt>{{ __('google_meet.waiting') }}</dt><dd>{{ __('google_meet.waiting_counts', ['pending' => $pending, 'failed' => $failed]) }}</dd>
             </dl>
             <div class="d-flex flex-wrap gap-2">
-                <form method="post" action="{{ route('owner.calendar.google-meet.connect', ['lang' => $locale]) }}">
+                <form data-busy-form method="post" action="{{ route('owner.calendar.google-meet.connect', ['lang' => $locale]) }}">
                     @csrf
                     <button type="submit" class="btn btn-primary">{{ __($connection === null ? 'google_meet.connect' : 'google_meet.reconnect') }}</button>
                 </form>
                 @if($connection !== null)
-                    <form method="post" action="{{ route('owner.calendar.google-meet.disconnect', ['lang' => $locale]) }}">
+                    <form data-busy-form method="post" action="{{ route('owner.calendar.google-meet.disconnect', ['lang' => $locale]) }}">
                         @csrf
                         <button type="submit" class="btn btn-outline-danger">{{ __('google_meet.disconnect') }}</button>
                     </form>

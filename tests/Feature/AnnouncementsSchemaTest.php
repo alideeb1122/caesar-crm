@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\RestoresArgoReports;
 use Tests\Support\StaffSetupTestCase;
 
 /**
@@ -15,11 +16,14 @@ use Tests\Support\StaffSetupTestCase;
  */
 class AnnouncementsSchemaTest extends StaffSetupTestCase
 {
+    use RestoresArgoReports;
+
     private const NOW = '2026-11-26 10:00:00.000000';
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->rollBackArgoReports();
         $this->activeStaff('department_head');
     }
 
@@ -37,6 +41,7 @@ class AnnouncementsSchemaTest extends StaffSetupTestCase
             $this->database->table('announcement_recipients')->delete();
             $this->database->table('announcements')->delete();
             $this->database->table('command_attempts')->where('command_type', 'announcement.schema')->delete();
+            $this->restoreArgoReports();
         }
         parent::tearDown();
     }

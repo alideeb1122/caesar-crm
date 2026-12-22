@@ -27,6 +27,7 @@
     <div class="alert alert-{{ $result['state'] === 'delivered' ? 'success' : ($result['state'] === 'failed' ? 'danger' : 'warning') }}" role="status" data-report-result="{{ $result['state'] }}" @if($result['error'] !== null) data-report-result-error="{{ $result['error'] }}" @endif>
         <p class="mb-0">{{ __($result['replayed'] ? 'department_reports.result.replayed' : 'department_reports.result.'.$result['state']) }}</p>
         @if($result['error'] !== null)<p class="mb-0 small">{{ __('department_reports.errors.'.$result['error']) }}</p>@endif
+        @include('report-recipients._copies', ['copies' => $result['copies'] ?? null])
     </div>
 @endif
 
@@ -48,7 +49,7 @@
                 @include('department-reports._actions', ['report' => $sent])
             </div>
         @else
-            <form method="post" action="{{ route('staff.daily-report.store') }}" class="d-grid gap-4" data-daily-report-form>
+            <form data-busy-form method="post" action="{{ route('staff.daily-report.store') }}" class="d-grid gap-4" data-daily-report-form>
                 @csrf
                 <input type="hidden" name="lang" value="{{ $locale }}">
                 <input type="hidden" name="lock_version" value="{{ $draft->lock_version ?? 0 }}">

@@ -26,6 +26,15 @@ body.vuexy-workspace{background-color:var(--bs-body-bg);background-image:url("da
 .workspace-nav-group-hint{display:none}
 .vuexy-workspace .menu-item:not(.open):has(>.menu-sub .badge:not([hidden]))>.menu-toggle>.workspace-nav-group-hint{display:inline-block;flex:0 0 auto;inline-size:.5rem;block-size:.5rem;margin-inline:auto 1.75rem;border-radius:50%;background:var(--caesar-gold);box-shadow:0 0 0 3px #a982432e;overflow:hidden;white-space:nowrap;text-indent:1rem}
 .workspace-theme-argo .menu-item:not(.open):has(>.menu-sub .badge:not([hidden]))>.menu-toggle>.workspace-nav-group-hint{background:var(--caesar-accent);box-shadow:0 0 0 3px #1767b82e}
+/* CRM-V5-22: the collapsed desktop sidebar shows only icons, so a visible count or a group's hint becomes a dot on the icon's
+   corner (the flyout and the expanded menu keep the number); the narrow drawer's closed button carries the same dot. */
+@media(min-width:1200px){
+    .layout-menu-collapsed:not(.layout-menu-hover) .vuexy-workspace .layout-menu .menu-inner>.menu-item>.menu-link{position:relative}
+    .layout-menu-collapsed:not(.layout-menu-hover) .vuexy-workspace .layout-menu .menu-inner>.menu-item>a.menu-link>.badge:not([hidden]),
+    .layout-menu-collapsed:not(.layout-menu-hover) .vuexy-workspace .layout-menu .menu-inner>.menu-item:has(>.menu-sub .badge:not([hidden]))>.menu-toggle>.workspace-nav-group-hint{display:block;position:absolute;inset-block-start:.4rem;inset-inline-end:.4rem;inline-size:.5rem;block-size:.5rem;min-inline-size:0;margin:0;padding:0;border-radius:50%;background:var(--caesar-accent)!important;box-shadow:0 0 0 2px var(--bs-paper-bg,#fff);overflow:hidden;white-space:nowrap;text-indent:1rem}
+}
+.workspace-drawer-toggle{position:relative}
+body:has(#layout-menu .badge:not([hidden])) .workspace-drawer-toggle::after{content:"";position:absolute;inset-block-start:.35rem;inset-inline-end:.35rem;inline-size:.5rem;block-size:.5rem;border-radius:50%;background:var(--caesar-accent);box-shadow:0 0 0 2px var(--bs-paper-bg,#fff)}
 
 /* Icon gestures: the opened folder glyph here; CRM-MOTION-21 moved every icon gesture to workspace-motion.css. */
 .vuexy-workspace .ti{transition:transform var(--caesar-mid) var(--caesar-ease)}

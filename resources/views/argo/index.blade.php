@@ -13,10 +13,12 @@
         <a class="btn btn-label-secondary" href="{{ route('staff.argo.settings', ['lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i> {{ __('argo.settings_menu') }}</a>
     </div>
 </div>
+@include('argo._tabs', ['tab' => 'tickets'])
 <section class="card mb-6" aria-labelledby="argo-list-title">
     <div class="card-header"><h2 id="argo-list-title" class="h5 mb-0"><i class="ti tabler-list-check" aria-hidden="true"></i> {{ __('argo.list_title') }}</h2></div>
     <div class="card-body">
         @if($items->isEmpty())
+            <x-motion-scene />
             <p class="mb-0 text-body-secondary" role="status" data-argo-empty>{{ __('argo.empty') }}</p>
         @else
             <div class="table-responsive">

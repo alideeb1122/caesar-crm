@@ -119,21 +119,7 @@ final class ArgoTickets
                 if ($prior !== null) {
                     return [null, $prior, $head->id, true];
                 }
-                $this->requireReady($head);
-                $database = $this->database();
-                $now = $this->now();
-                $reference = $this->reference();
-                $id = (int) $database->table('argo_tickets')->insertGetId($fields + [
-                    'reference' => $reference, 'department_id' => $head->department_id, 'status' => 'open', 'submitted_by_user_id' => $head->id,
-                    'idempotency_key' => $key, 'submitted_at' => $now, 'updated_at' => $now,
-                ]);
-                foreach ($staged as $position => $file) {
-                    $database->table('argo_ticket_attachments')->insert(['ticket_id' => $id, 'position' => $position + 1, 'original_name' => $file['original_name'],
-                        'storage_key' => $file['key'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256']]);
-                }
-                $database->table('argo_ticket_deliveries')->insert(['ticket_id' => $id, 'sender_user_id' => $head->id, 'smtp_state' => 'pending', 'smtp_attempts' => 0,
-                    'copy_attempts' => 0, 'created_at' => $now, 'updated_at' => $now]);
-                $this->audit($head, 'argo_ticket.reported', $id, null, ['reference' => $reference, 'status' => 'open', 'attachments' => count($staged)], $now);
+                [$id, $reference] = $this->open($head, $key, $fields, $staged);
 
                 return [$id, $reference, $head->id, false];
             });
@@ -149,6 +135,34 @@ final class ArgoTickets
         }
 
         return ['reference' => $reference, 'replayed' => $replayed];
+    }
+
+    /**
+     * Opens one ticket with its staged files and pending email inside the caller's asHead transaction, refused unless it can
+     * be sent. The caller sends through ArgoDelivery only after the commit, and discards the files when it does not commit.
+     *
+     * @param  array{title: string, description: string}  $fields
+     * @return array{0: int, 1: string} the ticket's id and reference
+     */
+    public function open(object $head, string $key, array $fields, array $staged): array
+    {
+        $this->requireReady($head);
+        $database = $this->database();
+        $now = $this->now();
+        $reference = 'ARG-'.self::code();
+        $id = (int) $database->table('argo_tickets')->insertGetId($fields + [
+            'reference' => $reference, 'department_id' => $head->department_id, 'status' => 'open', 'submitted_by_user_id' => $head->id,
+            'idempotency_key' => $key, 'submitted_at' => $now, 'updated_at' => $now,
+        ]);
+        foreach ($staged as $position => $file) {
+            $database->table('argo_ticket_attachments')->insert(['ticket_id' => $id, 'position' => $position + 1, 'original_name' => $file['original_name'],
+                'storage_key' => $file['key'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256']]);
+        }
+        $database->table('argo_ticket_deliveries')->insert(['ticket_id' => $id, 'sender_user_id' => $head->id, 'smtp_state' => 'pending', 'smtp_attempts' => 0,
+            'copy_attempts' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        $this->audit($head, 'argo_ticket.reported', $id, null, ['reference' => $reference, 'status' => 'open', 'attachments' => count($staged)], $now);
+
+        return [$id, $reference];
     }
 
     /** One ticket of the department with its files, status trail and mail outcomes; null when unknown here. */
@@ -292,7 +306,8 @@ final class ArgoTickets
         return ['ready' => $reasons === [], 'reasons' => $reasons, 'recipients' => $recipients, 'mailbox' => $mailbox];
     }
 
-    private function requireReady(object $head): void
+    /** Refuses unless a new ticket could be sent now; inside an authorized transaction. */
+    public function requireReady(object $head): void
     {
         $ready = $this->ready($head);
         if (! $ready['ready']) {
@@ -349,8 +364,12 @@ final class ArgoTickets
         return $row;
     }
 
-    /** @return array{title: string, description: string} */
-    private function fields(array $input): array
+    /**
+     * The validated, cleaned text of a ticket or an internal report.
+     *
+     * @return array{title: string, description: string}
+     */
+    public function fields(array $input): array
     {
         $labels = ['title' => __('argo.fields.title'), 'description' => __('argo.fields.description')];
         $data = Validator::make($input, [
@@ -374,7 +393,7 @@ final class ArgoTickets
      *
      * @return list<array{key: string, original_name: string, mime_type: string, size_bytes: int, sha256: string}>
      */
-    private function stage(mixed $files): array
+    public function stage(mixed $files): array
     {
         if ($files === null || $files === '' || $files === []) {
             return [];
@@ -409,7 +428,7 @@ final class ArgoTickets
         return $staged;
     }
 
-    private function discard(array $staged): void
+    public function discard(array $staged): void
     {
         foreach ($staged as $file) {
             $this->files->discard($file['key']);
@@ -426,14 +445,15 @@ final class ArgoTickets
         ]);
     }
 
-    private function reference(): string
+    /** The random part of a ticket's or a report's reference. */
+    public static function code(): string
     {
         $code = '';
         for ($i = 0; $i < 8; $i++) {
             $code .= self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)];
         }
 
-        return 'ARG-'.$code;
+        return $code;
     }
 
     private function now(): string

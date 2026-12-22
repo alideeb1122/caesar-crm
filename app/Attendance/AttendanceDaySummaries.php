@@ -3,6 +3,7 @@
 namespace App\Attendance;
 
 use App\Identity\IdentityEmailTransport;
+use App\ReportRecipients\ReportCopies;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\ConnectionInterface;
@@ -20,7 +21,9 @@ use Throwable;
  * double submit or an HTTP retry of the same form returns the same row and never a second snapshot or mail. A new page
  * load carries a new key, so a deliberate new snapshot is always possible. After the commit the summary is mailed once to
  * the Owner (AttendanceDaySummaryMail) under a pending -> sending claim; the outcome is stored on the row, and a claim
- * abandoned mid-send is read as unknown after the identity lease, never sent again blindly. The file itself is rendered
+ * abandoned mid-send is read as unknown after the identity lease, never sent again blindly. The Owner's additional recipients
+ * then get private copies (ReportCopies) while the Owner has a verified address. Only a failed additional copy may be retried
+ * deliberately from the same snapshot. The file itself is rendered
  * from the stored payload, whose SHA-256 is checked before every use.
  *
  * Access: the HR role sends and downloads only its own summaries; the Owner lists and downloads every summary and never
@@ -40,12 +43,13 @@ final class AttendanceDaySummaries
         private readonly AttendanceAccess $access,
         private readonly AttendanceDaySummaryMail $mail,
         private readonly AttendanceDaySummaryRenderer $renderer,
+        private readonly ReportCopies $copies,
     ) {}
 
     /**
      * Freezes and sends one summary, or returns the one this form already created without sending again.
      *
-     * @return array{id: int, replayed: bool, state: string, error: ?string}
+     * @return array{id: int, replayed: bool, state: string, error: ?string, copies: ?array}
      */
     public function send(Session $session, mixed $key): array
     {
@@ -62,10 +66,32 @@ final class AttendanceDaySummaries
         if (! $created['replayed']) {
             $this->deliver($created['id']);
         }
-        $row = $this->database()->table('attendance_day_summaries as s')->where('s.id', $created['id'])
-            ->select(['s.delivery_state', 's.delivery_error'])->selectRaw(self::leaseExpired())->first();
 
-        return ['id' => $created['id'], 'replayed' => $created['replayed'], 'state' => $this->state($row), 'error' => $row->delivery_error];
+        return $this->outcome($created['id'], $created['replayed']);
+    }
+
+    /**
+     * A new attempt for the HR requester's own summary: only what certainly was not sent to an additional
+     * recipient; delivered, in-flight and uncertain mails are never sent again.
+     *
+     * @return array{id: int, replayed: bool, state: string, error: ?string, copies: ?array}
+     */
+    public function retry(Session $session, int $id): array
+    {
+        $this->access->asHrViewer($session, function (object $viewer) use ($id): void {
+            $row = $this->database()->table('attendance_day_summaries as s')->where('s.id', $id)->where('s.requested_by_user_id', $viewer->id)
+                ->select(['s.id', 's.delivery_state'])->selectRaw(self::leaseExpired())->first();
+            if ($row === null) {
+                throw new AuthorizationException(__('attendance.forbidden'));
+            }
+            if (! $this->rows([$row])[0]->retryable) {
+                throw ValidationException::withMessages(['summary' => __('hr_workspace.summary.not_retryable')]);
+            }
+            $this->copies->auditRetry(ReportCopies::DAY_SUMMARY, $id, $viewer->id);
+        });
+        $this->deliverCopies($id);
+
+        return $this->outcome($id, false);
     }
 
     /** The current HR account's latest summaries, newest first. */
@@ -120,16 +146,43 @@ final class AttendanceDaySummaries
             'on_duty_count' => $snapshot['counts']['on_duty'], 'people_count' => $snapshot['counts']['people_today'], 'payload_json' => $json,
             'payload_sha256' => hash('sha256', $json), 'delivery_state' => 'pending', 'created_at' => $database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now,
         ]);
+        $this->copies->freeze(ReportCopies::DAY_SUMMARY, $id);
 
         return ['id' => $id, 'replayed' => false];
     }
 
-    /** One mail attempt under the pending -> sending claim; only this request can finish it. */
+    /** The Owner's mail, then the additional recipients' copies; without a verified Owner address nobody receives the summary. */
     private function deliver(int $id): void
     {
+        $this->deliverToOwner($id);
+        $this->deliverCopies($id);
+    }
+
+    private function deliverCopies(int $id): void
+    {
+        $row = $this->database()->table('attendance_day_summaries')->where('id', $id)->first(['payload_json', 'payload_sha256']);
+        if (! $this->mail->hasVerifiedOwner()) {
+            return;
+        }
+        $this->copies->deliver(ReportCopies::DAY_SUMMARY, $id, fn (string $address, callable $claimed): array => $this->mail->send($this->decode($row), $claimed, $address));
+    }
+
+    /** @return array{id: int, replayed: bool, state: string, error: ?string, copies: ?array} */
+    private function outcome(int $id, bool $replayed): array
+    {
+        $row = $this->database()->table('attendance_day_summaries as s')->where('s.id', $id)
+            ->select(['s.delivery_state', 's.delivery_error'])->selectRaw(self::leaseExpired())->first();
+
+        return ['id' => $id, 'replayed' => $replayed, 'state' => $this->state($row), 'error' => $row->delivery_error,
+            'copies' => $this->copies->counts(ReportCopies::DAY_SUMMARY, [$id])[$id] ?? null];
+    }
+
+    /** One mail attempt under the failed or pending -> sending claim; only this request can finish it. */
+    private function deliverToOwner(int $id): void
+    {
         $database = $this->database();
-        if ($database->table('attendance_day_summaries')->where('id', $id)->where('delivery_state', 'pending')
-            ->update(['delivery_state' => 'sending', 'attempted_at' => DB::raw('UTC_TIMESTAMP(6)')]) !== 1) {
+        if ($database->table('attendance_day_summaries')->where('id', $id)->whereIn('delivery_state', ['pending', 'failed'])
+            ->update(['delivery_state' => 'sending', 'attempted_at' => DB::raw('UTC_TIMESTAMP(6)'), 'completed_at' => null, 'delivery_error' => null]) !== 1) {
             return;
         }
         $row = $database->table('attendance_day_summaries')->where('id', $id)->first(['payload_json', 'payload_sha256', 'attempted_at']);
@@ -187,8 +240,11 @@ final class AttendanceDaySummaries
     private function rows(iterable $rows): array
     {
         $list = [];
+        $copies = $this->copies->counts(ReportCopies::DAY_SUMMARY, collect($rows)->map(fn (object $row): int => (int) $row->id)->values()->all());
         foreach ($rows as $row) {
             $row->state = $this->state($row);
+            $row->copies = $copies[(int) $row->id] ?? null;
+            $row->retryable = ($row->copies['retryable'] ?? 0) > 0;
             $list[] = $row;
         }
 

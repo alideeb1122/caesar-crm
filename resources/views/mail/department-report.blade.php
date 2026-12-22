@@ -46,7 +46,7 @@
                         @endforeach
                     </table>
                 @endif
-                <p style="margin:20px 0 0;"><a href="{{ $url }}" style="display:inline-block;padding:10px 18px;background-color:#1b3042;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold;">{{ $copy('open') }}</a></p>
+                @if($url !== null)<p style="margin:20px 0 0;"><a href="{{ $url }}" style="display:inline-block;padding:10px 18px;background-color:#1b3042;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold;">{{ $copy('open') }}</a></p>@endif
                 <p style="margin:16px 0 0;font-size:13px;line-height:1.9;color:#465566;">{{ $attachments }}</p>
             </td></tr>
             <tr><td dir="{{ $emailDirection }}" align="{{ $emailAlign }}" style="padding:16px 8px;color:#647385;font-size:12px;line-height:1.9;{{ $wrap }}">{{ $copy('automatic') }}</td></tr>

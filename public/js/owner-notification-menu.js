@@ -19,7 +19,7 @@
         symbol.className = 'owner-notification-symbol';
         symbol.setAttribute('aria-hidden', 'true');
         const icon = context.document.createElement('i');
-        const icons = { calendar: 'calendar', attendance: 'clock', finance_failure: 'alert-circle', ground_trip: 'bus', announcement: 'speakerphone' };
+        const icons = { calendar: 'calendar', attendance: 'clock', finance_failure: 'alert-circle', ground_trip: 'bus', announcement: 'speakerphone', argo_report: 'alert-triangle' };
         const kind = notice.type || 'calendar';
         icon.className = 'ti tabler-' + (Object.hasOwn(icons, kind) ? icons[kind] : 'bell');
         symbol.append(icon);

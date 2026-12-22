@@ -5,6 +5,7 @@ namespace App\DepartmentReports;
 use App\Attendance\AttendanceToday;
 use App\Finance\FinanceReportPeriod;
 use App\Identity\IdentityEmailTransport;
+use App\ReportRecipients\ReportCopies;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\ConnectionInterface;
@@ -32,7 +33,8 @@ use Throwable;
  *   removed. A sent report is never written again; there is no correction or revision in this slice.
  * - After the commit the stored files are mailed once to the Owner (DepartmentReportMail) under a pending -> sending claim,
  *   as AttendanceDaySummaries does; a claim abandoned mid-send reads as unknown after the identity lease. Only a failed (or a
- *   never attempted) delivery may be tried again, deliberately, with the same files.
+ *   never attempted) delivery may be tried again, deliberately, with the same files. The Owner's additional recipients then
+ *   get their own private copies (ReportCopies), only when the Owner has a verified address; their outcome never changes the Owner's.
  * - The Owner reads every sent report by date and department, with the departments that have not sent; writers read their
  *   own current department's sent reports. Everything else is refused like an unknown report.
  */
@@ -56,6 +58,7 @@ final class DepartmentDailyReports
         private readonly DepartmentReportWorkbook $workbook,
         private readonly DepartmentReportMail $mail,
         private readonly AttendanceToday $today,
+        private readonly ReportCopies $copies,
     ) {}
 
     /** The writer's page: today's draft or sent report, a suggested title and the department's latest sent reports. */
@@ -67,7 +70,7 @@ final class DepartmentDailyReports
 
             return ['writer' => $writer, 'date' => $date, 'report' => $report === null ? null : $this->summary($report), 'provider' => DepartmentReportFacts::provider($writer->department_code),
                 'title' => trans('department_reports.default_title', ['department' => AttendanceToday::name((array) $writer, 'department', $locale), 'date' => $date], $locale),
-                'recent' => array_map(fn (object $row): object => $this->summary($row), $this->rows()->where('department_id', $writer->department_id)->where('status', 'submitted')
+                'recent' => $this->summaries($this->rows()->where('department_id', $writer->department_id)->where('status', 'submitted')
                     ->orderByDesc('report_date')->limit(self::RECENT)->get()->all())];
         });
     }
@@ -183,8 +186,8 @@ final class DepartmentDailyReports
     }
 
     /**
-     * A deliberate new attempt for a report of the writer's department whose mail certainly failed (or never started), with
-     * the same stored files; delivered, in-flight and uncertain deliveries are refused, so nothing is sent twice knowingly.
+     * A deliberate new attempt for a report of the writer's department whose mail to the Owner or to an additional recipient
+     * certainly failed (or never started), with the same stored files; delivered, in-flight and uncertain deliveries are refused, so nothing is sent twice knowingly.
      *
      * @return array{id: int, replayed: bool, state: string, error: ?string}
      */
@@ -195,9 +198,10 @@ final class DepartmentDailyReports
             if ($row === null) {
                 throw new AuthorizationException(__('department_reports.forbidden'));
             }
-            if (! in_array($this->state($row), ['failed', 'pending'], true)) {
+            if (! in_array($this->state($row), ['failed', 'pending'], true) && ($this->copies->counts(ReportCopies::DEPARTMENT_REPORT, [$id])[$id]['retryable'] ?? 0) === 0) {
                 throw $this->refusal('not_retryable');
             }
+            $this->copies->auditRetry(ReportCopies::DEPARTMENT_REPORT, $id, $writer->id);
         });
         $this->deliver($id);
 
@@ -236,7 +240,8 @@ final class DepartmentDailyReports
             $all = $database->table('departments')->orderBy('display_order')->orderBy('id')->get(['id', 'code', 'name_ar', 'name_en', 'status']);
             $listed = $all->filter(fn (object $row): bool => $row->status === 'active' || $sent->has($row->id))
                 ->when($department !== null, fn ($rows) => $rows->where('code', $department));
-            $rows = $listed->map(fn (object $row): array => ['department' => $row, 'report' => $sent->has($row->id) ? $this->summary($sent[$row->id]) : null])->values()->all();
+            $reports = collect($this->summaries($sent->whereIn('department_id', $listed->pluck('id'))->values()->all()))->keyBy('department_id');
+            $rows = $listed->map(fn (object $row): array => ['department' => $row, 'report' => $reports->get($row->id)])->values()->all();
 
             return ['date' => $date, 'today' => $today, 'department' => $department, 'departments' => $all->all(), 'rows' => $rows,
                 'sent' => count(array_filter($rows, fn (array $row): bool => $row['report'] !== null)),
@@ -330,6 +335,7 @@ final class DepartmentDailyReports
         if ($updated !== 1) {
             throw new RuntimeException('A locked department report draft did not change.');
         }
+        $this->copies->freeze(ReportCopies::DEPARTMENT_REPORT, $id);
 
         return ['id' => $id, 'replayed' => false];
     }
@@ -375,8 +381,23 @@ final class DepartmentDailyReports
         }
     }
 
-    /** One mail attempt under the claim from failed or pending to sending; only this request can finish it. */
+    /** The Owner's mail, then the additional recipients' copies; without a verified Owner address nobody receives the report. */
     private function deliver(int $id): void
+    {
+        $this->deliverToOwner($id);
+        if ($this->database()->table('department_daily_reports')->where('id', $id)->value('delivery_error') === 'recipient_unavailable') {
+            return;
+        }
+        $ready = null;
+        $this->copies->deliver(ReportCopies::DEPARTMENT_REPORT, $id, function (string $address, callable $claimed) use ($id, &$ready): array {
+            $ready ??= $this->ready($this->database()->table('department_daily_reports')->where('id', $id)->first());
+
+            return $ready === [] ? ['failed', 'message_unavailable', null] : $this->mail->send($id, $ready[0], $ready[1], $claimed, $address);
+        });
+    }
+
+    /** One mail attempt under the claim from failed or pending to sending; only this request can finish it. */
+    private function deliverToOwner(int $id): void
     {
         $database = $this->database();
         if ($database->table('department_daily_reports')->where('id', $id)->where('status', 'submitted')->whereIn('delivery_state', ['pending', 'failed'])
@@ -387,21 +408,10 @@ final class DepartmentDailyReports
         $row = $database->table('department_daily_reports')->where('id', $id)->first();
         $claimed = fn (): bool => $database->table('department_daily_reports')->where('id', $id)->where('delivery_state', 'sending')
             ->where('attempted_at', $row->attempted_at)->exists();
-        $ready = null;
-        try {
-            $payload = $this->decode($row);
-            $attachments = [[$this->files->verified($row->docx_key, 'docx', $row->docx_sha256, (int) $row->docx_size),
-                DepartmentReportPayload::filename($payload, 'docx'), DepartmentReportDocument::MIME]];
-            if ($row->xlsx_key !== null) {
-                $attachments[] = [$this->files->verified($row->xlsx_key, 'xlsx', $row->xlsx_sha256, (int) $row->xlsx_size),
-                    DepartmentReportPayload::filename($payload, 'xlsx'), DepartmentReportWorkbook::MIME];
-            }
-            $ready = [$payload, $attachments];
-        } catch (Throwable $error) {
-            Log::warning('department_report_files_unavailable', ['exception' => $error::class]);
+        $ready = $this->ready($row);
+        if ($ready === []) {
             [$state, $error, $recipient] = ['failed', 'message_unavailable', null];
-        }
-        if ($ready !== null) {
+        } else {
             try {
                 [$state, $error, $recipient] = $this->mail->send($id, $ready[0], $ready[1], $claimed);
             } catch (Throwable) {
@@ -413,12 +423,33 @@ final class DepartmentDailyReports
                 'completed_at' => DB::raw('UTC_TIMESTAMP(6)')]);
     }
 
-    /** @return array{id: int, replayed: bool, state: string, error: ?string} */
+    /** @return array{}|array{0: array, 1: list<array{0: string, 1: string, 2: string}>} the frozen payload and its verified files, or nothing usable */
+    private function ready(object $row): array
+    {
+        try {
+            $payload = $this->decode($row);
+            $attachments = [[$this->files->verified($row->docx_key, 'docx', $row->docx_sha256, (int) $row->docx_size),
+                DepartmentReportPayload::filename($payload, 'docx'), DepartmentReportDocument::MIME]];
+            if ($row->xlsx_key !== null) {
+                $attachments[] = [$this->files->verified($row->xlsx_key, 'xlsx', $row->xlsx_sha256, (int) $row->xlsx_size),
+                    DepartmentReportPayload::filename($payload, 'xlsx'), DepartmentReportWorkbook::MIME];
+            }
+
+            return [$payload, $attachments];
+        } catch (Throwable $error) {
+            Log::warning('department_report_files_unavailable', ['exception' => $error::class]);
+
+            return [];
+        }
+    }
+
+    /** @return array{id: int, replayed: bool, state: string, error: ?string, copies: ?array} */
     private function outcome(int $id, bool $replayed): array
     {
         $row = $this->rows()->where('id', $id)->first();
 
-        return ['id' => $id, 'replayed' => $replayed, 'state' => $this->state($row), 'error' => $row->delivery_error];
+        return ['id' => $id, 'replayed' => $replayed, 'state' => $this->state($row), 'error' => $row->delivery_error,
+            'copies' => $this->copies->counts(ReportCopies::DEPARTMENT_REPORT, [$id])[$id] ?? null];
     }
 
     /** A sent report with its verified payload; a draft, another department's report or an unknown one is refused alike. */
@@ -446,10 +477,20 @@ final class DepartmentDailyReports
     /** A row with its read delivery state and, once sent, its verified payload; a draft has neither. */
     private function summary(object $row): object
     {
-        $row->state = $row->status === 'submitted' ? $this->state($row) : null;
-        $row->payload = $row->status === 'submitted' ? $this->decode($row) : null;
+        return $this->summaries([$row])[0];
+    }
 
-        return $row;
+    /** The same for a page of rows, with their additional copies' counts read once. */
+    private function summaries(array $rows): array
+    {
+        $copies = $this->copies->counts(ReportCopies::DEPARTMENT_REPORT, array_map(fn (object $row): int => (int) $row->id, $rows));
+        foreach ($rows as $row) {
+            $row->state = $row->status === 'submitted' ? $this->state($row) : null;
+            $row->payload = $row->status === 'submitted' ? $this->decode($row) : null;
+            $row->copies = $copies[(int) $row->id] ?? null;
+        }
+
+        return $rows;
     }
 
     private function day(int $departmentId, string $date): ?object

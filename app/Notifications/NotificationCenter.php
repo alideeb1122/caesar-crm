@@ -26,7 +26,7 @@ final class NotificationCenter
     public const PER_PAGE = 25;
 
     /** Filter value => stored event kind. */
-    public const TYPES = ['ground_trip' => GroundReminders::KIND, 'finance_failure' => 'finance_delivery_failed', 'calendar' => 'calendar_event', 'attendance' => 'attendance_adjusted', 'announcement' => 'announcement_published'];
+    public const TYPES = ['ground_trip' => GroundReminders::KIND, 'finance_failure' => 'finance_delivery_failed', 'calendar' => 'calendar_event', 'attendance' => 'attendance_adjusted', 'announcement' => 'announcement_published', 'argo_report' => 'argo_report_submitted'];
 
     public const STATUSES = ['open', 'done'];
 
@@ -36,6 +36,7 @@ final class NotificationCenter
         private readonly AttendanceInbox $attendance,
         private readonly AttendanceExportInbox $exports,
         private readonly AnnouncementInbox $announcements,
+        private readonly ArgoReportInbox $reports,
     ) {}
 
     /**
@@ -52,7 +53,7 @@ final class NotificationCenter
             $query = $this->own($user);
             if ($filters['type'] !== null) {
                 $query->whereIn('e.kind', match ($filters['type']) {
-                    'calendar' => CalendarInbox::KINDS, 'attendance' => [...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS], 'announcement' => AnnouncementInbox::KINDS, default => [self::TYPES[$filters['type']]],
+                    'calendar' => CalendarInbox::KINDS, 'attendance' => [...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS], 'announcement' => AnnouncementInbox::KINDS, 'argo_report' => ArgoReportInbox::KINDS, default => [self::TYPES[$filters['type']]],
                 });
             }
             if ($filters['status'] !== null) {
@@ -65,13 +66,13 @@ final class NotificationCenter
                             fn (Builder $query) => $query->where(fn (Builder $done) => $done->where('e.state', 'resolved')->orWhere('f.status', 'superseded_by_correction'))))
                     ->orWhere(fn (Builder $calendar) => $calendar->whereIn('e.kind', CalendarInbox::KINDS)
                         ->when($open, fn (Builder $query) => $query->whereNull('n.read_at'), fn (Builder $query) => $query->whereNotNull('n.read_at')))
-                    ->orWhere(fn (Builder $attendance) => $attendance->whereIn('e.kind', [...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS])
+                    ->orWhere(fn (Builder $attendance) => $attendance->whereIn('e.kind', [...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS, ...ArgoReportInbox::KINDS])
                         ->when($open, fn (Builder $query) => $query->whereNull('n.read_at'), fn (Builder $query) => $query->whereNotNull('n.read_at'))));
             }
             $items = $query->orderByDesc('n.created_at')->orderByDesc('n.id')->paginate(self::PER_PAGE, [
                 'n.id', 'n.title_key', 'n.safe_summary', 'n.created_at', 'n.acknowledged_at', 'n.read_at',
                 'e.kind', 'e.state', 'e.finance_notification_id', 'e.ground_trip_reminder_id', 'e.calendar_event_revision_id',
-                'e.attendance_adjustment_id', 'e.attendance_event_id', 'e.attendance_export_request_id', 'e.announcement_id',
+                'e.attendance_adjustment_id', 'e.attendance_event_id', 'e.attendance_export_request_id', 'e.announcement_id', 'e.argo_report_id',
             ], 'page', $filters['page']);
             $items->setCollection($this->present($items->getCollection(), $viewer, $now, $user));
 
@@ -88,7 +89,7 @@ final class NotificationCenter
     }
 
     /**
-     * Staff bell includes only personal calendar, attendance and announcement unread marks (export notices count as attendance;
+     * Staff bell includes only personal calendar, attendance, announcement and Argo report unread marks (export notices count as attendance;
      * every announcement notice in the total, unread active publications for the Announcements menu); Owner keeps its
      * calendar-only endpoint.
      */
@@ -99,7 +100,7 @@ final class NotificationCenter
         $announcements = $this->announcements->unread($session);
         $published = $this->announcements->attention($session);
 
-        return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance + $announcements,
+        return ['unread_calendar' => $calendar, 'unread_attendance' => $attendance, 'unread_total' => $calendar + $attendance + $announcements + $this->reports->unread($session),
             'unread_announcements' => $published['unread'], 'latest_announcement' => $published['latest']];
     }
 
@@ -113,7 +114,7 @@ final class NotificationCenter
     public function readAll(Session $session): int
     {
         return $this->sessions->transactionAsCurrent($session, fn (object $user): int => $this->own($user)
-            ->whereIn('e.kind', [...CalendarInbox::KINDS, ...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS])
+            ->whereIn('e.kind', [...CalendarInbox::KINDS, ...AttendanceInbox::KINDS, ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS, ...ArgoReportInbox::KINDS])
             ->whereNull('n.read_at')->update(['n.read_at' => DB::raw('GREATEST(n.created_at, UTC_TIMESTAMP(6))')]));
     }
 
@@ -139,8 +140,12 @@ final class NotificationCenter
         }
         if ($status === 'not_found') {
             $status = $this->announcements->read($session, $id);
+            if ($status !== 'not_found') {
+                return 'announcement_'.$status;
+            }
+            $status = $this->reports->read($session, $id);
 
-            return $status === 'not_found' ? $this->calendar->readForStaff($session, $id) : 'announcement_'.$status;
+            return $status === 'not_found' ? $this->calendar->readForStaff($session, $id) : 'argo_report_'.$status;
         }
 
         return $status === 'not_found' ? $this->calendar->readForStaff($session, $id) : 'attendance_'.$status;
@@ -197,7 +202,7 @@ final class NotificationCenter
         return AttendanceExportInbox::ownOnly(DB::connection('mariadb')->table('user_notifications as n')->join('notification_events as e', 'e.id', '=', 'n.notification_event_id')
             ->leftJoin('finance_notifications as f', 'f.id', '=', 'e.finance_notification_id')
             ->leftJoin('ground_trip_reminders as r', 'r.id', '=', 'e.ground_trip_reminder_id')->leftJoin('ground_transport_orders as g', 'g.id', '=', 'r.ground_transport_order_id')
-            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed', 'attendance_auto_closed', 'attendance_missing_checkin', ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS])
+            ->where('n.recipient_user_id', $user->id)->whereIn('e.kind', [...array_values(self::TYPES), 'calendar_scope_removed', 'attendance_auto_closed', 'attendance_missing_checkin', ...AttendanceExportInbox::KINDS, ...AnnouncementInbox::KINDS, ...ArgoReportInbox::KINDS])
             ->where(fn (Builder $scope) => $scope->whereNotIn('e.kind', AttendanceInbox::KINDS)->orWhere('e.attendance_user_id', $user->id)), $user);
     }
 
@@ -222,8 +227,9 @@ final class NotificationCenter
         $attendance = $this->attendance->present($rows->whereIn('kind', AttendanceInbox::KINDS), $user)->keyBy('id');
         $exports = $this->exports->present($rows->whereIn('kind', AttendanceExportInbox::KINDS), $user)->keyBy('id');
         $announcements = $this->announcements->present($rows->whereIn('kind', AnnouncementInbox::KINDS), $user)->keyBy('id');
+        $reports = $this->reports->present($rows->whereIn('kind', ArgoReportInbox::KINDS), $user)->keyBy('id');
 
-        return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now, $calendar, $attendance, $exports, $announcements): object {
+        return $rows->map(function (object $row) use ($reminders, $notices, $viewer, $now, $calendar, $attendance, $exports, $announcements, $reports): object {
             if (in_array($row->kind, CalendarInbox::KINDS, true)) {
                 return $calendar->get($row->id);
             }
@@ -235,6 +241,9 @@ final class NotificationCenter
             }
             if (in_array($row->kind, AnnouncementInbox::KINDS, true)) {
                 return $announcements->get($row->id);
+            }
+            if (in_array($row->kind, ArgoReportInbox::KINDS, true)) {
+                return $reports->get($row->id);
             }
             $item = (object) ['id' => (int) $row->id, 'title_key' => $row->title_key, 'summary' => $row->safe_summary, 'created_at' => $row->created_at,
                 'followed_at' => $row->acknowledged_at, 'open' => null, 'details' => null];

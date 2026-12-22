@@ -35,7 +35,7 @@
     <section class="card mb-6" aria-labelledby="department-version-title">
         <div class="card-header"><h2 id="department-version-title" class="h5 mb-0"><i class="ti tabler-plus" aria-hidden="true"></i> {{ __('department_files.new_version') }}</h2></div>
         <div class="card-body">
-            <form method="post" action="{{ route('staff.department-files.versions.store', ['id' => $file->id]) }}" enctype="multipart/form-data" class="d-grid gap-3">
+            <form data-busy-form method="post" action="{{ route('staff.department-files.versions.store', ['id' => $file->id]) }}" enctype="multipart/form-data" class="d-grid gap-3">
                 @csrf
                 <input type="hidden" name="lang" value="{{ $locale }}">
                 <div><label class="form-label" for="version-file">{{ __('department_files.file') }}</label><input class="form-control" id="version-file" name="file" type="file" required accept=".docx,.xlsx,.pptx,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="version-file-help"><p id="version-file-help" class="form-text mb-0">{{ __('department_files.file_help') }}</p></div>

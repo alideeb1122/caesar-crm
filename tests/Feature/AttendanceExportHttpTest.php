@@ -116,7 +116,7 @@ class AttendanceExportHttpTest extends AttendanceExportTestCase
         $this->httpRequest('/owner/attendance/exports/'.$id.'?lang=en')->assertOk()->assertSee('data-attendance-export="ready"', false)
             ->assertSee(__('attendance_exports.owner_note', [], 'en'));
         $this->assertSame('application/pdf', $this->httpRequest('/owner/attendance/exports/'.$id.'/download?lang=en')->assertOk()->headers->get('Content-Type'));
-        $this->httpRequest('/owner/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0]);
+        $this->httpRequest('/owner/notifications/summary')->assertOk()->assertExactJson(['unread_calendar' => 0, 'argo_followups' => 0]);
         $this->assertSame(0, $this->database->table('notification_events')->whereNotNull('attendance_export_request_id')->count());
         // The staff route is not the Owner's.
         $this->httpRequest('/staff/attendance/exports/'.$id.'?lang=en')->assertRedirect();

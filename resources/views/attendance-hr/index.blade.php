@@ -14,6 +14,7 @@
         @if($list === null)
             <div class="alert alert-warning mb-0" role="alert">{{ __('attendance_ui.unavailable') }} @if($reference){{ __('attendance_ui.reference', ['reference' => $reference]) }}@endif</div>
         @elseif($list['rows'] === [])
+            <x-motion-scene />
             <p class="text-body-secondary mb-0">{{ __('attendance_hr_ui.queue_empty') }}</p>
         @else
             <div class="table-responsive">

@@ -5,6 +5,7 @@
 @section('content')
 <section class="card" aria-labelledby="announcements-denied-title">
     <div class="card-body">
+        <x-motion-scene name="403" />
         <div class="alert alert-danger" role="alert">
             <h1 id="announcements-denied-title" class="h4"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('announcements.forbidden_title') }}</h1>
             <p class="mb-0">{{ __('announcements.forbidden') }}</p>

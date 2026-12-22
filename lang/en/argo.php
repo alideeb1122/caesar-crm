@@ -204,6 +204,7 @@ return [
         'intro' => 'Argo incident report',
         'reference' => 'Reference',
         'reporter' => 'Reported by',
+        'reporter_unnamed' => 'Caesar Road Reservations',
         'submitted_at' => 'Reported at',
         'timezone' => '(Damascus)',
         'attachments' => 'Attachments',

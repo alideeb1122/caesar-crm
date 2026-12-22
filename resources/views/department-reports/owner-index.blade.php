@@ -6,7 +6,7 @@
     $name = fn (object $department): string => \App\Attendance\AttendanceToday::name((array) $department, 'name', $locale);
 @endphp
 <div class="page-heading"><div><h1>{{ __('department_reports.owner.title') }}</h1><p>{{ __('department_reports.owner.help') }}</p></div>
-    <span class="badge bg-label-secondary">{{ __('department_reports.owner.read_only') }}</span></div>
+    <a class="btn btn-label-primary" href="{{ route('owner.report-recipients.index', ['lang' => $locale]) }}"><i class="ti tabler-settings" aria-hidden="true"></i>{{ __('report_recipients.manage') }}</a></div>
 @if($invalid !== null)
     <div class="alert alert-warning" role="alert" data-owner-reports-invalid>{{ $invalid }}</div>
 @endif

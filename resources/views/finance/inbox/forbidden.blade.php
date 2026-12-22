@@ -5,6 +5,7 @@
 @section('content')
 <section class="card" aria-labelledby="finance-inbox-denied-title">
     <div class="card-body">
+        <x-motion-scene name="403" />
         <div class="alert alert-danger" role="alert">
             <h1 id="finance-inbox-denied-title" class="h4"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('finance_inbox.forbidden_title') }}</h1>
             <p class="mb-0">{{ __('finance_inbox.forbidden') }}</p>

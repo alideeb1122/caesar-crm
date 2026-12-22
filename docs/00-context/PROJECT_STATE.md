@@ -1,5 +1,17 @@
 # حالة المشروع
 
+## CRM-V5-22 | 2026-12-22 | Codex targeted review
+
+HR retries cover only additional copies, preserving D-284 for the owner. Recheck verified owner before copy delivery. Local checks passed (138 targeted unit tests, 210 JS tests, then 89 targeted unit tests after the adjustment). Next: MariaDB CI and browser review remain unverified. No deployment.
+
+## CRM-V5-22 | 2026-12-22 | Claude Code implementation, Codex review
+
+آخر خطوة: نفّذ Claude Code الأجزاء الأربعة محلياً دون commit أو نشر أو بريد: بلاغات موظفي الحجوزات الداخلية عن أرغو، المستلمون الإضافيون لتقارير الأقسام وملخص الدوام، نقاط التذكير الحية، وسد فجوات V5. التفاصيل في [قرار CRM-V5-22](DECISIONS.md) والنتائج في [سجل التحقق](../03-delivery/VERIFICATION.md).
+
+العمل الحالي: بانتظار مراجعة Codex. الخطوة التالية: تشغيل اختبارات MariaDB على CI (الترحيلان 000093 و000094 لم يُشغَّلا على أي قاعدة بعد)، ثم فحص بصري بالعربية والإنجليزية والجوال، ثم موافقة المالك قبل أي نشر.
+
+أسئلة مفتوحة: خيارات التنفيذ المعلّمة في القرار تحتاج تأكيد المالك، وأهمها أن التذكرة المباشرة من رئيس القسم ما زالت تقبل نصاً عربياً.
+
 ## CRM-ICONS-21 | CI follow-up
 
 The footer credit now uses same-tab navigation. The presentation test sets the same safe login configuration as the existing staff fixture. VisaReviewViewsTest and VuexyWorkspacePresentationTest passed locally with APP_DEBUG=true (27 tests, 785 assertions). Next check both hosted workflows.

@@ -3,12 +3,13 @@
     // overview stays first and direct; four groups follow in the approved order. Every entry is an existing Owner route.
     // The group holding the current page renders open with that page marked; every other group renders closed, so the
     // overview starts with all groups closed and every page load derives the state again from $current.
-    // OWNER-NAV-ICONS: each destination carries its own bundled Tabler glyph (public/ui/vuexy/icons.css) instead of the dot.
+    // OWNER-NAV-ICONS: each destination carries its own bundled Tabler glyph (public/ui/vuexy/icons.css) instead of the dot;
+    // a fifth value names the live count of work waiting for the Owner there.
     $financeUrl = route('owner.finance-reports.index', ['lang' => $locale]);
     $workspaceGroups = [
         'daily' => ['calendar', [
-            ['calendar', route('owner.calendar.index', ['lang' => $locale]), __('calendar_inbox.menu'), 'calendar'],
-            ['attendance', route('owner.attendance.index', ['lang' => $locale]), __('attendance_ui.title'), 'clock'],
+            ['calendar', route('owner.calendar.index', ['lang' => $locale]), __('calendar_inbox.menu'), 'calendar', 'calendar'],
+            ['attendance', route('owner.attendance.index', ['lang' => $locale]), __('attendance_ui.title'), 'clock', 'attendance'],
             ['assignments', $workspaceUrls['assignments'], __('owner_preview.assignments'), 'list-check'],
             ['announcements', $workspaceUrls['announcements'], __('owner_preview.announcements'), 'speakerphone'],
             // DEPARTMENT-DAILY-REPORTS: every department's sent daily report, and the ones still missing.
@@ -51,7 +52,7 @@
     $navEntries = [['url' => $overviewUrl, 'label' => __('owner_preview.overview'), 'icon' => 'smart-home', 'active' => $current === 'overview']];
     foreach ($workspaceGroups as $group => [$groupIcon, $groupLinks]) {
         $navEntries[] = ['group' => $group, 'label' => __('owner_navigation.groups.'.$group), 'icon' => $groupIcon,
-            'links' => array_map(fn (array $link): array => ['url' => $link[1], 'label' => $link[2], 'icon' => $link[3], 'active' => $current === $link[0]], $groupLinks)];
+            'links' => array_map(fn (array $link): array => ['url' => $link[1], 'label' => $link[2], 'icon' => $link[3], 'active' => $current === $link[0]] + (isset($link[4]) ? ['attention' => $link[4]] : []), $groupLinks)];
     }
 @endphp
 <ul class="menu-inner py-1" data-workspace-links="owner">

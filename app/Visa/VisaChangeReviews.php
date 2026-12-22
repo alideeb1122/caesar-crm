@@ -42,6 +42,12 @@ final class VisaChangeReviews
             ->paginate($perPage));
     }
 
+    /** The head's menu count: exactly the change requests the queue lists. */
+    public function waiting(Session $session): int
+    {
+        return $this->queue($session, 25)->total();
+    }
+
     /** One request of the head's department with its change state and history; null outside the department. */
     public function forHead(Session $session, string $publicId): ?object
     {

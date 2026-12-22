@@ -10,7 +10,7 @@
         <p class="mb-3">{{ __('attendance_hr_ui.pending_text') }}</p>
         <div class="attendance-actions">
             @foreach(['check' => ['search', 'attendance_ui.check_outcome', 'btn-warning'], 'retry' => ['history', 'attendance_ui.retry_same', 'btn-outline-warning']] as $action => [$icon, $label, $class])
-                <form method="post" action="{{ route('staff.attendance-hr.pending', ['lang' => $locale]) }}">
+                <form data-busy-form method="post" action="{{ route('staff.attendance-hr.pending', ['lang' => $locale]) }}">
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ $pending['key'] }}">
                     <input type="hidden" name="action" value="{{ $action }}">

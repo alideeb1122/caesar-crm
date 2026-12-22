@@ -8,8 +8,8 @@
     @if(! $compact)
         <a class="btn btn-sm btn-outline-secondary" href="{{ route('staff.daily-report.show', ['id' => $report->id, 'lang' => $locale]) }}"><i class="ti tabler-eye" aria-hidden="true"></i>{{ __('department_reports.actions.view') }}</a>
     @endif
-    @if(in_array($report->state, ['failed', 'pending'], true))
-        <form method="post" action="{{ route('staff.daily-report.retry', ['id' => $report->id]) }}" class="d-inline" data-report-retry>
+    @if(in_array($report->state, ['failed', 'pending'], true) || ($report->copies['retryable'] ?? 0) > 0)
+        <form data-busy-form method="post" action="{{ route('staff.daily-report.retry', ['id' => $report->id]) }}" class="d-inline" data-report-retry>
             @csrf
             <input type="hidden" name="lang" value="{{ $locale }}">
             <button class="btn btn-sm btn-warning" type="submit"><i class="ti tabler-refresh" aria-hidden="true"></i>{{ __('department_reports.actions.retry') }}</button>

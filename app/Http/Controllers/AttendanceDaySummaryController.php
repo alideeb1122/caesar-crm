@@ -29,11 +29,21 @@ final class AttendanceDaySummaryController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        return $this->command($request, fn (): array => $this->summaries->send($request->session(), $request->input('idempotency_key')));
+    }
+
+    public function retry(Request $request, string $id): RedirectResponse
+    {
+        return $this->command($request, fn (): array => $this->summaries->retry($request->session(), (int) $id) + ['retried' => true]);
+    }
+
+    private function command(Request $request, callable $action): RedirectResponse
+    {
         $locale = $this->locale($request);
         app()->setLocale($locale);
         $home = route('staff.home', ['lang' => $locale]).'#hr-today';
         try {
-            $result = $this->summaries->send($request->session(), $request->input('idempotency_key'));
+            $result = $action();
         } catch (ValidationException $error) {
             if (array_intersect(array_keys($error->errors()), ['login', 'session']) !== []) {
                 return redirect()->route('login', ['lang' => $locale]);

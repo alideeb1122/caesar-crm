@@ -32,7 +32,7 @@
                             <td><span @class(['badge', 'bg-label-danger' => $row->priority === 'عالية', 'bg-label-secondary' => $row->priority !== 'عالية'])>{{ \App\ArgoWorkspace\ClientFields::label('priority', $row->priority ?: 'عادية') }}</span></td>
                             <td>
                                 @if($manage)
-                                    <form method="post" action="{{ $space('followups.done', ['followup' => $row->id]) }}">
+                                    <form data-busy-form method="post" action="{{ $space('followups.done', ['followup' => $row->id]) }}">
                                         @csrf<input type="hidden" name="version" value="{{ $row->version }}"><input type="hidden" name="done" value="{{ $row->done_at === null ? '1' : '0' }}">
                                         <input type="hidden" name="from" value="centre"><input type="hidden" name="filter" value="{{ $filter }}">
                                         <button class="btn btn-link p-0" type="submit">{{ $row->done_at !== null ? __('argo_clients.followups.reopen') : ($late ? __('argo_clients.followups.late_done') : __('argo_clients.followups.open_done')) }}</button>
@@ -45,7 +45,7 @@
                             <td>@if($manage)<a href="{{ $space('followups.edit', ['followup' => $row->id]) }}">{{ __('argo_clients.edit_short') }}</a>@endif</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="text-center text-body-secondary">{{ __('argo_clients.followups.empty') }}</td></tr>
+                        <tr><td colspan="8" class="text-center text-body-secondary"><x-motion-scene />{{ __('argo_clients.followups.empty') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

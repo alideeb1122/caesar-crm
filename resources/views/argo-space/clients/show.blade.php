@@ -33,7 +33,7 @@
             @if($can['task'])<a class="btn btn-label-primary" href="{{ $space('followups.create', ['client' => $client->id]) }}">{{ __('argo_clients.add_followup') }}</a>@endif
             @if($can['metrics'])<a class="btn btn-label-primary" href="#performance">{{ __('argo_clients.record_performance') }}</a>@endif
             @if($can['edit'])
-                <form class="argo-inline" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
+                <form data-busy-form class="argo-inline" method="post" action="{{ $space('clients.change', ['client' => $client->id]) }}">
                     @csrf<input type="hidden" name="field" value="activity_status"><input type="hidden" name="version" value="{{ $client->version }}">
                     <label for="argo-activity">{{ __('argo_clients.activity_status') }}</label>
                     <select class="form-select form-select-sm" id="argo-activity" name="value" aria-describedby="argo-activity-hint">
@@ -69,7 +69,7 @@
         <details class="card card-body mb-4" @if($errors->hasAny(['month', 'tickets', 'gmv', 'revenue', 'cost', 'active_days'])) open @endif>
             <summary class="h6 mb-0">{{ __('argo_clients.metric_title') }}</summary>
             <p class="alert alert-info mt-3">{{ __('argo_clients.metric_notice') }}</p>
-            <form class="argo-form-grid" method="post" action="{{ $space('clients.metric', ['client' => $client->id]) }}">
+            <form data-busy-form class="argo-form-grid" method="post" action="{{ $space('clients.metric', ['client' => $client->id]) }}">
                 @csrf
                 @foreach(['month' => 'month', 'tickets' => 'number', 'gmv' => 'text', 'revenue' => 'text', 'cost' => 'text', 'active_days' => 'number'] as $field => $type)
                     <label>{{ __('argo_clients.metric_fields.'.$field) }}<input class="form-control" type="{{ $type }}" name="{{ $field }}" dir="ltr" @if($type === 'text') inputmode="decimal" @endif
@@ -88,7 +88,7 @@
                 @foreach($notes as $note)<p><bdi class="argo-pre">{{ $note->body }}</bdi><small><bdi>{{ $note->author }}</bdi> · <span dir="ltr">{{ $utc($note->created_at) }}</span></small></p>@endforeach
             </div>
             @if($can['edit'])
-                <form method="post" action="{{ $space('clients.note', ['client' => $client->id]) }}">
+                <form data-busy-form method="post" action="{{ $space('clients.note', ['client' => $client->id]) }}">
                     @csrf
                     <label class="form-label" for="argo-note">{{ __('argo_clients.add_note') }}</label>
                     <textarea class="form-control" id="argo-note" name="note" rows="3" maxlength="4000" required dir="auto">{{ old('note') }}</textarea>

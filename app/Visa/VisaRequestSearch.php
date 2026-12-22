@@ -219,6 +219,14 @@ final class VisaRequestSearch
         }
     }
 
+    /** The head's menu count: ready new requests and resubmitted rounds, the ones whose next step is the head's. */
+    public function waitingCount(Session $session): int
+    {
+        return $this->heads->asHead($session, fn (object $user): int => $this->base()->where('r.department_id', $user->current_department_id)
+            ->whereRaw('('.self::STAGE.') IN (?, ?)', ['new', 'awaiting_head'])
+            ->when(! $this->readiness->exceptionActive(), fn (Builder $ready) => $ready->tap($this->readiness->whereReady(...)))->count());
+    }
+
     /**
      * The head workspace: counts per current stage, new requests split by file readiness, resubmitted rows to decide and each
      * approved request's latest finance notice by delivery status (sender records, never inbox confirmation).

@@ -12,6 +12,7 @@
                 <span class="record-status"><x-workspace-icon :name="$account->status === 'active' ? 'success' : 'pending'" />{{ __('owner_accounts.'.$account->status) }}</span>
             </article>
         @empty
+            <x-motion-scene />
             <p class="department-empty">{{ __($accounts->total() === 0 ? 'owner_accounts.empty' : 'owner_accounts.empty_page') }}</p>
         @endforelse
         <nav class="department-pagination" aria-label="{{ __('owner_accounts.pages') }}">

@@ -55,7 +55,7 @@
 <section class="card mb-6" aria-labelledby="finance-daily-date-title">
     <div class="card-header"><h2 id="finance-daily-date-title" class="h6 mb-0">{{ __('finance_daily.open_date_title') }}</h2></div>
     <div class="card-body">
-        <form method="post" action="{{ route('staff.finance-daily-report.open') }}" class="d-flex flex-wrap align-items-end gap-3">
+        <form data-busy-form method="post" action="{{ route('staff.finance-daily-report.open') }}" class="d-flex flex-wrap align-items-end gap-3">
             @csrf
             <input type="hidden" name="lang" value="{{ $locale }}">
             <div>

@@ -59,6 +59,8 @@ class DepartmentDailyReportsHttpTest extends AttendanceTestCase
                     }
                 }
             }
+            $this->database->table('report_copies')->delete();
+            $this->database->table('report_recipients')->delete();
             $this->database->table('department_daily_reports')->delete();
             $this->database->table('visa_state_transitions')->delete();
             $this->database->table('visa_requests')->delete();
@@ -256,6 +258,64 @@ class DepartmentDailyReportsHttpTest extends AttendanceTestCase
         $this->assertSame('sending', $this->database->table('department_daily_reports')->value('delivery_state'));
     }
 
+    public function test_additional_recipients_get_private_copies_and_a_retry_sends_only_the_one_that_failed(): void
+    {
+        $this->day();
+        $owner = $this->database->table('users')->where('account_code', $this->credentials['account_code'])->value('recovery_email');
+        $page = '/owner/report-recipients';
+        $this->http('owner');
+        $this->httpRequest($page.'?lang=ar')->assertOk()->assertSee('data-report-recipients-empty', false)->assertSee($owner);
+        foreach (['First@Copies.test', 'second@copies.test', 'third@copies.test', 'first@copies.test'] as $address) {
+            $this->httpRequest($page, ['lang' => 'ar', 'email' => $address])->assertStatus(303)->assertSessionHasNoErrors();
+        }
+        foreach (['', 'not-an-address', "a@copies.test\r\nBcc: b@copies.test", strtoupper($owner)] as $address) {
+            $this->httpRequest($page, ['lang' => 'ar', 'email' => $address])->assertStatus(303)->assertSessionHasErrors('email');
+        }
+        $ids = $this->database->table('report_recipients')->orderBy('id')->pluck('id', 'email_address')->all();
+        $this->assertSame(['first@copies.test', 'second@copies.test', 'third@copies.test'], array_keys($ids), 'Repeats and refused addresses add no row.');
+        $this->httpRequest($page.'/'.$ids['third@copies.test'].'/disable', ['lang' => 'ar'])->assertStatus(303);
+        $this->httpRequest($page.'/'.$ids['third@copies.test'].'/disable', ['lang' => 'ar'])->assertStatus(303);
+        $this->httpRequest($page.'/999999/remove', ['lang' => 'ar'])->assertNotFound();
+        $this->httpRequest($page.'?lang=en')->assertOk()->assertSee('data-report-recipient-status="disabled"', false);
+        $this->assertSame(['report_recipient.added' => 3, 'report_recipient.disabled' => 1], $this->database->table('audit_events')->where('event_type', 'like', 'report_recipient.%')
+            ->groupBy('event_type')->orderBy('event_type')->selectRaw('event_type, COUNT(*) AS total')->pluck('total', 'event_type')->map(fn ($total): int => (int) $total)->all());
+        $this->assertSame(0, $this->smtp->count(), 'Managing the list sends nothing.');
+        // An address that became the Owner's own is never mailed twice.
+        $this->database->table('report_recipients')->insert(['email_address' => strtolower($owner), 'status' => 'active', 'created_by_user_id' => $this->actors['staff']['id'],
+            'updated_by_user_id' => $this->actors['staff']['id'], 'created_at' => $this->utc('2026-11-01 09:00:00'), 'updated_at' => $this->utc('2026-11-01 09:00:00')]);
+
+        $this->http('staff');
+        $this->httpRequest($page.'?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
+        $this->httpUser = null;
+        $this->http('staff');
+        $this->smtp->replies['.'] = fn (DailyReportSmtpStream $smtp): string => $smtp->recipient() === 'second@copies.test' ? "554 5.7.1 rejected\r\n" : "250 Ok: queued\r\n";
+        $this->httpRequest('/staff/daily-report', ['lang' => 'ar', 'action' => 'send', 'title' => 'تقرير الفيزا', 'summary' => 'أنجزنا الطلبات.', 'lock_version' => '0'])->assertRedirect();
+        $report = $this->database->table('department_daily_reports')->sole();
+        $this->assertSame(['delivered', 1], [$report->delivery_state, (int) $report->delivery_attempts], 'A refused copy never touches the Owner\'s outcome.');
+        $this->assertSame([[(int) $ids['first@copies.test'], 'delivered', null], [(int) $ids['second@copies.test'], 'failed', 'smtp_rejected']], $this->database->table('report_copies')
+            ->orderBy('id')->get()->map(fn (object $copy): array => [(int) $copy->recipient_id, $copy->delivery_state, $copy->delivery_error])->all());
+        $this->assertSame([$owner, 'first@copies.test'], array_column($this->smtp->accepted, 0));
+        $message = quoted_printable_decode($this->smtp->accepted[1][1]);
+        $this->assertStringNotContainsString('second@copies.test', $message);
+        $this->assertStringNotContainsString($owner, $message, 'Each message names its own recipient only.');
+        $this->assertStringNotContainsString('/owner/department-reports/', $message, 'A copy has no link into the Owner\'s workspace.');
+        $this->assertSame($report->docx_sha256, hash('sha256', $this->attachments($this->smtp->accepted[1][1])[DepartmentReportDocument::MIME]));
+        $this->httpRequest('/staff/daily-report?lang=ar')->assertSee('data-report-copies="1/2"', false)->assertSee('data-report-retry', false)->assertDontSee('@copies.test');
+
+        unset($this->smtp->replies['.']);
+        $this->httpRequest('/staff/daily-report/'.$report->id.'/retry', ['lang' => 'ar'])->assertRedirect();
+        $this->assertSame([$owner, 'first@copies.test', 'second@copies.test'], array_column($this->smtp->accepted, 0));
+        $this->assertSame(1, (int) $this->database->table('department_daily_reports')->value('delivery_attempts'));
+        $this->assertSame(1, $this->database->table('audit_events')->where('event_type', 'report_mail.retried')->count());
+        $this->httpRequest('/staff/daily-report?lang=ar')->assertSee('data-report-copies="2/2"', false)->assertDontSee('data-report-retry', false);
+
+        // Neither a delivered report nor a failed copy whose recipient was disabled meanwhile is sent again.
+        $this->database->table('report_copies')->where('recipient_id', $ids['second@copies.test'])->update(['delivery_state' => 'failed', 'delivery_error' => 'smtp_rejected']);
+        $this->database->table('report_recipients')->where('id', $ids['second@copies.test'])->update(['status' => 'disabled']);
+        $this->httpRequest('/staff/daily-report/'.$report->id.'/retry', ['lang' => 'ar'])->assertRedirect();
+        $this->assertSame(3, $this->smtp->count());
+    }
+
     public function test_hr_reports_the_attendance_work_date_and_a_department_without_figures_sends_text_and_a_document_only(): void
     {
         $this->day();
@@ -422,6 +482,11 @@ class DailyReportSmtpStream extends AbstractStream
     public function count(): int
     {
         return count($this->accepted);
+    }
+
+    public function recipient(): string
+    {
+        return $this->recipient;
     }
 
     public function setTimeout(float $timeout): static

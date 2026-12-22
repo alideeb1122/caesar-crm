@@ -6,6 +6,7 @@ use App\Identity\OwnerSessions;
 use App\Identity\StaffSessions;
 use App\Notifications\CalendarInbox;
 use App\Notifications\NotificationCenter;
+use App\Notifications\PendingWork;
 use App\Reservations\GroundReminders;
 use App\Visa\VisaRequestSearch;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,7 @@ final class NotificationController extends Controller
         private readonly OwnerSessions $owners,
         private readonly CalendarInbox $calendar,
         private readonly VisaRequestSearch $visa,
+        private readonly PendingWork $pending,
     ) {}
 
     public function index(Request $request): Response|RedirectResponse
@@ -107,7 +109,7 @@ final class NotificationController extends Controller
 
                 return [
                     'title' => __($notice->title_key),
-                    'text' => in_array($notice->type, ['calendar', 'announcement'], true) && $notice->details !== null ? $notice->details['title'] : $notice->summary,
+                    'text' => in_array($notice->type, ['calendar', 'announcement', 'argo_report'], true) && $notice->details !== null ? $notice->details['title'] : $notice->summary,
                     'time' => GroundReminders::local($notice->created_at), 'type' => $notice->type, 'state' => $state,
                     'unread' => $state === 'unread',
                     'url' => $notice->open === null ? null : route($notice->open[0], $notice->open[1] + ['lang' => $locale]),
@@ -183,9 +185,9 @@ final class NotificationController extends Controller
     private function summary(Request $request, string $scope): JsonResponse
     {
         try {
-            $counts = $scope === 'owner' ? ['unread_calendar' => $this->calendar->unreadForOwner($request->session())]
+            $counts = $scope === 'owner' ? ['unread_calendar' => $this->calendar->unreadForOwner($request->session())] + $this->pending->owner($request->session())
                 : $this->center->summary($request->session()) + ['finance_attention' => $this->center->financeAttentionForHead($request->session()),
-                    'visa_returned' => $this->visa->returnedCount($request->session())];
+                    'visa_returned' => $this->visa->returnedCount($request->session())] + $this->pending->staff($request->session());
 
             return response()->json($counts, 200, self::HEADERS);
         } catch (ValidationException) {

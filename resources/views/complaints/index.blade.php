@@ -76,6 +76,7 @@
     <div class="card-header"><h2 id="complaint-list-title" class="h5 mb-0">{{ __('complaints.mine') }}</h2></div>
     <div class="card-body">
         @if($items->isEmpty())
+            <x-motion-scene />
             <p class="mb-0 text-body-secondary" role="status" data-complaints-empty>{{ __('complaints.empty_mine') }}</p>
         @else
             <div class="table-responsive">

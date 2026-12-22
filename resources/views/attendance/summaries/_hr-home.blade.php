@@ -46,8 +46,9 @@
         @if(in_array($resultState, ['failed', 'unknown'], true) && is_string($result['error'] ?? null))
             <p class="mb-1 small" data-summary-error-code="{{ $result['error'] }}">{{ __('hr_workspace.summary.errors.'.$result['error']) }} {{ __('hr_workspace.summary.error_hint') }}</p>
         @endif
+        @include('report-recipients._copies', ['copies' => $result['copies'] ?? null])
         <p class="mb-0 small">{{ __('hr_workspace.summary.download_again') }}
-            <a class="alert-link" href="{{ route('staff.attendance-summaries.download', ['id' => $result['id'], 'lang' => $locale]) }}" data-auto-download><i class="ti tabler-device-floppy" aria-hidden="true"></i> {{ __('hr_workspace.summary.download') }}</a></p>
+            <a class="alert-link" href="{{ route('staff.attendance-summaries.download', ['id' => $result['id'], 'lang' => $locale]) }}"{{ ($result['retried'] ?? false) ? '' : ' data-auto-download' }}><i class="ti tabler-device-floppy" aria-hidden="true"></i> {{ __('hr_workspace.summary.download') }}</a></p>
     </div>
 @endif
 @if($snapshot === 'unavailable')
@@ -128,6 +129,14 @@
                         <span dir="ltr">{{ $local($summary->captured_at) }}</span>
                         <span class="badge bg-label-{{ $summary->state === 'delivered' ? 'success' : ($summary->state === 'failed' ? 'danger' : 'warning') }}" data-hr-summary-state="{{ $summary->state }}">{{ __('hr_workspace.summary.states.'.$summary->state) }}</span>
                         <a class="btn btn-sm btn-label-primary" href="{{ route('staff.attendance-summaries.download', ['id' => $summary->id, 'lang' => $locale]) }}"><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __('hr_workspace.summary.download') }}<span class="visually-hidden">: {{ $local($summary->captured_at) }}</span></a>
+                        @if($summary->retryable ?? false)
+                            <form method="post" action="{{ route('staff.attendance-summaries.retry', ['id' => $summary->id]) }}" class="d-inline" data-busy-form data-hr-summary-retry>
+                                @csrf
+                                <input type="hidden" name="lang" value="{{ $locale }}">
+                                <button class="btn btn-sm btn-warning" type="submit"><i class="ti tabler-refresh" aria-hidden="true"></i>{{ __('hr_workspace.summary.retry') }}<span class="visually-hidden">: {{ $local($summary->captured_at) }}</span></button>
+                            </form>
+                        @endif
+                        @include('report-recipients._copies', ['copies' => $summary->copies ?? null])
                     </li>
                 @endforeach
             </ul>

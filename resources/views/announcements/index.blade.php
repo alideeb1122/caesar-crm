@@ -65,6 +65,7 @@
     <div class="card-header"><h2 id="announcement-list-title" class="h5 mb-0">{{ __($view === 'published' ? 'announcements.list_published' : 'announcements.list_received') }}</h2></div>
     <div class="card-body">
         @if($items->isEmpty())
+            <x-motion-scene />
             <p class="mb-0 text-body-secondary" role="status" data-announcements-empty>{{ __($view === 'published' ? 'announcements.empty_published' : 'announcements.empty_received') }}</p>
         @elseif($view === 'published')
             <div class="table-responsive">

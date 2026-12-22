@@ -5,6 +5,7 @@
 @section('content')
 <section class="card" aria-labelledby="reservation-report-denied-title">
     <div class="card-body">
+        <x-motion-scene name="403" />
         <div class="alert alert-danger" role="alert">
             <h1 id="reservation-report-denied-title" class="h4"><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('reservation_report.forbidden_title') }}</h1>
             <p class="mb-0">{{ __('reservation_report.forbidden') }}</p>

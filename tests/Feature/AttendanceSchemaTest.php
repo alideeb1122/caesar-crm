@@ -7,11 +7,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\RestoresArgoReports;
 use Tests\Support\StaffSetupTestCase;
 
 /** ATT1a schema only: rows are written directly to prove the database invariants below any future command service. */
 class AttendanceSchemaTest extends StaffSetupTestCase
 {
+    use RestoresArgoReports;
+
     private const DAY = '2026-11-01';
 
     private const IN = '2026-11-01 07:00:00.000000';
@@ -33,6 +36,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
         parent::setUp();
         // 81 widens 71's kind/source and department checks; roll it back before 71, restore it after.
         if (Schema::connection('mariadb')->hasTable('announcements')) {
+            $this->rollBackArgoReports();
             (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
             $this->restoreAnnouncements = true;
         }
@@ -87,6 +91,7 @@ class AttendanceSchemaTest extends StaffSetupTestCase
             }
             if ($this->restoreAnnouncements) {
                 (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
+                $this->restoreArgoReports();
             }
         }
         parent::tearDown();

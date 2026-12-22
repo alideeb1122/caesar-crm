@@ -21,7 +21,7 @@
             <div class="attendance-field attendance-submit"><button class="btn btn-outline-primary" type="submit">{{ __('attendance_exceptions.choose') }}</button></div>
         </form>
         @if($pending === null && ($exceptionScope !== 'users' || $chosen !== null))
-            <form method="post" action="{{ route('staff.attendance-hr.exceptions.create', ['lang' => $locale]) }}" class="mt-6">
+            <form data-busy-form method="post" action="{{ route('staff.attendance-hr.exceptions.create', ['lang' => $locale]) }}" class="mt-6">
                 @csrf
                 <input type="hidden" name="idempotency_key" value="{{ $form['idempotency_key'] }}"><input type="hidden" name="scope" value="{{ $exceptionScope }}">
                 @if($chosen)<p><bdi>{{ \App\Http\Controllers\AttendanceController::label($chosen, $locale) }}</bdi><input type="hidden" name="user_ids[]" value="{{ $chosen->id }}"><input type="hidden" name="user" value="{{ $chosen->id }}"></p>@endif
@@ -58,7 +58,7 @@
             <p class="text-break" dir="auto">{{ $exception->reason }}</p>
             @if($exception->cancelled_at)<p class="text-break" dir="auto">{{ $exception->cancel_reason }}</p>
             @elseif($pending === null)
-                <details @if((string) ($cancelOld['id'] ?? '') === (string) $exception->id) open @endif><summary>{{ __('attendance_exceptions.cancel') }}</summary><form method="post" action="{{ route('staff.attendance-hr.exceptions.cancel', ['lang' => $locale]) }}" class="mt-3">
+                <details @if((string) ($cancelOld['id'] ?? '') === (string) $exception->id) open @endif><summary>{{ __('attendance_exceptions.cancel') }}</summary><form data-busy-form method="post" action="{{ route('staff.attendance-hr.exceptions.cancel', ['lang' => $locale]) }}" class="mt-3">
                     @csrf<input type="hidden" name="idempotency_key" value="{{ bin2hex(random_bytes(16)) }}"><input type="hidden" name="id" value="{{ $exception->id }}">
                     <input type="hidden" name="from" value="{{ $from }}"><input type="hidden" name="to" value="{{ $to }}">
                     <label class="form-label" for="exception-cancel-{{ $exception->id }}">{{ __('attendance_exceptions.cancel_reason') }}</label><input class="form-control mb-3" id="exception-cancel-{{ $exception->id }}" name="reason" maxlength="1000" value="{{ (string) ($cancelOld['id'] ?? '') === (string) $exception->id ? ($cancelOld['reason'] ?? '') : '' }}" required><button class="btn btn-outline-danger" type="submit">{{ __('attendance_exceptions.cancel') }}</button>

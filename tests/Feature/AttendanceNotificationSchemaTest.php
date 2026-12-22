@@ -8,10 +8,13 @@ use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\AttendanceTestCase;
+use Tests\Support\RestoresArgoReports;
 
 /** Migration 67 only: real notices are mutated directly to prove the invariants below the producer. */
 class AttendanceNotificationSchemaTest extends AttendanceTestCase
 {
+    use RestoresArgoReports;
+
     private const HISTORY = 'Refusing rollback of attendance notifications with attendance history.';
 
     private bool $restoreReminders = false;
@@ -26,6 +29,7 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
         parent::setUp();
         // 81 widens 71's kind/source and department checks; roll it back before 71, restore it after.
         if (Schema::connection('mariadb')->hasTable('announcements')) {
+            $this->rollBackArgoReports();
             (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->down();
             $this->restoreAnnouncements = true;
         }
@@ -60,6 +64,7 @@ class AttendanceNotificationSchemaTest extends AttendanceTestCase
             }
             if ($this->restoreAnnouncements) {
                 (require database_path('migrations/2026_11_26_000081_create_announcements_tables.php'))->up();
+                $this->restoreArgoReports();
             }
         }
         parent::tearDown();

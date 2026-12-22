@@ -15,7 +15,8 @@ use Throwable;
 /**
  * HR-WORKSPACE (D-284): one day summary mailed once to the company director, who is the single active Owner account at its
  * verified recovery address, the same address the identity mails already use. The recipient is never taken from the
- * request, and no address is written in code or configuration here. The message carries the branded summary and the XLSX
+ * request, and no address is written in code or configuration here. $copyTo sends the same summary privately to one additional
+ * recipient (ReportCopies) instead, in Arabic. The message carries the branded summary and the XLSX
  * of the same frozen payload, in the Owner's preferred language, through the guarded real SMTP transport
  * (IdentityEmailTransport), outside any database transaction. Outcomes follow FinanceMessage: delivered when the SMTP server
  * accepted it (not an inbox receipt), failed when it certainly did not, unknown when it may have.
@@ -26,6 +27,11 @@ final class AttendanceDaySummaryMail
 
     /** People listed in the mail body at most; the attached file always has everyone. */
     private const BODY_ROWS = 40;
+
+    public function hasVerifiedOwner(): bool
+    {
+        return $this->owner()[0] !== null;
+    }
 
     public function __construct(
         private readonly IdentityEmailTransport $guard,
@@ -39,18 +45,18 @@ final class AttendanceDaySummaryMail
      *
      * @return array{0: 'delivered'|'failed'|'unknown', 1: ?string, 2: ?int} outcome, safe code and recipient account
      */
-    public function send(array $payload, callable $claimed): array
+    public function send(array $payload, callable $claimed, ?string $copyTo = null): array
     {
         if (DB::connection('mariadb')->transactionLevel() !== 0) {
             throw new RuntimeException('A day summary is never mailed inside a database transaction.');
         }
-        $recipients = $this->owners->owners()->whereNotNull('users.recovery_email')->whereNotNull('users.recovery_email_verified_at')
-            ->limit(2)->get(['users.id', 'users.recovery_email', 'users.preferred_locale']);
-        if ($recipients->count() !== 1 || filter_var($recipients->first()->recovery_email, FILTER_VALIDATE_EMAIL) === false) {
+        [$address, $locale, $recipient] = $this->owner();
+        if ($address === null) {
             return ['failed', 'recipient_unavailable', null];
         }
-        $owner = $recipients->first();
-        $locale = in_array($owner->preferred_locale, ['ar', 'en'], true) ? $owner->preferred_locale : 'ar';
+        if ($copyTo !== null) {
+            [$address, $locale, $recipient] = [$copyTo, 'ar', null];
+        }
         try {
             $transport = $this->guard->mailer()->getSymfonyTransport();
             $from = config('mail.from.address');
@@ -59,22 +65,22 @@ final class AttendanceDaySummaryMail
             }
             $transport->setRestartThreshold(PHP_INT_MAX);
         } catch (Throwable) {
-            return ['failed', 'transport_unavailable', (int) $owner->id];
+            return ['failed', 'transport_unavailable', $recipient];
         }
         $path = null;
         try {
             try {
                 $path = $this->renderer->render($payload, $locale);
                 $content = $this->content($payload, $locale);
-                $message = (new Email)->from(new Address($from, (string) config('mail.from.name')))->to($owner->recovery_email)
+                $message = (new Email)->from(new Address($from, (string) config('mail.from.name')))->to($address)
                     ->subject($content['subject'])->html($content['html'])->text($content['text'])
                     ->embedFromPath(public_path('ui/vuexy/brand/logo.webp'), self::LOGO_CID, 'image/webp')
                     ->attachFromPath($path, AttendanceDaySummaryRenderer::filename($payload), AttendanceDaySummaryRenderer::MIME);
             } catch (Throwable) {
-                return ['failed', 'message_unavailable', (int) $owner->id];
+                return ['failed', 'message_unavailable', $recipient];
             }
 
-            return [...$this->deliver($transport, $message, $claimed), (int) $owner->id];
+            return [...$this->deliver($transport, $message, $claimed), $recipient];
         } finally {
             if ($path !== null) {
                 try {
@@ -84,6 +90,19 @@ final class AttendanceDaySummaryMail
                 }
             }
         }
+    }
+
+    /** @return array{0: ?string, 1: string, 2: ?int} the single active Owner's verified address, language and account */
+    private function owner(): array
+    {
+        $recipients = $this->owners->owners()->whereNotNull('users.recovery_email')->whereNotNull('users.recovery_email_verified_at')
+            ->limit(2)->get(['users.id', 'users.recovery_email', 'users.preferred_locale']);
+        if ($recipients->count() !== 1 || filter_var($recipients->first()->recovery_email, FILTER_VALIDATE_EMAIL) === false) {
+            return [null, 'ar', null];
+        }
+        $owner = $recipients->first();
+
+        return [$owner->recovery_email, in_array($owner->preferred_locale, ['ar', 'en'], true) ? $owner->preferred_locale : 'ar', (int) $owner->id];
     }
 
     /**

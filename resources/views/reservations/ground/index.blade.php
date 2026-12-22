@@ -64,6 +64,7 @@
     <div class="card-body">
         <h2 class="visually-hidden" id="ground-list-title">{{ __('reservation_ground_ui.list_title') }}</h2>
         @if($items->isEmpty())
+            <x-motion-scene :name="$filters !== [] ? 'search' : 'empty'" />
             <p class="mb-0 text-body-secondary" role="status">{{ __($filters !== [] ? 'reservation_ground_ui.empty_search' : 'reservation_ground_ui.empty') }}</p>
         @else
             <div class="table-responsive ticket-table-scroll" role="region" aria-label="{{ __('reservation_ground_ui.list_title') }}" tabindex="0">

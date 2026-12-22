@@ -46,6 +46,7 @@
                 </div>
             </form>
             @if($items->isEmpty())
+                <x-motion-scene :name="$filtered ? 'search' : 'empty'" />
                 <p class="visa-catalog-empty mb-0" role="status">{{ __($filtered ? 'visa_catalog.empty_filtered' : 'visa_catalog.empty') }}</p>
             @else
                 <div class="visa-catalog-table-wrap">

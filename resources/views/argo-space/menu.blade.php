@@ -12,7 +12,7 @@
             @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route($workspaceRole.'.argo-space.clients.pipeline', ['lang' => $locale]), 'label' => __('argo_clients.pipeline'), 'icon' => 'trending-up',
                 'active' => request()->routeIs($workspaceRole.'.argo-space.clients.pipeline')]])
             @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route($workspaceRole.'.argo-space.followups', ['lang' => $locale]), 'label' => __('argo_clients.followups.centre'), 'icon' => 'clock',
-                'active' => request()->routeIs($workspaceRole.'.argo-space.followups*')]])
+                'attention' => 'argo_followups', 'active' => request()->routeIs($workspaceRole.'.argo-space.followups*')]])
         @endif
         @if($reach->departments() !== [])
             @include('layouts.partials.workspace-nav-link', ['link' => ['url' => route($workspaceRole.'.argo-space.daily', ['lang' => $locale]), 'label' => __('argo_home.daily.my_day'), 'icon' => 'calendar-stats',

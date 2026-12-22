@@ -41,7 +41,7 @@
         </div>
     </form>
     @unless($new)
-        <form class="mt-3" method="post" action="{{ $space('followups.done', ['followup' => $followup->id]) }}">
+        <form data-busy-form class="mt-3" method="post" action="{{ $space('followups.done', ['followup' => $followup->id]) }}">
             @csrf<input type="hidden" name="version" value="{{ $followup->version }}"><input type="hidden" name="done" value="{{ $followup->done_at === null ? '1' : '0' }}">
             <button class="btn btn-label-success" type="submit">{{ $followup->done_at === null ? __('argo_clients.followups.open_done') : __('argo_clients.followups.reopen') }}</button>
         </form>

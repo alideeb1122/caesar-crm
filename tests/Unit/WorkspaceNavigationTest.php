@@ -72,7 +72,7 @@ class WorkspaceNavigationTest extends TestCase
         $this->assertSame([
             'reservations' => [$url('staff.reservation-tickets.index'), $url('staff.reservation-tickets.corrections'), $url('staff.reservation-ground.index'),
                 $url('staff.reservation-report.index'), $url('staff.finance-recipients.index'), $url('staff.finance-delivery.index'), $url('staff.reservation-suppliers.index')],
-            'argo' => [$url('staff.argo.index'), $url('staff.argo.settings')],
+            'argo' => [$url('staff.argo.index'), $url('staff.argo.reports.index'), $url('staff.argo.settings')],
             'workday' => [$url('staff.calendar.index'), $url('staff.attendance.index'), $url('staff.announcements.index')],
             'services' => [$url('staff.complaints.index'), $url('staff.department-files.index'), $url('staff.sessions')],
         ], $groups);
@@ -80,7 +80,7 @@ class WorkspaceNavigationTest extends TestCase
 
         // The desktop sidebar and the no-JS narrow menu list the same destinations once each, all of them team routes.
         $desktop = $this->hrefs($xpath, $menu.'//a['.$this->cls('menu-link').']');
-        $this->assertCount(17, $desktop);
+        $this->assertCount(18, $desktop);
         $this->assertSame($desktop, $this->hrefs($xpath, '//details['.$this->cls('workspace-mobile-menu').']//ul['.$this->cls('menu-inner').']//a['.$this->cls('menu-link').']'));
         $this->assertSame($desktop, array_values(array_unique($desktop)));
         foreach ($desktop as $href) {
@@ -114,15 +114,17 @@ class WorkspaceNavigationTest extends TestCase
         // Live counts stay on their own links; only groups holding one carry the closed-group hint.
         $hinted = array_map(fn (DOMElement $group): string => $group->getAttribute('data-workspace-nav-group'),
             iterator_to_array($xpath->query('//aside[@id="layout-menu"]//li[@data-workspace-nav-group][button/*[@data-nav-group-hint]]')));
-        $this->assertSame(['reservations', 'workday'], $hinted);
-        $this->assertSame(3, $xpath->query('//aside[@id="layout-menu"]//a/*[@data-nav-attention][@hidden]')->length);
+        $this->assertSame(['reservations', 'argo', 'workday', 'services'], $hinted);
+        // CRM-V5-22: every count starts hidden and is filled only by the signed-in user's own summary.
+        $this->assertSame(['ground_reminders', 'finance', 'argo_reports', 'calendar', 'attendance', 'announcements', 'complaints'],
+            array_map(fn (DOMElement $badge): string => $badge->getAttribute('data-nav-attention'), iterator_to_array($xpath->query('//aside[@id="layout-menu"]//a/*[@data-nav-attention][@hidden]'))));
     }
 
     public static function currentPages(): array
     {
         $cases = [];
         foreach (['staff.home' => null, 'staff.daily-report.index' => null, 'staff.reservation-tickets.index' => 'reservations', 'staff.reservation-tickets.corrections' => 'reservations',
-            'staff.finance-delivery.index' => 'reservations', 'staff.argo.index' => 'argo', 'staff.argo.settings' => 'argo', 'staff.calendar.index' => 'workday',
+            'staff.finance-delivery.index' => 'reservations', 'staff.argo.index' => 'argo', 'staff.argo.reports.index' => 'argo', 'staff.argo.settings' => 'argo', 'staff.calendar.index' => 'workday',
             'staff.announcements.index' => 'workday', 'staff.department-files.index' => 'services', 'staff.sessions' => 'services'] as $route => $group) {
             foreach (['ar', 'en'] as $locale) {
                 $cases[$route.' '.$locale] = [$locale, $route, $group];
@@ -176,5 +178,28 @@ class WorkspaceNavigationTest extends TestCase
         $this->assertSame([$this->url($locale, 'staff.calendar.index'), $this->url($locale, 'staff.attendance.index'), $this->url($locale, 'staff.attendance-hr.index'),
             $this->url($locale, 'staff.complaints.hr.index'), $this->url($locale, 'staff.announcements.index')], $workday);
         $this->assertSame(1, $xpath->query('//aside[@id="layout-menu"]//ul['.$this->cls('menu-inner').']/li[1][@data-daily-report-nav]')->length);
+    }
+
+    public function test_every_live_count_has_a_menu_entry_a_script_field_and_a_label_in_both_languages(): void
+    {
+        $markup = '';
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views'), \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $markup .= file_get_contents($file->getPathname());
+        }
+        preg_match_all("/'attention' => '([a-z_]+)'/", $markup, $entries);
+        $script = file_get_contents(public_path('js/calendar-notification-badge.js'));
+        foreach (array_unique($entries[1]) as $entry) {
+            $this->assertMatchesRegularExpression('/[ {]'.$entry.': \[/', $script, $entry);
+            foreach (['ar', 'en'] as $locale) {
+                $this->assertArrayHasKey($entry, require lang_path($locale.'/staff_notification_menu.php'), $locale);
+            }
+        }
+        // Leave decisions are added to the attendance entry; every other key of PendingWork is its own entry.
+        preg_match_all("/^            '([a-z_]+)' => /m", file_get_contents(app_path('Notifications/PendingWork.php')), $counts);
+        $this->assertGreaterThan(9, count(array_unique($counts[1])));
+        foreach (array_diff(array_unique($counts[1]), ['leave_decisions']) as $count) {
+            $this->assertContains($count, $entries[1], $count);
+        }
+        $this->assertStringContainsString("'leave_decisions'", $script);
     }
 }

@@ -3,3 +3,4 @@
 @if(in_array($report->state, ['failed', 'unknown'], true) && $report->delivery_error !== null)
     <div class="small text-body-secondary" data-report-delivery-error="{{ $report->delivery_error }}">{{ __('department_reports.errors.'.$report->delivery_error) }}</div>
 @endif
+@include('report-recipients._copies', ['copies' => $report->copies ?? null])

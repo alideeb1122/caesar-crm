@@ -17,7 +17,7 @@
     <section class="card mb-6" aria-labelledby="supplier-add-title">
         <div class="card-body">
             <h2 class="h5 ticket-section-title" id="supplier-add-title"><i class="ti tabler-plus" aria-hidden="true"></i>{{ __('reservation_ticket_ui.add_supplier') }}</h2>
-            <form class="ticket-grid" method="post" action="{{ route('staff.reservation-suppliers.store', ['lang' => $locale]) }}">
+            <form data-busy-form class="ticket-grid" method="post" action="{{ route('staff.reservation-suppliers.store', ['lang' => $locale]) }}">
                 @csrf
                 @foreach(['name_ar' => 'rtl', 'name_en' => 'ltr'] as $field => $dir)
                     <div>
@@ -74,7 +74,7 @@
                             <span class="badge {{ $row->status === 'active' ? 'bg-label-success' : 'bg-label-secondary' }} mt-1">{{ __('supplier_feedback.statuses.'.$row->status) }}</span>
                         </div>
                         <div class="d-flex flex-wrap align-items-start gap-2">
-                            <form method="post" action="{{ route('staff.reservation-suppliers.status', ['id' => $row->id] + $listQuery) }}">
+                            <form data-busy-form method="post" action="{{ route('staff.reservation-suppliers.status', ['id' => $row->id] + $listQuery) }}">
                                 @csrf
                                 <input type="hidden" name="status" value="{{ $row->status === 'active' ? 'inactive' : 'active' }}">
                                 <button type="submit" class="btn btn-sm {{ $row->status === 'active' ? 'btn-outline-warning' : 'btn-outline-success' }}">
@@ -83,7 +83,7 @@
                             </form>
                             <details class="supplier-delete">
                                 <summary class="btn btn-sm btn-outline-danger"><i class="ti tabler-trash" aria-hidden="true"></i>{{ __('supplier_feedback.delete') }}<span class="visually-hidden">: {{ $row->name_ar }}</span></summary>
-                                <form method="post" class="mt-2" action="{{ route('staff.reservation-suppliers.delete', ['id' => $row->id] + $listQuery) }}">
+                                <form data-busy-form method="post" class="mt-2" action="{{ route('staff.reservation-suppliers.delete', ['id' => $row->id] + $listQuery) }}">
                                     @csrf
                                     <p class="form-text mb-2">{{ __('supplier_feedback.delete_help') }}</p>
                                     <div class="form-check mb-2">

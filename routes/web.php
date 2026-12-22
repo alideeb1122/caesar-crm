@@ -1,9 +1,11 @@
 <?php
 
+use App\Argo\ArgoReports;
 use App\Argo\ArgoTickets;
 use App\Complaints\EmployeeComplaints;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\ArgoController;
+use App\Http\Controllers\ArgoReportController;
 use App\Http\Controllers\ArgoSettingsController;
 use App\Http\Controllers\AttendanceDaySummaryController;
 use App\Http\Controllers\AttendanceExportController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\OwnerDepartmentReportController;
 use App\Http\Controllers\OwnerHrController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
+use App\Http\Controllers\OwnerReportRecipientController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ReservationReportController;
 use App\Http\Controllers\StaffController;
@@ -47,6 +50,7 @@ use App\Http\Controllers\VisaRequestController;
 use App\Http\Controllers\VisaReviewController;
 use App\Http\Middleware\EnsureOwnerSession;
 use App\Http\Middleware\EnsureStaffSession;
+use App\ReportRecipients\ReportRecipients;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
@@ -227,6 +231,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         });
         // HR-WORKSPACE: HR's "send today's summary" (POST, CSRF; one snapshot per form key) and HR's own summary files.
         Route::post('attendance/day-summaries', [AttendanceDaySummaryController::class, 'store'])->name('attendance-summaries.store');
+        Route::post('attendance/day-summaries/{id}/retry', [AttendanceDaySummaryController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('attendance-summaries.retry');
         Route::get('attendance/day-summaries/{id}/download', [AttendanceDaySummaryController::class, 'download'])->where('id', '[1-9][0-9]{0,17}')
             ->name('attendance-summaries.download');
         // DEPARTMENT-DAILY-REPORTS: the department writers' "my daily report" (draft, preview, send, retry: POST with CSRF) and the
@@ -242,6 +247,7 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         });
         // ARGO-INCIDENT-TICKETS: the RESERVATIONS heads' Argo incident tickets, settings and daily follow-up popup (POST, CSRF).
         // ArgoAccess re-authorizes the head and their department on every request; the URL names no department or user.
+        // CRM-V5-22: the department employees' internal reports are handled under argo/reports; nothing there sends an email but escalate.
         Route::prefix('argo')->name('argo.')->group(function (): void {
             Route::get('/', [ArgoController::class, 'index'])->name('index');
             Route::get('create', [ArgoController::class, 'create'])->name('create');
@@ -252,11 +258,26 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::post('recipients/{id}/end', [ArgoSettingsController::class, 'endRecipient'])->where('id', '[1-9][0-9]{0,18}')->name('recipients.end');
             Route::post('mailbox', [ArgoSettingsController::class, 'connect'])->name('mailbox.connect');
             Route::post('mailbox/disconnect', [ArgoSettingsController::class, 'disconnect'])->name('mailbox.disconnect');
+            Route::prefix('reports')->name('reports.')->where(['reference' => ArgoReports::REFERENCE])->group(function (): void {
+                Route::get('/', [ArgoReportController::class, 'inbox'])->name('index');
+                Route::get('{reference}', [ArgoReportController::class, 'handle'])->name('show');
+                Route::post('{reference}/respond', [ArgoReportController::class, 'respond'])->name('respond');
+                Route::get('{reference}/escalate', [ArgoReportController::class, 'review'])->name('review');
+                Route::post('{reference}/escalate', [ArgoReportController::class, 'escalate'])->name('escalate');
+                Route::get('{reference}/files/{id}', [ArgoReportController::class, 'handlerFile'])->where('id', '[1-9][0-9]{0,17}')->name('file');
+            });
             Route::get('{reference}', [ArgoController::class, 'show'])->where('reference', ArgoTickets::REFERENCE)->name('show');
             Route::post('{reference}/status', [ArgoController::class, 'status'])->where('reference', ArgoTickets::REFERENCE)->name('status');
             Route::post('{reference}/resend', [ArgoController::class, 'resend'])->where('reference', ArgoTickets::REFERENCE)->name('resend');
             Route::post('{reference}/sent-copy', [ArgoController::class, 'sentCopy'])->where('reference', ArgoTickets::REFERENCE)->name('sent-copy');
             Route::get('{reference}/files/{id}', [ArgoController::class, 'file'])->where(['reference' => ArgoTickets::REFERENCE, 'id' => '[1-9][0-9]{0,17}'])->name('file');
+        });
+        // CRM-V5-22: a RESERVATIONS employee's own internal Argo reports (POST, CSRF); ArgoAccess::asEmployee decides.
+        Route::prefix('argo-reports')->name('argo-reports.')->where(['reference' => ArgoReports::REFERENCE])->group(function (): void {
+            Route::get('/', [ArgoReportController::class, 'index'])->name('index');
+            Route::post('/', [ArgoReportController::class, 'store'])->name('store');
+            Route::get('{reference}', [ArgoReportController::class, 'show'])->name('show');
+            Route::get('{reference}/files/{id}', [ArgoReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->name('file');
         });
         // The earlier Finance-only address keeps bookmarks and open forms working: the same path and query under /staff/files,
         // with 308 so a POST stays a POST. It grants nothing; the target re-authorizes as usual.
@@ -386,6 +407,12 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('complaints/{reference}', [OwnerHrController::class, 'complaint'])->where('reference', EmployeeComplaints::REFERENCE)->name('complaints.show');
             Route::get('complaints/{reference}/attachment', [OwnerHrController::class, 'complaintAttachment'])->where('reference', EmployeeComplaints::REFERENCE)
                 ->name('complaints.attachment');
+        });
+        // CRM-V5-22: the Owner's additional recipients of the report mails below; the Owner's own address is not listed or changed here.
+        Route::prefix('report-recipients')->name('report-recipients.')->group(function (): void {
+            Route::get('/', [OwnerReportRecipientController::class, 'index'])->name('index');
+            Route::post('/', [OwnerReportRecipientController::class, 'store'])->name('store');
+            Route::post('{id}/{command}', [OwnerReportRecipientController::class, 'change'])->where('id', '[1-9][0-9]{0,17}')->whereIn('command', array_keys(ReportRecipients::COMMANDS))->name('change');
         });
         // DEPARTMENT-DAILY-REPORTS: the Owner reads every sent department daily report by date and department; GET only.
         Route::prefix('department-reports')->name('department-reports.')->group(function (): void {

@@ -58,6 +58,7 @@
     <div class="card-header"><h2 id="leave-list-title" class="h5 mb-0">{{ __($canSubmit ? 'attendance_leave.list_mine' : 'attendance_leave.list_'.$view) }}</h2></div>
     <div class="card-body">
         @if($items->isEmpty())
+            <x-motion-scene />
             <p class="mb-0 text-body-secondary" role="status" data-leave-empty>{{ __($canSubmit ? 'attendance_leave.empty_mine' : 'attendance_leave.empty') }}</p>
         @else
             <ul class="list-unstyled mb-0 d-grid gap-4">
@@ -86,7 +87,7 @@
                             @endforeach
                         </dl>
                         @if($item->stage !== null)
-                            <form method="post" action="{{ route($routes.'decide', ['id' => $item->id]) }}" class="d-grid gap-3 mt-4" data-leave-decide="{{ $item->stage }}">
+                            <form data-busy-form method="post" action="{{ route($routes.'decide', ['id' => $item->id]) }}" class="d-grid gap-3 mt-4" data-leave-decide="{{ $item->stage }}">
                                 @csrf
                                 <input type="hidden" name="lang" value="{{ $locale }}">
                                 @if($view === 'waiting')<input type="hidden" name="view" value="waiting">@endif

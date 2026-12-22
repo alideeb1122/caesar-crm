@@ -25,5 +25,6 @@
     <a class="space-option" href="{{ $spaceUrl }}" @if($inSpace) aria-current="true" @else data-space-switch="argo" @endif>
         <img width="46" height="42" src="{{ asset('ui/vuexy/brand/argo.png') }}" alt="">
         {{ $inSpace ? __('argo_space.title') : __('argo_space.enter') }}
+        @if(! $inSpace)@include('notifications._nav-attention', ['attention' => 'argo_followups'])@endif
     </a>
 </section>

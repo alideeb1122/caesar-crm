@@ -16,7 +16,7 @@
     $columns = ['public_id', 'item', 'customer', ...($reader !== 'employee' ? ['creator'] : []), 'submission_date', 'state', ...($reader !== 'owner' ? ['actions'] : [])];
 @endphp
 @if($items->isEmpty())
-    <div class="visa-request-list-empty" role="status"><i class="ti tabler-search" aria-hidden="true"></i><p class="mb-0">{{ $emptyText }}</p></div>
+    <div class="visa-request-list-empty" role="status"><x-motion-scene name="search" /><p class="mb-0">{{ $emptyText }}</p></div>
 @else
     {{-- S14-C1: a table from 992px; below it each row is a labelled record card (visa-request-list), so nothing scrolls sideways. --}}
     <div class="table-responsive">
