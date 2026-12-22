@@ -2,7 +2,13 @@
 @section('content')
     <nav aria-label="{{ __('owner_workspace.breadcrumbs') }}" class="mb-4"><a href="{{ $overviewUrl }}">{{ __('owner_preview.overview') }}</a> / {{ __('owner_preview.'.$current) }}</nav>
     <div class="page-heading"><div><h1>{{ __('owner_preview.'.$current) }}</h1><p>{{ __('owner_workspace.'.$current.'_description') }}</p></div></div>
-    @if($current === 'reports')
+    @if($current === 'settings')
+    <section class="card"><div class="card-body">
+        <h2 class="h5">{{ __('report_recipients.title') }}</h2>
+        <p>{{ __('report_recipients.help') }}</p>
+        <a class="btn btn-primary" href="{{ route('owner.report-recipients.index', ['lang' => $locale]) }}"><i class="ti tabler-mail" aria-hidden="true"></i>{{ __('report_recipients.manage') }}</a>
+    </div></section>
+    @elseif($current === 'reports')
     <div class="row g-4" data-owner-reports>
         @foreach([
             [route('owner.visa-finance-report.index', ['lang' => $locale]), 'e-passport', 'visa_finance_report.menu', 'owner_workspace.report_visa_help'],

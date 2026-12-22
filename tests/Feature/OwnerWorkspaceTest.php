@@ -51,6 +51,10 @@ class OwnerWorkspaceTest extends ActiveOwnerTestCase
             $this->assertSame(route('owner.page', ['page' => 'visa']), $filters->item(0)->getAttribute('action'));
             $this->assertSame(0, $xpath->query('.//input[@name="_token"]', $filters->item(0))->length);
         }
+        if ($page === 'settings') {
+            $links = $xpath->query('//main//a[@href="'.route('owner.report-recipients.index', ['lang' => $locale]).'"]');
+            $this->assertSame(1, $links->length);
+        }
         $currentLinks = $xpath->query($page === 'notifications'
             ? '//header[contains(@class,"layout-navbar")]//a[@aria-current="page"]'
             : '//aside[@id="layout-menu"]//a[@aria-current="page"]');

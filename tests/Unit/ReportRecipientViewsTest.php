@@ -30,6 +30,17 @@ class ReportRecipientViewsTest extends TestCase
     }
 
     #[DataProvider('locales')]
+    public function test_settings_keeps_its_own_route_and_links_to_report_recipients(string $locale): void
+    {
+        app()->setLocale($locale);
+        $owner = (object) ['display_name_ar' => 'مالك', 'display_name_en' => 'Owner', 'account_code' => 'OWN-TEST'];
+        $shell = OwnerController::presentation($locale, $owner, 'settings');
+        $this->assertSame(route('owner.page', ['page' => 'settings', 'lang' => $locale]), $shell['workspaceUrls']['settings']);
+        $html = view('owner.workspace', $shell + ['errors' => new ViewErrorBag, 'languageUrl' => '/x'])->render();
+        $this->assertStringContainsString('href="'.route('owner.report-recipients.index', ['lang' => $locale]).'"', $html);
+    }
+
+    #[DataProvider('locales')]
     public function test_the_owner_address_is_fixed_and_an_empty_or_unverified_list_says_so(string $locale): void
     {
         $empty = $this->page($locale, []);

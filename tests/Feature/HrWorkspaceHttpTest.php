@@ -62,13 +62,13 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
     private function day(): array
     {
         $this->recorder();
-        $this->database->table('departments')->where('id', $this->actors['staff']['department'])->update(['name_ar' => 'ظ‚ط³ظ… ط§ظ„ظپظٹط²ط§ ط§ظ„ط§طµط·ظ†ط§ط¹ظٹ', 'name_en' => 'Synthetic Visa']);
+        $this->database->table('departments')->where('id', $this->actors['staff']['department'])->update(['name_ar' => 'قسم الفيزا الاصطناعي', 'name_en' => 'Synthetic Visa']);
         $night = $this->department('OPS');
-        $this->database->table('departments')->where('id', $night)->update(['name_ar' => 'ظ‚ط³ظ… ط§ظ„طھط´ط؛ظٹظ„ ط§ظ„ظ„ظٹظ„ظٹ', 'name_en' => 'Night Operations']);
+        $this->database->table('departments')->where('id', $night)->update(['name_ar' => 'قسم التشغيل الليلي', 'name_en' => 'Night Operations']);
         $this->member('night', 'employee', $night);
         $this->member('late', 'employee', $this->actors['staff']['department']);
         $this->member('hr', 'hr', $this->department('HR'));
-        foreach (['staff' => 'ظ…ظˆط¸ظپ ط§ظ„طµط¨ط§ط­', 'night' => 'ط¹ط§ظ…ظ„ ط§ظ„ظ„ظٹظ„', 'late' => 'ظ…ظˆط¸ظپط© ظ…طھط£ط®ط±ط©', 'hr' => 'ظ…ظˆط¸ظپط© ط§ظ„ظ…ظˆط§ط±ط¯'] as $actor => $name) {
+        foreach (['staff' => 'موظف الصباح', 'night' => 'عامل الليل', 'late' => 'موظفة متأخرة', 'hr' => 'موظفة الموارد'] as $actor => $name) {
             $this->database->table('users')->where('id', $this->actors[$actor]['id'])->update(['display_name_ar' => $name, 'display_name_en' => $name.' EN']);
         }
         $this->moveTo('2026-10-31 23:00:00');
@@ -97,7 +97,7 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
             $this->assertStringContainsString('data-hr-on-duty-user="'.$this->actors[$actor]['id'].'"', $html, $actor);
         }
         $this->assertStringNotContainsString('data-hr-on-duty-user="'.$this->actors['staff']['id'].'"', $html);
-        $home->assertSee('ظ‚ط³ظ… ط§ظ„طھط´ط؛ظٹظ„ ط§ظ„ظ„ظٹظ„ظٹ')->assertSee('2026-10-31 23:00')->assertSee(__('hr_workspace.home.earlier_day', [], 'ar'));
+        $home->assertSee('قسم التشغيل الليلي')->assertSee('2026-10-31 23:00')->assertSee(__('hr_workspace.home.earlier_day', [], 'ar'));
         $this->assertStringContainsString('data-hr-count="on_duty">2<', $html);
         $this->assertStringContainsString('data-hr-count="people_today">2<', $html, 'The night shift belongs to yesterday\'s work date.');
         $this->assertStringContainsString('data-hr-count="open_today">1<', $html);
@@ -109,9 +109,9 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
         // Ordinary employees never receive the company list or the action, and are refused the command.
         foreach (['late', 'staff'] as $actor) {
             $this->http($actor);
-            $page = $this->httpRequest('/staff?lang=ar')->assertOk()->assertDontSee('data-hr-today', false)->assertDontSee('ط¹ط§ظ…ظ„ ط§ظ„ظ„ظٹظ„')
+            $page = $this->httpRequest('/staff?lang=ar')->assertOk()->assertDontSee('data-hr-today', false)->assertDontSee('عامل الليل')
                 ->assertDontSee(route('staff.attendance-summaries.store'), false);
-            $this->assertStringNotContainsString('ظ‚ط³ظ… ط§ظ„طھط´ط؛ظٹظ„ ط§ظ„ظ„ظٹظ„ظٹ', $page->getContent());
+            $this->assertStringNotContainsString('قسم التشغيل الليلي', $page->getContent());
             $this->httpRequest('/staff/attendance/day-summaries', ['lang' => 'ar', 'idempotency_key' => bin2hex(random_bytes(16))])->assertForbidden();
         }
         $this->assertSame(0, $this->database->table('attendance_day_summaries')->count());
@@ -157,10 +157,10 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
         $this->http('hr');
         $sheets = $this->sheets($this->httpRequest($download)->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
         $today = array_values($sheets)[2];
-        $open = array_values(array_filter($today, fn (array $row): bool => ($row[1] ?? null) === 'ظ…ظˆط¸ظپط© ظ…طھط£ط®ط±ط©'));
-        $this->assertSame('ط§ظ„ط¯ظˆط§ظ… ظ…ظپطھظˆط­', $open[0][5], 'No invented checkout.');
-        $this->assertSame('2026-11-01 09:00', array_values(array_filter($today, fn (array $row): bool => ($row[1] ?? null) === 'ظ…ظˆط¸ظپ ط§ظ„طµط¨ط§ط­'))[0][5]);
-        $this->assertSame('ط¹ط§ظ…ظ„ ط§ظ„ظ„ظٹظ„', array_values($sheets)[1][1][1]);
+        $open = array_values(array_filter($today, fn (array $row): bool => ($row[1] ?? null) === 'موظفة متأخرة'));
+        $this->assertSame('الدوام مفتوح', $open[0][5], 'No invented checkout.');
+        $this->assertSame('2026-11-01 09:00', array_values(array_filter($today, fn (array $row): bool => ($row[1] ?? null) === 'موظف الصباح'))[0][5]);
+        $this->assertSame('عامل الليل', array_values($sheets)[1][1][1]);
 
         // A deliberate new snapshot (a new page, a new key) is a new row and a new message, taken at its own instant.
         $this->httpRequest('/staff/attendance/day-summaries', ['lang' => 'ar', 'idempotency_key' => $this->formKey()])->assertStatus(303);
@@ -236,9 +236,9 @@ class HrWorkspaceHttpTest extends AttendanceTestCase
 
         $this->http('owner');
         $this->httpRequest('/owner/hr/summaries?lang=ar')->assertOk()->assertSee('data-owner-summary="'.$failed.'"', false)
-            ->assertSee('data-owner-summary-state="failed"', false)->assertSee('data-owner-summary-state="delivered"', false)->assertSee('ظ…ظˆط¸ظپط© ط§ظ„ظ…ظˆط§ط±ط¯');
+            ->assertSee('data-owner-summary-state="failed"', false)->assertSee('data-owner-summary-state="delivered"', false)->assertSee('موظفة الموارد');
         $sheets = $this->sheets($this->httpRequest('/owner/hr/summaries/'.$delivered.'/download?lang=en')->assertOk());
-        $this->assertSame('Shift open', array_values(array_filter(array_values($sheets)[2], fn (array $row): bool => ($row[1] ?? null) === 'ظ…ظˆط¸ظپط© ظ…طھط£ط®ط±ط© EN'))[0][5]);
+        $this->assertSame('Shift open', array_values(array_filter(array_values($sheets)[2], fn (array $row): bool => ($row[1] ?? null) === 'موظفة متأخرة EN'))[0][5]);
         // GET only: no Owner command exists, and the staff paths need a staff session.
         $this->assertSame(405, $this->httpRequest('/owner/hr/summaries', ['lang' => 'ar'])->getStatusCode());
         $this->httpRequest('/owner/hr/summaries?lang=ar')->assertOk();

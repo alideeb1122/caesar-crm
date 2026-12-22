@@ -308,8 +308,6 @@ final class OwnerController extends Controller
         $presentation['workspaceUrls']['announcements'] = route('owner.announcements.index', ['lang' => $locale]);
         // HR-WORKSPACE: the HR entry opens the read-only daily summaries and complaints, not the status page.
         $presentation['workspaceUrls']['hr'] = route('owner.hr.summaries.index', ['lang' => $locale]);
-        // CRM-V5-22: the settings entry opens the real report recipients settings, not the status page.
-        $presentation['workspaceUrls']['settings'] = route('owner.report-recipients.index', ['lang' => $locale]);
         $presentation['financeRecipientsUrl'] = route('owner.finance-recipients', ['lang' => $locale]);
         $presentation['financeDeliveryUrl'] = route('owner.finance-delivery', ['lang' => $locale]);
 

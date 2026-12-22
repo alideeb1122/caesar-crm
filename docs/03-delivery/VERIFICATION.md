@@ -1,5 +1,10 @@
 # سجل التحقق
 
+## CRM-V5-22 | 2026-12-22 | Settings and CI correction
+
+Restored the owner settings route with a localized link to report recipients. Fixed Arabic HR test fixtures. The 512M CI PHP budget allowed the local feature partition to finish (616 passed, 2797 skipped, two menu assertions failed). Restored the original settings expectation and reran the affected tests with related coverage (64 passed). Next check isolated MariaDB and hosted CI. No deployment.
+
+
 ## CRM-V5-22 | 2026-12-22 | Codex targeted review
 
 HR retries cover only additional copies, preserving D-284 for the owner. Recheck verified owner before copy delivery. Local checks passed (138 targeted unit tests, 210 JS tests, then 89 targeted unit tests after the adjustment). Next: MariaDB CI and browser review remain unverified. No deployment.
