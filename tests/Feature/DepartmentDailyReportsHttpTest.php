@@ -286,8 +286,8 @@ class DepartmentDailyReportsHttpTest extends AttendanceTestCase
 
         $this->http('staff');
         $this->httpRequest($page.'?lang=ar')->assertRedirect(route('login', ['lang' => 'ar']));
-        $this->httpUser = null;
-        $this->http('staff');
+        // The owner guard rejects the request but preserves the authenticated staff session.
+        $this->httpRequest('/login?lang=ar')->assertRedirect(route('staff.home', ['lang' => 'ar']));
         $this->smtp->replies['.'] = fn (DailyReportSmtpStream $smtp): string => $smtp->recipient() === 'second@copies.test' ? "554 5.7.1 rejected\r\n" : "250 Ok: queued\r\n";
         $this->httpRequest('/staff/daily-report', ['lang' => 'ar', 'action' => 'send', 'title' => 'تقرير الفيزا', 'summary' => 'أنجزنا الطلبات.', 'lock_version' => '0'])->assertRedirect();
         $report = $this->database->table('department_daily_reports')->sole();

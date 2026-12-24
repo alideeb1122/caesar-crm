@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## 2026-12-24 | CRM-V5-22 CI follow-up
+
+Updated CommonMark to 2.11.2 and OpenSpout to 5.16.2. The report test now checks the existing staff session after denied owner access. No auth changes. Composer validate and locked audit, targeted Pint and 109 unit tests passed locally. MariaDB HTTP verification pending on GitHub.
+
 ## CRM-V5-22 | 2026-12-22 | محلي، غير ملتزم
 
 - **أرغو:** صفحة «بلاغاتي عن أرغو» لموظفي الحجوزات، وتبويب «بلاغات الموظفين» لرؤساء القسم مع الرد والملاحظة الخاصة والحل والتصعيد المُراجع، وإشعارات داخلية.

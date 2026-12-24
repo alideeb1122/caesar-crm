@@ -10,7 +10,7 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "mpdf/mpdf": "~8.3.1",
-        "openspout/openspout": "~5.13.0",
+        "openspout/openspout": "~5.16.2",
         "pragmarx/google2fa": "^9.0"
     },
     "require-dev": {

@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## 2026-12-24 | CRM-V5-22 CI follow-up
+
+Updated CommonMark to 2.11.2 and OpenSpout to 5.16.2. The report test now checks the existing staff session after denied owner access. No auth changes. Composer validate and locked audit, targeted Pint and 109 unit tests passed locally. MariaDB HTTP verification pending on GitHub.
+
 ## CRM-V5-22 | 2026-12-22 | Settings and CI correction
 
 Restored the owner settings route with a localized link to report recipients. Fixed Arabic HR test fixtures. The 512M CI PHP budget allowed the local feature partition to finish (616 passed, 2797 skipped, two menu assertions failed). Restored the original settings expectation and reran the affected tests with related coverage (64 passed). Next check isolated MariaDB and hosted CI. No deployment.
