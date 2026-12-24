@@ -14,7 +14,7 @@ class IdentityMailPresentationTest extends TestCase
     public function test_branded_mail_retains_plain_alternative_exact_link_and_inline_logo(string $locale, string $kind, string $translation): void
     {
         config()->set('mail.default', 'array');
-        $link = $kind === 'notice' ? null : 'https://crm.example.test/password/reset#token=SYNTHETIC_ONLY-abc_123';
+        $link = in_array($kind, ['notice', 'change_notice'], true) ? null : 'https://crm.example.test/password/reset#token=SYNTHETIC_ONLY-abc_123';
         $plain = trans($translation, ['link' => $link], $locale);
         $sent = Mail::mailer('array')->send(['html' => 'mail.identity', 'raw' => $plain], [
             'emailLocale' => $locale, 'emailKind' => $kind, 'actionUrl' => $link,
@@ -59,7 +59,7 @@ class IdentityMailPresentationTest extends TestCase
     {
         $cases = [];
         foreach (['ar', 'en'] as $locale) {
-            foreach (['verification' => 'email_verification.message', 'reset' => 'password_recovery.message', 'notice' => 'password_recovery.notice_message'] as $kind => $translation) {
+            foreach (['verification' => 'email_verification.message', 'reset' => 'password_recovery.message', 'notice' => 'password_recovery.notice_message', 'change_notice' => 'account_password.notice_message'] as $kind => $translation) {
                 $cases[$locale.'-'.$kind] = [$locale, $kind, $translation];
             }
         }

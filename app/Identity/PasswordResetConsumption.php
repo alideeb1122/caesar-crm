@@ -21,6 +21,7 @@ final class PasswordResetConsumption
         private readonly PasswordResetSubjects $subjects,
         private readonly PasswordResetToken $tokens,
         private readonly OwnerRecoveryCodeUsage $codes,
+        private readonly PasswordChangeRevocations $revocations,
     ) {}
 
     public function consume(#[SensitiveParameter] string $token, #[SensitiveParameter] string $password, #[SensitiveParameter] ?string $recoveryCode = null): void
@@ -75,11 +76,10 @@ final class PasswordResetConsumption
                 // Throwing rolls back a partial write instead of committing a used token or code without a new password.
                 $this->reject();
             }
-            $sessions = $this->revokeSessions($user, $now);
-            $requests = $this->revokeOtherRequests($user, (int) $current->id, $now);
+            $sessions = $this->revocations->sessions($user, $now, 'password_reset');
+            $requests = $this->revocations->resetRequests($user, $now, (int) $current->id);
             $after = ['password_changed' => true, 'sessions_revoked' => $sessions, 'reset_tokens_revoked' => $requests];
-            $this->audit($user, $now, ['type' => 'user.password_reset', 'subject_type' => 'user', 'subject_id' => (int) $user->id,
-                'after' => $codeHash === null ? $after : $after + ['recovery_code_used' => true]]);
+            $this->audit($user, $now, $codeHash === null ? $after : $after + ['recovery_code_used' => true]);
             $notice = PasswordResetSubjects::noticeEvent($purpose);
             $database->table('outbox_events')->insert([
                 'event_key' => $notice.':'.$current->id,
@@ -101,45 +101,14 @@ final class PasswordResetConsumption
             ->whereNull('verified_at')->whereNull('cancelled_at')->exists();
     }
 
-    /** Every unrevoked row, including expired history, so no older session row can ever be revived. Caller holds the user lock. */
-    private function revokeSessions(object $user, string $now): int
-    {
-        $database = DB::connection('mariadb');
-        $sessions = $database->table('user_sessions')->where('user_id', $user->id)->whereNull('revoked_at')
-            ->orderBy('id')->lockForUpdate()->pluck('id');
-        foreach ($sessions as $sessionId) {
-            $database->table('user_sessions')->where('id', $sessionId)->update([
-                'revoked_at' => $now, 'revoked_by_user_id' => $user->id, 'revocation_reason' => 'password_reset',
-            ]);
-            $this->audit($user, $now, ['type' => 'session.revoked', 'subject_type' => 'session', 'subject_id' => (int) $sessionId,
-                'after' => ['issued' => false, 'revoked' => true]]);
-        }
-
-        return $sessions->count();
-    }
-
-    /** Unused requests other than the consumed one; used history stays as is. Caller holds the user lock. */
-    private function revokeOtherRequests(object $user, int $usedId, string $now): int
-    {
-        $database = DB::connection('mariadb');
-        $others = $database->table('password_reset_tokens')->where('user_id', $user->id)->where('id', '!=', $usedId)
-            ->whereNull('used_at')->whereNull('revoked_at')->orderBy('id')->lockForUpdate()->pluck('id');
-        if ($others->isNotEmpty()) {
-            $database->table('password_reset_tokens')->whereIn('id', $others)->update(['revoked_at' => $now]);
-            PasswordResetRequests::cancelQueued($others, $now);
-        }
-
-        return $others->count();
-    }
-
-    /** @param array{type: string, subject_type: 'user'|'session', subject_id: int, after: array<string, bool|int>} $event */
-    private function audit(object $user, string $now, array $event): void
+    /** @param array<string, bool|int> $after */
+    private function audit(object $user, string $now, array $after): void
     {
         DB::connection('mariadb')->table('audit_events')->insert([
-            'event_type' => $event['type'], 'actor_user_id' => $user->id, 'actor_role_id' => $user->current_role_id,
-            'actor_department_id' => $user->current_department_id, 'subject_type' => $event['subject_type'], 'subject_id' => $event['subject_id'],
-            'department_id' => $event['subject_type'] === 'user' ? $user->current_department_id : null,
-            'after_json' => json_encode($event['after'], JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => $now,
+            'event_type' => 'user.password_reset', 'actor_user_id' => $user->id, 'actor_role_id' => $user->current_role_id,
+            'actor_department_id' => $user->current_department_id, 'subject_type' => 'user', 'subject_id' => (int) $user->id,
+            'department_id' => $user->current_department_id,
+            'after_json' => json_encode($after, JSON_THROW_ON_ERROR), 'result' => 'success', 'occurred_at' => $now,
         ]);
     }
 

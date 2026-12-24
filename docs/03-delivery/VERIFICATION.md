@@ -1,5 +1,18 @@
 # سجل التحقق
 
+## 2026-12-24 | CRM-PASSWORD-24 verification
+
+Targeted Pint and 47 unit tests passed. Check Argo report column, index, FK and constraint when the Argo report table exists. Added authenticated password-change tests to MariaDB CI. Hosted verification pending. No deployment.
+
+## CRM-PASSWORD-24 | 2026-12-24 | Local gates
+
+PHP 8.4, no local MariaDB.
+
+- `vendor/bin/pint --test`: passed.
+- `php artisan test --testsuite=Unit --fail-on-warning --fail-on-empty-test-suite`: did not finish. It exhausted the 128 MB PHP limit in `FinanceInboxViewsTest`. The same suite and flags through `php -d memory_limit=512M vendor/bin/phpunit` passed: 1065 tests, 7289 assertions.
+- Identity, password, session and V5 presentation filter: 283 tests, 47 passed, 236 skipped because they need MariaDB.
+- Not verified: every test in `OwnPasswordChangeTest`, the recovery regression tests after the shared revocation code was extracted, and the page in a real browser.
+
 ## 2026-12-24 | CRM-V5-22 CI follow-up
 
 Updated CommonMark to 2.11.2 and OpenSpout to 5.16.2. The report test now checks the existing staff session after denied owner access. No auth changes. Composer validate and locked audit, targeted Pint and 109 unit tests passed locally. MariaDB HTTP verification pending on GitHub.

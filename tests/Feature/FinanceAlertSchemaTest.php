@@ -220,6 +220,9 @@ class FinanceAlertSchemaTest extends TestCase
         if ($this->database->getSchemaBuilder()->hasColumn(self::EVENTS, 'announcement_id')) {
             $expected[self::EVENTS]['announcement_id'] = ['bigint(20) unsigned', 'YES', null];
         }
+        if ($this->database->getSchemaBuilder()->hasTable('argo_reports')) {
+            $expected[self::EVENTS]['argo_report_id'] = ['bigint(20) unsigned', 'YES', null];
+        }
         foreach ($expected as $table => $columns) {
             $meta = $this->database->selectOne("SELECT ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'crm_ci_test' AND TABLE_NAME = ?", [$table]);
             $this->assertSame(['InnoDB', 'utf8mb4_unicode_ci'], [$meta->ENGINE, $meta->TABLE_COLLATION]);
@@ -326,6 +329,14 @@ class FinanceAlertSchemaTest extends TestCase
             $expected[self::EVENTS][1][] = $restrict('notification_events_announcement_foreign', 'announcement_id', 'announcements');
             usort($expected[self::EVENTS][1], fn (array $left, array $right): int => strcmp($left[0], $right[0]));
             $expected[self::EVENTS][2][] = 'chk_notification_events_announcement_reference';
+            sort($expected[self::EVENTS][2], SORT_STRING);
+        }
+        if ($this->database->getSchemaBuilder()->hasTable('argo_reports')) {
+            $expected[self::EVENTS][0]['notification_events_argo_report_index:1'] = ['argo_report_id'];
+            ksort($expected[self::EVENTS][0], SORT_STRING);
+            $expected[self::EVENTS][1][] = $restrict('notification_events_argo_report_foreign', 'argo_report_id', 'argo_reports');
+            usort($expected[self::EVENTS][1], fn (array $left, array $right): int => strcmp($left[0], $right[0]));
+            $expected[self::EVENTS][2][] = 'chk_notification_events_argo_report_reference';
             sort($expected[self::EVENTS][2], SORT_STRING);
         }
         foreach ($expected as $table => [$expectedIndexes, $expectedReferences, $expectedChecks]) {

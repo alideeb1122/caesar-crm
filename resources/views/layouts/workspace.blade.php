@@ -87,6 +87,7 @@
                     <details class="workspace-account">
                         <summary><span class="visually-hidden">{{ __('ui_reference.account_menu') }}</span><span class="avatar" aria-hidden="true"><span class="avatar-initial rounded-circle"><i class="ti tabler-user"></i></span></span><span class="workspace-identity"><strong>{{ $workspaceName }}</strong></span></summary>
                         <div class="workspace-account-panel card p-4"><p class="fw-medium mb-1">{{ $workspaceName }}</p><p class="text-body-secondary small" dir="ltr">{{ $workspaceUser->account_code }}</p>
+                            <a class="btn btn-label-secondary w-100 mb-3" href="{{ route($workspaceRole.'.password', ['lang' => $locale]) }}" @if(request()->routeIs($workspaceRole.'.password')) aria-current="page" @endif><i class="ti tabler-lock" aria-hidden="true"></i> {{ __('account_password.title') }}</a>
                             {{-- Revealed by sound-cues.js only; this browser's own choice, off until the user turns it on. --}}
                             <button type="button" class="btn btn-label-secondary workspace-sound-toggle" aria-pressed="false" aria-describedby="workspace-sound-help" hidden data-sound-cues
                                 data-sound-account="{{ $workspaceRole }}-{{ $workspaceUser->account_code }}"

@@ -25,4 +25,10 @@ return [
         'hint' => 'This is a security notice only. You do not need to share a code or password.',
         'security' => 'If you did not make this change, contact company management immediately.',
     ],
+    'change_notice' => [
+        'title' => 'Your account password has changed',
+        'intro' => 'You changed your password from inside your account and all sign-in sessions have ended. Sign in again with your new password.',
+        'hint' => 'This is a security notice only. You do not need to share a code or password.',
+        'security' => 'If you did not make this change, contact company management immediately.',
+    ],
 ];

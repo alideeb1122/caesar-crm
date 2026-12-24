@@ -669,7 +669,7 @@ jobs:
         run: php vendor/bin/phpunit --filter='StaffActivationTest|StaffSessionsTest|StaffLoginTest|StaffHttpTest|OwnerDepartmentActivationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify staff password reset requests, delivery and consumption on migrated MariaDB
-        run: php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+        run: php vendor/bin/phpunit --filter='OwnPasswordChangeTest|PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated visa catalog rollback and recreation
         run: |
@@ -684,7 +684,7 @@ jobs:
           php artisan migrate:rollback --step=81 --force --no-interaction
           php -r '$pdo = new PDO("mysql:host=127.0.0.1;dbname=crm_ci_test", getenv("DB_USERNAME"), getenv("DB_PASSWORD")); if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME = \"password_reset_tokens\"")->fetchColumn() !== 0) { exit(1); } if ((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = \"crm_ci_test\" AND TABLE_NAME IN (\"user_status_changes\", \"audit_events\", \"outbox_events\", \"users\")")->fetchColumn() !== 4) { exit(1); }'
           php artisan migrate --force --no-interaction
-          php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='OwnPasswordChangeTest|PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
 
       - name: Verify isolated status-history and audit rollback and recreation
         run: |
@@ -821,7 +821,7 @@ jobs:
           php vendor/bin/phpunit --filter='FinanceAlertsTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaInitialApprovalTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='VisaBasicFilesSchemaTest|VisaBasicFilesTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
-          php vendor/bin/phpunit --filter='PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
+          php vendor/bin/phpunit --filter='OwnPasswordChangeTest|PasswordResetTokensSchemaTest|PasswordResetRequestsTest|StaffPasswordResetDeliveryTest|StaffPasswordResetConsumptionTest|PasswordResetNoticeDeliveryTest|OwnerRecoveryCodesTest|OwnerPasswordResetTest|OwnerRecoveryCodesHttpTest|PasswordRecoveryHttpTest|PasswordRecoveryGuardTest|PasswordRecoveryCommandTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='ReservationSchemaTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='TicketCreationTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning
           php vendor/bin/phpunit --filter='ReservationAttachmentsSchemaTest|TicketPendingUploadsTest|TicketRequestHttpTest' --fail-on-skipped --fail-on-empty-test-suite --display-warnings --fail-on-warning

@@ -1,5 +1,11 @@
 # لوحة مهام التعاون
 
+## CRM-PASSWORD-24 | 2026-12-24 | In progress
+
+Owner explicitly delegated to Claude Code, Codex reviews. Local work in app/Identity, relevant HTTP controllers, routes, account menus and views, lang, related tests and docs only. Acceptance: authenticated self-service password change for all roles, D-133 session revocation, verified email notice, V5 bilingual UI. Previous step: CI fix 6f099f0. Next: review and isolated tests. No finance changes, Git publishing or deployment.
+
+Implemented locally, uncommitted, awaiting Codex review. Pint and 1065 unit tests passed. The new MariaDB tests (`OwnPasswordChangeTest`) have not run, and the CI filters in `mariadb-contract.yml` need that class added. Details in `PROJECT_STATE.md` and `VERIFICATION.md`.
+
 ## CRM-V5-22 | 2026-12-22 | Codex targeted review
 
 HR retries cover only additional copies, preserving D-284 for the owner. Recheck verified owner before copy delivery. Local checks passed (138 targeted unit tests, 210 JS tests, then 89 targeted unit tests after the adjustment). Next: MariaDB CI and browser review remain unverified. No deployment.

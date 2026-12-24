@@ -10,12 +10,12 @@ use SensitiveParameter;
 use Throwable;
 
 /**
- * Own-account security notice after a completed staff or Owner password reset (D-127/D-247): informational only, no link
- * or secret, one generic text for both. One SMTP attempt per notice; an uncertain outcome is never retried.
+ * Own-account security notice after a completed password reset (D-127/D-247) or a signed-in change of one's own password:
+ * informational only, no link or secret. One SMTP attempt per notice; an uncertain outcome is never retried.
  */
 final class PasswordResetNoticeDelivery
 {
-    private const EVENTS = [PasswordResetConsumption::NOTICE_EVENT, PasswordResetConsumption::OWNER_NOTICE_EVENT];
+    private const EVENTS = [PasswordResetConsumption::NOTICE_EVENT, PasswordResetConsumption::OWNER_NOTICE_EVENT, OwnPasswordChange::NOTICE_EVENT];
 
     public function __construct(private readonly IdentityEmailTransport $transport) {}
 
@@ -52,8 +52,9 @@ final class PasswordResetNoticeDelivery
             }
             $state = 'unknown';
             try {
-                $sent = $mailer->send(['html' => 'mail.identity', 'raw' => trans('password_recovery.notice_message', [], $claim['locale'])], [
-                    'emailLocale' => $claim['locale'], 'emailKind' => 'notice', 'actionUrl' => null,
+                $text = $claim['own_change'] ? 'account_password.notice_message' : 'password_recovery.notice_message';
+                $sent = $mailer->send(['html' => 'mail.identity', 'raw' => trans($text, [], $claim['locale'])], [
+                    'emailLocale' => $claim['locale'], 'emailKind' => $claim['own_change'] ? 'change_notice' : 'notice', 'actionUrl' => null,
                 ], function (Message $message) use ($claim): void {
                     $message->to($claim['email'])->subject(trans('password_recovery.notice_subject', [], $claim['locale']));
                 });
@@ -69,17 +70,17 @@ final class PasswordResetNoticeDelivery
         return $counts;
     }
 
-    /** Lease commits under user -> reset row -> event locks, the request/consume lock order. */
+    /** Lease commits under user -> source row -> event locks, the request/consume lock order. */
     private function claim(int $id): ?array
     {
         $database = DB::connection('mariadb');
         $event = $database->table('outbox_events')->where('id', $id)->whereIn('event_type', self::EVENTS)->first();
-        $source = $event === null ? null : $database->table('password_reset_tokens')->where('id', $event->aggregate_id)->first();
+        $source = $event === null ? null : $this->source($event->event_type, (int) $event->aggregate_id);
 
-        return $database->transaction(function () use ($database, $id, $source): ?array {
+        return $database->transaction(function () use ($database, $id, $event, $source): ?array {
             // No account status filter: a suspended user still gets the notice; termination clears the address.
             $user = $source === null ? null : $database->table('users')->where('id', $source->user_id)->lockForUpdate()->first();
-            $reset = $source === null ? null : $database->table('password_reset_tokens')->where('id', $source->id)->lockForUpdate()->first();
+            $change = $source === null ? null : $this->source($event->event_type, (int) $source->id, true);
             $event = $database->table('outbox_events')->where('id', $id)->whereIn('event_type', self::EVENTS)
                 ->select('*')->selectRaw('locked_until <= UTC_TIMESTAMP(6) AS lease_expired, available_at <= UTC_TIMESTAMP(6) AS is_due')
                 ->lockForUpdate()->first();
@@ -98,11 +99,11 @@ final class PasswordResetNoticeDelivery
                 return null;
             }
             // Only the address verified when the password changed: never pending_email or a later verification.
-            if ($user === null || $reset === null || (int) $reset->user_id !== (int) $user->id || $reset->used_at === null
+            if ($user === null || $change === null || (int) $change->user_id !== (int) $user->id
                 || $user->recovery_email === null || $user->recovery_email_verified_at === null
-                || $user->recovery_email_verified_at > $reset->used_at
-                || $event->aggregate_kind !== 'password_reset_token' || $event->payload_ref !== 'password_reset_tokens:'.$reset->id
-                || $event->event_key !== $event->event_type.':'.$reset->id) {
+                || $user->recovery_email_verified_at > $change->changed_at
+                || $event->aggregate_kind !== $change->kind || $event->payload_ref !== $change->kind.'s:'.$change->id
+                || $event->event_key !== $event->event_type.':'.$change->id) {
                 $database->table('outbox_events')->where('id', $id)->update([
                     'state' => 'cancelled', 'completed_at' => DB::raw('UTC_TIMESTAMP(6)'), 'last_safe_error_code' => 'ineligible',
                 ]);
@@ -114,9 +115,23 @@ final class PasswordResetNoticeDelivery
                 'locked_until' => DB::raw('UTC_TIMESTAMP(6) + INTERVAL '.IdentityEmailTransport::LEASE_SECONDS.' SECOND'),
             ]);
 
-            return ['id' => $id, 'reset_id' => (int) $reset->id, 'user_id' => (int) $user->id, 'attempt' => $event->attempt_count + 1,
+            return ['id' => $id, 'own_change' => $event->event_type === OwnPasswordChange::NOTICE_EVENT, 'event_type' => $event->event_type, 'change_id' => (int) $change->id,
+                'user_id' => (int) $user->id, 'attempt' => $event->attempt_count + 1,
                 'email' => $user->recovery_email, 'verified_at' => $user->recovery_email_verified_at, 'locale' => $user->preferred_locale];
         }, 3);
+    }
+
+    /** The completed change behind a notice: a used reset row, or the audit record of a signed-in change. */
+    private function source(string $eventType, int $id, bool $lock = false): ?object
+    {
+        $database = DB::connection('mariadb');
+        $query = $eventType === OwnPasswordChange::NOTICE_EVENT
+            ? $database->table('audit_events')->where('event_type', 'user.password_changed')->where('subject_type', 'user')->where('result', 'success')
+                ->select(['id', 'subject_id as user_id', 'occurred_at as changed_at'])->selectRaw("'audit_event' AS kind")
+            : $database->table('password_reset_tokens')->whereNotNull('used_at')
+                ->select(['id', 'user_id', 'used_at as changed_at'])->selectRaw("'password_reset_token' AS kind");
+
+        return $query->where('id', $id)->when($lock, fn (Builder $locked) => $locked->lockForUpdate())->first();
     }
 
     private function confirmBeforeSend(#[SensitiveParameter] array $claim): bool
@@ -126,8 +141,7 @@ final class PasswordResetNoticeDelivery
 
         // Byte-exact in PHP, independent of any SQL collation.
         return $user !== null && $user->recovery_email === $claim['email'] && $user->recovery_email_verified_at === $claim['verified_at']
-            && $database->table('password_reset_tokens')->where('id', $claim['reset_id'])->where('user_id', $claim['user_id'])
-                ->whereNotNull('used_at')->exists()
+            && (int) $this->source($claim['event_type'], $claim['change_id'])?->user_id === $claim['user_id']
             && $database->table('outbox_events')->where('id', $claim['id'])->where('state', 'processing')
                 ->where('attempt_count', $claim['attempt'])->whereRaw('locked_until > UTC_TIMESTAMP(6)')->exists();
     }

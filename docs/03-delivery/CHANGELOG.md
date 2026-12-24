@@ -1,5 +1,12 @@
 # سجل التغييرات
 
+## CRM-PASSWORD-24 | 2026-12-24 | محلي، غير ملتزم
+
+- **تغيير كلمة المرور:** صفحة «تغيير كلمة المرور» من قائمة الحساب للأونر وكل أدوار الموظفين، في قيصر وأرغو، دون صلاحية أرغو إضافية. تطلب الكلمة الحالية والجديدة وتأكيدها، وتنبّه قبل الحفظ إلى إنهاء كل الجلسات على كل الأجهزة.
+- **الأثر:** ينهي النجاح كل الجلسات ومنها الحالية (D-133)، ويبطل روابط الاستعادة غير المستخدمة، ويسجّل `user.password_changed` دون أسرار.
+- **الإشعار:** تُرسل رسالة أمنية بلا رابط إلى البريد الموثق بعد النجاح فقط، وفشل البريد لا يلغي التغيير.
+- **مشترك:** صار إبطال الجلسات والروابط في `PasswordChangeRevocations` للاستعادة والتغيير الذاتي معاً.
+
 ## 2026-12-24 | CRM-V5-22 CI follow-up
 
 Updated CommonMark to 2.11.2 and OpenSpout to 5.16.2. The report test now checks the existing staff session after denied owner access. No auth changes. Composer validate and locked audit, targeted Pint and 109 unit tests passed locally. MariaDB HTTP verification pending on GitHub.

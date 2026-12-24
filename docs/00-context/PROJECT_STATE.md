@@ -1,5 +1,23 @@
 # حالة المشروع
 
+## 2026-12-24 | CRM-PASSWORD-24 verification
+
+Targeted Pint and 47 unit tests passed. Check Argo report column, index, FK and constraint when the Argo report table exists. Added authenticated password-change tests to MariaDB CI. Hosted verification pending. No deployment.
+
+## CRM-PASSWORD-24 | 2026-12-24 | In progress
+
+Owner explicitly delegated to Claude Code, Codex reviews. Local work in app/Identity, relevant HTTP controllers, routes, account menus and views, lang, related tests and docs only. Acceptance: authenticated self-service password change for all roles, D-133 session revocation, verified email notice, V5 bilingual UI. Previous step: CI fix 6f099f0. Next: review and isolated tests. No finance changes, Git publishing or deployment.
+
+**Last completed step:** implemented locally, uncommitted, ready for Codex review. "Change password" is in the account menu for the owner and all staff roles, in Caesar and Argo. A change ends every session (D-133), revokes unused reset links and queues a notice to the verified email. No new decision or schema change. Recovery and first login keep their rules.
+
+**Verified:** Pint and 1065 unit tests. The new MariaDB tests (`OwnPasswordChangeTest`) are skipped locally and have never run.
+
+**Next step:** Codex review, then MariaDB CI and a browser review in both languages, desktop and mobile.
+
+**Open:**
+- `mariadb-contract.yml` selects identity tests by explicit filters (lines 672, 687 and 824) that do not include `OwnPasswordChangeTest`. The workflow is outside this task's paths and was not changed.
+- `identity:deliver-password-recovery` is scheduled on staging only, so notices stay queued elsewhere until it runs.
+
 ## 2026-12-24 | CRM-V5-22 CI follow-up
 
 Updated CommonMark to 2.11.2 and OpenSpout to 5.16.2. The report test now checks the existing staff session after denied owner access. No auth changes. Composer validate and locked audit, targeted Pint and 109 unit tests passed locally. MariaDB HTTP verification pending on GitHub.

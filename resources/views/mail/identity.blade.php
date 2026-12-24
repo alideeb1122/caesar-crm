@@ -2,7 +2,7 @@
     $emailDirection = $emailLocale === 'ar' ? 'rtl' : 'ltr';
     $emailAlign = $emailLocale === 'ar' ? 'right' : 'left';
     $copy = fn (string $key): string => trans('identity_mail.'.$key, [], $emailLocale);
-    $hasAction = $emailKind !== 'notice';
+    $hasAction = $actionUrl !== null;
 @endphp
 <!doctype html>
 <html lang="{{ $emailLocale }}" dir="{{ $emailDirection }}">

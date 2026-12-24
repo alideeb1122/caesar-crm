@@ -31,6 +31,7 @@ use App\Http\Controllers\OwnerHrController;
 use App\Http\Controllers\OwnerLoginController;
 use App\Http\Controllers\OwnerRecoveryCodesController;
 use App\Http\Controllers\OwnerReportRecipientController;
+use App\Http\Controllers\OwnPasswordController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ReservationReportController;
 use App\Http\Controllers\StaffController;
@@ -107,6 +108,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
     Route::prefix('staff')->name('staff.')->middleware(EnsureStaffSession::class)->group(function (): void {
         Route::get('/', [StaffController::class, 'home'])->name('home');
         Route::get('sessions', [StaffController::class, 'sessions'])->name('sessions');
+        Route::get('password', [OwnPasswordController::class, 'show'])->name('password');
+        Route::post('password', [OwnPasswordController::class, 'update'])->name('password.update');
         Route::post('sessions/revoke-all', [StaffController::class, 'revokeAll'])->name('sessions.revoke-all');
         Route::post('sessions/{id}/revoke', [StaffController::class, 'revoke'])->whereNumber('id')->name('sessions.revoke');
         Route::get('session-status', [StaffController::class, 'status'])->name('session-status');
@@ -362,6 +365,8 @@ if (app()->environment(['local', 'testing', 'staging'])) {
         Route::post('notifications/{id}/read', [NotificationController::class, 'ownerRead'])->where('id', '[1-9][0-9]{0,17}')->name('notifications.read');
         Route::get('/', [OwnerController::class, 'home'])->name('home');
         Route::get('sessions', [OwnerController::class, 'sessions'])->name('sessions');
+        Route::get('password', [OwnPasswordController::class, 'show'])->name('password');
+        Route::post('password', [OwnPasswordController::class, 'update'])->name('password.update');
         Route::get('departments', [OwnerController::class, 'departments'])->name('departments');
         Route::post('departments', [OwnerController::class, 'createDepartment'])->name('departments.create');
         Route::post('departments/{id}/activate', [OwnerController::class, 'activateDepartment'])->whereNumber('id')->name('departments.activate');
