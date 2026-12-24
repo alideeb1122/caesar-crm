@@ -2,6 +2,10 @@
 
 ## 2026-12-24 | CRM-PASSWORD-24 verification
 
+The notifications schema tests passed. Updated three stale post-recreation counts to the observed 94 migrations and 113 application tables. Moved first password-change check before rollback tests. Hosted checks pending.
+
+## 2026-12-24 | CRM-PASSWORD-24 verification
+
 Targeted Pint and 47 unit tests passed. Check Argo report column, index, FK and constraint when the Argo report table exists. Added authenticated password-change tests to MariaDB CI. Hosted verification pending. No deployment.
 
 ## CRM-PASSWORD-24 | 2026-12-24 | In progress
