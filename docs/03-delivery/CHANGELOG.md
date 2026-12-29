@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## RES-PAY and Finance Lab | 2026-12-29
+
+Updated four flagged Composer dependencies with two transitive dependencies. Added the standalone multi-file finance preview source and synthetic tests outside release roots. No real data or staff-facing change from the preview.
+
 ## RES-PAY-28 | 2026-12-29
 
 Added Visa-style cash details for air and ground reservations, cash and on-account entry with legacy installments preserved, bilingual presentation, correction history, filter labels and Finance snapshots. Local only.

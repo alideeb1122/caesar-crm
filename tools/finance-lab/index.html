@@ -1,0 +1,42 @@
+<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline' 'self' file:; font-src data:; img-src data: blob:; connect-src 'none'; worker-src blob:"><title>القيصر | تجربة المالية</title><link rel="stylesheet" href="app/view.css">
+<style>
+body{margin:0;background:#f6f5f1;color:#182f44;font:15px Tahoma,Arial;display:flex;flex-direction:column;height:100dvh}body > header,body > section{display:flex;gap:18px;align-items:center;padding:12px 3%;flex-wrap:wrap}body > header{background:#162e43;color:white}body > header b{font-size:19px;border-right:4px solid #dcb661;padding-right:14px}body > header small{color:#f2d394}body > header span{flex:1}body > header button, #start button{border:none;background:#dcb661;color:#162e43;border-radius:7px;padding:12px 22px;font:bold 15px Tahoma;cursor:pointer}body > header button:hover, #start button:hover{background:#efce87}body > section{background:white;border-bottom:1px solid #d6dfe6;font-size:14px}body > main{overflow:auto;flex:1;min-height:0;position:relative}#start{margin:10vh auto;width:min(78%,560px);line-height:2}#start h1{font-size:32px;margin:12px 0}#start p{color:#526579;font-size:17px}#start em{font:600 13px monospace;letter-spacing:2px;color:#987026}#details{max-height:20vh;overflow:auto;white-space:pre-line;color:#86420d}#details summary{cursor:pointer}#grid{position:absolute;inset:0;background:white} body > header [hidden],#start[hidden],#details[hidden],#grid[hidden]{display:none!important}
+#actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#actions button,#pick,#open,#restore,#modal button,#modal select,#modal input{font:600 14px Tahoma;padding:10px 15px;border-radius:7px;cursor:pointer;border:1px solid #dcb661;background:#e6c374;color:#162e43}
+#actions button{background:transparent;color:#fff;border-color:#587181}
+#actions button:hover,#pick:hover,#open:hover,#restore:hover,#modal button:hover{background:#ffdf97;color:#162e43}
+#actions button:disabled,#pick:disabled{opacity:.55}
+#modal{width:min(90vw,760px);border:0;border-radius:14px;color:#162e43;padding:25px;line-height:1.9;max-height:80vh}
+#modal::backdrop{background:#0b223677}
+#modal h2{margin:0 0 15px}#close{float:left}
+#modal select,#modal input{background:#fff;margin:6px;border-color:#acbcca;max-width:90%}
+#modal table,#print table{border-collapse:collapse;width:100%;margin-top:16px}
+#modal td,#modal th,#print td{border:1px solid #d7dfe3;padding:6px;overflow-wrap:anywhere}
+#modal th,#print tr:first-child{background:#e8eef3}
+#modal p{white-space:pre-line}
+#saveState{font-size:13px;color:#176658}
+#status{flex:1;min-width:220px}
+#details{max-width:40vw}#issues{direction:rtl;font-size:13px}
+#actions[hidden],#print,#restore[hidden]{display:none}
+#files{display:flex;align-items:center;gap:7px;padding:7px 3%;background:#f4efe3;border-bottom:1px solid #e3d4ab;overflow-x:auto;white-space:nowrap}#files[hidden]{display:none}
+#files .file{display:inline-flex;align-items:center;gap:2px;border:1px solid #cdb886;border-radius:8px;background:white;padding:2px}
+#files .file button{border:0;background:none;color:#162e43;font:600 13px Tahoma;padding:6px 10px;border-radius:6px;cursor:pointer}
+#files .tab{max-width:30ch;overflow:hidden;text-overflow:ellipsis}
+#files .file.active{background:#162e43;border-color:#162e43;box-shadow:inset 0 -3px 0 #dcb661}#files .file.active button{color:white}
+#files .file.dirty::before{content:'';width:8px;height:8px;border-radius:50%;background:#d99a1e;margin:0 6px}
+#files small{font-size:11px;color:#8a6a1f}#files .active small{color:#f2d394}
+#files .file.error{border-color:#c46b5a;background:#fbefeb}#files .error small{color:#a2412f}#files .file.loading{opacity:.7}
+#files .shut{font-size:16px;line-height:1;padding:4px 8px}#files .file button:hover{background:#ffdf97;color:#162e43}
+#files button:focus-visible{outline:2px solid #dcb661;outline-offset:1px}#files button:disabled{cursor:default;opacity:.6}
+#files .scope{margin-inline-start:auto;font-size:12px;color:#5b6b78}
+@page{size:A4 landscape;margin:10mm}
+@media print{body{display:block;height:auto;background:white}body>:not(#print){display:none!important}#print{display:block;font:10px Tahoma}#print tr{break-inside:avoid}}
+</style><header><b>طريق القيصر</b> المالية <small>مختبر محلي</small><span></span>
+<div id="actions" hidden><button id="connect">الربط والتوافق</button><button id="join">ضمّ ملف</button><button id="group">تلخيص الورقة</button><button id="history">سجل الحفظ</button><button id="export">تصدير Excel</button><button id="pdf">طباعة / PDF</button></div><button id="pick">فتح ملفات</button><input id="file" type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv" multiple hidden></header>
+<section><span id="status">الملف الأصلي يبقى على جهازك دون تعديل</span><span id="sync"></span><span id="saveState"></span><details id="details" hidden><summary>ملاحظات الاستيراد</summary><div id="issues"></div></details></section>
+<nav id="files" aria-label="الملفات المفتوحة" hidden></nav>
+<main><article id="start"><em>CAESAR / FINANCE</em><h1>افتح أوراقك وراجع الحسابات</h1><p>اختر تقريراً أو عدة تقارير من جهازك لمقارنة نتائج المعادلات بقيم Excel المحفوظة. يظهر كل ملف في شريط مستقل بتعديلاته وأوراقه وتنبيهاته، وتنتقل بينها دون خلط.</p>
+<button id="open">اختيار ملف من الجهاز</button> <button id="restore" hidden>استعادة مسودة</button>
+<p dir="ltr">XLSX · XLSM · XLS · XLSB · ODS · CSV · TSV</p>
+<p>حتى 10 ميغابايت. لا تُشغّل وحدات الماكرو، وتحديث الجداول المحورية المدعومة يدوي. الحفظ المحلي اختياري داخل المتصفح. استخدم ملفات موثوقة فقط.</p></article><div id="grid" dir="ltr" hidden></div></main>
+<dialog id="modal"><button id="close">إغلاق</button><h2 id="heading"></h2><div id="content"></div></dialog><div id="print"></div><script src="app/view.js"></script></html>

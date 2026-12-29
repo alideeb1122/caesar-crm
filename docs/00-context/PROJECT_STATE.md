@@ -1,5 +1,9 @@
 # حالة المشروع
 
+## RES-PAY and Finance Lab | 2026-12-29
+
+Updated the Composer lock for the audit failures and staged the offline finance preview under tools/finance-lab. Current work is isolated from live data. Next check both hosted workflows before packaging. Open question: approve a separate authenticated integration before exposing finance in CRM.
+
 ## RES-PAY-28 | 2026-12-29
 
 Completed local air and ground payment entry, persistence, corrections, notifications and focused checks. Current state: isolated branch only. Next: review bilingual forms and rehearse migration 95 on a backup before release. Owner confirmed Visa parity, with installment preserved only for historic records. Open: release timing. No employee data accessed.

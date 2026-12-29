@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## RES-PAY and Finance Lab | 2026-12-29
+
+Composer validate and locked audit passed. CRM unit tests passed (1068), JavaScript tests passed (210). Finance import, restore, export, merge, switching, macro warning and print checks passed using synthetic data. The finance lab npm audit and offline portable multi-file checks passed on Chrome and Edge. Hosted verification applies to the new commit separately.
+
 ## RES-PAY-28 | 2026-12-29
 
 Disposable loopback MariaDB 10.11.14, PHP 8.4. Migrated 94 to 95, reversed 95 and reapplied it. First reservation run 744/752. Updated schema and notice expectations, checked CSV parent by canonical path on Windows and set the disposable database to UTC. Focused rerun including all eight failures and rollback protection passed 261 tests / 2789 assertions. Separate input and mail run passed 176 tests. Node checked conditional fields. Visa payment choice follow-up: 48 focused tests passed with 1580 assertions including preservation of historic installment tickets. No browser, hosted CI or live deployment verification.

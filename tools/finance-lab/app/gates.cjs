@@ -1,0 +1,45 @@
+const {chromium}=require('playwright'),X=require('xlsx'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome'})
+ try{
+ const p=await b.newPage({viewport:{width:1366,height:720}})
+ p.on('pageerror',e=>console.log('JS error',e.message.slice(0,120)))
+ p.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,120))})
+ await p.route(/^https?:/,r=>r.abort())
+ await p.goto(require('url').pathToFileURL(require('path').resolve('../index.html')).href+'#test')
+ const data=[['Region','Amount'],['A',12],['A',13],['B',2]]
+ const inp=async(name,buffer)=>{
+ await p.setInputFiles('#file',{name,mimeType:'application/octet-stream',buffer})
+ await p.waitForFunction(()=>!document.querySelector('#pick').disabled)
+ if(await p.locator('#modal').isVisible())throw Error(await p.innerText('#modal'))
+ await p.waitForFunction(()=>Array.from(document.querySelectorAll('#grid canvas')).some(c=>c.clientHeight>200),null,{timeout:5000})
+ }
+ p.on('dialog',d=>d.accept())
+ for(const ext of ['xlsx','xlsm','xls','xlsb','ods','csv','tsv']){
+ const book=X.utils.book_new()
+ X.utils.book_append_sheet(book,X.utils.aoa_to_sheet(data),'Data'+ext)
+ const buf=ext==='csv'||ext==='tsv'?Buffer.from(X.utils.sheet_to_csv(book.Sheets['Data'+ext],{FS:ext==='csv'?',':'\t'})):X.write(book,{type:'buffer',bookType:ext})
+ await inp('test.'+ext,buf)
+ const check=await p.evaluate(()=>[lab.wb.getActiveSheet().getRange('B2').getValue(),Math.max(...Array.from(document.querySelectorAll('#grid canvas'),c=>c.clientHeight))])
+ console.log(ext,check,await p.innerText('#status'))
+ assert.equal(check[0],12);assert.ok(check[1]>200)
+ }
+ await p.click('#group');await p.getByText('احسب',{exact:true}).click();assert.ok((await p.innerText('#content')).includes('25'));await p.click('#close')
+ await p.click('#history');await p.getByText('حفظ الآن',{exact:true}).click();await p.waitForSelector('#modal',{state:'hidden',timeout:3000})
+ await p.reload();await p.click('#restore',{timeout:3500});await p.getByText('استعادة',{exact:true}).click()
+ await p.waitForFunction(()=>window.lab?.wb?.getActiveSheet().getRange('B2').getValue()===12,null,{timeout:16000})
+ console.log('RESTORE OK')
+ await p.click('#export');const download=p.waitForEvent('download',{timeout:4500});await p.getByText('القيم فقط',{exact:true}).click()
+ const path=await (await download).path(),excel=X.readFile(path)
+ assert.equal(excel.Sheets[excel.SheetNames[0]].B2.v,12);await p.click('#close')
+ console.log('EXPORT OK')
+ await p.evaluate(()=>{document.querySelector('#join').click()})
+ const book=X.utils.book_new();X.utils.book_append_sheet(book,X.utils.aoa_to_sheet(data),'Joined')
+ await inp('sample.xlsx',X.write(book,{type:'buffer',bookType:'xlsx'}))
+ assert.equal(await p.evaluate(()=>lab.wb.getSheets().length),2)
+ console.log('JOIN OK')
+ await p.setInputFiles('#file',{name:'bad.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('bad')})
+ await p.waitForSelector('#modal',{timeout:3000});assert.equal(await p.evaluate(()=>lab.wb.getSheets().length),2)
+ console.log('BAD FILE PRESERVES CURRENT OK')
+ }finally{await b.close()}
+})()

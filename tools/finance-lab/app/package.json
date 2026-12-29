@@ -1,0 +1,31 @@
+{
+  "name": "caesar-finance-lab",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node files-test.cjs && node multi-test.cjs && node gates.cjs && node extra.cjs",
+    "portable": "node build.cjs && node portable.cjs && node portable-multi-test.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@univerjs/preset-sheets-core": "^1.7.0",
+    "@univerjs/presets": "^1.7.0",
+    "esbuild": "^0.28.2",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
+    "playwright": "^1.66.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "private": true,
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
+  }
+}
