@@ -170,6 +170,19 @@ class TicketCorrectionTest extends StaffSetupTestCase
         $this->assertSame(0, $this->database->transactionLevel());
     }
 
+    public function test_only_an_existing_installment_can_keep_installment(): void
+    {
+        $this->staffOf('department_head');
+        $input = ['payment_status' => 'installment', 'notes' => 'Legacy'];
+        $this->refused(fn () => $this->created($input), ValidationException::class, 'payment_status');
+        $id = $this->created();
+        $this->refused(fn () => $this->correct($id, $this->input($input)), ValidationException::class, 'payment_status');
+        $row = $this->database->table('air_tickets')->where('public_id', $id);
+        $row->update(['payment_status' => 'installment', 'cash_method' => null, 'cash_location' => null]);
+        $this->correct($id, $this->input($input));
+        $this->assertSame('installment', $row->sole()->payment_status);
+    }
+
     public function test_legacy_cash_correction_preserves_unknown_and_cannot_erase_a_recorded_method(): void
     {
         $this->staffOf('department_head');

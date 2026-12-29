@@ -197,10 +197,10 @@ class GroundRequestHttpTest extends StaffSetupTestCase
         $this->assertStringContainsString('29.500 USD', $list);
     }
 
-    public function test_agency_installment_with_optional_file_freezes_a_waiting_notice(): void
+    public function test_agency_on_account_with_optional_file_freezes_a_waiting_notice(): void
     {
         $this->signIn('department_head');
-        $fields = $this->fields($this->formKey(), ['payment_status' => 'installment', 'cash_location' => 'syria', 'customer_type' => 'agent_representative',
+        $fields = $this->fields($this->formKey(), ['payment_status' => 'on_account', 'cash_location' => 'syria', 'customer_type' => 'agent_representative',
             'customer_name' => '', 'agent_rep_name' => 'وكالة الشام', 'attachments' => [$this->upload('voucher.pdf', 'pdf')]]);
         $this->httpRequest('/staff/reservations/ground?lang=en', $fields)->assertStatus(303);
         $order = $this->order();

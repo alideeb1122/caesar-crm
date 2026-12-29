@@ -124,9 +124,9 @@ class GroundCreationTest extends GroundTestCase
     {
         return [
             'cash customer' => [[], 'erbil', 'Ali Hassan', null],
-            'installment drops hidden location' => [['payment_status' => 'installment', 'cash_location' => 'uae'], null, 'Ali Hassan', null],
+            'account drops hidden location' => [['payment_status' => 'on_account', 'cash_location' => 'uae'], null, 'Ali Hassan', null],
             'cash agent without customer' => [['customer_type' => 'agent_representative', 'agent_rep_name' => ' وكيل ', 'customer_name' => null, 'cash_location' => 'syria'], 'syria', null, 'وكيل'],
-            'installment agent with customer' => [['payment_status' => 'installment', 'customer_type' => 'agent_representative', 'agent_rep_name' => 'وكيل'], null, 'Ali Hassan', 'وكيل'],
+            'account agent with customer' => [['payment_status' => 'on_account', 'customer_type' => 'agent_representative', 'agent_rep_name' => 'وكيل'], null, 'Ali Hassan', 'وكيل'],
         ];
     }
 

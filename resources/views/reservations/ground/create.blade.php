@@ -143,7 +143,7 @@
                         <select class="form-select{{ $invalid($field) }}" id="{{ $id($field) }}" name="{{ $field }}" required data-ground-{{ str_replace('_', '-', $field) }}
                             @if($error($field)) aria-invalid="true" aria-describedby="{{ $error($field) }}" @endif>
                             <option value="">{{ __('reservation_ground_ui.choose') }}</option>
-                            @foreach(__('reservation_ground_ui.'.$labels) as $choice => $label)<option value="{{ $choice }}" @selected($value($field) === $choice)>{{ $label }}</option>@endforeach
+                            @foreach(($field === 'payment_status' ? \App\Reservations\GroundInput::paymentChoices() : __('reservation_ground_ui.'.$labels)) as $choice => $label)<option value="{{ $choice }}" @selected($value($field) === $choice)>{{ $label }}</option>@endforeach
                         </select>
                         {!! $feedback($field) !!}
                     </div>

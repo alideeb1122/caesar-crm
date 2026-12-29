@@ -2,7 +2,7 @@
 
 ## RES-PAY-28 | 2026-12-29
 
-Added Visa-style cash details for air and ground reservations, independent on-account status, bilingual presentation, correction history, filter labels and Finance snapshots. Local only.
+Added Visa-style cash details for air and ground reservations, cash and on-account entry with legacy installments preserved, bilingual presentation, correction history, filter labels and Finance snapshots. Local only.
 
 ## CRM-PASSWORD-24 | 2026-12-24 | محلي، غير ملتزم
 

@@ -152,7 +152,7 @@ class TicketRequestHttpTest extends StaffSetupTestCase
     public function test_refund_detail_shows_refund_amounts_and_result(): void
     {
         $this->signIn('department_head');
-        $fields = $this->fields($this->formKey(), ['operation_type' => 'full_refund', 'payment_status' => 'installment', 'refund_to_customer' => '300', 'refund_from_supplier' => '250.5']);
+        $fields = $this->fields($this->formKey(), ['operation_type' => 'full_refund', 'payment_status' => 'on_account', 'refund_to_customer' => '300', 'refund_from_supplier' => '250.5']);
         $this->httpRequest('/staff/reservations/tickets?lang=en', $fields)->assertStatus(303);
         $ticket = $this->database->table('air_tickets')->sole();
         $this->assertSame([null, '0.000', '300.000', '250.500'], [$ticket->cash_location, $ticket->total_sale_amount, $ticket->refund_to_customer, $ticket->refund_from_supplier]);

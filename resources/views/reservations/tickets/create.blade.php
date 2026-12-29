@@ -16,7 +16,7 @@
     $supplierName = fn (object $row): string => ($locale === 'ar' ? $row->name_ar : ($row->name_en ?: $row->name_ar));
     $choices = [
         'customer_type' => __('reservation_ticket_ui.customer_types'),
-        'payment_status' => __('reservation_ticket_ui.payment_statuses'),
+        'payment_status' => \App\Reservations\TicketInput::paymentChoices($ticket->payment_status ?? null),
         'cash_location' => __('reservation_ticket_ui.cash_locations'),
     ];
     $listed = collect($options?->items() ?? [])->reject(fn ($row) => $chosen !== null && (int) $row->id === (int) $chosen->id);

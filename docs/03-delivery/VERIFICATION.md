@@ -2,7 +2,7 @@
 
 ## RES-PAY-28 | 2026-12-29
 
-Disposable loopback MariaDB 10.11.14, PHP 8.4. Migrated 94 to 95, reversed 95 and reapplied it. First reservation run 744/752. Updated schema and notice expectations, checked CSV parent by canonical path on Windows and set the disposable database to UTC. Focused rerun including all eight failures and rollback protection passed 261 tests / 2789 assertions. Separate input and mail run passed 176 tests. Node checked conditional fields. No browser, hosted CI or live deployment verification.
+Disposable loopback MariaDB 10.11.14, PHP 8.4. Migrated 94 to 95, reversed 95 and reapplied it. First reservation run 744/752. Updated schema and notice expectations, checked CSV parent by canonical path on Windows and set the disposable database to UTC. Focused rerun including all eight failures and rollback protection passed 261 tests / 2789 assertions. Separate input and mail run passed 176 tests. Node checked conditional fields. Visa payment choice follow-up: 48 focused tests passed with 1580 assertions including preservation of historic installment tickets. No browser, hosted CI or live deployment verification.
 
 ## 2026-12-24 | CRM-PASSWORD-24 verification
 

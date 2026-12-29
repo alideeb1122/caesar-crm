@@ -2,7 +2,7 @@
 
 ## RES-PAY-28 | 2026-12-29
 
-Use Visa receipt routes for air and ground. Keep installment independently readable and selectable. On account is a separate choice. Never infer a historic cash method. Allow exact replay before requiring new details. Preserve an unknown method on a correction only at the same cash location under the ticket lock.
+Use Visa receipt routes for air and ground. New payments use the two Visa choices, cash and on account. Preserve installment only on existing records. Never infer a historic cash method. Allow exact replay before requiring new details. Preserve an unknown method on a correction only at the same cash location under the ticket lock.
 
 ### CRM-V5-22 — 2026-12-22
 

@@ -94,7 +94,7 @@ class TicketPdfIntakeHttpTest extends StaffSetupTestCase
     private function fields(array $overrides = []): array
     {
         return array_replace([
-            'idempotency_key' => bin2hex(random_bytes(16)), 'operation_type' => 'issued', 'payment_status' => 'installment', 'cash_location' => '',
+            'idempotency_key' => bin2hex(random_bytes(16)), 'operation_type' => 'issued', 'payment_status' => 'on_account', 'cash_location' => '',
             'customer_type' => 'cash_customer', 'customer_name' => 'زبون', 'agent_rep_name' => '', 'passenger_name' => 'MR TESTER DELTA', 'pnr' => 'ZQ-4KXQZT',
             'booking_reference' => '731905', 'supplier_id' => (string) $this->supplier, 'currency' => 'USD', 'flight_datetime' => '2026-11-21T14:20', 'notes' => '',
             'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0', 'total_sale_amount' => '450', 'total_cost_amount' => '412.5',

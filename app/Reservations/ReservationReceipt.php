@@ -26,9 +26,23 @@ trait ReservationReceipt
         return ['cash_location' => $location, 'cash_method' => $method, 'cash_channel' => $channel];
     }
 
+    public static function paymentChoices(?string $original = null): array
+    {
+        $labels = __('visa_request_ui.payment_statuses');
+        $choices = ['cash_payment' => $labels['cash_customer'], 'on_account' => $labels['on_account']];
+        if ($original === 'installment') {
+            $choices['installment'] = $labels['installment'];
+        }
+
+        return $choices;
+    }
+
     /** Called after checking for an exact replay, before creating or correcting a record. */
     public static function requireReceipt(array $values, ?object $original = null): void
     {
+        if ($values['payment_status'] === 'installment' && $original?->payment_status !== 'installment') {
+            throw ValidationException::withMessages(['payment_status' => [__('reservation_ticket.invalid')]]);
+        }
         if ($values['payment_status'] !== 'cash_payment' || $values['cash_method'] !== null) {
             return;
         }
