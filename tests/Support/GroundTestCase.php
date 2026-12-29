@@ -89,7 +89,7 @@ abstract class GroundTestCase extends StaffSetupTestCase
     protected function input(array $overrides = []): array
     {
         return array_replace([
-            'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => '  Ali   Hassan ', 'passenger_name' => 'Ali Hassan', 'supplier_id' => (string) $this->supplier,
             'currency' => 'USD', 'origin_location' => 'Erbil Airport', 'destination_location' => 'Duhok',
             'trip_datetime' => '2026-11-01T14:30', 'reminder_offset_hours' => '24',

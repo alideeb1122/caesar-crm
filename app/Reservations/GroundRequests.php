@@ -23,7 +23,7 @@ final class GroundRequests
         'g.origin_location', 'g.destination_location', 'g.trip_at_utc', 'g.currency', 'g.total_sale_amount', 'g.total_cost_amount',
         'g.supplier_name_snapshot', 'g.created_at', 'g.creator_user_id'];
 
-    private const DETAIL_COLUMNS = ['g.id', 'g.public_id', 'g.payment_status', 'g.cash_location', 'g.customer_type', 'g.customer_name', 'g.agent_rep_name',
+    private const DETAIL_COLUMNS = ['g.id', 'g.public_id', 'g.payment_status', 'g.cash_location', 'g.cash_method', 'g.cash_channel', 'g.customer_type', 'g.customer_name', 'g.agent_rep_name',
         'g.passenger_name', 'g.supplier_name_snapshot', 'g.origin_location', 'g.destination_location', 'g.trip_at_utc', 'g.reminder_offset_hours',
         'g.currency', 'g.total_sale_amount', 'g.total_cost_amount', 'g.notes', 'g.version', 'g.created_at'];
 

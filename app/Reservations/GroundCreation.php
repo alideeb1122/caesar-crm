@@ -50,7 +50,7 @@ final class GroundCreation
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ground.idempotency_key')]]);
         }
-        $values = $this->input->normalize($input);
+        $values = $this->input->normalize($input, allowLegacy: true);
         $inspected = $this->uploads->inspectOptional($files);
         $hash = $this->payloadHash($values, $inspected);
 
@@ -58,6 +58,7 @@ final class GroundCreation
             // A replay returns the original even after its supplier or recipients changed; only a new command checks them.
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
+                GroundInput::requireReceipt($values);
                 // Missing recipients are a configuration problem shown on the form, never a later SMTP failure.
                 $this->finance->requireRecipients((int) $user->current_department_id, 'finance_recipients.ground_missing');
                 $this->lockSupplier($values['supplier_id']);
@@ -103,6 +104,10 @@ final class GroundCreation
      */
     private function payloadHash(array $values, array $inspected): string
     {
+        // Retain the digest of requests submitted before receipt details existed.
+        if ($values['cash_method'] === null && $values['cash_channel'] === null) {
+            unset($values['cash_method'], $values['cash_channel']);
+        }
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
         $files = array_map(fn (array $file): array => [$file['original_name'], $file['mime_type'], $file['size_bytes'], $file['sha256']], $inspected);
         $canonical = json_encode(['ground_transport' => $values, 'files' => $files], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

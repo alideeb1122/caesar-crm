@@ -99,7 +99,7 @@ class SupplierManagementHttpTest extends StaffSetupTestCase
     private function fields(string $key, array $overrides = []): array
     {
         return array_replace([
-            'idempotency_key' => $key, 'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'syria',
+            'idempotency_key' => $key, 'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'syria', 'cash_method' => 'cash',
             'customer_type' => 'cash_customer', 'customer_name' => 'زبون', 'agent_rep_name' => '', 'passenger_name' => 'مسافر', 'pnr' => 'AB12CD',
             'supplier_id' => (string) $this->supplier, 'currency' => 'USD', 'flight_datetime' => '2026-11-01T14:30', 'notes' => '',
             'fare_mode' => 'per_category', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0',

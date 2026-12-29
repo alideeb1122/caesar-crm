@@ -3,16 +3,34 @@
 namespace Tests\Unit;
 
 use App\Reservations\TicketInput;
+use App\Visa\VisaRequestInput;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TicketInputTest extends TestCase
 {
+    public function test_cash_details_follow_the_receiving_location(): void
+    {
+        $input = new TicketInput;
+        foreach (VisaRequestInput::CASH_DETAILS as $place => $methods) {
+            foreach ($methods as $method => $channels) {
+                foreach ($channels ?: [null] as $channel) {
+                    $result = $input->normalize($this->valid(['cash_location' => $place, 'cash_method' => $method, 'cash_channel' => $channel]));
+                    $this->assertSame([$place, $method, $channel], [$result['cash_location'], $result['cash_method'], $result['cash_channel']]);
+                }
+            }
+        }
+        foreach ([[null, null], ['transfer', null], ['transfer', 'sham_cash'], ['cash', 'fib'], ['bank', null]] as [$method, $channel]) {
+            $errors = $this->errors($this->valid(['cash_location' => 'erbil', 'cash_method' => $method, 'cash_channel' => $channel]));
+            $this->assertArrayHasKey(in_array($method, ['transfer', 'cash'], true) ? 'cash_channel' : 'cash_method', $errors);
+        }
+    }
+
     private function valid(array $overrides = []): array
     {
         return array_merge([
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null,
             'customer_type' => 'cash_customer', 'customer_name' => '  Ali   Hassan ', 'passenger_name' => 'Ali Hassan, Sara Hassan',
             'pnr' => 'ab12Cd', 'supplier_id' => '7', 'currency' => 'USD', 'flight_datetime' => '2026-11-01T14:30',
             'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => 0, 'infant_count' => '0',
@@ -33,7 +51,7 @@ class TicketInputTest extends TestCase
     public function test_cash_customer_is_normalized_with_server_computed_fares(): void
     {
         $this->assertSame([
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null,
             'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
             'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'supplier_id' => 7, 'currency' => 'USD',
             'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,
@@ -331,7 +349,7 @@ class TicketInputTest extends TestCase
         ]));
 
         $this->assertSame([
-            'operation_type' => $operation, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'operation_type' => $operation, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null,
             'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
             'passenger_name' => 'Ali Hassan, Sara Hassan', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'supplier_id' => 7, 'currency' => 'USD',
             'flight_at_utc' => '2026-11-01 11:30:00', 'notes' => null,

@@ -72,7 +72,7 @@ class TicketTestReleaseHttpTest extends StaffSetupTestCase
             $path = $this->files.'/in/'.bin2hex(random_bytes(8));
             file_put_contents($path, TicketPendingUploadsTest::bytes('pdf'));
             $ids[] = app(TicketCreation::class)->create($this->staffSession, 'ticket-create-'.bin2hex(random_bytes(6)), [
-                'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+                'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
                 'customer_name' => 'زبون', 'passenger_name' => 'مسافر', 'pnr' => $pnr, 'supplier_id' => (string) $supplier, 'currency' => 'USD',
                 'flight_datetime' => '2026-11-01T14:30', 'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0',
                 'total_sale_amount' => '100', 'total_cost_amount' => '90',

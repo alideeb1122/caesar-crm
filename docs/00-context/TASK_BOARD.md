@@ -1,5 +1,10 @@
 # لوحة مهام التعاون
 
+## RES-PAY-28 | 2026-12-29 | Local implementation and focused checks complete
+
+Claude Code: reservations ticket/ground payment entry views, related UI JS and reservation_ticket_ui/reservation_ground_ui locales. Codex: controllers, display, validation, migration, finance payloads, reports, tests, docs and review. Owner request: Visa receipt combinations on reservations; preserve historical records and correction behavior. Isolated local only, no deployment or live data.
+
+
 ## CRM-PASSWORD-24 | 2026-12-24 | In progress
 
 Owner explicitly delegated to Claude Code, Codex reviews. Local work in app/Identity, relevant HTTP controllers, routes, account menus and views, lang, related tests and docs only. Acceptance: authenticated self-service password change for all roles, D-133 session revocation, verified email notice, V5 bilingual UI. Previous step: CI fix 6f099f0. Next: review and isolated tests. No finance changes, Git publishing or deployment.

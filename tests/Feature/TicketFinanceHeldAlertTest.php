@@ -138,7 +138,7 @@ class TicketFinanceHeldAlertTest extends StaffSetupTestCase
     private function ticket(array $files, string $pnr = 'AB12CD'): string
     {
         return app(TicketCreation::class)->create($this->staffSession, $this->key('ticket-create'), [
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'pnr' => $pnr, 'supplier_id' => (string) $this->supplier, 'currency' => 'USD',
             'flight_datetime' => '2026-11-01T14:30', 'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0',
             'total_sale_amount' => '100', 'total_cost_amount' => '90',
@@ -150,7 +150,7 @@ class TicketFinanceHeldAlertTest extends StaffSetupTestCase
     {
         $this->database->statement('SET timestamp = UNIX_TIMESTAMP(NOW(6)) + 5');
         app(TicketCorrection::class)->correct($this->staffSession, $publicId, 1, $this->key('ticket-correct'), [
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'pnr' => 'ZZ99YY', 'supplier_id' => (string) $this->supplier, 'currency' => 'USD',
             'flight_datetime' => '2026-11-01T14:30', 'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0',
             'total_sale_amount' => '100', 'total_cost_amount' => '90',

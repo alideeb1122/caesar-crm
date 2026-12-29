@@ -75,7 +75,7 @@ return [
         'fields' => [
             'operation_type' => 'نوع العملية', 'passenger_name' => 'اسم المسافر', 'pnr' => 'PNR', 'booking_reference' => 'مرجع الحجز', 'customer_type' => 'نوع العميل',
             'customer_name' => 'اسم العميل', 'agent_rep_name' => 'الوكالة أو المندوب', 'supplier' => 'المورد', 'payment_status' => 'الدفع',
-            'cash_location' => 'مكان النقد', 'flight_at' => 'تاريخ ووقت الرحلة', 'currency_code' => 'العملة', 'adult_count' => 'البالغون',
+            'cash_location' => 'مكان النقد', 'cash_method' => 'طريقة الاستلام', 'cash_channel' => 'قناة التحويل', 'flight_at' => 'تاريخ ووقت الرحلة', 'currency_code' => 'العملة', 'adult_count' => 'البالغون',
             'child_count' => 'الأطفال', 'infant_count' => 'الرضّع', 'fare_mode' => 'طريقة التسعير', 'sale_amount' => 'إجمالي البيع', 'cost_amount' => 'إجمالي التكلفة',
             'profit_amount' => 'الربح (البيع − التكلفة)', 'refund_from_supplier' => 'المسترد من المورد', 'refund_to_customer' => 'المسترد للعميل',
             'refund_result' => 'نتيجة الاسترداد (المسترد من المورد − المسترد للعميل)', 'notes' => 'ملاحظات',
@@ -83,7 +83,7 @@ return [
         ],
         'operations' => ['issued' => 'إصدار', 'change' => 'تغيير', 'split' => 'تقسيم', 'full_refund' => 'استرداد كامل', 'partial_refund' => 'استرداد جزئي'],
         'customer_types' => ['cash_customer' => 'عميل نقدي', 'agent_representative' => 'وكالة أو مندوب'],
-        'payment_statuses' => ['cash_payment' => 'نقدي', 'installment' => 'تقسيط'],
+        'payment_statuses' => ['cash_payment' => 'نقدي', 'installment' => 'تقسيط', 'on_account' => 'على الحساب'],
         'cash_locations' => ['syria' => 'سوريا', 'erbil' => 'أربيل', 'uae' => 'الإمارات'],
         'fare_modes' => ['total_only' => 'إجماليات فقط', 'per_category' => 'حسب فئة المسافر'],
         'categories' => ['adult' => 'بالغ', 'child' => 'طفل', 'infant' => 'رضيع'],
@@ -107,7 +107,7 @@ return [
         'reminder' => 'قبل الرحلة بـ :hours ساعة',
         'fields' => [
             'passenger_name' => 'اسم المسافر', 'customer_type' => 'نوع العميل', 'customer_name' => 'اسم العميل',
-            'agent_rep_name' => 'الوكالة أو المندوب', 'supplier' => 'المورد', 'payment_status' => 'الدفع', 'cash_location' => 'مكان النقد',
+            'agent_rep_name' => 'الوكالة أو المندوب', 'supplier' => 'المورد', 'payment_status' => 'الدفع', 'cash_location' => 'مكان النقد', 'cash_method' => 'طريقة الاستلام', 'cash_channel' => 'قناة التحويل',
             'origin_location' => 'من', 'destination_location' => 'إلى', 'trip_at' => 'تاريخ ووقت الرحلة', 'reminder_offset_hours' => 'تذكير الرحلة',
             'currency_code' => 'العملة', 'sale_amount' => 'إجمالي البيع', 'cost_amount' => 'إجمالي التكلفة', 'profit_amount' => 'الربح (البيع − التكلفة)', 'notes' => 'ملاحظات',
         ],

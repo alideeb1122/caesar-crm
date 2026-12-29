@@ -103,7 +103,7 @@ class GroundRequestHttpTest extends StaffSetupTestCase
     private function fields(string $key, array $overrides = []): array
     {
         return array_replace([
-            'idempotency_key' => $key, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'idempotency_key' => $key, 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => 'زبون النقل', 'agent_rep_name' => '', 'passenger_name' => self::PASSENGER, 'supplier_id' => (string) $this->supplier,
             'currency' => 'USD', 'origin_location' => 'مطار أربيل', 'destination_location' => 'دهوك', 'trip_datetime' => '2026-11-01T14:30',
             'reminder_offset_hours' => '24', 'total_sale_amount' => '150', 'total_cost_amount' => '120.5', 'notes' => '',

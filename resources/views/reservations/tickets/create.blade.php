@@ -21,6 +21,15 @@
     ];
     $listed = collect($options?->items() ?? [])->reject(fn ($row) => $chosen !== null && (int) $row->id === (int) $chosen->id);
     $summary = $failed ? collect($bag->toArray())->map(fn ($messages, $field) => ['field' => $field, 'message' => $messages[0]]) : collect();
+    // RES-PAY-28: receipt method and transfer channel per cash location, as on a Visa request. A posted value is reselected in
+    // its posted location's group, or in the first group offering it, so a refused value is never silently dropped.
+    // $legacyCashLocation is set only when correcting a cash ticket saved before methods were recorded: its method may stay empty.
+    $legacyCashLocation ??= null;
+    $cashDetails = \App\Visa\VisaRequestInput::CASH_DETAILS;
+    $cashPlace = fn (callable $offers): ?string => isset($cashDetails[$value('cash_location')]) && $offers($value('cash_location'))
+        ? $value('cash_location') : collect(array_keys($cashDetails))->first(fn (string $place): bool => $offers($place));
+    $methodPlace = $cashPlace(fn (string $place): bool => isset($cashDetails[$place][$value('cash_method')]));
+    $channelPlace = $cashPlace(fn (string $place): bool => in_array($value('cash_channel'), $cashDetails[$place]['transfer'] ?? [], true));
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
@@ -251,6 +260,38 @@
                     <p class="form-text mb-0" id="ticket-cash-help">{{ __('reservation_ticket_ui.cash_help') }}</p>
                     @if($error('cash_location'))<div class="invalid-feedback" id="{{ $error('cash_location') }}">{{ $bag->first('cash_location') }}</div>@endif
                 </div>
+                {{-- Without JavaScript every location group stays listed and the server judges the combination; reservation-payment.js
+                     keeps only the chosen location's options and shows the channel for a transfer only. --}}
+                <div data-payment-method data-payment-for="{{ $id('payment_status') }}" data-location-for="{{ $id('cash_location') }}" data-legacy-location="{{ $legacyCashLocation ?? '' }}">
+                    <label class="form-label" for="{{ $id('cash_method') }}">{{ __('reservation_ticket_ui.fields.cash_method') }}</label>
+                    <select class="form-select{{ $error('cash_method') ? ' is-invalid' : '' }}" id="{{ $id('cash_method') }}" name="cash_method"
+                        aria-describedby="{{ $described('cash_method', 'ticket-cash-method-help'.($legacyCashLocation !== null ? ' ticket-cash-method-legacy' : '')) }}" @if($error('cash_method')) aria-invalid="true" @endif>
+                        <option value="">{{ __('reservation_ticket.choose') }}</option>
+                        @foreach($cashDetails as $place => $methods)
+                            <optgroup label="{{ __('reservation_ticket_ui.cash_locations.'.$place) }}" data-location="{{ $place }}">
+                                @foreach(array_keys($methods) as $option)<option value="{{ $option }}" @selected($methodPlace === $place && $value('cash_method') === $option)>{{ __('reservation_ticket_ui.cash_methods.'.$place.'.'.$option) }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    <p class="form-text mb-0" id="ticket-cash-method-help">{{ __('reservation_ticket_ui.cash_method_help') }}</p>
+                    @if($legacyCashLocation !== null)<p class="form-text mb-0" id="ticket-cash-method-legacy">{{ __('reservation_ticket_ui.cash_method_legacy', ['location' => __('reservation_ticket_ui.cash_locations.'.$legacyCashLocation)]) }}</p>@endif
+                    @if($error('cash_method'))<div class="invalid-feedback" id="{{ $error('cash_method') }}">{{ $bag->first('cash_method') }}</div>@endif
+                </div>
+                <div data-payment-channel>
+                    <label class="form-label" for="{{ $id('cash_channel') }}">{{ __('reservation_ticket_ui.fields.cash_channel') }}</label>
+                    <select class="form-select{{ $error('cash_channel') ? ' is-invalid' : '' }}" id="{{ $id('cash_channel') }}" name="cash_channel"
+                        aria-describedby="{{ $described('cash_channel', 'ticket-cash-channel-help') }}" @if($error('cash_channel')) aria-invalid="true" @endif>
+                        <option value="">{{ __('reservation_ticket.choose') }}</option>
+                        @foreach($cashDetails as $place => $methods)
+                            @continue(($methods['transfer'] ?? []) === [])
+                            <optgroup label="{{ __('reservation_ticket_ui.cash_locations.'.$place) }}" data-location="{{ $place }}">
+                                @foreach($methods['transfer'] as $option)<option value="{{ $option }}" @selected($channelPlace === $place && $value('cash_channel') === $option)>{{ __('reservation_ticket_ui.cash_channels.'.$option) }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    <p class="form-text mb-0" id="ticket-cash-channel-help">{{ __('reservation_ticket_ui.cash_channel_help') }}</p>
+                    @if($error('cash_channel'))<div class="invalid-feedback" id="{{ $error('cash_channel') }}">{{ $bag->first('cash_channel') }}</div>@endif
+                </div>
             </div>
         </div>
     </section>
@@ -316,5 +357,6 @@
     </div>
 </form>
 <script src="{{ asset('js/reservation-ticket-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-form.js')), 0, 12) }}" defer></script>
+<script src="{{ asset('js/reservation-payment.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-payment.js')), 0, 12) }}" defer></script>
 @unless($ticket)<script src="{{ asset('js/reservation-ticket-pdf.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ticket-pdf.js')), 0, 12) }}" defer></script>@endunless
 @endsection

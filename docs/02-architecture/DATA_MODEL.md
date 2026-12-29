@@ -1,5 +1,9 @@
 # نموذج البيانات
 
+## RES-PAY-28 | 2026-12-29
+
+Migration 000095 adds nullable ascii_bin cash_method and cash_channel to air_tickets and ground_transport_orders, extends payment_status checks for on_account and checks location, method and channel. No backfill. Each table uses a separate ALTER. Pause writes, back up and verify both tables before enabling new forms. Down refuses any recorded method, channel or on-account row. Do not roll back to an old writer with new data.
+
 ### CRM-V5-22 — 2026-12-22
 
 Migration 000093 adds argo_reports (unique form key, optional ticket_id, status submitted, under_review, escalated or resolved), argo_report_attachments and argo_report_messages (reply, note or solution), and notification_events.argo_report_id with its kind checks. Migration 000094 adds report_recipients (active, disabled or removed; a generated marker keeps one listed row per address) and report_copies (one per recipient and report, exactly one source, with its own delivery state). Both are additive, seed nothing and refuse rollback once their tables hold history.

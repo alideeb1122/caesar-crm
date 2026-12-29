@@ -31,6 +31,24 @@ class GroundCreationTest extends GroundTestCase
         return app(GroundCreation::class)->create($this->staffSession, $key, $input, ...$files);
     }
 
+    public function test_transfer_is_required_for_its_channel_and_frozen_for_finance(): void
+    {
+        $this->creator();
+        $key = $this->key();
+        try {
+            $this->create($key, $this->input(['cash_method' => null]));
+            $this->fail('A new cash order requires a receipt method.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('cash_method', $e->errors());
+        }
+        $this->assertSame('1', $this->nextNumber());
+        $this->create($key, $this->input(['cash_method' => 'transfer', 'cash_channel' => 'super_qi']));
+        $order = $this->order($this->number(1));
+        $this->assertSame(['transfer', 'super_qi'], [$order->cash_method, $order->cash_channel]);
+        $record = json_decode($this->database->table('finance_notifications')->sole()->payload_snapshot, true)['record'];
+        $this->assertSame(['transfer', 'super_qi'], [$record['cash_method'], $record['cash_channel']]);
+    }
+
     private function audit(int $orderId): array
     {
         return json_decode($this->database->table('audit_events')->where('event_type', 'ground_transport.created')->where('subject_id', $orderId)->sole()->after_json, true);
@@ -46,7 +64,7 @@ class GroundCreationTest extends GroundTestCase
         $now = $this->database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $this->assertEquals((object) [
             'id' => $order->id, 'public_id' => $this->number(1), 'creator_user_id' => $this->staff['id'], 'department_id' => $this->staff['department'],
-            'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer', 'agent_rep_name' => null,
+            'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null, 'customer_type' => 'cash_customer', 'agent_rep_name' => null,
             'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'supplier_id' => $this->supplier, 'supplier_name_snapshot' => 'مورد النقل',
             'origin_location' => 'Erbil Airport', 'destination_location' => 'Duhok', 'trip_at_utc' => '2026-11-01 11:30:00.000000',
             'reminder_offset_hours' => 24, 'currency' => 'USD', 'total_sale_amount' => '150.000', 'total_cost_amount' => '120.500',

@@ -56,7 +56,7 @@ class NotificationCenterHttpTest extends GroundTestCase
         $html = $this->httpRequest('/staff/reservations/ground/create?lang=ar')->assertOk()->getContent();
         $this->assertSame(1, preg_match('/name="idempotency_key" value="([0-9a-f]{32})"/', $html, $match));
         $this->httpRequest('/staff/reservations/ground?lang=ar', array_replace([
-            'idempotency_key' => $match[1], 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'idempotency_key' => $match[1], 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => 'زبون النقل', 'agent_rep_name' => '', 'passenger_name' => self::PASSENGER, 'supplier_id' => (string) $this->supplier,
             'currency' => 'USD', 'origin_location' => str_repeat('طريق مطار أربيل الدولي ', 12), 'destination_location' => 'دهوك - الفندق',
             'trip_datetime' => $this->tripIn(2 * 3600), 'reminder_offset_hours' => '24', 'total_sale_amount' => '150', 'total_cost_amount' => '120.5', 'notes' => '',

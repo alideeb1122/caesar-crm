@@ -18,7 +18,7 @@ class GroundSchemaTest extends GroundTestCase
         $columns = $this->database->table('information_schema.COLUMNS')->where('TABLE_SCHEMA', 'crm_ci_test')->where('TABLE_NAME', 'ground_transport_orders')
             ->orderBy('ORDINAL_POSITION')->pluck('COLUMN_NAME')->all();
         $this->assertSame([
-            'id', 'public_id', 'creator_user_id', 'department_id', 'payment_status', 'cash_location', 'customer_type', 'agent_rep_name',
+            'id', 'public_id', 'creator_user_id', 'department_id', 'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'agent_rep_name',
             'customer_name', 'passenger_name', 'supplier_id', 'supplier_name_snapshot', 'origin_location', 'destination_location', 'trip_at_utc',
             'reminder_offset_hours', 'currency', 'total_sale_amount', 'total_cost_amount', 'notes', 'version', 'creation_command_id', 'created_at', 'updated_at',
         ], $columns, 'No stored profit, arrival confirmation, finance status, void/archive or fake finance reference exists.');
@@ -115,7 +115,9 @@ class GroundSchemaTest extends GroundTestCase
             'ticket public id' => [['public_id' => 'TKT-2026-000001'], 4025],
             'public id without year' => [['public_id' => 'GRD-000001'], 4025],
             'short public id' => [['public_id' => 'GRD-2026-00001'], 4025],
-            'unknown payment' => [['payment_status' => 'on_account'], 4025],
+            'unknown payment' => [['payment_status' => 'unknown'], 4025],
+            'account with location' => [['payment_status' => 'on_account'], 4025],
+            'transfer without channel' => [['cash_method' => 'transfer'], 4025],
             'capitalized payment' => [['payment_status' => 'Cash_payment'], 4025],
             'cash without location' => [['cash_location' => null], 4025],
             'unknown location' => [['cash_location' => 'damascus'], 4025],

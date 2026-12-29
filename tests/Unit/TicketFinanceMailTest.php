@@ -61,6 +61,14 @@ class TicketFinanceMailTest extends TestCase
         }
     }
 
+    public function test_transfer_labels_and_previous_payload_compatibility(): void
+    {
+        $renderer = app(FinanceMessage::class);
+        $payload = $this->payload(['cash_method' => 'transfer', 'cash_channel' => 'fib']);
+        $this->assertStringContainsString('قناة التحويل: FIB', $renderer->render($payload, 1)['text']);
+        $this->assertStringNotContainsString('قناة التحويل', $renderer->render($this->payload(), 1)['text']);
+    }
+
     public function test_ordinary_ticket_shows_saved_values_lines_and_creation_context_without_approval(): void
     {
         $mail = app(FinanceMessage::class)->render($this->payload(), 1);

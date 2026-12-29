@@ -406,6 +406,7 @@ final class TicketController extends Controller
         $refund = in_array($ticket->operation_type, TicketInput::REFUND_OPERATIONS, true);
         $old = [
             'operation_type' => $ticket->operation_type, 'payment_status' => $ticket->payment_status, 'cash_location' => $ticket->cash_location,
+            'cash_method' => $ticket->cash_method, 'cash_channel' => $ticket->cash_channel,
             'customer_type' => $ticket->customer_type, 'customer_name' => $ticket->customer_name, 'agent_rep_name' => $ticket->agent_rep_name,
             'passenger_name' => $ticket->passenger_name, 'pnr' => $ticket->pnr, 'booking_reference' => $ticket->booking_reference,
             'supplier_id' => (string) $ticket->supplier_id, 'currency' => $ticket->currency,
@@ -447,6 +448,8 @@ final class TicketController extends Controller
                 $field === 'fare_lines' => implode("\n", array_map(fn (array $line): string => __('finance_mail.ticket.categories.'.$line['passenger_category']).': '
                     .$line['passenger_count_snapshot'].' × '.$money($line['unit_sale_amount']).' / '.$money($line['unit_cost_amount']), $value)),
                 in_array($field, ['total_sale_amount', 'total_cost_amount', 'refund_to_customer', 'refund_from_supplier'], true) => $money($value),
+                $field === 'cash_method' => __('visa_request_ui.cash_methods.'.$snapshot['cash_location'].'.'.$value),
+                $field === 'cash_channel' => __('visa_request_ui.cash_channels.'.$value),
                 isset($codes[$field]) => __('finance_mail.ticket.'.$codes[$field].'.'.$value),
                 default => (string) $value,
             };
@@ -536,6 +539,7 @@ final class TicketController extends Controller
 
         return $this->view('reservations.tickets.create', [
             'old' => [], 'outcome' => null, 'keyProblem' => false, 'ticket' => null, ...$page,
+            'legacyCashLocation' => $ticket?->payment_status === 'cash_payment' && $ticket->cash_method === null ? $ticket->cash_location : null,
             'errors' => $errors, 'failed' => $status !== 200,
             'catalogLanguageUrl' => $ticket === null
                 ? route('staff.reservation-tickets.create', array_filter(['lang' => $this->otherLocale($request), 'supplier_id' => $page['chosen']?->id]))

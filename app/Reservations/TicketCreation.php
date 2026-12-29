@@ -49,13 +49,14 @@ final class TicketCreation
         if (preg_match('/\A[A-Za-z0-9-]{16,64}\z/', $idempotencyKey) !== 1) {
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ticket.idempotency_key')]]);
         }
-        $values = $this->input->normalize($input);
+        $values = $this->input->normalize($input, allowLegacy: true);
         $inspected = $this->uploads->inspect($files);
         $hash = $this->payloadHash($values, $inspected);
 
         $replay = $this->access->asCreator($session, function (object $user) use ($idempotencyKey, $hash, $values): ?array {
             $prior = $this->priorResult($user, $idempotencyKey, $hash);
             if ($prior === null) {
+                TicketInput::requireReceipt($values);
                 // Missing recipients are a configuration problem shown on the form, never a later SMTP failure.
                 $this->finance->requireRecipients((int) $user->current_department_id, 'finance_recipients.ticket_missing');
                 $this->lockSupplier($values['supplier_id']);
@@ -101,6 +102,10 @@ final class TicketCreation
      */
     private function payloadHash(array $values, array $inspected): string
     {
+        // Retain the digest of requests submitted before receipt details existed.
+        if ($values['cash_method'] === null && $values['cash_channel'] === null) {
+            unset($values['cash_method'], $values['cash_channel']);
+        }
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
         // A ticket without a booking reference keeps the digest it had before the field existed (TKT-PDF-INTAKE).
         if ($values['booking_reference'] === null) {

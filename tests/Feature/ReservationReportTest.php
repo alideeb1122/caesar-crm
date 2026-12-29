@@ -418,7 +418,7 @@ class ReservationReportTest extends GroundTestCase
         $file = $response->baseResponse;
         $this->assertInstanceOf(BinaryFileResponse::class, $file);
         $path = $file->getFile()->getPathname();
-        $this->assertStringStartsWith(storage_path('app/private/reservation-report-export'), $path);
+        $this->assertSame(realpath(storage_path('app/private/reservation-report-export')), realpath(dirname($path)));
         ob_start();
         $file->sendContent();
         $csv = (string) ob_get_clean();

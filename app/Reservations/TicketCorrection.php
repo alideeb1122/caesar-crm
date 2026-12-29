@@ -31,7 +31,7 @@ final class TicketCorrection
     private const DERIVED = ['profit_amount' => true, 'is_loss' => true, 'lines' => true, 'loss_confirmed' => true];
 
     /** The ticket's business fields kept in a revision snapshot; identity, ownership, version and times never change here. */
-    private const SNAPSHOT_COLUMNS = ['operation_type', 'payment_status', 'cash_location', 'customer_type', 'agent_rep_name', 'customer_name',
+    private const SNAPSHOT_COLUMNS = ['operation_type', 'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'agent_rep_name', 'customer_name',
         'passenger_name', 'supplier_id', 'supplier_name_snapshot', 'pnr', 'booking_reference', 'flight_at_utc', 'currency', 'adult_count', 'child_count', 'infant_count',
         'fare_mode', 'total_sale_amount', 'total_cost_amount', 'refund_to_customer', 'refund_from_supplier', 'notes'];
 
@@ -64,7 +64,7 @@ final class TicketCorrection
             throw ValidationException::withMessages(['idempotency_key' => [__('reservation_ticket.idempotency_key')]]);
         }
         $reason = $this->reason($reason);
-        $values = $this->input->normalize($input);
+        $values = $this->input->normalize($input, allowLegacy: true);
         $remove = $this->removeIds($files['remove'] ?? []);
         $uploads = $files['attachments'] ?? [];
         $inspected = $uploads === [] ? [] : $this->uploads->inspect($uploads);
@@ -117,7 +117,7 @@ final class TicketCorrection
     {
         $database = DB::connection('mariadb');
         $ticket = $database->table('air_tickets')->where('public_id', $publicId)->lockForUpdate()
-            ->first(['id', 'public_id', 'department_id', 'supplier_id', 'version']);
+            ->first(['id', 'public_id', 'department_id', 'supplier_id', 'version', 'payment_status', 'cash_location', 'cash_method', 'cash_channel']);
         if ($ticket === null || (! $asOwner && (int) $ticket->department_id !== (int) $user->current_department_id)) {
             throw new AuthorizationException(__('reservation_ticket.correction_forbidden'));
         }
@@ -137,6 +137,7 @@ final class TicketCorrection
         if ((int) $ticket->version !== $expectedVersion) {
             throw ValidationException::withMessages(['expected_version' => [__('reservation_ticket.correction_stale')]]);
         }
+        TicketInput::requireReceipt($command['values'], $ticket);
         $active = DB::connection('mariadb')->table('reservation_attachments')->where('air_ticket_id', $ticket->id)->whereNull('removed_at')
             ->lockForUpdate()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
         if (array_diff($command['remove'], $active) !== []) {
@@ -202,6 +203,10 @@ final class TicketCorrection
      */
     private function payloadHash(string $publicId, int $expectedVersion, array $values, string $reason, ?array $files): string
     {
+        // Retain the digest of requests submitted before receipt details existed.
+        if ($values['cash_method'] === null && $values['cash_channel'] === null) {
+            unset($values['cash_method'], $values['cash_channel']);
+        }
         $values['loss_confirmed'] = $values['is_loss'] && $values['loss_confirmed'];
         // A correction without a booking reference keeps the digest it had before the field existed (TKT-PDF-INTAKE).
         if ($values['booking_reference'] === null) {

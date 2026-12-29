@@ -75,7 +75,7 @@ return [
         'fields' => [
             'operation_type' => 'Operation', 'passenger_name' => 'Passenger name', 'pnr' => 'PNR', 'booking_reference' => 'Booking reference', 'customer_type' => 'Customer type',
             'customer_name' => 'Customer name', 'agent_rep_name' => 'Agency or representative', 'supplier' => 'Supplier', 'payment_status' => 'Payment',
-            'cash_location' => 'Cash location', 'flight_at' => 'Flight date and time', 'currency_code' => 'Currency', 'adult_count' => 'Adults',
+            'cash_location' => 'Cash location', 'cash_method' => 'Receipt method', 'cash_channel' => 'Transfer channel', 'flight_at' => 'Flight date and time', 'currency_code' => 'Currency', 'adult_count' => 'Adults',
             'child_count' => 'Children', 'infant_count' => 'Infants', 'fare_mode' => 'Fare entry', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost',
             'profit_amount' => 'Profit (sale − cost)', 'refund_from_supplier' => 'Refund from supplier', 'refund_to_customer' => 'Refund to customer',
             'refund_result' => 'Refund result (supplier refund − customer refund)', 'notes' => 'Notes',
@@ -83,7 +83,7 @@ return [
         ],
         'operations' => ['issued' => 'Issued', 'change' => 'Change', 'split' => 'Split', 'full_refund' => 'Full refund', 'partial_refund' => 'Partial refund'],
         'customer_types' => ['cash_customer' => 'Cash customer', 'agent_representative' => 'Agency or representative'],
-        'payment_statuses' => ['cash_payment' => 'Cash', 'installment' => 'Installment'],
+        'payment_statuses' => ['cash_payment' => 'Cash', 'installment' => 'Installment', 'on_account' => 'On account'],
         'cash_locations' => ['syria' => 'Syria', 'erbil' => 'Erbil', 'uae' => 'UAE'],
         'fare_modes' => ['total_only' => 'Totals only', 'per_category' => 'Per passenger category'],
         'categories' => ['adult' => 'Adult', 'child' => 'Child', 'infant' => 'Infant'],
@@ -107,7 +107,7 @@ return [
         'reminder' => ':hours hours before the trip',
         'fields' => [
             'passenger_name' => 'Passenger name', 'customer_type' => 'Customer type', 'customer_name' => 'Customer name',
-            'agent_rep_name' => 'Agency or representative', 'supplier' => 'Supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location',
+            'agent_rep_name' => 'Agency or representative', 'supplier' => 'Supplier', 'payment_status' => 'Payment', 'cash_location' => 'Cash location', 'cash_method' => 'Receipt method', 'cash_channel' => 'Transfer channel',
             'origin_location' => 'From', 'destination_location' => 'To', 'trip_at' => 'Trip date and time', 'reminder_offset_hours' => 'Trip reminder',
             'currency_code' => 'Currency', 'sale_amount' => 'Total sale', 'cost_amount' => 'Total cost', 'profit_amount' => 'Profit (sale − cost)', 'notes' => 'Notes',
         ],

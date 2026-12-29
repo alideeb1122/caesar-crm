@@ -1,5 +1,9 @@
 # حالة المشروع
 
+## RES-PAY-28 | 2026-12-29
+
+Completed local air and ground payment entry, persistence, corrections, notifications and focused checks. Current state: isolated branch only. Next: review bilingual forms and rehearse migration 95 on a backup before release. Open: confirm the new on-account option for both workflows. No employee data accessed.
+
 ## 2026-12-24 | CRM-PASSWORD-24 verification
 
 The notifications schema tests passed. Updated three stale post-recreation counts to the observed 94 migrations and 113 application tables. Moved first password-change check before rollback tests. Hosted checks pending.

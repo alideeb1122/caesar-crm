@@ -161,7 +161,9 @@ class ReservationSchemaTest extends TestCase
             ],
             'air_tickets' => [
                 'id' => $pk, 'public_id' => $bin(120), 'creator_user_id' => $id, 'department_id' => $id, 'operation_type' => $bin(20),
-                'payment_status' => $bin(20), 'cash_location' => $bin(20, 'YES'), 'customer_type' => $bin(30), 'agent_rep_name' => $text(190, 'YES'),
+                'payment_status' => $bin(20), 'cash_location' => $bin(20, 'YES'),
+                'cash_method' => ['varchar(10)', 'YES', 'ascii_bin', ''], 'cash_channel' => ['varchar(10)', 'YES', 'ascii_bin', ''],
+                'customer_type' => $bin(30), 'agent_rep_name' => $text(190, 'YES'),
                 'customer_name' => $text(190, 'YES'), 'passenger_name' => $text(190), 'supplier_id' => $id, 'supplier_name_snapshot' => $text(190),
                 'pnr' => $text(50), 'booking_reference' => $text(50, 'YES'), 'flight_at_utc' => $time, 'currency' => ['char(3)', 'NO', 'utf8mb4_bin', ''], 'adult_count' => $id,
                 'child_count' => $id, 'infant_count' => $id, 'fare_mode' => $bin(20), 'total_sale_amount' => $money, 'total_cost_amount' => $money,
@@ -237,7 +239,7 @@ class ReservationSchemaTest extends TestCase
 
         $checks = array_map(fn ($check) => $check->CONSTRAINT_NAME, $this->database->select("SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = 'crm_ci_test' AND TABLE_NAME IN ('reservation_suppliers', 'air_tickets', 'ticket_fare_lines') AND CONSTRAINT_NAME LIKE 'chk\\_%' ORDER BY BINARY CONSTRAINT_NAME"));
         $this->assertSame([
-            'chk_air_tickets_agent_rep_name', 'chk_air_tickets_amounts', 'chk_air_tickets_booking_reference', 'chk_air_tickets_cash_location', 'chk_air_tickets_counts',
+            'chk_air_tickets_agent_rep_name', 'chk_air_tickets_amounts', 'chk_air_tickets_booking_reference', 'chk_air_tickets_cash_detail', 'chk_air_tickets_cash_location', 'chk_air_tickets_counts',
             'chk_air_tickets_currency', 'chk_air_tickets_customer_name', 'chk_air_tickets_customer_type', 'chk_air_tickets_fare_mode',
             'chk_air_tickets_notes', 'chk_air_tickets_operation_amounts', 'chk_air_tickets_operation_type', 'chk_air_tickets_passenger_name',
             'chk_air_tickets_payment_status', 'chk_air_tickets_pnr', 'chk_air_tickets_public_id', 'chk_air_tickets_supplier_name_snapshot',
@@ -273,6 +275,8 @@ class ReservationSchemaTest extends TestCase
     {
         return [
             'issued for a cash customer' => [[]],
+            'account without receipt' => [['payment_status' => 'on_account', 'cash_location' => null]],
+            'Syria transfer' => [['cash_method' => 'transfer', 'cash_channel' => 'sham_cash']],
             'change on installment' => [['operation_type' => 'change', 'payment_status' => 'installment', 'cash_location' => null]],
             'split by an agency keeping its customer name' => [['operation_type' => 'split', 'cash_location' => 'erbil'] + self::AGENCY],
             'agency without a customer name' => [['customer_name' => null, 'currency' => 'IQD'] + self::AGENCY],
@@ -307,6 +311,8 @@ class ReservationSchemaTest extends TestCase
             'lowercase currency' => [['currency' => 'usd'], 4025],
             'unsupported currency' => [['currency' => 'EUR'], 4025],
             'capitalized fare mode' => [['fare_mode' => 'TOTAL_ONLY'], 4025],
+            'foreign channel' => [['cash_method' => 'transfer', 'cash_channel' => 'fib'], 4025],
+            'channel without method' => [['cash_channel' => 'hawala'], 4025],
             'cash without location' => [['cash_location' => null], 4025],
             'cash with capitalized location' => [['cash_location' => 'Syria'], 4025],
             'installment with location' => [['payment_status' => 'installment'], 4025],
@@ -374,6 +380,22 @@ class ReservationSchemaTest extends TestCase
         $this->ticketId(['booking_reference' => '774412']);
         $this->ticketId(array_merge(self::REFUND, ['booking_reference' => '774412']));
         $this->assertSame(2, $this->database->table('air_tickets')->where('booking_reference', '774412')->count());
+    }
+
+    public function test_receipt_rollback_refuses_to_lose_a_transfer(): void
+    {
+        $legacy = $this->ticketId();
+        $new = $this->ticketId(['cash_method' => 'transfer', 'cash_channel' => 'sham_cash']);
+        $migration = require base_path('database/migrations/2026_12_28_000095_add_reservation_cash_details.php');
+        try {
+            $migration->down();
+            $this->fail('Rollback must refuse recorded receipts.');
+        } catch (RuntimeException $error) {
+            $this->assertSame('Reservation receipt data exists. Rollback refused.', $error->getMessage());
+        }
+        $this->assertSame(1, $this->database->transactionLevel());
+        $this->assertNull($this->database->table('air_tickets')->where('id', $legacy)->value('cash_method'));
+        $this->assertSame('sham_cash', $this->database->table('air_tickets')->where('id', $new)->value('cash_channel'));
     }
 
     public function test_booking_reference_rollback_refuses_to_lose_recorded_references(): void

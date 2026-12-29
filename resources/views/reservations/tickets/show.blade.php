@@ -57,6 +57,12 @@
             @if($ticket->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ticket_ui.fields.agent_rep_name') }}</dt><dd><bdi dir="auto">{{ $ticket->agent_rep_name }}</bdi></dd></div>@endif
             <div><dt>{{ __('reservation_ticket_ui.fields.payment_status') }}</dt><dd>{{ __('reservation_ticket_ui.payment_statuses.'.$ticket->payment_status) }}</dd></div>
             @if($ticket->cash_location !== null)<div><dt>{{ __('reservation_ticket_ui.fields.cash_location') }}</dt><dd>{{ __('reservation_ticket_ui.cash_locations.'.$ticket->cash_location) }}</dd></div>@endif
+            @if($ticket->payment_status === 'cash_payment')
+                <div><dt>{{ __('visa_request_ui.fields.cash_method') }}</dt><dd>{{ isset($ticket->cash_method) ? __('visa_request_ui.cash_methods.'.$ticket->cash_location.'.'.$ticket->cash_method) : __('visa_request_ui.cash_detail_unknown') }}</dd></div>
+                @if(isset($ticket->cash_channel))
+                    <div><dt>{{ __('visa_request_ui.fields.cash_channel') }}</dt><dd>{{ __('visa_request_ui.cash_channels.'.$ticket->cash_channel) }}</dd></div>
+                @endif
+            @endif
         </dl>
     </div>
 </section>

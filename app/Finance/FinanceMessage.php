@@ -672,6 +672,7 @@ final class FinanceMessage
             'customer_type' => $code('customer_types', $record['customer_type'] ?? null),
             'customer_name' => $record['customer_name'] ?? null, 'agent_rep_name' => $record['agent_rep_name'] ?? null, 'supplier' => $supplier,
             'payment_status' => $code('payment_statuses', $record['payment_status'] ?? null), 'cash_location' => $code('cash_locations', $record['cash_location'] ?? null),
+            'cash_method' => $this->value('cash_method', $record, $locale), 'cash_channel' => $this->value('cash_channel', $record, $locale),
             'flight_at' => isset($record['flight_at_local']) ? $record['flight_at_local'].' '.$copy('ticket.damascus') : null,
             'currency_code' => $record['currency_code'] ?? null, 'adult_count' => (string) ($record['adult_count'] ?? 0),
             'child_count' => (string) ($record['child_count'] ?? 0), 'infant_count' => (string) ($record['infant_count'] ?? 0),
@@ -719,6 +720,7 @@ final class FinanceMessage
                     'line_cost' => $at($line['line_cost_amount'] ?? '', $currency)]), $value)),
             $field === 'attachments' && is_array($value) => implode(', ', array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $value)),
             in_array($field, self::TICKET_AMOUNTS, true) && is_scalar($value) => $at($value, $currency),
+            in_array($field, ['cash_method', 'cash_channel'], true) && is_string($value) => $this->plain($field, $value, $locale),
             isset(self::TICKET_CODES[$field]) && is_string($value) => (string) $code(self::TICKET_CODES[$field], $value),
             default => is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE),
         };
@@ -780,6 +782,7 @@ final class FinanceMessage
             'customer_name' => $record['customer_name'] ?? null, 'agent_rep_name' => $record['agent_rep_name'] ?? null,
             'supplier' => $record['supplier_name_'.$locale.'_snapshot'] ?? $record['supplier_name_'.$other.'_snapshot'] ?? $record['supplier_name_snapshot'] ?? null,
             'payment_status' => $code('payment_statuses', $record['payment_status'] ?? null), 'cash_location' => $code('cash_locations', $record['cash_location'] ?? null),
+            'cash_method' => $this->value('cash_method', $record, $locale), 'cash_channel' => $this->value('cash_channel', $record, $locale),
             'origin_location' => $record['origin_location'] ?? null, 'destination_location' => $record['destination_location'] ?? null,
             'trip_at' => isset($record['trip_at_local']) ? $record['trip_at_local'].' '.$copy('ticket.damascus') : null,
             'reminder_offset_hours' => isset($record['reminder_offset_hours']) ? $copy('ground.reminder', ['hours' => (string) $record['reminder_offset_hours']]) : null,
@@ -837,7 +840,7 @@ final class FinanceMessage
                 : $this->plain($field, $record['cash_location'], $locale),
             // S14-B: a payload frozen before the cash detail existed has no key and renders as it always did.
             'cash_method' => ! array_key_exists('cash_method', $record) ? null : ($record['cash_method'] === null
-                ? (($record['payment_status'] ?? null) === 'cash_customer' ? trans('visa_request_ui.cash_detail_unknown', [], $locale) : null)
+                ? (in_array($record['payment_status'] ?? null, ['cash_customer', 'cash_payment'], true) ? trans('visa_request_ui.cash_detail_unknown', [], $locale) : null)
                 : (Lang::has('visa_request_ui.cash_methods.'.($record['cash_location'] ?? '').'.'.$record['cash_method'], $locale, false)
                     ? trans('visa_request_ui.cash_methods.'.$record['cash_location'].'.'.$record['cash_method'], [], $locale)
                     : $this->plain($field, $record['cash_method'], $locale))),

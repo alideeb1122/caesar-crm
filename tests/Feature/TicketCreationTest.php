@@ -219,7 +219,7 @@ class TicketCreationTest extends StaffSetupTestCase
     private function input(array $overrides = []): array
     {
         return array_replace([
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null,
             'customer_type' => 'cash_customer', 'customer_name' => '  Ali   Hassan ', 'passenger_name' => 'Ali Hassan',
             'pnr' => 'ab12Cd', 'supplier_id' => (string) $this->supplier, 'currency' => 'USD', 'flight_datetime' => '2026-11-01T14:30',
             'fare_mode' => 'total_only', 'adult_count' => '1', 'child_count' => '0', 'infant_count' => '0',
@@ -299,7 +299,7 @@ class TicketCreationTest extends StaffSetupTestCase
         $now = $this->database->selectOne('SELECT UTC_TIMESTAMP(6) AS now')->now;
         $this->assertEquals((object) [
             'id' => $ticket->id, 'public_id' => $this->number(1), 'creator_user_id' => $this->staff['id'], 'department_id' => $this->staff['department'],
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null, 'customer_type' => 'cash_customer',
             'agent_rep_name' => null, 'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'supplier_id' => $this->supplier,
             'supplier_name_snapshot' => 'مورد الطيران', 'pnr' => 'ab12Cd', 'booking_reference' => null, 'flight_at_utc' => '2026-11-01 11:30:00.000000', 'currency' => 'USD',
             'adult_count' => 1, 'child_count' => 0, 'infant_count' => 0, 'fare_mode' => 'total_only', 'total_sale_amount' => '500.000',

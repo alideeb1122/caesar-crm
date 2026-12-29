@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## RES-PAY-28 | 2026-12-29
+
+Added Visa-style cash details for air and ground reservations, independent on-account status, bilingual presentation, correction history, filter labels and Finance snapshots. Local only.
+
 ## CRM-PASSWORD-24 | 2026-12-24 | محلي، غير ملتزم
 
 - **تغيير كلمة المرور:** صفحة «تغيير كلمة المرور» من قائمة الحساب للأونر وكل أدوار الموظفين، في قيصر وأرغو، دون صلاحية أرغو إضافية. تطلب الكلمة الحالية والجديدة وتأكيدها، وتنبّه قبل الحفظ إلى إنهاء كل الجلسات على كل الأجهزة.

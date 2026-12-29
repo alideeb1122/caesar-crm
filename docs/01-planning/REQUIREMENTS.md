@@ -1,5 +1,9 @@
 # المتطلبات
 
+## RES-PAY-28 | 2026-12-29
+
+Air and ground bookings capture receipt location and method for cash payments. Transfers require the local channel. Show details on the record and in Finance notices. Keep customer classification, fare calculations and authorization unchanged.
+
 ### CRM-V5-22 — 2026-12-22
 
 بلاغات داخلية عن أرغو من موظفي الحجوزات مع رد وحل وتصعيد إنجليزي مُراجع، ومستلمون إضافيون يديرهم الأونر لتقارير الأقسام وملخصات الدوام، ونقاط تذكير حية لكل الأدوار في المساحتين، وتطبيق V5 على القوائم الفارغة والأخطاء والنماذج. راجع قرار CRM-V5-22.

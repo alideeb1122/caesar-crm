@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## RES-PAY-28 | 2026-12-29
+
+Disposable loopback MariaDB 10.11.14, PHP 8.4. Migrated 94 to 95, reversed 95 and reapplied it. First reservation run 744/752. Updated schema and notice expectations, checked CSV parent by canonical path on Windows and set the disposable database to UTC. Focused rerun including all eight failures and rollback protection passed 261 tests / 2789 assertions. Separate input and mail run passed 176 tests. Node checked conditional fields. No browser, hosted CI or live deployment verification.
+
 ## 2026-12-24 | CRM-PASSWORD-24 verification
 
 The notifications schema tests passed. Updated three stale post-recreation counts to the observed 94 migrations and 113 application tables. Moved first password-change check before rollback tests. Hosted checks pending.

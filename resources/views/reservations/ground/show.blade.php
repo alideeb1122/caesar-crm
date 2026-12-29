@@ -80,6 +80,12 @@
             @if($order->customer_type === 'agent_representative')<div><dt>{{ __('reservation_ground_ui.fields.agent_rep_name') }}</dt><dd><bdi dir="auto">{{ $order->agent_rep_name }}</bdi></dd></div>@endif
             <div><dt>{{ __('reservation_ground_ui.fields.payment_status') }}</dt><dd>{{ __('reservation_ground_ui.payment_statuses.'.$order->payment_status) }}</dd></div>
             @if($order->cash_location !== null)<div><dt>{{ __('reservation_ground_ui.fields.cash_location') }}</dt><dd>{{ __('reservation_ground_ui.cash_locations.'.$order->cash_location) }}</dd></div>@endif
+            @if($order->payment_status === 'cash_payment')
+                <div><dt>{{ __('visa_request_ui.fields.cash_method') }}</dt><dd>{{ isset($order->cash_method) ? __('visa_request_ui.cash_methods.'.$order->cash_location.'.'.$order->cash_method) : __('visa_request_ui.cash_detail_unknown') }}</dd></div>
+                @if(isset($order->cash_channel))
+                    <div><dt>{{ __('visa_request_ui.fields.cash_channel') }}</dt><dd>{{ __('visa_request_ui.cash_channels.'.$order->cash_channel) }}</dd></div>
+                @endif
+            @endif
         </dl>
     </div>
 </section>

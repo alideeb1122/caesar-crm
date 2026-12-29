@@ -101,7 +101,7 @@ class OwnerTicketCorrectionHttpTest extends StaffSetupTestCase
     private function fields(array $overrides = []): array
     {
         return array_replace([
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'syria',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'syria', 'cash_method' => 'cash',
             'customer_type' => 'cash_customer', 'customer_name' => 'زبون', 'agent_rep_name' => '', 'passenger_name' => self::PASSENGER, 'pnr' => 'AB12CD',
             'supplier_id' => (string) $this->supplier, 'currency' => 'USD', 'flight_datetime' => '2026-11-01T14:30', 'notes' => '',
             'fare_mode' => 'per_category', 'adult_count' => '2', 'child_count' => '0', 'infant_count' => '0',

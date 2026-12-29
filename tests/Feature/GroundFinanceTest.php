@@ -96,7 +96,7 @@ class GroundFinanceTest extends GroundTestCase
         $payload = json_decode($notice->payload_snapshot, true);
         $this->assertSame([
             'passenger_name' => 'Ali Hassan', 'customer_type' => 'cash_customer', 'customer_name' => 'Ali Hassan', 'agent_rep_name' => null,
-            'supplier_name_snapshot' => 'مورد النقل', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'origin_location' => 'Erbil Airport',
+            'supplier_name_snapshot' => 'مورد النقل', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'cash_channel' => null, 'origin_location' => 'Erbil Airport',
             'destination_location' => 'Duhok', 'trip_at_utc' => '2026-11-01 11:30:00.000000', 'trip_at_local' => '2026-11-01 14:30', 'reminder_offset_hours' => 24,
             'currency_code' => 'USD', 'sale_amount' => '150.000', 'cost_amount' => '120.500', 'profit_amount' => '29.500', 'notes' => 'Gate 2',
             'supplier_name_ar_snapshot' => 'مورد النقل', 'supplier_name_en_snapshot' => 'Transport supplier',

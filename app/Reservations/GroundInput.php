@@ -16,11 +16,13 @@ use Normalizer;
  */
 final class GroundInput
 {
+    use ReservationReceipt;
+
     /** The pre-trip reminder is chosen explicitly; there is no implicit default. */
     public const REMINDER_OFFSETS = [12, 24];
 
     public const FIELDS = [
-        'payment_status', 'cash_location', 'customer_type', 'customer_name', 'agent_rep_name', 'passenger_name',
+        'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'customer_name', 'agent_rep_name', 'passenger_name',
         'supplier_id', 'currency', 'origin_location', 'destination_location', 'trip_datetime', 'reminder_offset_hours',
         'total_sale_amount', 'total_cost_amount', 'notes', 'loss_confirmed',
     ];
@@ -34,7 +36,7 @@ final class GroundInput
      * @return array<string, mixed> canonical scalars; trip_at_utc as Y-m-d H:i:s; amounts as exact 3-decimal strings;
      *                              server profit_amount/is_loss and the loss_confirmed flag (never stored on the row)
      */
-    public function normalize(array $input): array
+    public function normalize(array $input, bool $allowLegacy = false): array
     {
         $this->errors = [];
         foreach (array_keys($input) as $key) {
@@ -50,10 +52,7 @@ final class GroundInput
         $customerType = $this->choice($input, 'customer_type', TicketInput::CUSTOMER_TYPES);
         $values = [
             'payment_status' => $payment,
-            // Installment discards a retained hidden cash location; without a valid payment only its shape is judged.
-            'cash_location' => $payment === 'installment' ? null : ($payment === 'cash_payment'
-                ? $this->choice($input, 'cash_location', TicketInput::CASH_LOCATIONS)
-                : $this->optionalChoice($input, 'cash_location', TicketInput::CASH_LOCATIONS)),
+            ...$this->receipt($input, $payment, $allowLegacy),
             'customer_type' => $customerType,
             // An agency may keep its own customer name; the agent name never replaces it.
             'customer_name' => $this->line($input, 'customer_name', $customerType === 'cash_customer'),

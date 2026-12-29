@@ -17,6 +17,13 @@
     $moneyPattern = '(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,3})?';
     $confirmed = $value('loss_confirmed') === '1';
     $maxFiles = \App\Reservations\TicketPendingUploads::MAX_FILES;
+    // RES-PAY-28: receipt method and transfer channel per cash location, as on a Visa request. A posted value is reselected in
+    // its posted location's group, or in the first group offering it, so a refused value is never silently dropped.
+    $cashDetails = \App\Visa\VisaRequestInput::CASH_DETAILS;
+    $cashPlace = fn (callable $offers): ?string => isset($cashDetails[$value('cash_location')]) && $offers($value('cash_location'))
+        ? $value('cash_location') : collect(array_keys($cashDetails))->first(fn (string $place): bool => $offers($place));
+    $methodPlace = $cashPlace(fn (string $place): bool => isset($cashDetails[$place][$value('cash_method')]));
+    $channelPlace = $cashPlace(fn (string $place): bool => in_array($value('cash_channel'), $cashDetails[$place]['transfer'] ?? [], true));
 @endphp
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/reservation-ticket-form.css').'?v='.substr(hash_file('sha256', public_path('css/reservation-ticket-form.css')), 0, 12) }}">
@@ -160,6 +167,37 @@
                     <p class="form-text mb-0" id="ground-cash-help">{{ __('reservation_ground_ui.cash_help') }}</p>
                     {!! $feedback('cash_location') !!}
                 </div>
+                {{-- Without JavaScript every location group stays listed and the server judges the combination; reservation-payment.js
+                     keeps only the chosen location's options and shows the channel for a transfer only. --}}
+                <div data-payment-method data-payment-for="{{ $id('payment_status') }}" data-location-for="{{ $id('cash_location') }}">
+                    <label class="form-label" for="{{ $id('cash_method') }}">{{ __('reservation_ground_ui.fields.cash_method') }}</label>
+                    <select class="form-select{{ $invalid('cash_method') }}" id="{{ $id('cash_method') }}" name="cash_method"
+                        aria-describedby="{{ $described('cash_method', 'ground-cash-method-help') }}" @if($error('cash_method')) aria-invalid="true" @endif>
+                        <option value="">{{ __('reservation_ground_ui.choose') }}</option>
+                        @foreach($cashDetails as $place => $methods)
+                            <optgroup label="{{ __('reservation_ground_ui.cash_locations.'.$place) }}" data-location="{{ $place }}">
+                                @foreach(array_keys($methods) as $option)<option value="{{ $option }}" @selected($methodPlace === $place && $value('cash_method') === $option)>{{ __('reservation_ground_ui.cash_methods.'.$place.'.'.$option) }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    <p class="form-text mb-0" id="ground-cash-method-help">{{ __('reservation_ground_ui.cash_method_help') }}</p>
+                    {!! $feedback('cash_method') !!}
+                </div>
+                <div data-payment-channel>
+                    <label class="form-label" for="{{ $id('cash_channel') }}">{{ __('reservation_ground_ui.fields.cash_channel') }}</label>
+                    <select class="form-select{{ $invalid('cash_channel') }}" id="{{ $id('cash_channel') }}" name="cash_channel"
+                        aria-describedby="{{ $described('cash_channel', 'ground-cash-channel-help') }}" @if($error('cash_channel')) aria-invalid="true" @endif>
+                        <option value="">{{ __('reservation_ground_ui.choose') }}</option>
+                        @foreach($cashDetails as $place => $methods)
+                            @continue(($methods['transfer'] ?? []) === [])
+                            <optgroup label="{{ __('reservation_ground_ui.cash_locations.'.$place) }}" data-location="{{ $place }}">
+                                @foreach($methods['transfer'] as $option)<option value="{{ $option }}" @selected($channelPlace === $place && $value('cash_channel') === $option)>{{ __('reservation_ground_ui.cash_channels.'.$option) }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    <p class="form-text mb-0" id="ground-cash-channel-help">{{ __('reservation_ground_ui.cash_channel_help') }}</p>
+                    {!! $feedback('cash_channel') !!}
+                </div>
             </div>
         </div>
     </section>
@@ -243,4 +281,5 @@
     </div>
 </form>
 <script src="{{ asset('js/reservation-ground-form.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-ground-form.js')), 0, 12) }}" defer></script>
+<script src="{{ asset('js/reservation-payment.js').'?v='.substr(hash_file('sha256', public_path('js/reservation-payment.js')), 0, 12) }}" defer></script>
 @endsection

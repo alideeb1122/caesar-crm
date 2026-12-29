@@ -15,6 +15,8 @@ use InvalidArgumentException;
  */
 final class TicketInput
 {
+    use ReservationReceipt;
+
     public const ORDINARY_OPERATIONS = ['issued', 'change', 'split'];
 
     /** Independent refund records: no original ticket is required or looked up (D-074). */
@@ -22,7 +24,7 @@ final class TicketInput
 
     public const OPERATION_TYPES = [...self::ORDINARY_OPERATIONS, ...self::REFUND_OPERATIONS];
 
-    public const PAYMENT_STATUSES = ['cash_payment', 'installment'];
+    public const PAYMENT_STATUSES = ['cash_payment', 'installment', 'on_account'];
 
     public const CUSTOMER_TYPES = ['cash_customer', 'agent_representative'];
 
@@ -48,7 +50,7 @@ final class TicketInput
     public const NOTES_MAX_BYTES = 65535;
 
     public const FIELDS = [
-        'operation_type', 'payment_status', 'cash_location', 'customer_type', 'customer_name', 'agent_rep_name',
+        'operation_type', 'payment_status', 'cash_location', 'cash_method', 'cash_channel', 'customer_type', 'customer_name', 'agent_rep_name',
         'passenger_name', 'pnr', 'booking_reference', 'supplier_id', 'currency', 'flight_datetime', 'notes',
         'fare_mode', 'adult_count', 'child_count', 'infant_count', 'total_sale_amount', 'total_cost_amount',
         'adult_unit_sale_amount', 'adult_unit_cost_amount', 'child_unit_sale_amount', 'child_unit_cost_amount',
@@ -65,7 +67,7 @@ final class TicketInput
      *                              server profit_amount/is_loss, lines); flight_at_utc as Y-m-d H:i:s; ordinary refunds
      *                              always '0.000'; refunds return total_only with zero ordinary totals and loss_confirmed false
      */
-    public function normalize(array $input): array
+    public function normalize(array $input, bool $allowLegacy = false): array
     {
         $this->errors = [];
         foreach (array_keys($input) as $key) {
@@ -82,10 +84,7 @@ final class TicketInput
         $values = [
             'operation_type' => $this->choice($input, 'operation_type', self::OPERATION_TYPES),
             'payment_status' => $payment,
-            // Installment discards a retained hidden cash location; without a valid payment only its shape is judged.
-            'cash_location' => $payment === 'installment' ? null : ($payment === 'cash_payment'
-                ? $this->choice($input, 'cash_location', self::CASH_LOCATIONS)
-                : $this->optionalChoice($input, 'cash_location', self::CASH_LOCATIONS)),
+            ...$this->receipt($input, $payment, $allowLegacy),
             'customer_type' => $customerType,
             // An agency may keep its own customer name; the agent name never replaces it.
             'customer_name' => $this->line($input, 'customer_name', $customerType === 'cash_customer', self::NAME_MAX),

@@ -113,7 +113,7 @@ class TicketCorrectionTest extends StaffSetupTestCase
     private function input(array $overrides = []): array
     {
         return array_replace([
-            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'customer_type' => 'cash_customer',
+            'operation_type' => 'issued', 'payment_status' => 'cash_payment', 'cash_location' => 'erbil', 'cash_method' => 'cash', 'customer_type' => 'cash_customer',
             'customer_name' => 'Ali Hassan', 'passenger_name' => 'Ali Hassan', 'pnr' => 'AB12CD', 'supplier_id' => (string) $this->supplier, 'currency' => 'USD',
             'flight_datetime' => '2026-11-01T14:30', 'fare_mode' => 'per_category', 'adult_count' => '2', 'child_count' => '1', 'infant_count' => '0',
             'adult_unit_sale_amount' => '100', 'adult_unit_cost_amount' => '90', 'child_unit_sale_amount' => '50', 'child_unit_cost_amount' => '40',
@@ -168,6 +168,23 @@ class TicketCorrectionTest extends StaffSetupTestCase
         }
         $this->assertSame($state, $this->state());
         $this->assertSame(0, $this->database->transactionLevel());
+    }
+
+    public function test_legacy_cash_correction_preserves_unknown_and_cannot_erase_a_recorded_method(): void
+    {
+        $this->staffOf('department_head');
+        $id = $this->created();
+        $row = $this->database->table('air_tickets')->where('public_id', $id);
+        $row->update(['cash_method' => null]);
+        $this->correct($id, $this->input(['cash_method' => null, 'notes' => 'Legacy']));
+        $this->assertNull($row->sole()->cash_method);
+        $this->refused(fn () => $this->correct($id, $this->input(['cash_method' => null, 'cash_location' => 'uae']), 2, 'ticket-correct-move'), ValidationException::class, 'cash_method');
+        $this->correct($id, $this->input(['cash_method' => 'transfer', 'cash_channel' => 'fib']), 2, 'ticket-correct-transfer');
+        $this->assertSame('fib', $row->sole()->cash_channel);
+        $this->refused(fn () => $this->correct($id, $this->input(['cash_method' => null]), 3, 'ticket-correct-erase'), ValidationException::class, 'cash_method');
+        $this->correct($id, $this->input(['payment_status' => 'on_account']), 3, 'ticket-correct-account');
+        $ticket = $row->sole();
+        $this->assertSame(['on_account', null, null, null], [$ticket->payment_status, $ticket->cash_location, $ticket->cash_method, $ticket->cash_channel]);
     }
 
     public function test_head_correction_stores_row_lines_revision_command_audit_outbox_and_linked_notice_together(): void

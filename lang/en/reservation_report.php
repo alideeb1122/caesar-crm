@@ -36,8 +36,8 @@ return [
     'creator' => 'Created by',
     'creator_help' => 'The employee who created the record, in both tables. Only employees with records in your scope are listed.',
     'payment' => 'Payment',
-    'payment_help' => 'The payment type saved on the record (cash or installment), in both tables. It is not a trip or delivery state: ground transport has no trip status in the system.',
-    'payments' => ['cash_payment' => 'Cash payment', 'installment' => 'Installment'],
+    'payment_help' => 'The payment type saved on the record (cash, installment or on account), in both tables. It is not a trip or delivery state: ground transport has no trip status in the system.',
+    'payments' => ['cash_payment' => 'Cash payment', 'installment' => 'Installment', 'on_account' => 'On account'],
     'finance' => 'Finance notice',
     'finance_help' => 'The sending state of the record\'s latest finance notice, as on its detail page, in both tables. Sent means the mail server accepted it, not that finance read or settled it.',
     'finance_states' => [
