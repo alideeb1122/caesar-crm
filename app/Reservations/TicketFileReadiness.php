@@ -46,14 +46,18 @@ final class TicketFileReadiness
         }
 
         return DB::connection('mariadb')->table('reservation_attachments as a')->where('a.air_ticket_id', $ticketId)->whereIn('a.id', $ids)
-            ->orderBy('a.id')->get(['a.id', 'a.air_ticket_id', 'a.scan_status', 'a.removed_at', 'a.safe_name', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'a.storage_key'])
+            ->orderBy('a.id')->get(['a.id', 'a.air_ticket_id', 'a.scan_status', 'a.removed_at', 'a.purged_at', 'a.safe_name', 'a.mime_type', 'a.size_bytes', 'a.sha256',
+                'a.storage_key', 'a.storage_backend'])
             ->keyBy('id');
     }
 
-    /** Scanned available and active, or an unscanned test file while the exception is active; the caller proves the bytes. */
+    /**
+     * Scanned available and active, or an unscanned test file while the exception is active; the caller proves the bytes.
+     * RES-B2-30: a file whose bytes the monthly cleanup removed is never usable; its row still lists it as unavailable.
+     */
     public function usable(object $file): bool
     {
-        return $file->removed_at === null && ($file->scan_status === 'available' || $this->unscannedTest($file));
+        return $file->removed_at === null && ($file->purged_at ?? null) === null && ($file->scan_status === 'available' || $this->unscannedTest($file));
     }
 
     /**

@@ -112,14 +112,16 @@
             <p class="form-text mt-0">{{ __('reservation_ground_ui.files_note') }}</p>
             <ul class="list-unstyled ticket-files mb-0">
                 @foreach($order->attachments as $file)
-                    @php([$scanTone, $scanLabel] = match ($file->scan_status) {
-                        'available' => ['success', 'file_available'],
-                        'quarantined' => ['danger', 'file_quarantined'],
-                        default => ['warning', 'file_pending'],
+                    {{-- RES-B2-30: bytes removed by the monthly cleanup show the existing unavailable wording; the row stays listed. --}}
+                    @php([$scanTone, $scanLabel] = match (true) {
+                        ($file->purged_at ?? null) !== null =>['secondary', 'reservation_ticket_ui.file_purged'],
+                        $file->scan_status === 'available' => ['success', 'reservation_ground_ui.file_available'],
+                        $file->scan_status === 'quarantined' => ['danger', 'reservation_ground_ui.file_quarantined'],
+                        default => ['warning', 'reservation_ground_ui.file_pending'],
                     })
                     <li><span dir="auto" class="ticket-file-name">{{ $file->original_name }}</span>
                         <span class="text-body-secondary small" dir="ltr">{{ __('reservation_ground_ui.size_kib', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
-                        <span class="badge bg-label-{{ $scanTone }}">{{ __('reservation_ground_ui.'.$scanLabel) }}</span></li>
+                        <span class="badge bg-label-{{ $scanTone }}">{{ __($scanLabel) }}</span></li>
                 @endforeach
             </ul>
         @endif

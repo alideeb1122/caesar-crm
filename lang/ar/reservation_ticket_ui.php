@@ -195,6 +195,7 @@ return [
     'history_after' => 'بعد',
     'history_empty' => 'لا توجد تصحيحات على هذه التذكرة.',
     'file_unscanned' => 'غير مفحوص — ملف اختبار مُتاح',
+    'file_purged' => 'تم حذف المرفق ضمن التنظيف الشهري.',
     'file_unavailable' => 'الملف غير متاح.',
     'download' => 'تنزيل',
     'release_title' => 'ملفات اختبار غير مفحوصة (بيئة Staging فقط)',

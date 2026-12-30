@@ -5,7 +5,6 @@ namespace App\Reservations;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Normalizer;
 use RuntimeException;
@@ -13,8 +12,9 @@ use Throwable;
 
 /**
  * Pending-only private intake for air ticket files. Bytes are checked by content type (finfo, extension, image shape or
- * PDF header), staged on the private reservation_attachments disk under server-generated keys and recorded as
- * pending_scan by the caller. None of these checks is a malware scan, and nothing here marks a file clean or available.
+ * PDF header) on the server before anything is stored, staged under server-generated keys on the private reservation_attachments
+ * disk or, while RES-B2-30 is enabled, the private B2 bucket, and recorded as pending_scan with that backend by the caller. None
+ * of these checks is a malware scan, and nothing here marks a file clean or available.
  */
 final class TicketPendingUploads
 {
@@ -33,6 +33,8 @@ final class TicketPendingUploads
 
     /** Control, format, private-use, unassigned and line/paragraph separator characters are refused in a file name. */
     private const UNSAFE_NAME = '/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/u';
+
+    public function __construct(private readonly ReservationAttachmentStore $store, private readonly ReservationStorageHealth $health) {}
 
     /**
      * Validates the submitted files in order without storing anything.
@@ -97,50 +99,68 @@ final class TicketPendingUploads
     }
 
     /**
-     * Copies inspected files to the private disk and re-hashes each copy; returns storage keys in the same order.
-     * On failure the keys written by this call are removed before the original error propagates.
+     * Stores inspected files and proves each copy (ReservationAttachmentStore::write). The caller records storage_backend on every
+     * row of the command and sets offload_pending_at when storage_offload is true; keys keep the input order.
+     * - B2 off: the private local disk, exactly as before; a failure propagates.
+     * - B2 on (RES-B2-30): the local disk first when the fallback has room, marked for the background offload, so the employee
+     *   never waits on or sees B2. Otherwise, or when the local write fails, B2 directly if its circuit is closed and the bucket
+     *   not full. When neither works nothing is kept and a validation error asks to try again; the form keeps its draft.
      *
-     * @return list<string>
+     * @return array{storage_backend: string, storage_offload: bool, storage_keys: list<string>}
      */
     public function stage(array $inspected): array
     {
-        $disk = Storage::disk(self::DISK);
+        if ($inspected === [] || ! $this->health->enabled()) {
+            return ['storage_backend' => ReservationAttachmentStore::LOCAL, 'storage_offload' => false,
+                'storage_keys' => $inspected === [] ? [] : $this->write($inspected, ReservationAttachmentStore::LOCAL)];
+        }
+        if ($this->health->localHasRoom(array_sum(array_column($inspected, 'size_bytes')))) {
+            try {
+                return ['storage_backend' => ReservationAttachmentStore::LOCAL, 'storage_offload' => true, 'storage_keys' => $this->write($inspected, ReservationAttachmentStore::LOCAL)];
+            } catch (Throwable $error) {
+                Log::warning('reservation_attachment_local_fallback_failed', ['exception' => $error::class]);
+            }
+        }
+        if ($this->health->writable()) {
+            try {
+                return ['storage_backend' => ReservationAttachmentStore::B2, 'storage_offload' => false, 'storage_keys' => $this->write($inspected, ReservationAttachmentStore::B2)];
+            } catch (Throwable $error) {
+                Log::warning('reservation_attachment_remote_write_failed', ['exception' => $error::class]);
+                $this->health->recordFailure();
+            }
+        }
+        throw ValidationException::withMessages(['attachments' => [__('reservation_storage.retry')]]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function write(array $inspected, string $backend): array
+    {
         $keys = [];
         try {
             foreach ($inspected as $file) {
                 $key = bin2hex(random_bytes(32));
                 $keys[] = $key;
-                $stream = fopen($file['path'], 'rb');
-                if ($stream === false) {
-                    throw new RuntimeException('Uploaded ticket file could not be read for staging.');
-                }
-                try {
-                    $disk->writeStream($key, $stream);
-                } finally {
-                    fclose($stream);
-                }
-                if (hash_file('sha256', $disk->path($key)) !== $file['sha256']) {
-                    throw new RuntimeException('Staged ticket file content changed during upload.');
-                }
+                $this->store->write($backend, $key, $file['path'], $file['sha256'], $file['mime_type']);
             }
         } catch (Throwable $error) {
-            $this->discardAfterFailure($keys, $error);
+            $this->discardAfterFailure($keys, $backend, $error);
         }
 
         return $keys;
     }
 
-    /** Removes only the given keys created by this intake; missing files are already gone. */
-    public function discard(array $keys): void
+    /** Removes only the given keys created by this intake from their backend; missing files are already gone. */
+    public function discard(array $keys, string $backend): void
     {
-        $disk = Storage::disk(self::DISK);
         foreach ($keys as $key) {
             if (! is_string($key) || preg_match('/\A[0-9a-f]{64}\z/', $key) !== 1) {
                 throw new RuntimeException('Refusing to discard a key not produced by ticket intake.');
             }
-            if ($disk->exists($key)) {
-                $disk->delete($key);
-            }
+        }
+        foreach ($keys as $key) {
+            $this->store->remove($backend, $key);
         }
     }
 
@@ -148,10 +168,10 @@ final class TicketPendingUploads
      * Cleanup after a failure never replaces the original error. A cleanup failure is logged by exception class only,
      * since its message and trace may contain private storage paths.
      */
-    public function discardAfterFailure(array $keys, Throwable $original): never
+    public function discardAfterFailure(array $keys, string $backend, Throwable $original): never
     {
         try {
-            $this->discard($keys);
+            $this->discard($keys, $backend);
         } catch (Throwable $cleanup) {
             Log::warning('reservation_ticket_upload_cleanup_failed', ['exception' => $cleanup::class]);
         }

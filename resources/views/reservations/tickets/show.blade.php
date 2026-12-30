@@ -19,6 +19,7 @@
     </div>
 </div>
 @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
+@if(session('file_notice'))<div class="alert alert-warning" role="status" data-ticket-file-notice>{{ session('file_notice') }}</div>@endif
 
 {{-- Delivery state of the frozen finance notice; addresses are never shown here. The head follows details on the shared tracking page. --}}
 @php($finance = $ticket->finance ?? null)
@@ -118,6 +119,7 @@
                 <li><span dir="auto" class="ticket-file-name">{{ $file->original_name }}</span>
                     <span class="text-body-secondary small" dir="ltr">{{ __('reservation_ticket_ui.size_kib', ['size' => number_format(max(1, (int) ceil($file->size_bytes / 1024)))]) }}</span>
                     @php([$scanTone, $scanLabel] = match (true) {
+                        $file->purged ?? false => ['secondary', 'file_purged'],
                         $file->scan_status === 'available' => ['success', 'file_available'],
                         $file->scan_status === 'quarantined' => ['danger', 'file_quarantined'],
                         $file->unscanned_test && $file->downloadable => ['danger', 'file_unscanned'],

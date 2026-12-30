@@ -15,7 +15,7 @@ class TicketReleaseViewTest extends TestCase
         return ['ar' => ['ar'], 'en' => ['en']];
     }
 
-    private function page(string $locale, string $role, bool $testMode, array $errors = [], bool $asOwner = false, ?object $finance = null): string
+    private function page(string $locale, string $role, bool $testMode, array $errors = [], bool $asOwner = false, ?object $finance = null, array $extra = []): string
     {
         app()->setLocale($locale);
         $file = fn (int $id, string $name, string $status, bool $unscanned, bool $downloadable): object => (object) ['id' => $id, 'original_name' => $name,
@@ -28,7 +28,7 @@ class TicketReleaseViewTest extends TestCase
             'refund_from_supplier' => '80.000', 'total_sale_amount' => '0.000', 'total_cost_amount' => '0.000', 'fare_mode' => 'total_only', 'lines' => [], 'notes' => null,
             'unscanned_test_mode' => $testMode,
             'attachments' => [$file(12, 'test.pdf', 'pending_scan', $testMode, $testMode), $file(13, 'scanned.pdf', 'available', false, true),
-                $file(14, 'held.pdf', 'quarantined', false, false)],
+                $file(14, 'held.pdf', 'quarantined', false, false), ...$extra],
         ];
 
         return view('reservations.tickets.show', [
@@ -88,5 +88,16 @@ class TicketReleaseViewTest extends TestCase
         $html = $this->page($locale, 'department_head', true, [], false, (object) ['id' => 5, 'status' => 'delivered', 'next_attempt_at' => '2026-10-28 09:00:00']);
         $this->assertStringContainsString(e(__('finance_recipients.ticket_finance.delivered')), $html);
         $this->assertStringNotContainsString(e(__('ticket_file_policy.waiting_files')), $html);
+    }
+
+    #[DataProvider('locales')]
+    public function test_a_file_removed_by_the_monthly_cleanup_stays_listed_as_unavailable_without_a_link(string $locale): void
+    {
+        $purged = (object) ['id' => 15, 'original_name' => 'old.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048, 'scan_status' => 'available',
+            'unscanned_test' => false, 'downloadable' => false, 'purged' => true];
+        $html = $this->page($locale, 'employee', false, [], false, null, [$purged]);
+        $this->assertStringContainsString('old.pdf', $html);
+        $this->assertStringContainsString(e(__('reservation_ticket_ui.file_purged')), $html);
+        $this->assertStringNotContainsString('/files/15"', $html);
     }
 }

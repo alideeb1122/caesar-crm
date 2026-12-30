@@ -69,7 +69,7 @@ final class TicketCreation
         }
 
         $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values, 'files' => $inspected];
-        $command['storage_keys'] = $this->uploads->stage($inspected);
+        $command += $this->uploads->stage($inspected);
 
         // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
         $phase = 'running';
@@ -85,11 +85,11 @@ final class TicketCreation
                 // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
                 throw $error;
             }
-            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+            $this->uploads->discardAfterFailure($command['storage_keys'], $command['storage_backend'], $error);
         }
         if ($result['replayed']) {
             // Another identical command committed first; only this invocation's unused copies are removed.
-            $this->uploads->discard($command['storage_keys']);
+            $this->uploads->discard($command['storage_keys'], $command['storage_backend']);
         }
 
         return $result;
@@ -183,7 +183,8 @@ final class TicketCreation
         foreach ($command['files'] as $index => $file) {
             // Every file waits for a future real scanner; nothing here can mark it clean or available.
             $database->table('reservation_attachments')->insert([
-                'air_ticket_id' => $ticketId, 'storage_key' => $command['storage_keys'][$index], 'original_name' => $file['original_name'],
+                'air_ticket_id' => $ticketId, 'storage_key' => $command['storage_keys'][$index], 'storage_backend' => $command['storage_backend'],
+                'offload_pending_at' => $command['storage_offload'] ? $now : null, 'original_name' => $file['original_name'],
                 'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'],
                 'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
             ]);

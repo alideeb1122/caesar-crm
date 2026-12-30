@@ -77,11 +77,13 @@ final class TicketRequests
             $ticket->unscanned_test_mode = $this->readiness->exceptionActive();
             $ticket->attachments = $database->table('reservation_attachments as a')->where('a.air_ticket_id', $ticket->id)
                 ->whereNull('a.removed_at')->orderBy('a.id')
-                ->get(['a.id', 'a.air_ticket_id', 'a.original_name', 'a.mime_type', 'a.size_bytes', 'a.scan_status', 'a.removed_at'])
+                ->get(['a.id', 'a.air_ticket_id', 'a.original_name', 'a.mime_type', 'a.size_bytes', 'a.scan_status', 'a.removed_at', 'a.purged_at'])
                 ->map(function (object $file): object {
                     $file->downloadable = $this->readiness->usable($file);
                     $file->unscanned_test = $this->readiness->unscannedTest($file);
-                    unset($file->air_ticket_id, $file->removed_at);
+                    // RES-B2-30: bytes removed by the monthly cleanup; the file stays listed as unavailable.
+                    $file->purged = $file->purged_at !== null;
+                    unset($file->air_ticket_id, $file->removed_at, $file->purged_at);
 
                     return $file;
                 })->all();

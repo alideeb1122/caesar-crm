@@ -25,6 +25,8 @@ trait RestoresArgoReports
         if ($this->restoreArgoReports) {
             $this->argoReportsMigration()->up();
             $this->restoreArgoReports = false;
+            // Migration 97 widens the same checks for the RES-B2-30 storage alerts; its up() reapplies that change only.
+            (require database_path('migrations/2026_12_30_000097_add_reservation_attachment_storage.php'))->up();
         }
     }
 

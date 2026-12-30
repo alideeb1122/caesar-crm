@@ -195,6 +195,7 @@ return [
     'history_after' => 'After',
     'history_empty' => 'This ticket has no corrections.',
     'file_unscanned' => 'Unscanned — released test file',
+    'file_purged' => 'Attachment removed during monthly cleanup.',
     'file_unavailable' => 'The file is not available.',
     'download' => 'Download',
     'release_title' => 'Unscanned test files (Staging only)',

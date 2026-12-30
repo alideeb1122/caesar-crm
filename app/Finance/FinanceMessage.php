@@ -3,6 +3,7 @@
 namespace App\Finance;
 
 use App\Identity\IdentityEmailTransport;
+use App\Reservations\ReservationAttachmentStore;
 use App\Reservations\TicketFileReadiness;
 use App\Visa\VisaFileReadiness;
 use Closure;
@@ -65,6 +66,7 @@ final class FinanceMessage
         private readonly IdentityEmailTransport $guard,
         private readonly VisaFileReadiness $readiness,
         private readonly TicketFileReadiness $tickets,
+        private readonly ReservationAttachmentStore $reservationFiles,
     ) {}
 
     /**
@@ -292,7 +294,7 @@ final class FinanceMessage
     public static function ticketRowColumns(): array
     {
         return ['s.filename_snapshot', 's.sha256_snapshot', 'a.air_ticket_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at', 'a.removed_at',
-            'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
+            'a.storage_key', 'a.storage_backend', 'a.purged_at', 'a.mime_type', 'a.size_bytes', 'a.sha256', 'n.created_at as notice_created_at', self::ticketRemovalProof(),
             DB::raw('UTC_TIMESTAMP(6) AS checked_at')];
     }
 
@@ -342,7 +344,7 @@ final class FinanceMessage
         $rows = $database->table('finance_notification_attachments as s')->join('reservation_attachments as a', 'a.id', '=', 's.reservation_attachment_id')
             ->where('s.finance_notification_id', $notification->id)->orderBy('s.id')->limit(self::MAX_FILES + 1)
             ->get(['a.id as attachment_id', 's.filename_snapshot', 's.sha256_snapshot', 'a.ground_transport_order_id', 'a.scan_status', 'a.created_at', 'a.scanned_at', 'a.available_at',
-                'a.removed_at', 'a.storage_key', 'a.mime_type', 'a.size_bytes', 'a.sha256', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
+                'a.removed_at', 'a.storage_key', 'a.storage_backend', 'a.purged_at', 'a.mime_type', 'a.size_bytes', 'a.sha256', DB::raw('UTC_TIMESTAMP(6) AS checked_at')]);
         $frozen = $database->table('finance_notification_attachments')->where('finance_notification_id', $notification->id)->count();
         $payload = json_decode($database->table('finance_notifications')->where('id', $notification->id)->value('payload_snapshot') ?? 'null', true);
         $snapshots = $rows->map(fn (object $row): array => ['id' => (int) $row->attachment_id, 'name' => $row->filename_snapshot, 'sha256' => $row->sha256_snapshot])->all();
@@ -429,14 +431,17 @@ final class FinanceMessage
 
     /**
      * Bounded private spool copy of one checked row: present on the private root, not a link, then size, SHA-256 and MIME.
+     * RES-B2-30: a reservation row stored on B2 is read through ReservationAttachmentStore into the same spool and checks; a row
+     * whose bytes the monthly cleanup removed is missing. Visa rows have neither column and stay local.
      *
      * @param  list<resource>  $spools
      * @return array{0: resource, 1: string, 2: string}|string
      */
     private function spool(?string $root, object $row, array &$spools): array|string
     {
-        $path = $root === null ? null : $root.DIRECTORY_SEPARATOR.$row->storage_key;
-        if ($path === null || is_link($path) || ! is_file($path) || ! $this->same(realpath($path), $path)) {
+        $remote = ($row->storage_backend ?? ReservationAttachmentStore::LOCAL) !== ReservationAttachmentStore::LOCAL;
+        $path = $root === null || $remote ? null : $root.DIRECTORY_SEPARATOR.$row->storage_key;
+        if (($row->purged_at ?? null) !== null || (! $remote && ($path === null || is_link($path) || ! is_file($path) || ! $this->same(realpath($path), $path)))) {
             return 'attachment_missing';
         }
         $spool = tmpfile();
@@ -448,7 +453,19 @@ final class FinanceMessage
         if ($this->exposed($uri)) {
             return 'attachment_unreadable';
         }
-        if (! $this->copy($path, $spool, (int) $row->size_bytes, $row->sha256_snapshot) || (new finfo(FILEINFO_MIME_TYPE))->file($uri) !== $row->mime_type) {
+        if ($remote) {
+            try {
+                $source = $this->reservationFiles->stream($row);
+            } catch (Throwable) {
+                return 'attachment_unreadable';
+            }
+            if ($source === null) {
+                return 'attachment_missing';
+            }
+        } else {
+            $source = @fopen($path, 'rb');
+        }
+        if (! $this->copy($source, $spool, (int) $row->size_bytes, $row->sha256_snapshot) || (new finfo(FILEINFO_MIME_TYPE))->file($uri) !== $row->mime_type) {
             return 'attachment_mismatch';
         }
         rewind($spool);
@@ -498,10 +515,12 @@ final class FinanceMessage
         return PHP_OS_FAMILY === 'Windows' ? strtolower(str_replace('/', '\\', $path)) : $path;
     }
 
-    /** @param  resource  $spool */
-    private function copy(string $path, $spool, int $size, string $sha256): bool
+    /**
+     * @param  resource|false  $source  closed here
+     * @param  resource  $spool
+     */
+    private function copy($source, $spool, int $size, string $sha256): bool
     {
-        $source = @fopen($path, 'rb');
         if ($source === false) {
             return false;
         }

@@ -71,7 +71,7 @@ final class GroundCreation
         }
 
         $command = ['key' => $idempotencyKey, 'hash' => $hash, 'public_id' => $this->numbers->reserve(), 'values' => $values, 'files' => $inspected];
-        $command['storage_keys'] = $this->uploads->stage($inspected);
+        $command += $this->uploads->stage($inspected);
 
         // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
         $phase = 'running';
@@ -87,11 +87,11 @@ final class GroundCreation
                 // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
                 throw $error;
             }
-            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+            $this->uploads->discardAfterFailure($command['storage_keys'], $command['storage_backend'], $error);
         }
         if ($result['replayed']) {
             // Another identical command committed first; only this invocation's unused copies are removed.
-            $this->uploads->discard($command['storage_keys']);
+            $this->uploads->discard($command['storage_keys'], $command['storage_backend']);
         }
 
         return $result;
@@ -156,7 +156,7 @@ final class GroundCreation
      * One atomic save inside the caller's locked transaction. The command starts as processing so the order is inserted
      * already linked to it, then completes with the order as its result.
      *
-     * @param  array{key: string, hash: string, public_id: string, values: array, files: list<array>, storage_keys: list<string>}  $command
+     * @param  array{key: string, hash: string, public_id: string, values: array, files: list<array>, storage_backend: string, storage_offload: bool, storage_keys: list<string>}  $command
      */
     private function save(object $user, array $command): array
     {
@@ -178,7 +178,8 @@ final class GroundCreation
         foreach ($command['files'] as $index => $file) {
             // Every file waits for a future real scanner; nothing here can mark it clean or available.
             $database->table('reservation_attachments')->insert([
-                'air_ticket_id' => null, 'ground_transport_order_id' => $orderId, 'storage_key' => $command['storage_keys'][$index],
+                'air_ticket_id' => null, 'ground_transport_order_id' => $orderId, 'storage_key' => $command['storage_keys'][$index], 'storage_backend' => $command['storage_backend'],
+                'offload_pending_at' => $command['storage_offload'] ? $now : null,
                 'original_name' => $file['original_name'], 'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'],
                 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'], 'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
             ]);

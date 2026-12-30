@@ -1,5 +1,11 @@
 # المتطلبات
 
+## RES-B2-30 | 2026-12-30
+
+Reservation attachments can be stored in a private B2 bucket, with no visible change for staff: same upload, validation, permissions and screens. Old local files stay readable.
+
+A monthly cleanup, off by default, removes earlier months' attachment bytes while keeping every record, notice and email. Removed files are shown as unavailable. [Card](../00-context/RES_B2_30_STORAGE.md).
+
 ## RES-PAY-28 | 2026-12-29
 
 Air and ground bookings capture receipt location and method for cash payments. Transfers require the local channel. Show details on the record and in Finance notices. Keep customer classification, fare calculations and authorization unchanged.

@@ -112,6 +112,11 @@ final class ReleaseBuilder
             throw new RuntimeException('Build source symlink refused.');
         }
         if (is_dir($path)) {
+            // Only S3 is used. Retain the shared SDK metadata files and S3 models without packaging unrelated service models.
+            if (dirname($relative) === 'vendor/aws/aws-sdk-php/src/data' && basename($relative) !== 's3') {
+                return;
+            }
+
             foreach (scandir($path) as $child) {
                 if ($child !== '.' && $child !== '..') {
                     $this->addPath($zip, $source, $relative.'/'.$child);

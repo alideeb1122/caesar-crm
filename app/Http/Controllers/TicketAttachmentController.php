@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Reservations\AttachmentTemporarilyUnavailable;
 use App\Reservations\TicketAttachmentDownloads;
 use App\Reservations\TicketTestRelease;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -67,6 +68,16 @@ final class TicketAttachmentController extends Controller
             return redirect()->route('login', ['lang' => $this->locale($request)])->withErrors($error->errors());
         } catch (AuthorizationException) {
             abort(404);
+        } catch (AttachmentTemporarilyUnavailable) {
+            // RES-B2-30: back to the ticket with a plain "try again shortly"; the file stays listed and is never shown as removed.
+            $request->session()->flash('file_notice', __('reservation_storage.download_retry'));
+
+            return redirect()->to(route(($asOwner ? 'owner' : 'staff').'.reservation-tickets.show', ['publicId' => $publicId, 'lang' => $this->locale($request)]).'#ticket-detail-files', 303);
+        }
+        if ($file['url'] !== null) {
+            // RES-B2-30: an authorized B2 file goes to its short-lived presigned link; the redirect itself is never cached.
+            return redirect()->away($file['url'], 302, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer',
+                'X-Caesar-File-Scan' => $file['unscanned'] ? 'unscanned' : 'scanned']);
         }
 
         return response($file['bytes'], 200, [

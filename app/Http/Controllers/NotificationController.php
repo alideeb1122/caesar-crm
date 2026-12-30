@@ -146,7 +146,8 @@ final class NotificationController extends Controller
         $locale = $this->locale($request);
         app()->setLocale($locale);
         try {
-            $page = $this->calendar->pageForOwner($request->session(), ['type' => 'calendar', 'status' => null, 'page' => 1]);
+            // Every Owner inbox kind, calendar and the RES-B2-30 storage alerts alike.
+            $page = $this->calendar->pageForOwner($request->session(), ['type' => null, 'status' => null, 'page' => 1]);
             $notices = $page->take(5)->map(fn (object $notice): array => [
                 'title' => __($notice->title_key),
                 'text' => $notice->details === null ? $notice->summary : $notice->details['title'],

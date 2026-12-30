@@ -1,5 +1,22 @@
 # نموذج البيانات
 
+## RES-B2-30 | 2026-12-30
+
+Migration 000097 adds two columns to `reservation_attachments`:
+
+- `storage_backend`: ascii, `local` or `b2`, default `local`, checked.
+- `purged_at`: nullable DATETIME(6), not before `created_at`, with index `(purged_at, created_at, id)`.
+
+It is additive with no backfill, and existing rows read as `local`. It can be resumed if interrupted. Rollback is refused once any row is `b2` or purged. [Card](../00-context/RES_B2_30_STORAGE.md).
+
+The follow-up adds to the same migration:
+
+- `offload_pending_at`: nullable, only on local unpurged rows, with index `(offload_pending_at, id)`.
+- Table `reservation_storage_state`: one row `id = 1`, created on first use, holding the capacity level 0-3, usage bytes, measured time, the circuit's open-until time, and the `incident_open` and `warned` flags.
+- `notification_events`: the kind check now allows `reservation_storage_incident`, `_warning` and `_recovered` (source `reservations`), and the department check requires those kinds to have no department.
+
+Rollback is also refused when a pending row or a storage alert exists.
+
 ## FIN-V5-29 | 2026-12-29
 
 Migration 000096 adds `finance_workbooks` (owner, department, title, source format, revision, private content key with size and SHA-256, sheet count, active sheet, import notes, macro flag), `finance_workbook_report_picks` (draft choice per department daily report and workbook) and `finance_workbook_report_copies` (one frozen copy per report and workbook: revision, saved time, title, own content key, size, SHA-256). Additive, seeds nothing, no existing table changes, refuses rollback once any table holds rows. Contents live in `storage/app/finance-workbooks-private`, not the database. [Card](../00-context/FIN_V5_29_WORKSPACE.md).

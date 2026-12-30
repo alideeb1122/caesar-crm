@@ -1,5 +1,11 @@
 # الأدوار والصلاحيات
 
+### RES-B2-30 — 2026-12-30 (off by default)
+
+Only active Owners receive the reservation file storage notices (incident, 85% warning, recovery), in their existing inbox and badge. The notices carry no link or storage detail.
+
+Employees and heads never receive or list them. Staff see only two messages: "try again" after a save, and "try again shortly" on a download. File permissions are unchanged.
+
 ### FIN-V5-29 — 2026-12-29 (workspace off by default)
 
 | العملية | الموظف | رئيس القسم | HR | الأونر | التدقيق |

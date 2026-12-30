@@ -1,5 +1,35 @@
 # حالة المشروع
 
+## RES-B2-30 follow-up | 2026-12-30
+
+**Last completed step:** Claude Code added the owner-approved fallback on the same branch:
+
+- intake keeps files locally first, with direct B2 only when the local fallback is full
+- verified background offload every 15 minutes
+- a 15-minute circuit breaker
+- measured capacity levels at 70, 85 and 95% with hysteresis
+- Owner-only incident, warning and recovery notices in the existing inbox
+- a "try again" message when both stores fail
+- "temporarily unavailable" downloads, never shown as removed
+
+Migration 97 grew accordingly. It is still off by default.
+
+**Current work:** AWS SDK locked, release profile and CI updated. Awaiting hosted verification.
+
+**Next step:** add the offload to the Staging scheduler (already in `routes/console.php`) and set the capacity before enabling.
+
+**Open:** gaps in [the card](RES_B2_30_STORAGE.md), including that files must be chosen again when both stores fail.
+
+## RES-B2-30 | 2026-12-30
+
+**Last completed step:** Claude Code implemented, on the storage branch: opt-in private B2 storage for reservation attachments (a backend recorded per file, presigned downloads after the existing authorization, finance mail reading through the same checks), the monthly Damascus cleanup command with a dry-run default and a separate flag, the synthetic Artisan check, migration 97, and fake-bucket tests. Both flags are off. See verification log.
+
+**Current work:** AWS SDK locked, release profile and CI updated. Awaiting hosted verification.
+
+**Next step:** after that, run the storage check on Staging with a key limited to this bucket. Get owner approval before enabling either flag.
+
+**Open:** five owner questions in [the card](RES_B2_30_STORAGE.md). The most important: a correction notice for a ticket whose files were purged is never sent without them.
+
 ## FIN-V5-29 | 2026-12-29
 
 **Last completed step:** Claude Code implemented the opt-in Finance workspace locally (workspace page and JSON routes, private workbook storage with revision-checked saves, daily report workbook choice and frozen copies, migration 96, CRM bundle source and build script, tests, docs). Local asset build and CRM state tests passed.

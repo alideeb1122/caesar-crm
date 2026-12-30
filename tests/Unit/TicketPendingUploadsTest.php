@@ -128,7 +128,9 @@ class TicketPendingUploadsTest extends TestCase
     public function test_staging_writes_private_hash_checked_copies_and_discard_removes_only_given_keys(): void
     {
         $inspected = $this->uploads->inspect([$this->file('a.png', self::bytes('png')), $this->file('b.pdf', self::bytes('pdf'))]);
-        $keys = $this->uploads->stage($inspected);
+        $staged = $this->uploads->stage($inspected);
+        $this->assertSame(['local', false], [$staged['storage_backend'], $staged['storage_offload']], 'B2 is off by default.');
+        $keys = $staged['storage_keys'];
 
         $this->assertCount(2, $keys);
         $disk = Storage::disk(TicketPendingUploads::DISK);
@@ -139,10 +141,10 @@ class TicketPendingUploadsTest extends TestCase
         $this->assertStringStartsWith(realpath($this->directory), realpath($disk->path($keys[0])));
         $this->assertFalse(config('filesystems.disks.reservation_attachments.serve'));
 
-        $this->uploads->discard([$keys[0]]);
+        $this->uploads->discard([$keys[0]], 'local');
         $this->assertSame([$keys[1]], $disk->allFiles());
         try {
-            $this->uploads->discard(['../outside']);
+            $this->uploads->discard(['../outside'], 'local');
             $this->fail('Foreign keys must be refused.');
         } catch (RuntimeException $error) {
             $this->assertSame('Refusing to discard a key not produced by ticket intake.', $error->getMessage());

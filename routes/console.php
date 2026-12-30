@@ -8,6 +8,9 @@ use App\DepartmentFiles\DepartmentFileScans;
 use App\Identity\EligibilityHistory;
 use App\Reservations\GroundFinancePreparation;
 use App\Reservations\GroundReminders;
+use App\Reservations\ReservationAttachmentCleanup;
+use App\Reservations\ReservationAttachmentOffload;
+use App\Reservations\ReservationAttachmentStore;
 use App\Reservations\TicketFinancePreparation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +36,12 @@ Schedule::command('attendance:missing-checkin --limit=25')->everyMinute()->envir
 Schedule::command('attendance:exports --limit=5')->everyMinute()->environments(['staging'])->withoutOverlapping(20);
 // CAL-GOOGLE-MEET: link claims already prevent a double Google call; the mutex only skips an overlapping run.
 Schedule::command('calendar:google-meet-sync --limit=10')->everyMinute()->environments(['staging'])->withoutOverlapping(10);
+// RES-B2-30: background offload and storage health every 15 minutes while B2 is enabled; the named lock bounds overlap.
+Schedule::command('reservations:attachments-offload --limit=50')->everyFifteenMinutes()->environments(['staging'])
+    ->when(fn (): bool => config('reservations.b2.enabled') === true)->withoutOverlapping(30);
+// RES-B2-30: hourly through the first Damascus day of each month, bounded batches; nothing runs while the cleanup flag is off.
+Schedule::command('reservations:attachments-cleanup --limit=100 --execute')->cron('0 * 1 * *')->timezone(ReservationAttachmentCleanup::TIMEZONE)
+    ->environments(['staging'])->when(fn (): bool => config('reservations.attachment_cleanup_enabled') === true)->withoutOverlapping(60);
 
 // Pre-deploy check, read-only, same name as under D-255. S14 lets an open change on a never-locked version be decided again, so
 // only open change requests that VisaChangeEligibility still refuses are stranded: an unlocked current version after a lock,
@@ -126,6 +135,70 @@ Artisan::command('reservations:ground-reminders {--limit=10}', function (GroundR
 
     return 0;
 })->purpose('Plan and emit ground transport pre-trip reminders to the internal notification center');
+
+// RES-B2-30: one random synthetic object outside the attachment key space (put, head, get, presign, version-specific delete);
+// never a real file. Prints step outcomes and AWS error codes only, never credentials, endpoint, bucket or URL.
+Artisan::command('reservations:attachments-storage-check', function (ReservationAttachmentStore $store): int {
+    $this->line('b2 enabled for new files: '.(config('reservations.b2.enabled') === true ? 'yes' : 'no'));
+    $steps = $store->check();
+    foreach ($steps as $step) {
+        $this->line($step['step'].': '.($step['ok'] ? 'ok' : 'failed ('.$step['detail'].')'));
+    }
+
+    return collect($steps)->every(fn (array $step): bool => $step['ok']) && count($steps) > 1 ? 0 : 1;
+})->purpose('Check the private B2 reservation attachment bucket with one synthetic object');
+
+// Local counters and the latest background measurement only. No network calls or file names.
+Artisan::command('reservations:attachments-usage', function (): int {
+    $db = DB::connection('mariadb');
+    $files = $db->table('reservation_attachments')->whereNull('purged_at');
+    foreach (['local', 'b2'] as $backend) {
+        $this->line($backend.'_bytes='.(int) (clone $files)->where('storage_backend', $backend)->sum('size_bytes'));
+    }
+    $this->line('pending_bytes='.(int) $files->whereNotNull('offload_pending_at')->sum('size_bytes'));
+    $snapshot = $db->table('reservation_storage_state')->where('id', 1)->first();
+    $this->line('bucket_bytes='.($snapshot->usage_bytes ?? 'unknown'));
+    $this->line('measured_utc='.($snapshot->measured_at ?? 'never'));
+
+    return 0;
+})->purpose('Show reservation attachment usage and the latest B2 measurement');
+
+// RES-B2-30: moves local fallback copies to B2 after verifying them, measures the bucket when due and sends Owner storage alerts.
+// One MariaDB named lock makes overlapping runs a no-op. Nothing happens while B2 is off.
+Artisan::command('reservations:attachments-offload {--limit=50}', function (ReservationAttachmentOffload $offload): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 200]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-200');
+
+        return 1;
+    }
+    $counts = $offload->run($limit);
+    $this->info('state: '.$counts['state'].', moved: '.$counts['offloaded'].', skipped: '.$counts['skipped'].', failed: '.$counts['failed']
+        .', waiting: '.$counts['backlog']);
+
+    return $counts['failed'] === 0 ? 0 : 1;
+})->purpose('Move locally kept reservation attachments to B2 and check its health');
+
+// RES-B2-30: lists earlier months' removable attachment bytes; removes them only with --execute while the cleanup flag is on.
+Artisan::command('reservations:attachments-cleanup {--limit=100} {--execute}', function (ReservationAttachmentCleanup $cleanup): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 500]]);
+    if ($limit === false) {
+        $this->error('limit must be 1-500');
+
+        return 1;
+    }
+    $execute = $this->option('execute') === true;
+    if ($execute && config('reservations.attachment_cleanup_enabled') !== true) {
+        $this->error('reservation attachment cleanup is disabled (RESERVATION_ATTACHMENT_CLEANUP_ENABLED); nothing was removed');
+
+        return 1;
+    }
+    $counts = $cleanup->run($limit, $execute);
+    $this->info(($execute ? '' : 'dry run, nothing removed. ').'before (UTC): '.$counts['cutoff'].', eligible: '.$counts['eligible']
+        .', removed: '.$counts['purged'].', failed: '.$counts['failed']);
+
+    return $counts['failed'] === 0 ? 0 : 1;
+})->purpose('Remove the stored bytes of earlier months\' reservation attachments, keeping every record and message');
 
 // Bounded, idempotent D-274 closure of sessions open 24 hours; never sends a notice. Refused outside local, testing and staging.
 Artisan::command('attendance:close-overdue {--limit=25}', function (AttendanceMaintenance $maintenance): int {

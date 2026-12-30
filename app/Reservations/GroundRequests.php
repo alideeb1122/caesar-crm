@@ -75,7 +75,7 @@ final class GroundRequests
             }
             $database = DB::connection('mariadb');
             $order->attachments = $database->table('reservation_attachments')->where('ground_transport_order_id', $order->id)->whereNull('removed_at')->orderBy('id')
-                ->get(['original_name', 'size_bytes', 'scan_status'])->all();
+                ->get(['original_name', 'size_bytes', 'scan_status', 'purged_at'])->all();
             // Only managers get the notice ID for the existing scoped tracking page; employees get safe delivery state only.
             $order->finance = $database->table('finance_notifications')->where('ground_transport_order_id', $order->id)
                 ->orderByDesc('record_version')->orderByDesc('id')->first(['id', 'status', 'next_attempt_at']);

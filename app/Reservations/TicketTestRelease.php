@@ -5,7 +5,6 @@ namespace App\Reservations;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,7 +20,11 @@ final class TicketTestRelease
 {
     public const EVENT = 'reservation_attachment.test_released';
 
-    public function __construct(private readonly TicketCreatorAccess $access, private readonly TicketFileReadiness $readiness) {}
+    public function __construct(
+        private readonly TicketCreatorAccess $access,
+        private readonly TicketFileReadiness $readiness,
+        private readonly ReservationAttachmentStore $store,
+    ) {}
 
     /**
      * @return array{public_id: string, released: list<int>}
@@ -47,8 +50,7 @@ final class TicketTestRelease
                 throw new AuthorizationException(__('reservation_ticket.forbidden'));
             }
             $rows = TicketFileReadiness::joinRelease($database->table('reservation_attachments as a'))->where('a.air_ticket_id', $ticket->id)->whereIn('a.id', $ids)
-                ->lockForUpdate()->get(['a.id', 'a.scan_status', 'a.removed_at', 'a.storage_key', 'a.size_bytes', 'a.sha256', 'tr.id as release_id'])->keyBy('id');
-            $disk = Storage::disk(TicketPendingUploads::DISK);
+                ->lockForUpdate()->get(['a.id', 'a.scan_status', 'a.removed_at', 'a.storage_key', 'a.storage_backend', 'a.size_bytes', 'a.sha256', 'tr.id as release_id'])->keyBy('id');
             $released = [];
             foreach ($ids as $id) {
                 $file = $rows[$id] ?? null;
@@ -56,8 +58,7 @@ final class TicketTestRelease
                     throw ValidationException::withMessages(['release' => [__('reservation_ticket_ui.release_ineligible')]]);
                 }
                 // The private bytes are checked on every post, also for an already released file: changed bytes are refused.
-                $path = $disk->path($file->storage_key);
-                if (is_link($path) || ! is_file($path) || filesize($path) !== (int) $file->size_bytes || ! hash_equals($file->sha256, (string) hash_file('sha256', $path))) {
+                if (! $this->store->verify($file)) {
                     throw ValidationException::withMessages(['release' => [__('reservation_ticket_ui.release_bytes')]]);
                 }
                 if ($file->release_id === null) {

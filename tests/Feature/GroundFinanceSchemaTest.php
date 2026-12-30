@@ -97,9 +97,11 @@ class GroundFinanceSchemaTest extends GroundTestCase
         ], $foreign);
         $checks = $this->database->table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', 'crm_ci_test')->where('TABLE_NAME', 'reservation_attachments')
             ->orderBy('CONSTRAINT_NAME')->pluck('CONSTRAINT_NAME')->all();
-        $this->assertSame(['chk_reservation_attachments_mime_type', 'chk_reservation_attachments_original_name', 'chk_reservation_attachments_owner', 'chk_reservation_attachments_removal',
-            'chk_reservation_attachments_safe_name', 'chk_reservation_attachments_scan_status', 'chk_reservation_attachments_scan_times', 'chk_reservation_attachments_sha256',
-            'chk_reservation_attachments_size', 'chk_reservation_attachments_storage_key'], $checks);
+        // Including the three RES-B2-30 storage checks of migration 97.
+        $this->assertSame(['chk_reservation_attachments_mime_type', 'chk_reservation_attachments_offload', 'chk_reservation_attachments_original_name', 'chk_reservation_attachments_owner',
+            'chk_reservation_attachments_purged', 'chk_reservation_attachments_removal', 'chk_reservation_attachments_safe_name', 'chk_reservation_attachments_scan_status',
+            'chk_reservation_attachments_scan_times', 'chk_reservation_attachments_sha256', 'chk_reservation_attachments_size', 'chk_reservation_attachments_storage_backend',
+            'chk_reservation_attachments_storage_key'], $checks);
         $this->assertSame(['ground_transport_order_id', 'id'], $this->database->table('information_schema.STATISTICS')->where('TABLE_SCHEMA', 'crm_ci_test')
             ->where('TABLE_NAME', 'reservation_attachments')->where('INDEX_NAME', 'reservation_attachments_ground_id_index')->orderBy('SEQ_IN_INDEX')->pluck('COLUMN_NAME')->all());
     }

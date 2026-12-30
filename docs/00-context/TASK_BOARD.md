@@ -1,5 +1,31 @@
 # لوحة مهام التعاون
 
+## RES-B2-30 | 2026-12-30 | In progress
+
+Claude Code implements opt-in private reservation attachment storage, presigned URLs and monthly cleanup preserving mail. Scope: reservations, storage config, commands, tests and related docs. Review branch only. Codex reviews and verifies before landing. No live operations.
+
+Implemented, see verification log. Small related edits outside reservations:
+
+- `app/Finance/FinanceMessage.php`: the spool reads B2 rows and selects the two new columns
+- `TicketAttachmentController`
+- the ground and ticket detail views
+- `routes/console.php`
+- `.env.example`
+
+Next: verify hosted tests and the staging probe before activation. [Card](RES_B2_30_STORAGE.md).
+
+Follow-up (owner-approved, same branch): local fallback, offload, circuit breaker, capacity levels and Owner alerts. Implemented, see verification log. Additional paths outside reservations:
+
+- `app/Notifications/CalendarInbox.php`
+- `NotificationController::ownerMenu`
+- `resources/views/notifications/index.blade.php`
+- `lang/{ar,en}/reservation_storage.php`
+- `tests/Support/RestoresArgoReports.php`
+- `ArgoReportsSchemaTest`
+- `GroundFinanceSchemaTest`
+
+CI covers storage rollback, fake B2 and a packaged S3 runtime check.
+
 ## FIN-V5-29 | 2026-12-29 | In progress
 
 Claude Code owns the native Finance workspace in this isolated branch. Paths: finance Laravel module, controllers, routes, navigation, config, new migrations, finance views/lang and assets, tools/finance-lab, related tests and docs. Acceptance: authorized V5 multi-file editing, private persistent save and reopen, daily report integration with historical integrity, no production changes. Codex reviews and verifies before landing.

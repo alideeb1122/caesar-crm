@@ -1,5 +1,24 @@
 # المعمارية
 
+### RES-B2-30 — 2026-12-30
+
+`ReservationAttachmentStore` is the only owner of reservation attachment bytes on either backend. It is used by:
+
+- `TicketPendingUploads`: intake
+- `TicketAttachmentDownloads`: after `TicketRequests` authorizes
+- `TicketTestRelease`
+- `FinanceMessage::spool`: read only
+- `ReservationAttachmentCleanup`
+
+The follow-up adds two classes:
+
+- `ReservationStorageHealth` owns the state row: circuit, capacity levels, local room and Owner alerts.
+- `ReservationAttachmentOffload` owns the background move to B2.
+
+`TicketPendingUploads` asks the health class where to write. Downloads ask whether B2 can be read. `CalendarInbox` lists the storage alert kinds for Owners only.
+
+The S3 client is resolved from the container so tests can bind an in-memory handler. There is no new interface or Flysystem disk. Visa and other modules keep their local disks.
+
 ### CRM-V5-22 — 2026-12-22
 
 ArgoReports owns internal reports and authorizes through ArgoAccess (asEmployee, asHead). Escalation is its only path to mail: it opens one ArgoTickets ticket from the reviewed English copy (ArgoEnglish), and ArgoDelivery sends it as before. ReportRecipients holds the Owner's settings. ReportCopies freezes and delivers copies for DepartmentDailyReports and AttendanceDaySummaries, which keep authorization and the mail body; it depends on neither. PendingWork combines each service's own authorized count into the existing notification summary, with no second poll. Views use the shared x-motion-scene component and data-busy-form.

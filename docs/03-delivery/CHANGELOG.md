@@ -1,5 +1,56 @@
 # سجل التغييرات
 
+## RES-B2-30 follow-up | 2026-12-30 | local, uncommitted
+
+New:
+
+- `ReservationStorageHealth`, `ReservationAttachmentOffload` and `AttachmentTemporarilyUnavailable`
+- `reservations:attachments-offload`, scheduled every 15 minutes while B2 is on
+- `lang/{ar,en}/reservation_storage.php`
+- config and `.env.example` keys for timeout, local cap, reserve, capacity and measurement interval
+
+Changed:
+
+- migration 97 extended
+- intake chooses the backend (`stage()` now returns the backend, the offload flag and the keys)
+- the three creation and correction services record `offload_pending_at`
+- cleanup clears the flag and removes leftover local copies
+- the temporary download notice in `TicketAttachmentController` and the ticket view
+- Owner inbox, menu and badge include storage alerts (`CalendarInbox`, `NotificationController::ownerMenu`, notifications view)
+
+Tests:
+
+- feature tests for outage, both stores unavailable, the cleanup race and capacity
+- unit tests for bucket measurement and hysteresis
+- `FakeB2` gains `afterPut`
+- updated schema and intake tests
+- `RestoresArgoReports` and `ArgoReportsSchemaTest` reapply 97
+
+## RES-B2-30 | 2026-12-30 | local, uncommitted
+
+New:
+
+- `ReservationAttachmentStore` and `ReservationAttachmentCleanup`
+- migration 000097
+- `reservations.b2` and `attachment_cleanup_enabled` config, with `.env.example` keys
+- Artisan `reservations:attachments-storage-check` and `reservations:attachments-cleanup`, plus a monthly schedule that does nothing while the flag is off
+
+Changed:
+
+- creation, correction and ground intake now record the backend
+- the B2 presigned redirect in `TicketAttachmentController`
+- the store used by the test release and by the finance spool
+- the unavailable badge for purged files
+
+Tests:
+
+- `FakeB2`
+- `ReservationAttachmentStoreTest`
+- `ReservationB2AttachmentsTest`
+- updates to the schema, intake and view tests
+
+[Card](../00-context/RES_B2_30_STORAGE.md).
+
 ## FIN-V5-29 | 2026-12-29
 
 Added the opt-in Finance workspace: config `finance_workspace`, middleware, `FinanceWorkbooks`, `FinanceWorkbookFiles`, `FinanceWorkbookSnapshot`, `FinanceWorkbookReports`, `FinanceWorkspaceAssets`, two controllers, routes, menu entry, views, `public/css/finance-workspace.css`, AR/EN lang, migration 96, CRM bundle source `tools/finance-lab/app/crm/` with `build-crm.cjs` and `crm-test.cjs`, a guard in the lab's `tools.js`, daily-report workbook choice and frozen copies, unit and MariaDB tests. [Card](../00-context/FIN_V5_29_WORKSPACE.md).

@@ -82,7 +82,7 @@ final class TicketCorrection
             return $replay;
         }
 
-        $command['storage_keys'] = $inspected === [] ? [] : $this->uploads->stage($inspected);
+        $command += $this->uploads->stage($inspected);
         // 'running' while the callback may still be rolled back; 'completed' once it returned and commit was attempted.
         $phase = 'running';
         try {
@@ -99,11 +99,11 @@ final class TicketCorrection
                 // Commit or an after-commit step failed: the rows may be committed, so the private bytes are kept.
                 throw $error;
             }
-            $this->uploads->discardAfterFailure($command['storage_keys'], $error);
+            $this->uploads->discardAfterFailure($command['storage_keys'], $command['storage_backend'], $error);
         }
         if ($result['replayed']) {
             // Another identical command committed first; only this invocation's unused copies are removed.
-            $this->uploads->discard($command['storage_keys']);
+            $this->uploads->discard($command['storage_keys'], $command['storage_backend']);
         }
 
         return $result;
@@ -250,7 +250,7 @@ final class TicketCorrection
      * One atomic correction inside the caller's locked transaction. Lines are removed before the row changes so the
      * (id, fare_mode) key never blocks a mode switch, then the new lines follow. A normalized no-op rolls everything back.
      *
-     * @param  array{key: string, hash: string, values: array, reason: string, remove: list<int>, files: array, storage_keys: list<string>}  $command
+     * @param  array{key: string, hash: string, values: array, reason: string, remove: list<int>, files: array, storage_backend: string, storage_offload: bool, storage_keys: list<string>}  $command
      */
     private function save(object $user, object $ticket, array $command): array
     {
@@ -290,7 +290,8 @@ final class TicketCorrection
         foreach ($command['files'] as $index => $file) {
             // Like creation, every new file waits for a future real scanner.
             $database->table('reservation_attachments')->insert([
-                'air_ticket_id' => $ticket->id, 'storage_key' => $command['storage_keys'][$index], 'original_name' => $file['original_name'],
+                'air_ticket_id' => $ticket->id, 'storage_key' => $command['storage_keys'][$index], 'storage_backend' => $command['storage_backend'],
+                'offload_pending_at' => $command['storage_offload'] ? $now : null, 'original_name' => $file['original_name'],
                 'safe_name' => $file['safe_name'], 'mime_type' => $file['mime_type'], 'size_bytes' => $file['size_bytes'], 'sha256' => $file['sha256'],
                 'scan_status' => 'pending_scan', 'uploaded_by_user_id' => $user->id, 'created_at' => $now,
             ]);

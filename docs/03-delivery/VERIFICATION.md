@@ -1,5 +1,13 @@
 # سجل التحقق
 
+## RES-B2-30 | 2026-12-30
+
+- Composer validation and locked audit passed. Changed PHP files passed Pint. S3 presigning with offline fixture credentials passed against local vendor.
+- ReservationAttachmentStoreTest, TicketPendingUploadsTest and TicketReleaseViewTest passed with intl, fileinfo, GD and ZIP enabled (40 tests, 276 assertions). Includes simulated storage and monthly removal labels.
+- Full local unit suite passed (1,092 tests, 7,473 assertions, PHP 8.5).
+- Hosted MariaDB migration 97, rollback, access and outage scenarios and the extracted release check remain CI gates. No live credentials, mail, bucket, migration or cleanup used locally.
+- Before enabling, verify the deployed synthetic check and set the capacity. Review cleanup eligibility with a dry run before separately enabling deletes. See [storage guide](../00-context/RES_B2_30_STORAGE.md).
+
 ## FIN-V5-29 | 2026-12-29
 
 2026-12-30. PHP lint and Pint on changed PHP sources, npm run build:crm and npm run test:crm passed locally. GitHub checks and browser review remain pending. [Card](../00-context/FIN_V5_29_WORKSPACE.md).

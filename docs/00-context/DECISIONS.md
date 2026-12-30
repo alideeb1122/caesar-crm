@@ -1,5 +1,38 @@
 # سجل القرارات
 
+## RES-B2-30 follow-up | 2026-12-30
+
+Approved by the owner and implemented:
+
+- With B2 on, validated bytes are always kept locally first and moved to B2 later in the background, with verification. Local originals from before B2 are never deleted.
+- Saving never depends on B2. When neither store can take the files, nothing is saved and the form asks to try again.
+- Owners alone get the storage incident, 85% warning and recovery notices, through the existing inbox.
+
+Chosen here (`مقترح`):
+
+- default local spool cap of 5 GiB and disk reserve of 2 GiB
+- circuit of 15 minutes
+- hysteresis of 5 points
+- a capacity measurement every 60 minutes, counting the whole dedicated bucket
+
+[Card](RES_B2_30_STORAGE.md).
+
+## RES-B2-30 | 2026-12-30
+
+Owner-assigned scope, implemented and off by default. Reservation attachments only:
+
+- New files go to a private Backblaze B2 bucket through the AWS SDK while `RESERVATION_B2_ENABLED` is on. Each row records its backend, so old local files stay where they are and readable.
+- Downloads keep the existing permission checks. A B2 file is then redirected to a presigned link that lasts 5 minutes.
+- The monthly cleanup removes earlier months' bytes only with `--execute` and `RESERVATION_ATTACHMENT_CLEANUP_ENABLED`. It deletes every B2 version and proves it, and fails closed. Records, notices and mail stay.
+
+Proposed, for owner confirmation (`مقترح`):
+
+- uploads still go through the server, not directly to B2
+- cleanup covers both backends
+- quarantined files and upcoming flights or trips are kept
+
+Details and blockers are in [RES_B2_30_STORAGE.md](RES_B2_30_STORAGE.md).
+
 ## FIN-V5-29 | 2026-12-29
 
 Owner-assigned scope (implemented, `مقترح` where marked). The Finance workspace is a separate opt-in feature beside ONLYOFFICE, off by default. Workbooks are private to their creator within their Finance department. The server stores the editor's JSON snapshot, not XLSX, so formulas, formats and sheets reopen without a lossy round trip; XLSX is a download. Saves are revision-checked, never last-writer-wins. Sending a FINANCE daily report freezes copies of the chosen workbooks; copies are read-only and never mailed. `مقترح`, for owner confirmation: own-files-only for heads, no delete or archive, no mail attachment. Details in [FIN_V5_29_WORKSPACE.md](FIN_V5_29_WORKSPACE.md).

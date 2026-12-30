@@ -114,8 +114,25 @@ class ArgoReportsSchemaTest extends StaffSetupTestCase
         }
     }
 
+    /** 93 itself, whose up() is followed by 97's idempotent up(): 93's down rewrites the kind check 97 widens. */
     private function migration(): object
     {
-        return require database_path('migrations/2026_12_21_000093_create_argo_report_tables.php');
+        $argo = require database_path('migrations/2026_12_21_000093_create_argo_report_tables.php');
+
+        return new class($argo)
+        {
+            public function __construct(private readonly object $argo) {}
+
+            public function up(): void
+            {
+                $this->argo->up();
+                (require database_path('migrations/2026_12_30_000097_add_reservation_attachment_storage.php'))->up();
+            }
+
+            public function down(): void
+            {
+                $this->argo->down();
+            }
+        };
     }
 }
