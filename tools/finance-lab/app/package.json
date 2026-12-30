@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "node build.cjs",
+    "build:crm": "node build-crm.cjs",
+    "test:crm": "node crm-test.cjs",
     "test": "node files-test.cjs && node multi-test.cjs && node gates.cjs && node extra.cjs",
     "portable": "node build.cjs && node portable.cjs && node portable-multi-test.cjs"
   },

@@ -9,4 +9,5 @@
     <a class="btn btn-outline-secondary" href="{{ route('staff.daily-report.index', ['lang' => $locale]) }}">{{ __('department_reports.menu') }}</a></div>
 <div class="d-flex flex-wrap align-items-center gap-3 mb-4">@include('department-reports._delivery', ['report' => $report]) @include('department-reports._actions', ['report' => $report, 'compact' => true])</div>
 @include('department-reports._report', ['payload' => $report->payload])
+@include('department-reports._workbooks', ['mode' => 'sent', 'workbooks' => $report->workbooks ?? [], 'route' => 'staff.daily-report.workbook', 'reportId' => $report->id])
 @endsection

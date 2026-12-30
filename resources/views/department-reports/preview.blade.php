@@ -7,6 +7,9 @@
 @include('finance.delivery._assets')
 <div class="page-heading"><div><h1>{{ __('department_reports.preview_title') }}</h1><p>{{ __('department_reports.preview_help') }}</p></div></div>
 @include('department-reports._report', ['payload' => $payload])
+@if(($workbooks ?? null) !== null)
+    @include('department-reports._workbooks', ['mode' => 'picked', 'workbooks' => $workbooks])
+@endif
 <section class="card mb-6" aria-label="{{ __('department_reports.actions.send') }}" data-daily-report-preview-actions>
     <div class="card-body d-flex flex-wrap align-items-center gap-2">
         <a class="btn btn-outline-secondary" href="{{ route('staff.daily-report.index', ['lang' => $locale]) }}"><i class="ti tabler-arrow-{{ $direction === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i>{{ __('department_reports.actions.edit') }}</a>

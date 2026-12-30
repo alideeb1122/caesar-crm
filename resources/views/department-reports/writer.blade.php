@@ -76,6 +76,9 @@
                     <h3 id="report-facts-title" class="h6 mb-1">{{ __('department_reports.fields.facts') }}</h3>
                     <p class="mb-0 small text-body-secondary">{{ __('department_reports.providers.'.($provider ?? 'none')) }}</p>
                 </section>
+                @if(($workbooks ?? null) !== null)
+                    @include('department-reports._workbooks', ['mode' => 'choose', 'workbooks' => $workbooks])
+                @endif
                 <div class="d-flex flex-wrap gap-2">
                     <button class="btn btn-outline-secondary" type="submit" name="action" value="save"><i class="ti tabler-device-floppy" aria-hidden="true"></i>{{ __('department_reports.actions.save') }}</button>
                     <button class="btn btn-outline-primary" type="submit" name="action" value="preview"><i class="ti tabler-eye" aria-hidden="true"></i>{{ __('department_reports.actions.preview') }}</button>

@@ -31,6 +31,11 @@ git -C "$workspace/source" -c core.hooksPath=/dev/null checkout --quiet --detach
     composer validate --strict
     composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --no-plugins
     git diff --exit-code -- composer.json composer.lock
+    cd tools/finance-lab/app
+    npm ci --ignore-scripts --no-audit --no-fund
+    npm run test:crm
+    npm run build:crm
+    git diff --exit-code -- package.json package-lock.json
 )
 php "$tool_directory/build-bundle.php" "$workspace/source" "$workspace/artifact" "$commit"
 # The verification copy is disposable; only these two files are deliverables.

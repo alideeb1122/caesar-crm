@@ -163,6 +163,9 @@ jobs:
           php tools/deploy/check-bundle.php "$RUNNER_TEMP/crm-release/bundle.zip" "$RUNNER_TEMP/crm-roundtrip"
           test ! -e "$RUNNER_TEMP/crm-roundtrip/app/local-only.php"
           test ! -e "$RUNNER_TEMP/crm-roundtrip/.env"
+          for asset in manifest.json workspace.js workspace.css; do
+            test -s "$RUNNER_TEMP/crm-roundtrip/public/build/finance-workspace/$asset"
+          done
           git show "$BUILD_COMMIT:app/Providers/AppServiceProvider.php" | cmp - "$RUNNER_TEMP/crm-roundtrip/app/Providers/AppServiceProvider.php"
           php tools/deploy/check-attendance-export-runtime.php "$RUNNER_TEMP/crm-roundtrip"
 

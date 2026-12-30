@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## FIN-V5-29 | 2026-12-29
+
+Added the opt-in Finance workspace: config `finance_workspace`, middleware, `FinanceWorkbooks`, `FinanceWorkbookFiles`, `FinanceWorkbookSnapshot`, `FinanceWorkbookReports`, `FinanceWorkspaceAssets`, two controllers, routes, menu entry, views, `public/css/finance-workspace.css`, AR/EN lang, migration 96, CRM bundle source `tools/finance-lab/app/crm/` with `build-crm.cjs` and `crm-test.cjs`, a guard in the lab's `tools.js`, daily-report workbook choice and frozen copies, unit and MariaDB tests. [Card](../00-context/FIN_V5_29_WORKSPACE.md).
+
 ## RES-PAY and Finance Lab | 2026-12-29
 
 Updated four flagged Composer dependencies with two transitive dependencies. Added the standalone multi-file finance preview source and synthetic tests outside release roots. No real data or staff-facing change from the preview.

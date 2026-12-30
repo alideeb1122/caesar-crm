@@ -21,7 +21,7 @@ use Throwable;
  * DEPARTMENT-DAILY-REPORTS "my daily report" for department writers (staff.daily-report.*). DepartmentDailyReports
  * authorizes the account on every request and computes everything; this controller maps the form's three actions (save the
  * draft, preview, send today's report), the preview's send, the deliberate retry of a failed mail and the downloads. Only
- * text fields and the draft's version are read from the request. A failure logs only the exception class and a reference.
+ * text fields, the draft's version and (FIN-V5-29) a Finance writer's chosen workbook IDs are read from the request. A failure logs only the exception class and a reference.
  */
 final class DepartmentDailyReportController extends Controller
 {
@@ -60,7 +60,12 @@ final class DepartmentDailyReportController extends Controller
         $action = in_array($request->input('action'), ['save', 'preview', 'send'], true) ? $request->input('action') : 'save';
 
         return $this->command($request, function () use ($request, $locale, $action): RedirectResponse {
-            $saved = $this->reports->save($request->session(), $request->only(['title', 'summary', 'obstacles', 'lock_version']));
+            $input = $request->only(['title', 'summary', 'obstacles', 'lock_version']);
+            // FIN-V5-29: the form marks that it showed the workbook choice, so an empty choice clears it and no other form does.
+            if ($request->input('finance_workbooks_shown') === '1') {
+                $input['finance_workbooks'] = $request->input('finance_workbooks', []);
+            }
+            $saved = $this->reports->save($request->session(), $input);
 
             return match ($action) {
                 'preview' => redirect()->route('staff.daily-report.preview', ['lang' => $locale], 303),

@@ -1,5 +1,9 @@
 # نموذج البيانات
 
+## FIN-V5-29 | 2026-12-29
+
+Migration 000096 adds `finance_workbooks` (owner, department, title, source format, revision, private content key with size and SHA-256, sheet count, active sheet, import notes, macro flag), `finance_workbook_report_picks` (draft choice per department daily report and workbook) and `finance_workbook_report_copies` (one frozen copy per report and workbook: revision, saved time, title, own content key, size, SHA-256). Additive, seeds nothing, no existing table changes, refuses rollback once any table holds rows. Contents live in `storage/app/finance-workbooks-private`, not the database. [Card](../00-context/FIN_V5_29_WORKSPACE.md).
+
 ## RES-PAY-28 | 2026-12-29
 
 Migration 000095 adds nullable ascii_bin cash_method and cash_channel to air_tickets and ground_transport_orders, extends payment_status checks for on_account and checks location, method and channel. No backfill. Each table uses a separate ALTER. Pause writes, back up and verify both tables before enabling new forms. Down refuses any recorded method, channel or on-account row. Do not roll back to an old writer with new data.

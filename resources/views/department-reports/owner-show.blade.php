@@ -8,4 +8,5 @@
     @include('department-reports._owner-files', ['report' => $report])
 </div>
 @include('department-reports._report', ['payload' => $report->payload])
+@include('department-reports._workbooks', ['mode' => 'sent', 'workbooks' => $report->workbooks ?? [], 'route' => 'owner.department-reports.workbook', 'reportId' => $report->id])
 @endsection

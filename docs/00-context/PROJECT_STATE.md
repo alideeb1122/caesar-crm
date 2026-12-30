@@ -1,5 +1,15 @@
 # حالة المشروع
 
+## FIN-V5-29 | 2026-12-29
+
+**Last completed step:** Claude Code implemented the opt-in Finance workspace locally (workspace page and JSON routes, private workbook storage with revision-checked saves, daily report workbook choice and frozen copies, migration 96, CRM bundle source and build script, tests, docs). Local asset build and CRM state tests passed.
+
+**Current work:** awaiting Codex review.
+
+**Next step:** Verify GitHub checks and browser behaviour before enabling Finance.
+
+**Open:** see blockers and owner questions in [the card](FIN_V5_29_WORKSPACE.md). Feature stays off (`FINANCE_WORKSPACE_ENABLED`) until review.
+
 ## RES-PAY and Finance Lab | 2026-12-29
 
 Updated the Composer lock for the audit failures and staged the offline finance preview under tools/finance-lab. Current work is isolated from live data. Next check both hosted workflows before packaging. Open question: approve a separate authenticated integration before exposing finance in CRM.

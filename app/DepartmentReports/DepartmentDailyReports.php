@@ -4,6 +4,7 @@ namespace App\DepartmentReports;
 
 use App\Attendance\AttendanceToday;
 use App\Finance\FinanceReportPeriod;
+use App\Finance\FinanceWorkbookReports;
 use App\Identity\IdentityEmailTransport;
 use App\ReportRecipients\ReportCopies;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -35,6 +36,8 @@ use Throwable;
  *   as AttendanceDaySummaries does; a claim abandoned mid-send reads as unknown after the identity lease. Only a failed (or a
  *   never attempted) delivery may be tried again, deliberately, with the same files. The Owner's additional recipients then
  *   get their own private copies (ReportCopies), only when the Owner has a verified address; their outcome never changes the Owner's.
+ * - FIN-V5-29: a FINANCE writer may choose own workspace workbooks with the draft; sending copies them as they are then and
+ *   freezes the copies with the report (FinanceWorkbookReports). They are read on the report's pages, not mailed.
  * - The Owner reads every sent report by date and department, with the departments that have not sent; writers read their
  *   own current department's sent reports. Everything else is refused like an unknown report.
  */
@@ -59,6 +62,7 @@ final class DepartmentDailyReports
         private readonly DepartmentReportMail $mail,
         private readonly AttendanceToday $today,
         private readonly ReportCopies $copies,
+        private readonly FinanceWorkbookReports $workbooks,
     ) {}
 
     /** The writer's page: today's draft or sent report, a suggested title and the department's latest sent reports. */
@@ -71,7 +75,8 @@ final class DepartmentDailyReports
             return ['writer' => $writer, 'date' => $date, 'report' => $report === null ? null : $this->summary($report), 'provider' => DepartmentReportFacts::provider($writer->department_code),
                 'title' => trans('department_reports.default_title', ['department' => AttendanceToday::name((array) $writer, 'department', $locale), 'date' => $date], $locale),
                 'recent' => $this->summaries($this->rows()->where('department_id', $writer->department_id)->where('status', 'submitted')
-                    ->orderByDesc('report_date')->limit(self::RECENT)->get()->all())];
+                    ->orderByDesc('report_date')->limit(self::RECENT)->get()->all()),
+                'workbooks' => $report === null || $report->status === 'draft' ? $this->workbooks->choices($writer, $report?->id === null ? null : (int) $report->id) : null];
         });
     }
 
@@ -95,8 +100,10 @@ final class DepartmentDailyReports
     {
         $fields = $this->fields($input);
         $expected = $this->version($input['lock_version'] ?? null);
+        // FIN-V5-29: present only when the form showed the workbook choice, so another form never clears it.
+        $picks = array_key_exists('finance_workbooks', $input) ? ['ids' => $input['finance_workbooks']] : null;
         try {
-            return $this->access->asWriter($session, function (object $writer) use ($fields, $expected): array {
+            return $this->access->asWriter($session, function (object $writer) use ($fields, $expected, $picks): array {
                 $database = $this->database();
                 $now = $this->now();
                 $date = DepartmentReportFacts::reportDate($now);
@@ -109,6 +116,9 @@ final class DepartmentDailyReports
                         'department_id' => $writer->department_id, 'report_date' => $date, 'status' => 'draft', 'lock_version' => 1,
                         'created_by_user_id' => $writer->id, 'updated_by_user_id' => $writer->id, 'delivery_attempts' => 0, 'created_at' => $now, 'updated_at' => $now,
                     ]);
+                    if ($picks !== null) {
+                        $this->workbooks->pick($writer, $id, $picks['ids']);
+                    }
 
                     return ['id' => $id, 'lock_version' => 1];
                 }
@@ -120,6 +130,9 @@ final class DepartmentDailyReports
                 }
                 $database->table('department_daily_reports')->where('id', $row->id)->update($fields + ['lock_version' => $expected + 1,
                     'updated_by_user_id' => $writer->id, 'updated_at' => $now]);
+                if ($picks !== null) {
+                    $this->workbooks->pick($writer, (int) $row->id, $picks['ids']);
+                }
 
                 return ['id' => (int) $row->id, 'lock_version' => $expected + 1];
             });
@@ -143,7 +156,8 @@ final class DepartmentDailyReports
             throw $this->refusal($composed['draft'] === null ? 'no_draft' : 'already_sent');
         }
 
-        return ['payload' => $composed['payload'], 'lock_version' => (int) $composed['draft']->lock_version, 'ready' => $this->sendable($composed['draft'])];
+        return ['payload' => $composed['payload'], 'lock_version' => (int) $composed['draft']->lock_version, 'ready' => $this->sendable($composed['draft']),
+            'workbooks' => $composed['workbooks']];
     }
 
     /**
@@ -170,14 +184,18 @@ final class DepartmentDailyReports
         }
         $payload = $composed['payload'];
         $files = $this->render($payload);
+        $workbooks = [];
         try {
-            $result = $this->access->asWriter($session, fn (object $writer): array => $this->freeze($writer, (int) $draft->id, $expected, $payload, $files));
+            $workbooks = $this->access->asWriter($session, fn (object $writer): array => $this->workbooks->prepare($writer, (int) $draft->id));
+            $result = $this->access->asWriter($session, fn (object $writer): array => $this->freeze($writer, (int) $draft->id, $expected, $payload, $files, $workbooks));
         } catch (Throwable $error) {
             $this->discard($files);
+            $this->workbooks->discard($workbooks);
             throw $error;
         }
         if ($result['replayed']) {
             $this->discard($files);
+            $this->workbooks->discard($workbooks);
         } else {
             $this->deliver($result['id']);
         }
@@ -208,10 +226,16 @@ final class DepartmentDailyReports
         return $this->outcome($id, false);
     }
 
-    /** A sent report of the writer's current department, with its frozen payload. */
+    /** A sent report of the writer's current department, with its frozen payload and any Finance workbook copies. */
     public function writerReport(Session $session, int $id): object
     {
-        return $this->access->asWriter($session, fn (object $writer): object => $this->sent($id, $writer->department_id));
+        return $this->access->asWriter($session, fn (object $writer): object => $this->withWorkbooks($this->sent($id, $writer->department_id)));
+    }
+
+    /** @return array{copy: array, snapshot: string} a Finance workbook copy sent with a report of the writer's department */
+    public function writerWorkbook(Session $session, int $id, int $copy): array
+    {
+        return $this->access->asWriter($session, fn (object $writer): array => $this->workbooks->copy((int) $this->sent($id, $writer->department_id)->id, $copy));
     }
 
     /** @return array{path: string, name: string, mime: string} a stored file of a sent report of the writer's department */
@@ -251,7 +275,13 @@ final class DepartmentDailyReports
 
     public function ownerReport(Session $session, int $id): object
     {
-        return $this->access->asOwner($session, fn (): object => $this->sent($id, null));
+        return $this->access->asOwner($session, fn (): object => $this->withWorkbooks($this->sent($id, null)));
+    }
+
+    /** @return array{copy: array, snapshot: string} a Finance workbook copy sent with any report, for the Owner */
+    public function ownerWorkbook(Session $session, int $id, int $copy): array
+    {
+        return $this->access->asOwner($session, fn (): array => $this->workbooks->copy((int) $this->sent($id, null)->id, $copy));
     }
 
     /** @return array{path: string, name: string, mime: string} */
@@ -276,7 +306,10 @@ final class DepartmentDailyReports
                 default => DepartmentReportFacts::none(),
             };
 
-            return ['writer' => $writer, 'now' => $now, 'date' => $date, 'draft' => $this->day($writer->department_id, $date), 'facts' => $facts];
+            $draft = $this->day($writer->department_id, $date);
+
+            return ['writer' => $writer, 'now' => $now, 'date' => $date, 'draft' => $draft, 'facts' => $facts,
+                'workbooks' => $draft === null ? null : $this->workbooks->picked($writer, (int) $draft->id)];
         });
         $context['facts'] ??= $this->read('hr', fn (): array => DepartmentReportFacts::attendance($this->today->forHr($session)));
         $writer = $context['writer'];
@@ -307,7 +340,7 @@ final class DepartmentDailyReports
     }
 
     /** Inside the writer transaction: the same draft of the same day becomes the sent report, or the sent one is returned. */
-    private function freeze(object $writer, int $id, int $expected, array $payload, array $files): array
+    private function freeze(object $writer, int $id, int $expected, array $payload, array $files, array $workbooks = []): array
     {
         $database = $this->database();
         $row = $database->table('department_daily_reports')->where('id', $id)->lockForUpdate()->first();
@@ -335,6 +368,7 @@ final class DepartmentDailyReports
         if ($updated !== 1) {
             throw new RuntimeException('A locked department report draft did not change.');
         }
+        $this->workbooks->freeze($id, $workbooks, $now);
         $this->copies->freeze(ReportCopies::DEPARTMENT_REPORT, $id);
 
         return ['id' => $id, 'replayed' => false];
@@ -472,6 +506,13 @@ final class DepartmentDailyReports
 
         return ['path' => $this->files->verified($report->{$kind.'_key'}, $kind, $report->{$kind.'_sha256'}, (int) $report->{$kind.'_size'}),
             'name' => DepartmentReportPayload::filename($report->payload, $kind), 'mime' => $kind === 'docx' ? DepartmentReportDocument::MIME : DepartmentReportWorkbook::MIME];
+    }
+
+    private function withWorkbooks(object $report): object
+    {
+        $report->workbooks = $this->workbooks->copies((int) $report->id);
+
+        return $report;
     }
 
     /** A row with its read delivery state and, once sent, its verified payload; a draft has neither. */

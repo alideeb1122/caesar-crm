@@ -7,7 +7,8 @@ export function modal(title){
  el('heading').textContent=title;el('content').replaceChildren()
  if(!el('modal').open)el('modal').showModal()
 }
-el('close').onclick=()=>el('modal').close()
+// The lab page has the dialog; the CRM workspace imports only the export helpers and has none.
+if(el('close'))el('close').onclick=()=>el('modal').close()
 function area(r){const {endRow,endColumn}=r.getRange();return (endRow+1)*(endColumn+1)}
 function table(rows,parent){
  const t=node('table','',parent)

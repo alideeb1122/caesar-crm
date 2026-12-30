@@ -1,5 +1,9 @@
 # سجل التحقق
 
+## FIN-V5-29 | 2026-12-29
+
+2026-12-30. PHP lint and Pint on changed PHP sources, npm run build:crm and npm run test:crm passed locally. GitHub checks and browser review remain pending. [Card](../00-context/FIN_V5_29_WORKSPACE.md).
+
 ## RES-PAY and Finance Lab | 2026-12-29
 
 Composer validate and locked audit passed. CRM unit tests passed (1068), JavaScript tests passed (210). Finance import, restore, export, merge, switching, macro warning and print checks passed using synthetic data. The finance lab npm audit and offline portable multi-file checks passed on Chrome and Edge. Hosted verification applies to the new commit separately.

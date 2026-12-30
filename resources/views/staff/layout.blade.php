@@ -90,6 +90,10 @@
     if ($financeLink) {
         // Presentation only: FinanceDailyReports and FinanceReports independently re-check the Finance account on every read.
         $financeGroup[] = $navLink($navUrl('staff.finance-daily-report.index'), 'finance_daily.menu', 'table', request()->routeIs('staff.finance-daily-report.*'));
+        if (\App\Finance\FinanceWorkbooks::enabled()) {
+            // FIN-V5-29, presentation only: FinanceWorkbooks independently re-checks the Finance member and each workbook's owner.
+            $financeGroup[] = $navLink($navUrl('staff.finance-workspace.index'), 'finance_workspace.menu', 'folder', request()->routeIs('staff.finance-workspace.*'));
+        }
         foreach (['index' => ['mail', 'menu', null], 'visa' => ['e-passport', 'menu_visa', 'visa'], 'tickets' => ['plane', 'menu_tickets', 'tickets']] as $page => [$icon, $label, $count]) {
             $financeGroup[] = $navLink($navUrl('staff.finance-inbox.'.$page), 'finance_inbox.'.$label, $icon, request()->routeIs('staff.finance-inbox.'.$page), $count === null ? [] : ['badge' => (int) ($financeUnread[$count] ?? 0)]);
         }

@@ -20,6 +20,8 @@ use App\Http\Controllers\FinanceInboxController;
 use App\Http\Controllers\FinanceManualRetryController;
 use App\Http\Controllers\FinanceRecipientsController;
 use App\Http\Controllers\FinanceReportController;
+use App\Http\Controllers\FinanceWorkbookCopyController;
+use App\Http\Controllers\FinanceWorkspaceController;
 use App\Http\Controllers\FirstOwnerOnboardingController;
 use App\Http\Controllers\GroundController;
 use App\Http\Controllers\NotificationController;
@@ -49,6 +51,7 @@ use App\Http\Controllers\VisaChangeReviewController;
 use App\Http\Controllers\VisaFinanceReportController;
 use App\Http\Controllers\VisaRequestController;
 use App\Http\Controllers\VisaReviewController;
+use App\Http\Middleware\EnsureFinanceWorkspaceEnabled;
 use App\Http\Middleware\EnsureOwnerSession;
 use App\Http\Middleware\EnsureStaffSession;
 use App\ReportRecipients\ReportRecipients;
@@ -247,6 +250,21 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('{id}', [DepartmentDailyReportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::post('{id}/retry', [DepartmentDailyReportController::class, 'retry'])->where('id', '[1-9][0-9]{0,17}')->name('retry');
             Route::get('{id}/files/{kind}', [DepartmentDailyReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->whereIn('kind', ['docx', 'xlsx'])->name('file');
+            // FIN-V5-29: a Finance workbook copy sent with the report, read-only; there is no save route for a copy.
+            Route::middleware(EnsureFinanceWorkspaceEnabled::class)->where(['id' => '[1-9][0-9]{0,17}', 'copy' => '[1-9][0-9]{0,17}'])->group(function (): void {
+                Route::get('{id}/workbooks/{copy}', [FinanceWorkbookCopyController::class, 'writer'])->name('workbook');
+                Route::get('{id}/workbooks/{copy}/data', [FinanceWorkbookCopyController::class, 'writerData'])->name('workbook-data');
+            });
+        });
+        // FIN-V5-29: each Finance account's own workbooks (POST with CSRF). FinanceWorkbooks re-authorizes the Finance member and
+        // scopes every workbook to its creator on every request; the whole area is 404 while the workspace is off.
+        Route::prefix('finance/workspace')->name('finance-workspace.')->middleware(EnsureFinanceWorkspaceEnabled::class)->group(function (): void {
+            Route::get('/', [FinanceWorkspaceController::class, 'index'])->name('index');
+            Route::get('files', [FinanceWorkspaceController::class, 'files'])->name('files.index');
+            Route::post('files', [FinanceWorkspaceController::class, 'store'])->name('files.store');
+            Route::get('files/{id}', [FinanceWorkspaceController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('files.show');
+            Route::post('files/{id}', [FinanceWorkspaceController::class, 'update'])->where('id', '[1-9][0-9]{0,17}')->name('files.update');
+            Route::post('files/{id}/rename', [FinanceWorkspaceController::class, 'rename'])->where('id', '[1-9][0-9]{0,17}')->name('files.rename');
         });
         // ARGO-INCIDENT-TICKETS: the RESERVATIONS heads' Argo incident tickets, settings and daily follow-up popup (POST, CSRF).
         // ArgoAccess re-authorizes the head and their department on every request; the URL names no department or user.
@@ -424,6 +442,11 @@ if (app()->environment(['local', 'testing', 'staging'])) {
             Route::get('/', [OwnerDepartmentReportController::class, 'index'])->name('index');
             Route::get('{id}', [OwnerDepartmentReportController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
             Route::get('{id}/files/{kind}', [OwnerDepartmentReportController::class, 'file'])->where('id', '[1-9][0-9]{0,17}')->whereIn('kind', ['docx', 'xlsx'])->name('file');
+            // FIN-V5-29: read-only Finance workbook copies sent with a report; no Owner command exists.
+            Route::middleware(EnsureFinanceWorkspaceEnabled::class)->where(['id' => '[1-9][0-9]{0,17}', 'copy' => '[1-9][0-9]{0,17}'])->group(function (): void {
+                Route::get('{id}/workbooks/{copy}', [FinanceWorkbookCopyController::class, 'owner'])->name('workbook');
+                Route::get('{id}/workbooks/{copy}/data', [FinanceWorkbookCopyController::class, 'ownerData'])->name('workbook-data');
+            });
         });
         // FIN-REPORTS: the Owner browses and downloads Finance reports by period; no upload route exists here.
         Route::prefix('finance-reports')->name('finance-reports.')->group(function (): void {

@@ -1,5 +1,12 @@
 # لوحة مهام التعاون
 
+## FIN-V5-29 | 2026-12-29 | In progress
+
+Claude Code owns the native Finance workspace in this isolated branch. Paths: finance Laravel module, controllers, routes, navigation, config, new migrations, finance views/lang and assets, tools/finance-lab, related tests and docs. Acceptance: authorized V5 multi-file editing, private persistent save and reopen, daily report integration with historical integrity, no production changes. Codex reviews and verifies before landing.
+
+Implemented behind a disabled flag. Also touched (minimal, for the report wiring): `app/DepartmentReports/DepartmentDailyReports.php`, `DepartmentDailyReportController` and four `department-reports` views. Release build and MariaDB workflow updated. [Card](FIN_V5_29_WORKSPACE.md).
+
+
 ## RES-PAY-28 | 2026-12-29 | Local implementation and focused checks complete
 
 Claude Code: reservations ticket/ground payment entry views, related UI JS and reservation_ticket_ui/reservation_ground_ui locales. Codex: controllers, display, validation, migration, finance payloads, reports, tests, docs and review. Owner request: Visa receipt combinations on reservations; preserve historical records and correction behavior. Isolated local only, no deployment or live data.

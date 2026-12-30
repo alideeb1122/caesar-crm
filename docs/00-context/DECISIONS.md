@@ -1,5 +1,9 @@
 # سجل القرارات
 
+## FIN-V5-29 | 2026-12-29
+
+Owner-assigned scope (implemented, `مقترح` where marked). The Finance workspace is a separate opt-in feature beside ONLYOFFICE, off by default. Workbooks are private to their creator within their Finance department. The server stores the editor's JSON snapshot, not XLSX, so formulas, formats and sheets reopen without a lossy round trip; XLSX is a download. Saves are revision-checked, never last-writer-wins. Sending a FINANCE daily report freezes copies of the chosen workbooks; copies are read-only and never mailed. `مقترح`, for owner confirmation: own-files-only for heads, no delete or archive, no mail attachment. Details in [FIN_V5_29_WORKSPACE.md](FIN_V5_29_WORKSPACE.md).
+
 ## RES-PAY-28 | 2026-12-29
 
 Use Visa receipt routes for air and ground. New payments use the two Visa choices, cash and on account. Preserve installment only on existing records. Never infer a historic cash method. Allow exact replay before requiring new details. Preserve an unknown method on a correction only at the same cash location under the ticket lock.
