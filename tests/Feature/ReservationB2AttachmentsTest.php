@@ -77,7 +77,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
     }
 
     /** An active RESERVATIONS head with a finance route and a supplier, signed in to the services. */
-    private function head(): void
+    private function prepareReservationHead(): void
     {
         $this->activeStaff('department_head');
         app(Departments::class)->activateForOwner($this->session, $this->staff['department'], ['reason' => 'تفعيل قسم الحجوزات']);
@@ -155,7 +155,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_each_file_keeps_its_backend_and_b2_files_download_only_through_scoped_short_lived_links(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $old = $this->ticket('AB12CD');
         $this->b2 = FakeB2::bind();
         $new = $this->ticket('ZZ11YY');
@@ -224,7 +224,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_a_b2_outage_never_blocks_saving_and_alerts_only_the_owner_once_until_the_backlog_drains(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $owner = $this->ownerId();
         $this->b2 = FakeB2::bind();
         $this->b2->failures['PutObject'] = 'ServiceUnavailable';
@@ -267,7 +267,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_an_empty_queue_does_not_report_recovery_until_b2_responds(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $owner = $this->ownerId();
         $this->b2 = FakeB2::bind();
         app(ReservationStorageHealth::class)->recordFailure();
@@ -286,7 +286,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_when_neither_store_can_take_the_files_nothing_is_saved_and_the_form_asks_to_retry(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $this->b2 = FakeB2::bind();
         config()->set('reservations.b2.local_cap_bytes', 1);
         $this->b2->failures['PutObject'] = 'ServiceUnavailable';
@@ -321,7 +321,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_an_offload_racing_the_monthly_cleanup_never_brings_a_purged_file_back(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $this->b2 = FakeB2::bind();
         $file = $this->file($this->ticket('AB12CD'));
         // The cleanup commits while the upload is in flight: it removes the local copy and marks the row purged.
@@ -340,7 +340,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_capacity_levels_warn_the_owner_then_keep_new_files_local_and_recover_with_hysteresis(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $owner = $this->ownerId();
         $this->b2 = FakeB2::bind();
         config()->set('reservations.b2.capacity_bytes', 1000);
@@ -381,7 +381,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
     public function test_monthly_cleanup_removes_only_settled_earlier_files_fails_closed_and_keeps_every_record_and_notice(): void
     {
-        $this->head();
+        $this->prepareReservationHead();
         $local = $this->ticket('AA11AA');
         $this->b2 = FakeB2::bind();
         [$remote, $queued, $quarantined, $upcoming] = [$this->ticket('BB22BB'), $this->ticket('CC33CC'), $this->ticket('DD44DD'), $this->ticket('EE55EE')];
