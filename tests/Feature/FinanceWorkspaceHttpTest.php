@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\DepartmentReports\DepartmentReportFiles;
 use App\Finance\FinanceWorkbookFiles;
 use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
@@ -51,6 +52,15 @@ class FinanceWorkspaceHttpTest extends StaffSetupTestCase
             foreach (['finance_workbook_report_copies', 'finance_workbooks'] as $table) {
                 foreach ($this->database->table($table)->pluck('storage_key') as $key) {
                     $files->discard($key);
+                }
+            }
+            // The submission also creates ordinary report documents. Remove only this fixture's files before losing their keys.
+            $documents = app(DepartmentReportFiles::class);
+            foreach ($this->database->table('department_daily_reports')->get(['docx_key', 'xlsx_key']) as $row) {
+                foreach (['docx' => $row->docx_key, 'xlsx' => $row->xlsx_key] as $kind => $key) {
+                    if ($key !== null) {
+                        $documents->discard($documents->path($key, $kind));
+                    }
                 }
             }
             $this->database->table('finance_workbook_report_copies')->delete();
