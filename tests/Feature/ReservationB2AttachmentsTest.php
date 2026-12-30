@@ -392,7 +392,9 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
         }
         $this->database->table('reservation_attachments')->where('id', $this->file($quarantined)->id)->update(['scan_status' => 'quarantined']);
         $this->database->table('air_tickets')->where('public_id', $upcoming)->update(['flight_at_utc' => '2099-01-01 10:00:00']);
-        $this->database->table('air_tickets')->where('public_id', '<>', $upcoming)->update(['flight_at_utc' => '2026-11-01 11:30:00']);
+        // ActiveOwnerTestCase freezes MariaDB time independently of the runner's wall clock.
+        $thisMonth = new DateTimeImmutable($this->file($local)->created_at, new DateTimeZone('UTC'));
+        $this->database->table('air_tickets')->where('public_id', '<>', $upcoming)->update(['flight_at_utc' => $thisMonth->format('Y-m-d H:i:s')]);
 
         $finance = app(FinanceMessage::class);
         $this->assertTrue($finance->ticketFilesReady($this->notice($local)));
@@ -406,11 +408,11 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
         ];
         $before = $records();
         $cleanup = app(ReservationAttachmentCleanup::class);
-        $nextMonth = new DateTimeImmutable('first day of next month 03:00', new DateTimeZone('Asia/Damascus'));
+        $nextMonth = $thisMonth->setTimezone(new DateTimeZone('Asia/Damascus'))->modify('first day of next month')->setTime(3, 0);
         $audits = fn (string $result): int => $this->database->table('audit_events')->where('event_type', ReservationAttachmentCleanup::EVENT)->where('result', $result)->count();
 
         // This month's files are never in scope; earlier months' files are listed by a dry run that removes nothing.
-        $this->assertSame(0, $cleanup->run(100, false)['eligible']);
+        $this->assertSame(0, $cleanup->run(100, false, $thisMonth)['eligible']);
         $this->assertSame(2, $cleanup->run(100, false, $nextMonth)['eligible']);
         $this->assertSame(0, Artisan::call('reservations:attachments-cleanup'));
         $this->assertSame(1, Artisan::call('reservations:attachments-cleanup --execute'), 'The flag is off by default.');
