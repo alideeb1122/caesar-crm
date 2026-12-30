@@ -228,7 +228,7 @@ class ArgoReportsHttpTest extends AttendanceTestCase
         $this->assertSame(1, $this->database->table('argo_ticket_attachments')->where('ticket_id', $ticket->id)->count());
         $this->assertDoesNotMatchRegularExpression('/\p{Arabic}/u', (string) $this->database->table('argo_ticket_attachments')->value('original_name'));
         $message = (string) file_get_contents(app(ArgoFiles::class)->verified($delivery->message_key, $delivery->message_sha256, (int) $delivery->message_size));
-        $this->assertDoesNotMatchRegularExpression('/\p{Arabic}/u', $message.quoted_printable_decode($message).mb_decode_mimeheader($message));
+        $this->assertEnglishMessage($message);
         $this->assertStringNotContainsString('private.pdf', $message);
 
         $this->http('employee');
@@ -237,6 +237,22 @@ class ArgoReportsHttpTest extends AttendanceTestCase
     }
 
     /** Signs one account in over HTTP, signing the previous one out first. */
+    private function assertEnglishMessage(string $message): void
+    {
+        // MIME boundaries may contain "=AB". Decoding the entire wire message as quoted-printable corrupts them.
+        $this->assertDoesNotMatchRegularExpression('/\p{Arabic}/u', $message);
+        foreach (explode("\r\n", $message) as $line) {
+            if (str_contains($line, '=?')) {
+                $this->assertDoesNotMatchRegularExpression('/\p{Arabic}/u', mb_decode_mimeheader($line));
+            }
+        }
+        foreach (['plain', 'html'] as $type) {
+            $pattern = "/^Content-Type: text\/$type; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n(.*?)\r\n--[^\r\n]+/msi";
+            $this->assertSame(1, preg_match_all($pattern, $message, $parts), "Expected one text/$type body.");
+            $this->assertDoesNotMatchRegularExpression('/\p{Arabic}/u', quoted_printable_decode($parts[1][0]));
+        }
+    }
+
     private function http(string $actor): void
     {
         if ($this->httpUser === $actor) {
