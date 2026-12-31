@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "084f332b27d66447804dea394b443105",
+    "content-hash": "660683bc25800c06ee9d6b07168427df",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2988,16 +2988,16 @@
         },
         {
             "name": "openspout/openspout",
-            "version": "v5.20.2",
+            "version": "5.x-dev",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openspout/openspout.git",
-                "reference": "7486ddcc183bd28f05c839c320c67009b4f8ef22"
+                "reference": "5a505a89c3291e5ef229eda87fd2c4fe37a2d138"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openspout/openspout/zipball/7486ddcc183bd28f05c839c320c67009b4f8ef22",
-                "reference": "7486ddcc183bd28f05c839c320c67009b4f8ef22",
+                "url": "https://api.github.com/repos/openspout/openspout/zipball/5a505a89c3291e5ef229eda87fd2c4fe37a2d138",
+                "reference": "5a505a89c3291e5ef229eda87fd2c4fe37a2d138",
                 "shasum": ""
             },
             "require": {
@@ -3026,6 +3026,7 @@
                 "ext-mbstring": "To handle non UTF-8 CSV files (if \"iconv\" is not already installed)",
                 "ext-openssl": "To read and write password-protected XLSX files"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -3068,7 +3069,7 @@
             ],
             "support": {
                 "issues": "https://github.com/openspout/openspout/issues",
-                "source": "https://github.com/openspout/openspout/tree/v5.20.2"
+                "source": "https://github.com/openspout/openspout/tree/5.x"
             },
             "funding": [
                 {
@@ -3080,7 +3081,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-29T20:16:23+00:00"
+            "time": "2026-12-31T07:29:49+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -9328,7 +9329,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "openspout/openspout": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
