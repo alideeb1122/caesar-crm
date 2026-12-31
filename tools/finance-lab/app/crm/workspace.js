@@ -11,7 +11,7 @@ import '@univerjs/preset-sheets-core/lib/index.css'
 import {load} from '../load.js'
 import {download} from '../tools.js'
 import {LIMIT,mark,clean,neighbour} from '../files.mjs'
-import {format,labels,search,recent,step,extension,SOURCES,blank,compare,status,translate} from './state.mjs'
+import {format,labels,search,recent,step,extension,baseName,SOURCES,blank,compare,status,translate,mb,untitled,visible} from './state.mjs'
 
 const root=document.getElementById('finance-workspace'),settings=document.getElementById('finance-workspace-config')
 if(root&&settings)start(JSON.parse(settings.textContent))
@@ -30,6 +30,11 @@ function start(cfg){
  const keyOf=()=>JSON.stringify(wb.save().sheets)
  const name=rec=>rec.wid?labels(files).get(rec.wid)??rec.title:rec.title
  const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x}
+ const tooLarge=need=>t('too_large_local',{need:need?mb(need,true):'?',size:mb(cfg.maxBytes)})
+ // The editor draws to the size of its box; whenever the box changes (full screen in or out, window, banners) it redraws.
+ // The live editor is kept as it is, so edits, selection and the active sheet stay.
+ let resizing=0
+ if(ui.grid&&window.ResizeObserver)new ResizeObserver(()=>{cancelAnimationFrame(resizing);resizing=requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))}).observe(ui.grid)
 
  // --- server ---------------------------------------------------------------------------------------------------------
  async function call(method,url,body){
@@ -89,6 +94,8 @@ function start(cfg){
  const show=rec=>switching=switching.then(async()=>{
   if(rec===current||rec.state!=='ready'||!open.includes(rec))return
   if(current){park(current);if(current.dirty)save(current)}
+  if(notice?.rec&&notice.rec!==rec)notice=null
+  rec.hush=null
   try{swap(rec,await build(structuredClone(rec.snapshot),rec.sheet))}
   catch(e){rec.state='error';rec.error=t('failed');if(current&&!api)current=null}
   render()
@@ -96,6 +103,12 @@ function start(cfg){
 
  // --- saving ---------------------------------------------------------------------------------------------------------
  const later=(rec,ms)=>{clearTimeout(rec.timer);rec.timer=setTimeout(()=>save(rec),ms)}
+ function saveNow(){
+  if(!current)return
+  current.hush=null
+  renderAlert()
+  return save(current)
+ }
  function save(rec){
   if(cfg.mode!=='edit'||rec.state!=='ready'||!rec.wid||['conflict','too_large','signed_out'].includes(rec.save))return Promise.resolve()
   if(rec.inflight){rec.again=true;return rec.inflight}
@@ -104,12 +117,14 @@ function start(cfg){
   if(!rec.dirty)return Promise.resolve()
   const snap=rec===current?wb.save():rec.snapshot,sheet=rec===current?wb.getActiveSheet()?.getSheetId():rec.sheet
   const key=JSON.stringify(snap.sheets),json=JSON.stringify(snap)
-  if(new Blob([json]).size>cfg.maxBytes){rec.save='too_large';render();return Promise.resolve()}
+  rec.need=new Blob([json]).size
+  if(rec.need>cfg.maxBytes){rec.save='too_large';render();return Promise.resolve()}
   rec.save='saving';rec.refused=null;render()
   rec.inflight=(async()=>{
    const r=await call('POST',cfg.routes.files+'/'+rec.wid,{revision:String(rec.revision),snapshot:json,sheet})
    if(r.status===200){
-    const w=r.body.workbook;rec.revision=w.revision;rec.savedAt=w.updated_at;rec.save='saved';upsert(w)
+    const w=r.body.workbook;rec.revision=w.revision;rec.savedAt=w.updated_at;rec.save='saved';rec.hush=null;upsert(w)
+    if(notice?.rec===rec)notice=null
     clean(rec,key)
     if(rec===current&&mark(rec,keyOf()))later(rec,3000)
    }else if(r.status===409){rec.save='conflict'}
@@ -122,7 +137,7 @@ function start(cfg){
  }
  async function reload(rec){
   const r=await call('GET',cfg.routes.files+'/'+rec.wid)
-  if(r.status!==200)return say(r.body.message||t('failed'))
+  if(r.status!==200)return say(r.body.message||t('failed'),'danger',rec)
   Object.assign(rec,{snapshot:r.body.snapshot,sheet:r.body.workbook.sheet,revision:r.body.workbook.revision,savedAt:r.body.workbook.updated_at,save:'saved',dirty:false})
   upsert(r.body.workbook)
   if(rec===current){current=null;if(api){api.dispose();api=wb=null};await show(rec)}else render()
@@ -130,7 +145,7 @@ function start(cfg){
  async function keepMine(rec){
   const snap=rec===current?wb.save():rec.snapshot
   const r=await call('POST',cfg.routes.files,{title:(rec.title+t('copy_suffix')).slice(0,120),source:'blank',snapshot:JSON.stringify(snap),notes:rec.notes})
-  if(r.status!==201)return say(r.body.message||t('failed'))
+  if(r.status!==201)return say(r.body.message||t('failed'),'danger',rec)
   upsert(r.body.workbook)
   const mine=record(r.body.workbook,{state:'ready',save:'saved',snapshot:structuredClone(snap),sheet:rec.sheet})
   open.push(mine)
@@ -153,24 +168,33 @@ function start(cfg){
  }
  async function create(){
   if(active()>=LIMIT)return say(t('limit_open',{max:LIMIT}))
-  const snap=blank(t('sheet'),locale),rec=record(null,{title:t('untitled')});open.push(rec);render()
-  const r=await call('POST',cfg.routes.files,{title:t('untitled'),source:'blank',snapshot:JSON.stringify(snap)})
+  const title=untitled(files,t('untitled')),snap=blank(t('sheet'),locale),rec=record(null,{title});open.push(rec);render()
+  const r=await call('POST',cfg.routes.files,{title,source:'blank',snapshot:JSON.stringify(snap)})
   if(r.status!==201){rec.state='error';rec.error=r.body.message||t('failed');return render()}
   upsert(r.body.workbook);Object.assign(rec,record(r.body.workbook,{id:rec.id,state:'ready',snapshot:snap}))
   await show(rec)
  }
  // Each chosen file is read here, checked and stored on its own; a failure stays on its own tab and touches no other file.
+ // A new choice replaces the page notice and the failed tabs of earlier tries of the same files (never stored, so nothing
+ // is lost). XLSM files are imported only after the user has read that their macros will neither run nor be kept.
  async function importFiles(list){
+  notice=null
+  const names=new Set(list.map(f=>f.name))
+  for(const rec of [...open])if(rec.state==='error'&&!rec.wid&&names.has(rec.title))open.splice(open.indexOf(rec),1)
+  const macro=list.filter(f=>extension(f.name)==='xlsm')
+  if(macro.length&&!confirm(t('macro_confirm',{names:macro.map(f=>f.name).join(lang==='ar'?'، ':', ')})))list=list.filter(f=>!macro.includes(f))
+  render()
   let first=null
   for(const file of list){
    if(active()>=LIMIT){say(t('limit_open',{max:LIMIT}));break}
    const rec=record(null,{title:file.name,reading:true});open.push(rec);render()
    try{
-    const data=await load(file),json=JSON.stringify(data.snapshot)
-    if(new Blob([json]).size>cfg.maxBytes)throw Error(t('too_large_local',{size:Math.ceil(cfg.maxBytes/1048576)}))
+    const data=await load(file),json=JSON.stringify(data.snapshot),need=new Blob([json]).size
+    if(need>cfg.maxBytes)throw Error(tooLarge(need))
     const ext=extension(file.name)
     const r=await call('POST',cfg.routes.files,{title:file.name.slice(0,120),source:SOURCES.includes(ext)?ext:'xlsx',snapshot:json,
      notes:data.issues.map(x=>translate(x,lang).slice(0,400)).slice(0,60),macro:data.macro?'1':'0'})
+    if(r.status===413)throw Error(tooLarge(need))
     if(r.status!==201)throw Error(r.body.message||t('failed'))
     upsert(r.body.workbook)
     Object.assign(rec,record(r.body.workbook,{id:rec.id,state:'ready',snapshot:data.snapshot,checks:data.checks}))
@@ -192,24 +216,28 @@ function start(cfg){
    if(next){await show(next)}
    else{await switching;if(api)api.dispose();api=wb=current=null;for(const c of [...ui.grid.children])if(c!==ui.empty)c.remove();if(ui.empty)ui.empty.hidden=false}
   }
+  if(notice?.rec===rec)notice=null
   clearTimeout(rec.timer);clearTimeout(rec.watch);open.splice(open.indexOf(rec),1);render()
  }
- async function rename(){
-  const rec=current;if(!rec?.wid)return
-  const title=prompt(t('rename_prompt'),rec.title);if(title==null||!title.trim()||title.trim()===rec.title)return
-  const r=await call('POST',cfg.routes.files+'/'+rec.wid+'/rename',{title:title.trim()})
-  if(r.status!==200)return say(r.body.message||t('failed'))
-  rec.title=r.body.workbook.title;upsert(r.body.workbook);render()
+ // Renames the active file, or a file of the list (open or not) by its server ID.
+ async function rename(wid=current?.wid){
+  const f=files.find(x=>x.id===wid),rec=open.find(r=>r.wid===wid);if(!f)return
+  const title=prompt(t('rename_prompt'),f.title);if(title==null||!title.trim()||title.trim()===f.title)return
+  const r=await call('POST',cfg.routes.files+'/'+wid+'/rename',{title:title.trim()})
+  if(r.status!==200)return say(r.body.message||t('failed'),'danger',rec)
+  if(rec)rec.title=r.body.workbook.title
+  upsert(r.body.workbook);render()
  }
  async function exportActive(){
   if(!wb||!current)return
-  try{await download(wb,current.macro,name(current));if(current.macro)say(t('export_values'),'info')}
-  catch(e){say(translate(e?.message,lang)||t('export_failed'))}
+  try{await download(wb,current.macro,name(current));if(current.macro)say(t('export_values'),'info',current)}
+  catch(e){say(translate(e?.message,lang)||t('export_failed'),'danger',current)}
  }
 
  // --- view -----------------------------------------------------------------------------------------------------------
- function say(message,kind='danger'){notice={message,kind};renderAlert()}
- function explain(rec){notice={message:name(rec)+' — '+rec.error,kind:'danger'};renderAlert()}
+ // rec scopes the notice to one file (state.mjs visible); without it the notice is about the page.
+ function say(message,kind='danger',rec=null){notice={message,kind,rec};renderAlert()}
+ function explain(rec){notice={message:name(rec)+' — '+rec.error,kind:'danger',rec};renderAlert()}
  function tagOf(rec){
   if(rec.reading)return t('reading',{name:rec.title})
   const k=status(rec);return k==='saved'?'':t(k==='loading'?'loading':k)
@@ -219,12 +247,24 @@ function start(cfg){
   const map=labels(files),shown=search(recent(files),ui.search?.value)
   ui.list.replaceChildren()
   if(!shown.length)ui.list.append(el('li','small text-body-secondary',t(files.length?'no_match':'empty_list')))
+  // One compact row per file: type badge, name without its extension, then saved time and sheets; the active file is marked.
   for(const f of shown){
-   const li=el('li','fw-item'+(open.some(r=>r.wid===f.id)?' is-open':'')),b=el('button','fw-item-open'),label=map.get(f.id)
-   b.type='button';b.setAttribute('aria-label',t('open_label',{name:label}))
-   b.append(el('strong',null,label),el('small',null,t('updated',{time:clock(f.updated_at)})+' · '+t('sheets',{count:f.sheets})))
-   b.title=label;b.dir='auto';b.onclick=()=>openFile(f.id)
-   li.append(b);ui.list.append(li)
+   const on=current?.wid===f.id,li=el('li','fw-item'+(open.some(r=>r.wid===f.id)?' is-open':'')+(on?' is-active':''))
+   const b=el('button','fw-item-open'),label=map.get(f.id),ext=extension(f.title),type=SOURCES.includes(ext)?ext:(f.source==='blank'?'':f.source)
+   b.type='button';b.setAttribute('aria-label',t('open_label',{name:label}));if(on)b.setAttribute('aria-current','true')
+   const text=el('span','fw-item-text'),meta=el('small'),when=el('bdi',null,clock(f.updated_at))
+   meta.append(when,' · ',t('sheets',{count:f.sheets}))
+   const title=el('strong',null,(type&&baseName(label))||label);title.dir='auto'
+   text.append(title,meta)
+   b.append(el('span','fw-item-ext'+(type?'':' is-blank'),type?type.toUpperCase():'—'),text)
+   b.title=label+'\n'+t('updated',{time:clock(f.updated_at)});b.onclick=()=>openFile(f.id)
+   li.append(b)
+   if(cfg.mode==='edit'){
+    const edit=el('button','fw-item-rename');edit.type='button';edit.setAttribute('aria-label',t('rename_label',{name:label}));edit.title=edit.getAttribute('aria-label')
+    const icon=el('i','ti tabler-edit');icon.setAttribute('aria-hidden','true');edit.append(icon);edit.onclick=()=>rename(f.id)
+    li.append(edit)
+   }
+   ui.list.append(li)
   }
  }
  function renderOpen(){
@@ -251,11 +291,15 @@ function start(cfg){
   const actions=[]
   let message=null
   if(rec?.save==='conflict'){message=t('conflict_help');actions.push([t('reload'),()=>reload(rec)],[t('save_copy'),()=>keepMine(rec)])}
-  else if(rec?.save==='too_large')message=t('too_large_local',{size:Math.ceil(cfg.maxBytes/1048576)})
+  else if(rec?.save==='too_large')message=tooLarge(rec.need)
   else if(rec?.save==='signed_out')message=rec.refused||t('signed_out')
-  else if(rec?.refused){message=rec.refused;actions.push([t('retry'),()=>{rec.refused=null;rec.dirty=true;save(rec)}])}
-  else if(notice){message=notice.message;actions.push([t('dismiss'),()=>{notice=null;renderAlert()}])}
-  box.hidden=!message
+  else if(rec?.refused){message=rec.refused;actions.push([t('retry'),()=>{rec.refused=null;rec.hush=null;rec.dirty=true;save(rec)}])}
+  // Closing a file's banner hides that message for that file only; its tab and status line still say it is not saved.
+  if(message&&message===rec.hush){message=null;actions.length=0}
+  let info=false
+  if(message)actions.push([t('dismiss'),()=>{rec.hush=message;renderAlert()}])
+  else if(visible(notice,rec,open)){message=notice.message;info=notice.kind==='info';actions.push([t('dismiss'),()=>{notice=null;renderAlert()}])}
+  box.hidden=!message;box.classList.toggle('is-info',info)
   if(!message)return
   box.append(el('p','mb-0',message))
   const row=el('div','fw-alert-actions')
@@ -300,7 +344,7 @@ function start(cfg){
  window.addEventListener('keydown',e=>{
   const mod=e.ctrlKey||e.metaKey
   if(e.key==='Escape'&&ui.main.classList.contains('is-expanded')){ui.main.classList.remove('is-expanded');syncFull();return}
-  if(mod&&!e.altKey&&!e.shiftKey&&e.code==='KeyS'){e.preventDefault();if(current)save(current);return}
+  if(mod&&!e.altKey&&!e.shiftKey&&e.code==='KeyS'){e.preventDefault();saveNow();return}
   if(!(e.ctrlKey&&e.altKey))return
   if(e.code==='KeyF'){e.preventDefault();fullscreen()}
   else if(cfg.mode==='edit'&&(e.code==='PageDown'||e.code==='PageUp')){
@@ -338,8 +382,8 @@ function start(cfg){
   })()
   return
  }
- ui.save&&(ui.save.onclick=()=>current&&save(current))
- ui.rename&&(ui.rename.onclick=rename)
+ ui.save&&(ui.save.onclick=saveNow)
+ ui.rename&&(ui.rename.onclick=()=>rename())
  ui.exp&&(ui.exp.onclick=exportActive)
  ui.add&&(ui.add.onclick=create)
  ui.imp&&(ui.imp.onclick=()=>ui.input.click())

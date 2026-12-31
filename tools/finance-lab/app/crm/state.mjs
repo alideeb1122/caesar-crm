@@ -25,6 +25,18 @@ export const step=(i,n,delta)=>n?((i+delta)%n+n)%n:null
 export const extension=name=>(/\.([a-z0-9]+)$/i.exec(name||'')?.[1]||'').toLowerCase()
 export const SOURCES=['xlsx','xlsm','xls','xlsb','ods','csv','tsv']
 export const baseName=name=>String(name||'').replace(/\.[a-z0-9]+$/i,'').trim()
+// FIN-V5-FIX-31: megabytes with one decimal as the server words them (FinanceWorkbookSnapshot::megabytes): a limit rounds
+// down and a need rounds up, so a refused workbook never reads as fitting.
+export const mb=(bytes,up=false)=>((up?Math.ceil:Math.floor)(bytes/104857.6)/10).toFixed(1)
+// A default name for a new blank file that none of the files has yet: "base", then "base 2", "base 3"…
+export function untitled(files,base){
+ const taken=new Set(files.map(f=>String(f.title).trim().toLowerCase()))
+ if(!taken.has(base.toLowerCase()))return base
+ for(let n=2;;n++)if(!taken.has((base+' '+n).toLowerCase()))return base+' '+n
+}
+// A message banner belongs to one file (rec) or to the page (no rec). A file's banner shows only while that file is the
+// active one, or while its failed tab is still open; it never follows the user to another file.
+export const visible=(notice,current,open)=>!!notice&&(!notice.rec||notice.rec===current||notice.rec.state==='error'&&open.includes(notice.rec))
 
 export function blank(sheetName,locale){
  return {id:'crm',name:'crm',appVersion:'0.10.0',locale,styles:{},sheetOrder:['sheet1'],resources:[],sheets:{sheet1:{

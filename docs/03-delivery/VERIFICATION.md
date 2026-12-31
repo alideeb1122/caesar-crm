@@ -1,5 +1,17 @@
 # سجل التحقق
 
+2026-12-31 FIN-V5-FIX-31 (local, Herd PHP 8.4, Node 24):
+
+- `npm run test:crm` passed, including the new name and notice checks.
+- `npm run build:crm` built `workspace.js` at 16630657 bytes, under the 16 MiB cap. The output is not tracked.
+- `FinanceWorkbookSnapshotTest` passed: 8 tests, 70 assertions. It includes host capacity bounds and a synthetic 6.7 MiB workbook, which is above the old cap, kept byte for byte. An unsafe last cell is still refused, and a workbook over the limit is refused with need/allowed sizes.
+- The Finance/Workspace/Vuexy unit filter passed (205 tests).
+- Codex reran FinanceWorkspaceHttpTest and FinanceWorkbookSnapshotTest against isolated MariaDB 10.11.14 (97 migrations), 13 tests and 321 assertions passed.
+- Pint passed on the changed PHP files, and `git diff --check` is clean.
+- Memory measurement: `json_decode` of a 17.1 MB dense snapshot peaked at 266 MB, a factor of about 16.
+
+Not verified: browser behaviour (full screen, banners, list, RTL), a real large XLSM, and the hosted PHP limits.
+
 2026-12-30 RES-B2-DIRECT: isolated MariaDB 10.11.14 with 97 migrations and FakeB2.
 ReservationB2AttachmentsTest, ReservationAttachmentStoreTest and TicketPendingUploadsTest
 passed (42 tests, 455 assertions). Pint passed on changed PHP files. No live upload.

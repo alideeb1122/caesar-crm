@@ -1,5 +1,30 @@
 # حالة المشروع
 
+## FIN-V5-FIX-31 | 2026-12-31
+
+**Last completed step:** Claude Code repaired the Finance workspace locally, reviewed by Codex on ccfc185:
+
+- full-screen grid
+- a save limit bound to the host's PHP settings, instead of the fixed 6 MB cap
+- dismissible banners scoped to their file
+- an XLSM notice before import
+- a compact "My files" list with rename and free default names
+- a separate Owner report transition proposal, not implemented
+
+**Current work:** focused local tests passed, awaiting hosted verification.
+
+**Next:**
+
+- browser check on staging Chrome (full screen in and out, banners, a large XLSM, RTL/LTR list)
+- MariaDB CI for `FinanceWorkspaceHttpTest`
+
+**Open:**
+
+- the host's `memory_limit` and `post_max_size`, which set the real capacity
+- whether to add pin (needs a migration)
+- which macros the owner needs
+- owner decision on the [transition proposal](../01-planning/FIN_V5_31_OWNER_REPORT_TRANSITION.md)
+
 ## RES-B2-DIRECT | 2026-12-30
 
 Staging 17280e5: Finance and B2 enabled, cleanup off. Manual offload moved

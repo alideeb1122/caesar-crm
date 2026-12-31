@@ -54,7 +54,7 @@ class FinanceWorkbookSnapshotTest extends TestCase
     {
         config()->set('finance_workspace.max_snapshot_bytes', 200);
         $this->refused(fn () => FinanceWorkbookSnapshot::check(self::book([0 => [0 => ['v' => str_repeat('x', 300)]]])), 'snapshot');
-        config()->set('finance_workspace.max_snapshot_bytes', 6 * 1024 * 1024);
+        config()->set('finance_workspace.max_snapshot_bytes', 24 * 1024 * 1024);
         foreach (['', 'not json', '[]', '{"sheetOrder":[],"sheets":{}}', '{"sheetOrder":["a"],"sheets":{"b":{"name":"B"}}}',
             '{"sheetOrder":["a","b"],"sheets":{"a":{"name":"Same"},"b":{"name":"same"}}}', '{"sheetOrder":["a"],"sheets":{"a":{"name":" "}}}'] as $bad) {
             $this->refused(fn () => FinanceWorkbookSnapshot::check($bad), 'snapshot');
@@ -65,6 +65,57 @@ class FinanceWorkbookSnapshotTest extends TestCase
             $sheets['s'.$i] = ['id' => 's'.$i, 'name' => 'S'.$i];
         }
         $this->refused(fn () => FinanceWorkbookSnapshot::check(json_encode(['sheetOrder' => array_keys($sheets), 'sheets' => $sheets])), 'snapshot');
+    }
+
+    public function test_the_real_limit_follows_the_post_and_memory_settings_of_the_server(): void
+    {
+        $mb = 1048576;
+        $this->assertSame(24 * $mb, FinanceWorkbookSnapshot::capacity(24 * $mb, '64M', '1G'));
+        $this->assertSame(24 * $mb, FinanceWorkbookSnapshot::capacity(24 * $mb, '0', '-1'), 'Unlimited settings add no bound.');
+        $this->assertSame(24 * $mb, FinanceWorkbookSnapshot::capacity(24 * $mb, false, 'nonsense'));
+        $this->assertSame(intdiv(96 * $mb, 18), FinanceWorkbookSnapshot::capacity(24 * $mb, '8M', '128M'), 'A 128M host decodes about 5 MB.');
+        $this->assertSame(8 * $mb - 256 * 1024, FinanceWorkbookSnapshot::capacity(24 * $mb, '8M', '2G'), 'post_max_size leaves room for the other fields.');
+        $this->assertSame(0, FinanceWorkbookSnapshot::capacity(24 * $mb, '1K', '16M'));
+        $this->assertSame(['5.3', '5.4'], [FinanceWorkbookSnapshot::megabytes(intdiv(96 * $mb, 18)), FinanceWorkbookSnapshot::megabytes(intdiv(96 * $mb, 18), true)]);
+    }
+
+    public function test_a_synthetic_workbook_above_the_old_6_mb_cap_is_kept_whole_and_still_checked(): void
+    {
+        $memory = ini_get('memory_limit');
+        ini_set('memory_limit', '1G');
+        try {
+            $rows = [];
+            for ($r = 0; $r < 9000; $r++) {
+                for ($c = 0; $c < 12; $c++) {
+                    $rows[$r][$c] = $c % 3 === 2 ? ['f' => '=A'.($r + 1).'*2', 'v' => $r * 2, 't' => 2] : ['v' => 'نص تجريبي '.$r.'-'.$c, 's' => 'st'.$c, 't' => 1];
+                }
+            }
+            $json = self::book($rows);
+            $this->assertGreaterThan(6 * 1048576, strlen($json));
+            if (FinanceWorkbookSnapshot::limit() < strlen($json) + 64) {
+                $this->markTestSkipped('This PHP runner accepts at most '.FinanceWorkbookSnapshot::limit().' bytes (post_max_size).');
+            }
+            $this->assertSame(hash('sha256', $json), hash('sha256', FinanceWorkbookSnapshot::check($json)['json']), 'Nothing is cut or rewritten.');
+
+            // One unsafe formula in the last cell of the large workbook is still found.
+            $rows[8999][11] = ['f' => '=WEBSERVICE("http://example.test")'];
+            $this->refused(fn () => FinanceWorkbookSnapshot::check(self::book($rows)), 'snapshot');
+
+            // Above the limit: refused whole, with the size it needs and the size allowed.
+            config()->set('finance_workspace.max_snapshot_bytes', 6 * 1048576);
+            try {
+                FinanceWorkbookSnapshot::check($json);
+                $this->fail('A workbook above the limit must be refused.');
+            } catch (ValidationException $error) {
+                $this->assertSame(__('finance_workspace.errors.snapshot_too_large', ['need' => FinanceWorkbookSnapshot::megabytes(strlen($json), true), 'size' => '6.0']),
+                    $error->errors()['snapshot'][0]);
+            }
+        } finally {
+            config()->set('finance_workspace.max_snapshot_bytes', 24 * 1048576);
+            unset($rows, $json);
+            gc_collect_cycles();
+            @ini_set('memory_limit', $memory);
+        }
     }
 
     public function test_titles_sources_and_notes(): void

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\DepartmentReports\DepartmentReportFiles;
 use App\Finance\FinanceWorkbookFiles;
+use App\Finance\FinanceWorkbookSnapshot;
 use App\Identity\StaffActivation;
 use App\Identity\StaffFirstLogin;
 use App\Organization\Departments;
@@ -200,8 +201,9 @@ class FinanceWorkspaceHttpTest extends StaffSetupTestCase
         $this->save($id, 2, '{"sheetOrder":[]}')->assertStatus(422);
         $this->save($id, 0, $second)->assertStatus(422);
         config()->set('finance_workspace.max_snapshot_bytes', 100);
-        $this->save($id, 2, $second)->assertStatus(422)->assertJsonPath('errors.snapshot.0', __('finance_workspace.errors.snapshot_too_large', ['size' => 1], 'ar'));
-        config()->set('finance_workspace.max_snapshot_bytes', 6 * 1024 * 1024);
+        $this->save($id, 2, $second)->assertStatus(422)->assertJsonPath('errors.snapshot.0', __('finance_workspace.errors.snapshot_too_large',
+            ['need' => FinanceWorkbookSnapshot::megabytes(strlen($second), true), 'size' => '0.0'], 'ar'));
+        config()->set('finance_workspace.max_snapshot_bytes', 24 * 1024 * 1024);
         $this->httpRequest('/staff/finance/workspace/files', ['title' => '', 'source' => 'blank', 'snapshot' => $second])->assertStatus(422);
         $this->httpRequest('/staff/finance/workspace/files', ['title' => 'x', 'source' => 'exe', 'snapshot' => $second])->assertStatus(422);
         $this->assertSame([1, 2], [$this->database->table('finance_workbooks')->count(), (int) $this->database->table('finance_workbooks')->value('revision')]);

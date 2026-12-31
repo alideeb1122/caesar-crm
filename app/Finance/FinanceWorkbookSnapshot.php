@@ -31,15 +31,55 @@ final class FinanceWorkbookSnapshot
 
     private const UNSAFE = '/(?:^|[^\w.])(?:RTD|WEBSERVICE|CALL|REGISTER(?:\.ID)?|EXEC|IMAGE|STOCKHISTORY)\s*\(/i';
 
+    // FIN-V5-FIX-31: PHP holds about 16 bytes per byte of snapshot while decoding it (measured with a dense synthetic
+    // workbook); 18 also covers the posted text itself. RESERVE is the framework and request; POST_MARGIN the other fields.
+    private const DECODE_FACTOR = 18;
+
+    private const RESERVE = 32 * 1048576;
+
+    private const POST_MARGIN = 256 * 1024;
+
+    /** The largest snapshot this server can really accept: the configured size, within post_max_size and memory_limit. */
+    public static function limit(): int
+    {
+        return self::capacity((int) config('finance_workspace.max_snapshot_bytes'), ini_get('post_max_size'), ini_get('memory_limit'));
+    }
+
+    /** Pure form of limit(); an unlimited (0 or -1) or unreadable PHP setting adds no bound. */
+    public static function capacity(int $configured, string|false $post, string|false $memory): int
+    {
+        $limits = [$configured];
+        if (($post = self::bytes($post)) > 0) {
+            $limits[] = $post - self::POST_MARGIN;
+        }
+        if (($memory = self::bytes($memory)) > 0) {
+            $limits[] = intdiv($memory - self::RESERVE, self::DECODE_FACTOR);
+        }
+
+        return max(0, min($limits));
+    }
+
+    /** Megabytes with one decimal for messages; a limit is rounded down and a need up, so a refusal never looks like a fit. */
+    public static function megabytes(int $bytes, bool $up = false): string
+    {
+        $tenths = $bytes / 104857.6;
+
+        return number_format(($up ? ceil($tenths) : floor($tenths)) / 10, 1, '.', '');
+    }
+
     /** @return array{json: string, sheets: int, ids: list<string>} the accepted snapshot text and its sheet IDs */
     public static function check(mixed $json): array
     {
-        $max = (int) config('finance_workspace.max_snapshot_bytes');
+        $max = self::limit();
         if (! is_string($json) || $json === '') {
             throw self::refuse('snapshot', 'snapshot_invalid');
         }
         if (strlen($json) > $max) {
-            throw self::refuse('snapshot', 'snapshot_too_large', ['size' => (int) ceil($max / 1048576)]);
+            throw self::refuse('snapshot', 'snapshot_too_large', ['need' => self::megabytes(strlen($json), true), 'size' => self::megabytes($max)]);
+        }
+        // Malformed text is refused before decoding, which is where the memory goes.
+        if (! json_validate($json, 64)) {
+            throw self::refuse('snapshot', 'snapshot_invalid');
         }
         try {
             $data = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
@@ -132,6 +172,15 @@ final class FinanceWorkbookSnapshot
     public static function sheet(mixed $sheet, array $ids): ?string
     {
         return is_string($sheet) && preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $sheet) === 1 && in_array($sheet, $ids, true) ? $sheet : null;
+    }
+
+    private static function bytes(string|false $value): int
+    {
+        if (! is_string($value) || preg_match('/\A\s*(-?\d+)\s*([KMG]?)\s*\z/i', $value, $m) !== 1) {
+            return 0;
+        }
+
+        return (int) $m[1] * (1024 ** (int) strpos(' KMG', strtoupper($m[2] ?: ' ')));
     }
 
     private static function refuse(string $field, string $reason, array $replace = []): ValidationException

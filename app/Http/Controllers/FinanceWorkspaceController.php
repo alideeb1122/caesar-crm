@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Finance\FinanceWorkbookConflict;
 use App\Finance\FinanceWorkbooks;
+use App\Finance\FinanceWorkbookSnapshot;
 use App\Finance\FinanceWorkspaceAssets;
 use App\Identity\StaffSessions;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -102,7 +103,7 @@ final class FinanceWorkspaceController extends Controller
     public static function client(string $locale, string $mode): array
     {
         return ['mode' => $mode, 'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'csrf' => csrf_token(),
-            'maxBytes' => (int) config('finance_workspace.max_snapshot_bytes'), 'strings' => trans('finance_workspace.client', [], $locale)];
+            'maxBytes' => FinanceWorkbookSnapshot::limit(), 'strings' => trans('finance_workspace.client', [], $locale)];
     }
 
     private function json(Request $request, callable $action): JsonResponse|Response

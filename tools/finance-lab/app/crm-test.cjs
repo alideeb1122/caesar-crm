@@ -18,6 +18,18 @@ const assert=require('node:assert/strict')
  const b=s.blank('Sheet1','enUS');assert.deepEqual(b.sheetOrder,['sheet1']);assert.equal(b.sheets.sheet1.name,'Sheet1')
  assert.deepEqual(s.compare([{expected:2},{expected:'#REF!'},{expected:5},{expected:1,error:true}],x=>x.expected===5?6:x.expected),{same:1,errors:2,other:1,total:4})
  console.log('HELPERS OK')
+ // FIN-V5-FIX-31
+ assert.deepEqual([s.mb(5592405),s.mb(5592405,true),s.mb(24*1048576)],['5.3','5.4','24.0'],'same rounding as the server')
+ assert.equal(s.untitled([],'New workbook'),'New workbook')
+ assert.equal(s.untitled([{title:'new workbook'},{title:'New workbook 2'},{title:'Budget'}],'New workbook'),'New workbook 3','no duplicate generic name')
+ const a={state:'ready'},other={state:'ready'},broken={state:'error'}
+ assert.equal(s.visible(null,a,[a]),false)
+ assert.equal(s.visible({message:'x'},a,[a]),true,'page notice shows anywhere')
+ assert.equal(s.visible({message:'x',rec:a},a,[a,other]),true)
+ assert.equal(s.visible({message:'x',rec:a},other,[a,other]),false,'a file notice stays with its file')
+ assert.equal(s.visible({message:'x',rec:broken},a,[a,broken]),true,'a failed tab explains itself while open')
+ assert.equal(s.visible({message:'x',rec:broken},a,[a]),false,'and goes once it is closed')
+ console.log('NAMES AND NOTICES OK')
  const rec={state:'ready',save:'saved',dirty:false}
  assert.equal(s.status(rec),'saved')
  assert.equal(s.status({...rec,dirty:true}),'unsaved')

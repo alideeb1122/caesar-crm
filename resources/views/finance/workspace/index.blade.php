@@ -23,6 +23,7 @@
                 <button class="btn btn-sm btn-outline-primary" type="button" data-fw-import disabled><i class="ti tabler-folder" aria-hidden="true"></i> {{ __('finance_workspace.import') }}</button>
                 <input type="file" multiple hidden data-fw-input accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv" aria-label="{{ __('finance_workspace.import') }}">
             </div>
+            <p class="fw-macro-hint" data-fw-macro-hint><i class="ti tabler-alert-triangle" aria-hidden="true"></i> {{ __('finance_workspace.macro_hint') }}</p>
             <details class="fw-limits" data-fw-limits>
                 <summary>{{ __('finance_workspace.limits_title') }}</summary>
                 <ul class="small mb-0">@foreach(__('finance_workspace.limits') as $line)<li>{{ $line }}</li>@endforeach</ul>

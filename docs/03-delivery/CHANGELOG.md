@@ -1,5 +1,18 @@
 # سجل التغييرات
 
+2026-12-31 FIN-V5-FIX-31: Finance workspace. Explicit save restores dismissed conflict actions.
+
+- Full-screen grid fixed (flex layout, resize observer).
+- `FinanceWorkbookSnapshot::limit()` bounds saves by config (default now 24 MB), `post_max_size` and `memory_limit`. The page and the server use the same limit.
+- `json_validate` runs before decoding.
+- File-scoped, dismissible banners.
+- XLSM confirmation and hint.
+- Compact file list with a type badge, active marker, rename, and unique default names.
+
+Changed files: `FinanceWorkbookSnapshot`, `FinanceWorkspaceController`, `config/finance_workspace.php`, `lang/{ar,en}/finance_workspace.php`, `public/css/finance-workspace.css`, `finance/workspace/index.blade.php`, `crm/workspace.js`, `crm/state.mjs` and tests.
+
+No migration, no route or permission change, no importer change.
+
 2026-12-30 RES-B2-DIRECT: reservation attachments now try verified B2 storage
 during save before using local fallback. No schema or cleanup changes.
 

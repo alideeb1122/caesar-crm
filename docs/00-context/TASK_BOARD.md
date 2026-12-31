@@ -1,5 +1,11 @@
 # لوحة مهام التعاون
 
+## FIN-V5-FIX-31 | 2026-12-31 | Reviewed locally
+
+Claude Code implements, Codex reviews. Scope finance workspace UI, importer, snapshot limits, tests, translations and related docs. Acceptance: fullscreen grid, dismissible scoped errors, larger bounded saves, clearer files, XLSM limitations, safe Owner transition proposal. No live changes, no change to authoritative financial totals.
+
+The importer `load.js` is unchanged, and pin is deferred (it would need a migration). Local MariaDB passed. Browser checks pending. [Card](FIN_V5_29_WORKSPACE.md#fin-v5-fix-31-2026-12-31-local-uncommitted), [Owner proposal](../01-planning/FIN_V5_31_OWNER_REPORT_TRANSITION.md).
+
 ## RES-B2-DIRECT | 2026-12-30 | Implemented and tested locally
 
 Codex implements, independent reviewer checks TicketPendingUploads, reservations config, ReservationB2AttachmentsTest and related docs. New validated batches go to healthy B2 immediately. Preserve local fallback, retry, cleanup, disabled mode and old files. No live changes.
