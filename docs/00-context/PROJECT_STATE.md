@@ -1,5 +1,12 @@
 # حالة المشروع
 
+## RES-B2-DIRECT | 2026-12-30
+
+Staging 17280e5: Finance and B2 enabled, cleanup off. Manual offload moved
+378843 bytes, no pending files. New local implementation prefers B2 at save.
+Next: release review and smoke test an immediate upload and private download.
+Monthly deletion remains separate. Older intake notes below describe 17280e5.
+
 ## RES-B2-30 follow-up | 2026-12-30
 
 **Last completed step:** Claude Code added the owner-approved fallback on the same branch:

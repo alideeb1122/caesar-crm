@@ -7,6 +7,26 @@ chmod or chown an existing release. New release layout remains 0711. The Linux
 regression fixture needs a real `nobody` group and passwordless `sudo chgrp` on
 one owned temporary directory; CI provisions the group on its disposable runner.
 
+## Mandatory cPanel step for future Caesar staging uploads
+
+Include this in each generated staging activation wrapper after the new current
+target and live schema checks succeed, before printing ACTIVATION_OK. Also
+refresh after a verified rollback switch. Never run on prepare, check or cleanup.
+
+~~~bash
+test "$(id -un)" = caesar || exit 70
+test ! -L /home/caesar/.lsphp_restart.txt || exit 71
+touch /home/caesar/.lsphp_restart.txt || { echo PHP_REFRESH_PENDING; exit 72; }
+echo PHP_REFRESH_REQUESTED
+~~~
+
+This requests an account-wide LiteSpeed detached PHP refresh. An error here is
+post-switch: inspect current and retry only the refresh, never migrations.
+A successful touch does not verify the web response. Open a fresh authenticated
+page and verify a release-specific change before cleanup. For tickets, select
+cash, Erbil, transfer and check the channels without saving. A matching static
+asset or a successful view:clear alone cannot prove the running PHP version.
+
 ## Reviewed candidate: existing-release upgrade (LIVE1-UPGRADE)
 
 `build-trusted-bootstrap.php upgrade MANIFEST EXPECTED_COMMIT NEW_OUTPUT`

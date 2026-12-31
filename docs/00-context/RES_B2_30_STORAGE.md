@@ -38,7 +38,7 @@ The cleanup never touches records, revisions, notices, frozen snapshots, sent ma
 
 Off while `RESERVATION_B2_ENABLED=false`; that path is byte-for-byte the original local intake.
 
-- **Local first.** With B2 on, intake writes the validated bytes to the private local disk and marks the row `offload_pending_at`. The employee's save never waits on B2 and looks the same as before. If the local fallback has no room, or the local write fails, the files go to B2 directly. Direct B2 writes need the circuit closed and the bucket below 95%. "No room" means over `RESERVATION_B2_LOCAL_CAP_BYTES` of pending files, or less than `RESERVATION_B2_LOCAL_RESERVE_BYTES` free on the disk.
+- **B2 first (RES-B2-DIRECT).** PHP receives and validates the upload, then writes the batch synchronously to B2 and checks the result before saving. A failed write, open circuit or full bucket falls back to private local storage with offload_pending_at set. Saves may take longer on slow connections. "No room" means over `RESERVATION_B2_LOCAL_CAP_BYTES` of pending files, or less than `RESERVATION_B2_LOCAL_RESERVE_BYTES` free on the disk.
 - **Both unavailable.** Nothing is saved and the form returns 422 with its draft. The message is `reservation_storage.retry`: choose the files again and save in a few minutes. The idempotency rules are unchanged, so a retry cannot create a duplicate.
 - **Offload.** `reservations:attachments-offload` runs every 15 minutes (Staging, only while B2 is on), takes up to 50 files and uses a MariaDB named lock. Each file goes through these steps:
   1. The local bytes are checked against the row.

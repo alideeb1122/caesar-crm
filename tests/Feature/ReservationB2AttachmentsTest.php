@@ -161,15 +161,14 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
         $new = $this->ticket('ZZ11YY');
         [$oldFile, $newFile] = [$this->file($old), $this->file($new)];
 
-        // The new file is kept locally first, marked for offload; the employee's save never touched B2.
-        $this->assertSame(['local', 'local'], [$oldFile->storage_backend, $newFile->storage_backend]);
-        $this->assertSame([null, true], [$oldFile->offload_pending_at, $newFile->offload_pending_at !== null]);
-        $this->assertSame([], $this->b2->calls);
-        $this->assertSame(['offloaded' => 1, 'failed' => 0, 'backlog' => 0], array_intersect_key($this->offload(), ['offloaded' => 1, 'failed' => 1, 'backlog' => 1]));
-        $newFile = $this->file($new);
+        $this->assertSame(['local', null], [$oldFile->storage_backend, $oldFile->offload_pending_at]);
+        $this->assertContains('PutObject', $this->b2->operations());
+        $this->assertContains('HeadObject', $this->b2->operations());
         $this->assertSame(['b2', null], [$newFile->storage_backend, $newFile->offload_pending_at]);
-        $this->assertSame([$oldFile->storage_key], Storage::disk(TicketPendingUploads::DISK)->allFiles(), 'The verified fallback copy is removed; the old local original is never touched.');
+        $this->assertSame([$oldFile->storage_key], Storage::disk(TicketPendingUploads::DISK)->allFiles(), 'Direct storage leaves no new local copy; the old local original is never touched.');
         $this->assertSame([$newFile->storage_key], $this->b2->keys());
+
+        $this->assertSame(0, $this->offload()['offloaded']);
 
         $this->enableHttp();
         $this->httpRequest('/login?lang=ar')->assertOk();
@@ -229,10 +228,11 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
         $this->b2 = FakeB2::bind();
         $this->b2->failures['PutObject'] = 'ServiceUnavailable';
 
-        // The employee's save succeeds normally: the file is kept locally and nothing calls B2.
+        // The failed synchronous write opens the circuit. Only the fallback waits for offload.
         $first = $this->ticket('AB12CD');
-        $this->assertSame([], $this->b2->calls);
-        $this->assertSame(['failed' => 1, 'state' => 'fallback', 'backlog' => 1], array_intersect_key($this->offload(), ['failed' => 1, 'state' => 1, 'backlog' => 1]));
+        $this->assertContains('PutObject', $this->b2->operations());
+        $calls = count($this->b2->calls);
+        $this->assertSame(['failed' => 0, 'state' => 'fallback', 'backlog' => 1], array_intersect_key($this->offload(), ['failed' => 1, 'state' => 1, 'backlog' => 1]));
         $this->assertSame(['local', true], [$this->file($first)->storage_backend, $this->file($first)->offload_pending_at !== null]);
         $this->assertTrue(Storage::disk(TicketPendingUploads::DISK)->exists($this->file($first)->storage_key), 'Nothing is lost while B2 is down.');
         $this->assertSame(['reservation_storage_incident'], $this->alerts($owner));
@@ -240,7 +240,6 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
 
         // The open circuit: later saves still succeed locally, the next run makes no B2 call and sends no second incident.
         $second = $this->ticket('ZZ11YY');
-        $calls = count($this->b2->calls);
         $this->assertSame('fallback', $this->offload()['state']);
         $this->assertSame($calls, count($this->b2->calls));
         $this->assertSame(['reservation_storage_incident'], $this->alerts($owner));
@@ -323,7 +322,9 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
     {
         $this->prepareReservationHead();
         $this->b2 = FakeB2::bind();
+        app(ReservationStorageHealth::class)->recordFailure();
         $file = $this->file($this->ticket('AB12CD'));
+        $this->expireCircuit();
         // The cleanup commits while the upload is in flight: it removes the local copy and marks the row purged.
         $this->b2->afterPut = function () use ($file): void {
             Storage::disk(TicketPendingUploads::DISK)->delete($file->storage_key);
@@ -385,7 +386,7 @@ class ReservationB2AttachmentsTest extends StaffSetupTestCase
         $local = $this->ticket('AA11AA');
         $this->b2 = FakeB2::bind();
         [$remote, $queued, $quarantined, $upcoming] = [$this->ticket('BB22BB'), $this->ticket('CC33CC'), $this->ticket('DD44DD'), $this->ticket('EE55EE')];
-        $this->assertSame(4, $this->offload()['offloaded']);
+        $this->assertSame(4, count($this->b2->keys()));
         $this->available();
         foreach ([$local, $remote, $quarantined, $upcoming] as $publicId) {
             $this->delivered($publicId);

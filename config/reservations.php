@@ -12,8 +12,8 @@ return [
 
     /*
      * RES-B2-30: private Backblaze B2 storage (S3-compatible API) for reservation attachments only. While enabled, a new file is
-     * kept on the private local disk first and moved to the bucket in the background (reservations:attachments-offload); if the
-     * local fallback is full it is written to the bucket directly. Every row keeps its own backend, so existing local files stay
+     * written directly to B2 after validation. Only fallback files wait for reservations:attachments-offload on the
+     * private local disk. Every row keeps its own backend, so existing local files stay
      * where they are and readable. Credentials come from the environment, never the repository.
      * `php artisan reservations:attachments-storage-check` tests them with one synthetic object before enabling.
      */

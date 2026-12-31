@@ -1,5 +1,9 @@
 # لوحة مهام التعاون
 
+## RES-B2-DIRECT | 2026-12-30 | Implemented and tested locally
+
+Codex implements, independent reviewer checks TicketPendingUploads, reservations config, ReservationB2AttachmentsTest and related docs. New validated batches go to healthy B2 immediately. Preserve local fallback, retry, cleanup, disabled mode and old files. No live changes.
+
 ## RES-B2-30 | 2026-12-30 | In progress
 
 Claude Code implements opt-in private reservation attachment storage, presigned URLs and monthly cleanup preserving mail. Scope: reservations, storage config, commands, tests and related docs. Review branch only. Codex reviews and verifies before landing. No live operations.

@@ -4,7 +4,7 @@
 
 Approved by the owner and implemented:
 
-- With B2 on, validated bytes are always kept locally first and moved to B2 later in the background, with verification. Local originals from before B2 are never deleted.
+- RES-B2-DIRECT (2026-12-30): owner requested immediate B2 storage after server validation. Only fallback files wait for offload. Existing local files are not migrated by this change.
 - Saving never depends on B2. When neither store can take the files, nothing is saved and the form asks to try again.
 - Owners alone get the storage incident, 85% warning and recovery notices, through the existing inbox.
 

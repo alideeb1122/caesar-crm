@@ -102,9 +102,8 @@ final class TicketPendingUploads
      * Stores inspected files and proves each copy (ReservationAttachmentStore::write). The caller records storage_backend on every
      * row of the command and sets offload_pending_at when storage_offload is true; keys keep the input order.
      * - B2 off: the private local disk, exactly as before; a failure propagates.
-     * - B2 on (RES-B2-30): the local disk first when the fallback has room, marked for the background offload, so the employee
-     *   never waits on or sees B2. Otherwise, or when the local write fails, B2 directly if its circuit is closed and the bucket
-     *   not full. When neither works nothing is kept and a validation error asks to try again; the form keeps its draft.
+     * - B2 on: send the validated batch straight to B2 when writable. A failed write, open circuit or full bucket
+     *   falls back to private local storage for later offload. Reject the batch if neither backend can store it.
      *
      * @return array{storage_backend: string, storage_offload: bool, storage_keys: list<string>}
      */
@@ -114,19 +113,19 @@ final class TicketPendingUploads
             return ['storage_backend' => ReservationAttachmentStore::LOCAL, 'storage_offload' => false,
                 'storage_keys' => $inspected === [] ? [] : $this->write($inspected, ReservationAttachmentStore::LOCAL)];
         }
-        if ($this->health->localHasRoom(array_sum(array_column($inspected, 'size_bytes')))) {
-            try {
-                return ['storage_backend' => ReservationAttachmentStore::LOCAL, 'storage_offload' => true, 'storage_keys' => $this->write($inspected, ReservationAttachmentStore::LOCAL)];
-            } catch (Throwable $error) {
-                Log::warning('reservation_attachment_local_fallback_failed', ['exception' => $error::class]);
-            }
-        }
         if ($this->health->writable()) {
             try {
                 return ['storage_backend' => ReservationAttachmentStore::B2, 'storage_offload' => false, 'storage_keys' => $this->write($inspected, ReservationAttachmentStore::B2)];
             } catch (Throwable $error) {
                 Log::warning('reservation_attachment_remote_write_failed', ['exception' => $error::class]);
                 $this->health->recordFailure();
+            }
+        }
+        if ($this->health->localHasRoom(array_sum(array_column($inspected, 'size_bytes')))) {
+            try {
+                return ['storage_backend' => ReservationAttachmentStore::LOCAL, 'storage_offload' => true, 'storage_keys' => $this->write($inspected, ReservationAttachmentStore::LOCAL)];
+            } catch (Throwable $error) {
+                Log::warning('reservation_attachment_local_fallback_failed', ['exception' => $error::class]);
             }
         }
         throw ValidationException::withMessages(['attachments' => [__('reservation_storage.retry')]]);

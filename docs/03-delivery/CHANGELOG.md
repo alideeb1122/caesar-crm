@@ -1,5 +1,8 @@
 # سجل التغييرات
 
+2026-12-30 RES-B2-DIRECT: reservation attachments now try verified B2 storage
+during save before using local fallback. No schema or cleanup changes.
+
 ## RES-B2-30 follow-up | 2026-12-30 | local, uncommitted
 
 New:

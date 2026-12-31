@@ -1,5 +1,15 @@
 # سجل التحقق
 
+2026-12-30 RES-B2-DIRECT: isolated MariaDB 10.11.14 with 97 migrations and FakeB2.
+ReservationB2AttachmentsTest, ReservationAttachmentStoreTest and TicketPendingUploadsTest
+passed (42 tests, 455 assertions). Pint passed on changed PHP files. No live upload.
+
+2026-12-30 staging 17280e5: operator reported ACTIVATION_OK and CHECK_OK.
+A fresh Chrome ticket form lacked method/channel even though the static script
+matched. After the operator requested a LiteSpeed PHP refresh, a new form showed
+Erbil FIB/Super Qi/hawala, Syria Sham Cash/hawala and UAE cash/bank. No ticket
+submitted. See [upload procedure](../../tools/deploy/README.md).
+
 ## RES-B2-30 | 2026-12-30
 
 - Composer validation and locked audit passed. Changed PHP files passed Pint. S3 presigning with offline fixture credentials passed against local vendor.
