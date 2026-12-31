@@ -23,7 +23,7 @@
     @endforeach
     {{-- V5-PICKERS-31: flatpickr first, then the enhancer that upgrades every native date and time control on any role's page. --}}
     <script src="{{ asset('ui/vuexy/flatpickr/flatpickr.js').'?v='.substr(hash_file('sha256', public_path('ui/vuexy/flatpickr/flatpickr.js')), 0, 12) }}" defer></script>
-    <script src="{{ asset('js/caesar-pickers.js').'?v='.substr(hash_file('sha256', public_path('js/caesar-pickers.js')), 0, 12) }}" data-picker-strings="{{ json_encode(__('pickers'), JSON_UNESCAPED_UNICODE) }}" defer></script>
+    <script src="{{ asset('js/caesar-pickers.js').'?v='.substr(hash_file('sha256', public_path('js/caesar-pickers.js')), 0, 12) }}" data-picker-strings='@json(__('pickers'))' defer></script>
     @if($canSwitchSpace)
         <link rel="stylesheet" href="{{ asset('css/argo-space.css').'?v='.substr(hash_file('sha256', public_path('css/argo-space.css')), 0, 12) }}">
     @endif

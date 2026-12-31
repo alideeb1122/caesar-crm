@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-12-31 V5-PICKERS-31: Pass picker translations using the calendar Blade @json attribute pattern to avoid escaped object markup in visa catalog pages.
+
 2026-12-31 V5-PICKERS-31: Updated shared workspace presentation tests for the two local picker scripts and stylesheets. No runtime changes.
 
 2026-12-31 V5-PICKERS-31: Added bilingual Vuexy pickers to the Owner, staff and Argo workspace layout. Reject invalid typed dates instead of rolling into another month. Retain native submission formats and leave the spreadsheet editor alone.

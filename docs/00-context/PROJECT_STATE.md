@@ -1,6 +1,6 @@
 # حالة المشروع
 
-V5-PICKERS-31 follow-up: corrected the shared layout test asset list. Hosted rerun pending.
+V5-PICKERS-31 follow-up: corrected the shared layout test asset list and switched picker translations to the calendar JSON attribute convention. Hosted rerun pending.
 
 ## V5-PICKERS-31 | 2026-12-31
 
