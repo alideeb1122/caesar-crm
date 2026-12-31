@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-12-31 V5-PICKERS-31: Added bilingual Vuexy pickers to the Owner, staff and Argo workspace layout. Reject invalid typed dates instead of rolling into another month. Retain native submission formats and leave the spreadsheet editor alone.
+
 2026-12-31 FIN-V5-FIX-31: Finance workspace. Explicit save restores dismissed conflict actions.
 
 - Full-screen grid fixed (flex layout, resize observer).

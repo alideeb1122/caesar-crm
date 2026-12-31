@@ -1,0 +1,25 @@
+/* V5-PICKERS-31: Caesar brand over the purchased Vuexy flatpickr skin (ui/vuexy/flatpickr/flatpickr.css). The skin reads
+   --bs-primary, so the selected circle and today tint are Caesar gold on :root and Argo blue under .workspace-theme-argo;
+   headings take the Caesar navy. The month panel reuses the skin's header and arrows. */
+.flatpickr-calendar.caesar-picker,.caesar-month-calendar{--bs-heading-color:var(--caesar-navy,#1b2d40);font-family:inherit;border:1px solid var(--bs-border-color);box-shadow:0 .25rem 1.125rem rgba(27,45,64,.16)}
+.workspace-theme-argo .flatpickr-calendar.caesar-picker,.workspace-theme-argo .caesar-month-calendar{--bs-heading-color:#14589e}
+.flatpickr-calendar.caesar-picker .flatpickr-current-month,.caesar-month-calendar .flatpickr-current-month{font-weight:600}
+/* Latin digits and the 24-hour row read left to right on Arabic pages too. */
+.flatpickr-calendar.caesar-picker .flatpickr-day,.flatpickr-calendar.caesar-picker .numInputWrapper,.flatpickr-calendar.caesar-picker .flatpickr-time{direction:ltr;font-variant-numeric:tabular-nums}
+:dir(rtl) .flatpickr-calendar.caesar-picker .flatpickr-weekday{font-size:.6875rem}
+.flatpickr-calendar.caesar-picker .flatpickr-day:focus-visible,.caesar-month-calendar .caesar-month:focus-visible,.caesar-month-calendar [role=button]:focus-visible{outline:2px solid var(--bs-primary);outline-offset:1px}
+/* The visible twin: a calendar or clock mark at the end, as the native control had. */
+.caesar-picker-input{background-repeat:no-repeat;background-size:1.125rem;background-position:right .75rem center;padding-inline-end:2.5rem}
+.caesar-picker-input[dir=rtl]{background-position:left .75rem center}
+.caesar-picker-input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d6b77' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M4 11h16'/%3E%3C/svg%3E")}
+input[data-caesar-picker=time]+.caesar-picker-input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d6b77' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 3'/%3E%3C/svg%3E")}
+.caesar-picker-input:disabled,.caesar-picker-input[readonly]{cursor:default}
+/* Month panel: the skin's calendar box, a year header and a 3 x 4 grid of round month choices. */
+.caesar-month-calendar{inline-size:16.75rem}
+.caesar-month-calendar .flatpickr-current-month{inset-inline-start:.5rem;text-align:start}
+.caesar-month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.375rem;padding:.75rem .25rem .25rem}
+.caesar-month{border:0;border-radius:50rem;background:transparent;color:var(--bs-heading-color);font:inherit;font-size:.875rem;line-height:1.25;padding:.5rem .25rem;cursor:pointer}
+.caesar-month:hover,.caesar-month:focus{background:var(--bs-gray-75)}
+.caesar-month.selected{background:var(--bs-primary);color:var(--bs-primary-contrast,#fff);box-shadow:0 .125rem .375rem 0 rgba(var(--bs-primary-rgb),.3)}
+.caesar-month:disabled{opacity:.4;cursor:not-allowed;background:transparent}
+@media print{.flatpickr-calendar{display:none!important}}

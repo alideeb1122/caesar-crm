@@ -1,8 +1,12 @@
 # لوحة مهام التعاون
 
+## V5-PICKERS-31 | 2026-12-31 | Implemented and reviewed locally
+
+Claude Code implemented the initial integration. Codex reviewed, corrected manual entry and extended touch support. Shared V5 picker assets, layouts, date/time controls across roles, tests and docs. Match purchased Vuexy picker in Arabic and English, preserve submitted values, validation, fallback and permissions. No business or schema changes.
+
 ## FIN-V5-FIX-31 | 2026-12-31 | Reviewed locally
 
-Claude Code implements, Codex reviews. Scope finance workspace UI, importer, snapshot limits, tests, translations and related docs. Acceptance: fullscreen grid, dismissible scoped errors, larger bounded saves, clearer files, XLSM limitations, safe Owner transition proposal. No live changes, no change to authoritative financial totals.
+Claude Code implemented the initial integration. Codex reviewed, corrected manual entry and extended touch support. Scope finance workspace UI, importer, snapshot limits, tests, translations and related docs. Acceptance: fullscreen grid, dismissible scoped errors, larger bounded saves, clearer files, XLSM limitations, safe Owner transition proposal. No live changes, no change to authoritative financial totals.
 
 The importer `load.js` is unchanged, and pin is deferred (it would need a migration). Local MariaDB passed. Browser checks pending. [Card](FIN_V5_29_WORKSPACE.md#fin-v5-fix-31-2026-12-31-local-uncommitted), [Owner proposal](../01-planning/FIN_V5_31_OWNER_REPORT_TRANSITION.md).
 

@@ -1,5 +1,9 @@
 # حالة المشروع
 
+## V5-PICKERS-31 | 2026-12-31
+
+Shared date, local datetime, time and month controls reviewed locally. Next check hosted CI and smoke test authenticated pages after staging activation. No deployment or schema changes.
+
 ## FIN-V5-FIX-31 | 2026-12-31
 
 **Last completed step:** Claude Code repaired the Finance workspace locally, reviewed by Codex on ccfc185:
