@@ -1,5 +1,7 @@
 # حالة المشروع
 
+V5-PICKERS-31 follow-up: corrected the shared layout test asset list. Hosted rerun pending.
+
 ## V5-PICKERS-31 | 2026-12-31
 
 Shared date, local datetime, time and month controls reviewed locally. Next check hosted CI and smoke test authenticated pages after staging activation. No deployment or schema changes.

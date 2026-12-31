@@ -31,8 +31,8 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->get('/login?lang='.$locale)->assertOk();
         $html = view('staff.sessions', [
             'locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
-            'user' => (object) ['display_name_ar' => '<b>موظف</b>', 'display_name_en' => '<b>Staff</b>', 'account_code' => 'CR-TEST'],
-            'department' => (object) ['name_ar' => 'قسم الاختبار', 'name_en' => 'Test department', 'status' => 'inactive'],
+            'user' => (object) ['display_name_ar' => '<b>ظ…ظˆط¸ظپ</b>', 'display_name_en' => '<b>Staff</b>', 'account_code' => 'CR-TEST'],
+            'department' => (object) ['name_ar' => 'ظ‚ط³ظ… ط§ظ„ط§ط®طھط¨ط§ط±', 'name_en' => 'Test department', 'status' => 'inactive'],
             'role' => 'department_head', 'sessions' => $this->sessions(), 'errors' => new ViewErrorBag,
         ])->render();
         $xpath = $this->xpath($html);
@@ -155,14 +155,14 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertSame(1, $xpath->query('//*[@id="stay-active"]')->length);
         $this->assertSame(1, $xpath->query('//*[@id="session-feedback"]')->length);
 
-        $this->assertMatchesRegularExpression('~&lt;b&gt;(اسم|Name|موظف|Staff)&lt;/b&gt;~u', $html);
-        $this->assertDoesNotMatchRegularExpression('~<b>(اسم|Name|موظف|Staff)</b>~u', $html);
+        $this->assertMatchesRegularExpression('~&lt;b&gt;(ط§ط³ظ…|Name|ظ…ظˆط¸ظپ|Staff)&lt;/b&gt;~u', $html);
+        $this->assertDoesNotMatchRegularExpression('~<b>(ط§ط³ظ…|Name|ظ…ظˆط¸ظپ|Staff)</b>~u', $html);
         $code = $role === 'owner' ? 'OWN-TEST' : 'CR-TEST';
         $this->assertGreaterThan(0, $xpath->query('//*['.$this->cls('layout-navbar').']//text()[contains(., "'.$code.'")][not(ancestor::*['.$this->cls('sr-only').' or '.$this->cls('visually-hidden').'])]')->length);
 
         $offset = 0;
         // CRM-UI-DEC15: the shared surface and motion sheet follows the workspace sheet, ahead of page and theme sheets.
-        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css', 'css/owner-notification-menu.css'] as $sheet) {
+        foreach (['ui/vuexy/core.css', 'ui/vuexy/icons.css', 'ui/vuexy/perfect-scrollbar.css', 'css/vuexy-workspace.css', 'css/workspace-interactions.css', 'ui/vuexy/flatpickr/flatpickr.css', 'css/caesar-pickers.css', 'css/owner-notification-menu.css'] as $sheet) {
             $position = strpos($html, $sheet.'?v=', $offset);
             $this->assertNotFalse($position, $sheet);
             $offset = $position + 1;
@@ -170,8 +170,10 @@ class VuexyWorkspacePresentationTest extends TestCase
         $scripts = array_map(fn ($script) => basename(strtok($script->getAttribute('src'), '?')), iterator_to_array($xpath->query('//script')));
         sort($scripts);
         // CRM-MOTION-21: the V5 scenes (deferred) and the shell motion (in the head, before the first render).
-        $expectedScripts = ['calendar-notification-badge.js', 'form-feedback.js', 'motion-scenes.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js', 'workspace-interactions.js', 'workspace-motion.js'];
+        $expectedScripts = ['caesar-pickers.js', 'calendar-notification-badge.js', 'flatpickr.js', 'form-feedback.js', 'motion-scenes.js', 'owner-notification-menu.js', 'owner-session.js', 'perfect-scrollbar.js', 'sound-cues.js', 'vuexy-workspace-menu.js', 'workspace-interactions.js', 'workspace-motion.js'];
         $this->assertSame($expectedScripts, $scripts);
+        // Both scripts must defer so the local library runs before the translated controls.
+        $this->assertSame(1, $xpath->query('//script[@defer][contains(@src,"ui/vuexy/flatpickr/flatpickr.js?v=")]/following-sibling::script[@defer][@data-picker-strings][contains(@src,"js/caesar-pickers.js?v=")]')->length);
         // It listens for the poller's summaries, so it is deferred ahead of the poller.
         $this->assertLessThan(strpos($html, 'js/calendar-notification-badge.js?v='), strpos($html, 'js/workspace-interactions.js?v='));
         $this->assertSame(2, $xpath->query('//script[@defer][contains(@src,"js/workspace-interactions.js?v=") or contains(@src,"js/calendar-notification-badge.js?v=")]')->length);
@@ -224,7 +226,7 @@ class VuexyWorkspacePresentationTest extends TestCase
         $urls['employees'] = route('owner.accounts', ['lang' => $locale]);
 
         return ['locale' => $locale, 'direction' => $locale === 'ar' ? 'rtl' : 'ltr', 'current' => $current,
-            'owner' => (object) ['display_name_ar' => '<b>اسم</b>', 'display_name_en' => '<b>Name</b>', 'account_code' => 'OWN-TEST'],
+            'owner' => (object) ['display_name_ar' => '<b>ط§ط³ظ…</b>', 'display_name_en' => '<b>Name</b>', 'account_code' => 'OWN-TEST'],
             'overviewUrl' => route('owner.home', ['lang' => $locale]), 'sessionsUrl' => route('owner.sessions', ['lang' => $locale]),
             'departmentsUrl' => route('owner.departments', ['lang' => $locale]),
             'languageUrl' => route('owner.home', ['lang' => $locale === 'ar' ? 'en' : 'ar']),

@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-12-31 V5-PICKERS-31 follow-up: reproduced the strict script mismatch at VuexyWorkspacePresentationTest:174. After updating the exact list and asserting picker CSS and deferred script order, the suite passed locally (12 tests, 664 assertions), as did the six picker JS tests and Pint on the changed test.
+
 2026-12-31 V5-PICKERS-31: 42 literal controls in 29 Blade files plus runtime types in Argo clients and finance reports. All three role layouts extend layouts.workspace. Node 216 passed, PHP Workspace/Vuexy/Picker unit filter 83 passed (1754 assertions), Pint passed for both translations. Local Chrome fixture, Arabic and English desktop and simulated 375px touch: calendar selection, flight time, month, reset, dynamic field, simulated PDF prefill, invalid date rejection. No live accounts or physical phones tested.
 
 2026-12-31 FIN-V5-FIX-31 (local, Herd PHP 8.4, Node 24):
