@@ -104,7 +104,14 @@
     if (typeof document === 'undefined') return;
 
     const script = document.currentScript;
-    const strings = JSON.parse(script?.dataset.pickerStrings || '{}');
+    // Keep translated labels separate from serialized records on history pages.
+    if (!script?.hasAttribute('data-picker-strings')) return;
+    const strings = { ...script.dataset };
+    for (const [key, count] of [['months', 12], ['weekdays', 7], ['weekdays_short', 7]]) {
+        const labels = strings[key]?.split('|');
+        if (labels?.length !== count) return; // Fall back to native controls for incomplete locales.
+        strings[key] = labels;
+    }
     const placeholders = { date: strings.format_date, 'datetime-local': strings.format_datetime, time: strings.format_time, month: strings.format_month };
     const valueProperty = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     const twins = new WeakMap();

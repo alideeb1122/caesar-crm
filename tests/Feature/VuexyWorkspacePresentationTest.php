@@ -174,6 +174,11 @@ class VuexyWorkspacePresentationTest extends TestCase
         $this->assertSame($expectedScripts, $scripts);
         // Both scripts must defer so the local library runs before the translated controls.
         $this->assertSame(1, $xpath->query('//script[@defer][contains(@src,"ui/vuexy/flatpickr/flatpickr.js?v=")]/following-sibling::script[@defer][@data-picker-strings][contains(@src,"js/caesar-pickers.js?v=")]')->length);
+        $picker = $xpath->query('//script[@data-picker-strings]')->item(0);
+        foreach (trans('pickers', [], $locale) as $key => $label) {
+            $attribute = $picker->getAttribute('data-'.$key);
+            $this->assertSame($label, is_array($label) ? explode('|', $attribute) : $attribute);
+        }
         // It listens for the poller's summaries, so it is deferred ahead of the poller.
         $this->assertLessThan(strpos($html, 'js/calendar-notification-badge.js?v='), strpos($html, 'js/workspace-interactions.js?v='));
         $this->assertSame(2, $xpath->query('//script[@defer][contains(@src,"js/workspace-interactions.js?v=") or contains(@src,"js/calendar-notification-badge.js?v=")]')->length);

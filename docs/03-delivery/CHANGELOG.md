@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2026-12-31 V5-PICKERS-31: Replaced the picker JSON object with escaped label attributes. Preserve ticket and visa history safeguards and check all translated labels on shared pages.
+
 2026-12-31 V5-PICKERS-31: Pass picker translations using the calendar Blade @json attribute pattern to avoid escaped object markup in visa catalog pages.
 
 2026-12-31 V5-PICKERS-31: Updated shared workspace presentation tests for the two local picker scripts and stylesheets. No runtime changes.

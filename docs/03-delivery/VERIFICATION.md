@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2026-12-31 V5-PICKERS-31: Local isolated MariaDB passed the exact TicketCorrectionHttpTest filter (15 tests, 584 assertions) and an overlapping ticket, visa and shell selection (48 tests, 1739 assertions). Six JS tests and a Chrome fixture using Blade-rendered Arabic and English picker attributes passed.
+
 2026-12-31 V5-PICKERS-31: Unchanged VisaCatalogPresentationTest, VisaCatalogHttpTest and VuexyWorkspacePresentationTest passed locally with isolated MariaDB (37 tests, 1256 assertions). Six picker JS cases passed. Chrome fixture checked Arabic and English month text using single-quoted JSON attributes.
 
 2026-12-31 V5-PICKERS-31 follow-up: reproduced the strict script mismatch at VuexyWorkspacePresentationTest:174. After updating the exact list and asserting picker CSS and deferred script order, the suite passed locally (12 tests, 664 assertions), as did the six picker JS tests and Pint on the changed test.
