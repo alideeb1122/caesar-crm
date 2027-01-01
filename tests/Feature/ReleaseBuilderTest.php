@@ -122,7 +122,7 @@ final class ReleaseBuilderTest extends TestCase
 
     public function test_reviewed_mpdf_profile_keeps_code_and_every_licence_byte_and_omits_only_unused_assets(): void
     {
-        $kept = $this->mpdf('v8.3.1');
+        $kept = $this->mpdf('v8.4.0');
         $this->build();
         foreach ($kept as $source => $bundled) {
             self::assertSame(file_get_contents($this->directory.'/source/'.$source), file_get_contents($this->directory.'/output/verified/'.$bundled), $source);
@@ -164,16 +164,16 @@ final class ReleaseBuilderTest extends TestCase
     public static function refusedMpdfTrees(): array
     {
         return [
-            'unreviewed mPDF version' => ['v8.3.2', ''],
-            'unknown font-directory resource' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/loader.php'],
-            'unmapped licence name with spaces' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/Other font OFL.txt'],
-            'licence rename conflict' => ['v8.3.1', 'vendor/mpdf/mpdf/ttfonts/Lateef-font-OFL.txt'],
-            'secret in omitted metadata' => ['v8.3.1', 'vendor/mpdf/mpdf/.github/.env'],
-            'nested collation' => ['v8.3.1', 'vendor/mpdf/mpdf/data/collations/nested/English.php'],
-            'unsafe mPDF code path' => ['v8.3.1', 'vendor/mpdf/mpdf/src/Bad name.php'],
-            'other package metadata' => ['v8.3.1', 'vendor/example/runtime/.github/workflows/ci.yml'],
-            'other package spaced name' => ['v8.3.1', 'vendor/example/runtime/data/A (B).php'],
-            'other package secret' => ['v8.3.1', 'vendor/example/runtime/auth.json'],
+            'unreviewed mPDF version' => ['v8.4.1', ''],
+            'unknown font-directory resource' => ['v8.4.0', 'vendor/mpdf/mpdf/ttfonts/loader.php'],
+            'unmapped licence name with spaces' => ['v8.4.0', 'vendor/mpdf/mpdf/ttfonts/Other font OFL.txt'],
+            'licence rename conflict' => ['v8.4.0', 'vendor/mpdf/mpdf/ttfonts/Lateef-font-OFL.txt'],
+            'secret in omitted metadata' => ['v8.4.0', 'vendor/mpdf/mpdf/.github/.env'],
+            'nested collation' => ['v8.4.0', 'vendor/mpdf/mpdf/data/collations/nested/English.php'],
+            'unsafe mPDF code path' => ['v8.4.0', 'vendor/mpdf/mpdf/src/Bad name.php'],
+            'other package metadata' => ['v8.4.0', 'vendor/example/runtime/.github/workflows/ci.yml'],
+            'other package spaced name' => ['v8.4.0', 'vendor/example/runtime/data/A (B).php'],
+            'other package secret' => ['v8.4.0', 'vendor/example/runtime/auth.json'],
         ];
     }
 
@@ -182,7 +182,7 @@ final class ReleaseBuilderTest extends TestCase
         if (PHP_OS_FAMILY !== 'Linux') {
             self::markTestSkipped('Linux filesystem symlink contract.');
         }
-        $this->mpdf('v8.3.1');
+        $this->mpdf('v8.4.0');
         symlink($this->directory.'/source/artisan', $this->directory.'/source/vendor/mpdf/mpdf/ttfonts/Linked.ttf');
         $this->expectExceptionMessage('symlink refused');
         $this->build();
@@ -229,7 +229,7 @@ final class ReleaseBuilderTest extends TestCase
     }
 
     /**
-     * A locked and installed mPDF tree shaped like the reviewed v8.3.1 dist, beside the brand fonts the renderer uses.
+     * A locked and installed mPDF tree shaped like the reviewed v8.4.0 dist, beside the brand fonts the renderer uses.
      *
      * @return array<string, string> each file the bundle must keep, source path to bundle path
      */

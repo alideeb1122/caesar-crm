@@ -1,5 +1,7 @@
 # سجل التحقق
 
+2027-01-01 PDF-AUDIT-01: Composer strict validation, locked audit, Pint and diff checks passed. Attendance rendering and release builder: 40 passed, three Linux-only skips on Windows. Reservation and visa export selection: 20 passed on isolated MariaDB. Compared distribution paths and packaged the installed mPDF subtree (306 files, including renamed font licence files).
+
 2026-12-31 V5-PICKERS-31: Local isolated MariaDB passed the exact TicketCorrectionHttpTest filter (15 tests, 584 assertions) and an overlapping ticket, visa and shell selection (48 tests, 1739 assertions). Six JS tests and a Chrome fixture using Blade-rendered Arabic and English picker attributes passed.
 
 2026-12-31 V5-PICKERS-31: Unchanged VisaCatalogPresentationTest, VisaCatalogHttpTest and VuexyWorkspacePresentationTest passed locally with isolated MariaDB (37 tests, 1256 assertions). Six picker JS cases passed. Chrome fixture checked Arabic and English month text using single-quoted JSON attributes.

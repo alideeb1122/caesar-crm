@@ -1,5 +1,7 @@
 # سجل التغييرات
 
+2027-01-01 PDF-AUDIT-01: Upgrade mpdf/mpdf from 8.3.1 to 8.4.0 and move the exact release packaging guard and fixtures to the reviewed distribution. No audit exceptions.
+
 2026-12-31 V5-PICKERS-31: Replaced the picker JSON object with escaped label attributes. Preserve ticket and visa history safeguards and check all translated labels on shared pages.
 
 2026-12-31 V5-PICKERS-31: Pass picker translations using the calendar Blade @json attribute pattern to avoid escaped object markup in visa catalog pages.

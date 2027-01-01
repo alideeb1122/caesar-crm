@@ -10,13 +10,13 @@ final class ReleaseBuilder
     private const ROOTS = ['artisan', 'composer.json', 'composer.lock', 'app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'vendor'];
 
     /**
-     * ATT6-BUNDLE-COMPAT: the reviewed packaging profile of mpdf/mpdf v8.3.1, whose dist tree the release gate refuses.
+     * ATT6-BUNDLE-COMPAT: the reviewed packaging profile of mpdf/mpdf v8.4.0, whose dist tree the release gate refuses.
      * AttendancePdfRenderer embeds only the brand IBM Plex fonts (its own fontDir and fontdata) and builds no index, so
      * mPDF's development metadata, bundled font binaries and index collations are not runtime code here and are omitted.
      * Every font licence/info text is kept byte for byte; the two whose names hold spaces get these fixed ASCII names.
      * Anything else in those directories is unreviewed and refused, and so is any other mPDF version: review it first.
      */
-    private const MPDF = ['name' => 'mpdf/mpdf', 'version' => 'v8.3.1', 'path' => 'vendor/mpdf/mpdf/'];
+    private const MPDF = ['name' => 'mpdf/mpdf', 'version' => 'v8.4.0', 'path' => 'vendor/mpdf/mpdf/'];
 
     private const MPDF_REVIEWED_DIRECTORIES = ['.github/', 'data/collations/', 'ttfonts/'];
 

@@ -1,5 +1,7 @@
 # حالة المشروع
 
+2027-01-01 PDF-AUDIT-01: mPDF 8.4.0 reviewed for packaging. Local audit passed. Hosted checks pending, no deployment.
+
 V5-PICKERS-31 follow-up: corrected the shared layout test asset list and moved picker translations to individual escaped HTML attributes to keep JSON out of shared history screens. Hosted rerun pending.
 
 ## V5-PICKERS-31 | 2026-12-31

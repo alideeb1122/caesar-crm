@@ -10,7 +10,7 @@ use Psr\Http\Message\RequestInterface;
 
 /**
  * mPDF's asset, local file and HTTP services for an export, injected per document: every fetch is refused, so no image,
- * stylesheet or URL reaches the network or the file system. mPDF 8.3.1 types its CSS parser, CSS loader and image processor
+ * stylesheet or URL reaches the network or the file system. mPDF 8.4.0 types its CSS parser, CSS loader and image processor
  * against the concrete AssetFetcher, so this extends it; the parent constructor (an Mpdf, a loader, a client) is deliberately
  * not called because every entry point that would use them is overridden to throw the AssetFetchingException the parent
  * contract already allows. The only image is the trusted logo, passed as bytes through mPDF's imageVars, and the fonts are
